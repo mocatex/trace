@@ -15,3 +15,17 @@ Then, in the project folder:
 ```sh
 mise install   # installs the tool versions pinned in mise.toml
 ```
+
+## Backend
+
+In `backend/`:
+
+```sh
+uv sync                  # creates .venv with Python 3.14 and all dependencies
+uv run uvicorn trace_app.main:create_app --factory --reload
+# -> http://127.0.0.1:8000/api/health, API docs at /api/docs
+uv run pytest            # tests
+uv run ruff format .     # format
+uv run ruff check .      # lint
+uv run ty check          # type check (settings in ../ty.toml)
+```

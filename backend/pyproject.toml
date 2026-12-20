@@ -1,0 +1,45 @@
+[project]
+name = "trace-app"
+version = "0.1.0"
+description = "TRACE: Transparent, Reviewable AI Correction of Exams"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.3",
+    "pydantic-settings>=2.16.4",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["httpx2>=2.18.1", "pytest>=9.2.0", "ruff>=0.17.8", "ty>=1.5.0"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",    # pycodestyle: style errors and warnings
+    "F",    # pyflakes: unused imports, undefined names
+    "I",    # import sorting
+    "N",    # PEP 8 naming
+    "UP",   # modern syntax for our Python version
+    "B",    # bugbear: likely bugs
+    "SIM",  # simpler equivalent code
+    "C4",   # better comprehensions
+    "PTH",  # pathlib instead of os.path
+    "DTZ",  # no datetimes without a time zone
+    "ANN",  # type hints required on every function
+    "PT",   # pytest style
+    "FAST", # FastAPI best practices
+    "RUF",  # ruff's own rules
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+strict = true
+filterwarnings = ["error"]            # deprecations fail the tests instead of scrolling by

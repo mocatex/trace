@@ -1,0 +1,8 @@
+# ty (type checker) settings for the backend
+
+[environment]
+root = ["backend/src"]
+python = "backend/.venv"
+
+[rules]
+all = "error"
