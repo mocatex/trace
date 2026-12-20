@@ -1,0 +1,7 @@
+# pinned tool versions for TRACE development
+
+[tools]
+node = "26.15.1"
+pnpm = "12.30.1"
+uv = "0.14.0"
+prek = "0.6.1"

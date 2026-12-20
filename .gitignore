@@ -1,0 +1,24 @@
+local_docs/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# app data: database, scans, reports -> student data
+data/
+# dev runs -> test data only
+data-dev/
+
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# node / frontend
+node_modules/
+frontend/dist/
+
+# OS
+.DS_Store
