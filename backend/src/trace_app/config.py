@@ -1,5 +1,6 @@
 """App settings, read from environment variables that start with TRACE_."""
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,3 +21,10 @@ class Settings(BaseSettings):
     """Which LLM backend grades. `fake` makes no LLM calls -> safe default."""
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    claude_version: str | None = None
+    """Claude Code version pinned in the Docker image. Unset when TRACE runs natively:
+    TRACE then never runs the laptop's own Claude Code."""
+
+    frontend_dir: Path | None = None
+    """Built frontend to serve (set in compose.yaml). Unset in development, where Vite serves it."""

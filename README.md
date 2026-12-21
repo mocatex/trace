@@ -53,3 +53,29 @@ Install once, in the project folder: `prek install`. The hooks are defined in `p
 - **Before each commit:** blocks student data (scans, images, databases, files over 500 KB) and secrets (`.env`, API keys, tokens), cleans up whitespace and line endings, then runs ruff, oxlint and oxfmt. When a hook fixes a file, the commit stops: check `git diff`, add the files and commit again.
 - **Before each push:** ty, pytest, the API types check, ESLint, the frontend build with vue-tsc, and Vitest, each only if its part of the code changed (about 10 seconds for everything).
 - **By hand:** `prek run --all-files` (commit hooks), `prek run --stage pre-push --all-files` (push hooks).
+
+## Docker
+
+TRACE for real exams runs in Docker, with its own pinned Claude Code CLI (independent of any Claude Code on your computer).
+
+First time: copy `.env.example` to `.env` and fill in `CLAUDE_CODE_OAUTH_TOKEN` (create it with `claude setup-token`).
+
+```sh
+docker compose up -d --build   # start, or update after code changes -> http://localhost:8000
+docker compose stop            # stop (otherwise TRACE starts again with Docker Desktop)
+docker compose logs -f         # follow the log
+```
+
+Real exams are stored in `~/TRACE-data` (change it with `TRACE_DATA_PATH` in `.env`).
+
+For development with the real CLI (test data in `./data-dev`, backend reloads on code changes; run the frontend with `pnpm dev`):
+
+```sh
+docker compose -f compose.dev.yaml up --build
+```
+
+Instead of the token, you can log in inside the container; the login is kept in a Docker volume:
+
+```sh
+docker compose run --rm trace claude auth login
+```

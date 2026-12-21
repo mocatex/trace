@@ -6,7 +6,7 @@
 #:schema https://www.schemastore.org/prek.json
 
 default_install_hook_types = ["pre-commit", "pre-push"]
-default_stages = ["pre-commit"] # hooks without `stages` run before commits only
+default_stages = ["pre-commit"]                         # hooks without `stages` run before commits only
 
 # ---- Built-in checks ------------------------------------------------------------------
 
@@ -18,7 +18,10 @@ repo = "builtin"
 [[repos.hooks]]
 id = "deny-filename-pattern"
 name = "no scans, images or databases (student data)"
-args = ["--ignore-case", '\.(pdf|png|jpe?g|tiff?|heic|webp|gif|bmp|db|sqlite3?)$']
+args = [
+    "--ignore-case",
+    '\.(pdf|png|jpe?g|tiff?|heic|webp|gif|bmp|db|sqlite3?)$',
+]
 exclude = '^backend/tests/fixtures/' # made-up test exams only
 
 [[repos.hooks]]
@@ -45,12 +48,14 @@ id = "detect-private-key"
 
 [[repos.hooks]]
 id = "trailing-whitespace"
-args = ["--markdown-linebreak-ext=md"] # two trailing spaces are a line break in Markdown
+args = [
+    "--markdown-linebreak-ext=md",
+] # two trailing spaces are a line break in Markdown
 stages = ["pre-commit"] # never change files during a push
 
 [[repos.hooks]]
 id = "end-of-file-fixer"
-stages = ["pre-commit"] # never change files during a push
+stages = ["pre-commit"]  # never change files during a push
 
 [[repos.hooks]]
 id = "mixed-line-ending"
@@ -124,7 +129,7 @@ id = "pytest"
 name = "pytest (backend tests)"
 entry = "uv run --directory backend pytest -q"
 language = "system"
-files = '^backend/'
+files = '^(backend/|Dockerfile$|mise\.toml$)'
 pass_filenames = false
 stages = ["pre-push"]
 

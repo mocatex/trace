@@ -1,0 +1,31 @@
+# TRACE for development with the real Claude Code CLI. Uses test data only (./data-dev).
+#   docker compose -f compose.dev.yaml up --build
+# The backend reloads when you change backend/src. The frontend runs on your Mac with
+# `pnpm dev` (http://localhost:5173), which forwards /api to this container.
+
+services:
+  trace:
+    build: .
+    image: trace:local
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRACE_DATA_DIR: /app/data
+    volumes:
+      - ./backend/src:/app/backend/src # your code, so changes apply without a rebuild
+      - ./data-dev:/app/data
+      - claude-config:/home/trace/.claude-config # the same login as compose.yaml
+    command:
+      - uvicorn
+      - trace_app.main:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/backend/src
+
+volumes:
+  claude-config:

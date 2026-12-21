@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from trace_app.config import Settings
+from trace_app.llm.claude_cli import ClaudeCli
 
 
 def get_settings(request: Request) -> Settings:
@@ -15,3 +16,13 @@ def get_settings(request: Request) -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_claude_cli(request: Request) -> ClaudeCli | None:
+    """The Claude Code CLI of the Docker image, or None when TRACE runs natively."""
+    claude_cli = request.app.state.claude_cli
+    assert isinstance(claude_cli, ClaudeCli | None)
+    return claude_cli
+
+
+ClaudeCliDep = Annotated[ClaudeCli | None, Depends(get_claude_cli)]

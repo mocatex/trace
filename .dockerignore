@@ -1,0 +1,15 @@
+# Only what the image needs. Keeps secrets, student data and local builds out of the build.
+.env
+.env.*
+data/
+data-dev/
+local_docs/
+.git/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+frontend/dist/
+frontend/auto-imports.d.ts
+frontend/components.d.ts

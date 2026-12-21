@@ -25,6 +25,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ClaudeCliStatus */
+        ClaudeCliStatus: {
+            /** Version */
+            version: string | null;
+            /** Expected Version */
+            expected_version: string;
+            /** Logged In */
+            logged_in: boolean;
+            /** Auth Method */
+            auth_method: string | null;
+            /** Login Expires At */
+            login_expires_at: string | null;
+        };
         /** @enum {string} */
         GraderBackendName: "fake" | "cli" | "api";
         /** Health */
@@ -37,6 +50,7 @@ export interface components {
             /** Version */
             version: string;
             grader_backend: components["schemas"]["GraderBackendName"];
+            claude_cli: components["schemas"]["ClaudeCliStatus"] | null;
         };
     };
     responses: never;

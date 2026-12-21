@@ -12,6 +12,10 @@
         "checking": "API: checking …",
         "ok": "API: ok",
         "unreachable": "API: unreachable",
-        "details": "Version {version} · grader: {backend}"
+        "details": "Version {version} · grader: {backend}",
+        "cli": "Claude Code {version} · {login}",
+        "loggedIn": "logged in",
+        "notLoggedIn": "not logged in",
+        "cliMissing": "Claude Code: not found"
     }
 }

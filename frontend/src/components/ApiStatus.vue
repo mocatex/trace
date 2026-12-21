@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchHealth, type Health } from "@/api/health";
@@ -10,6 +10,19 @@ const REFRESH_MS = 10_000;
 const { t } = useI18n();
 const checked = ref(false);
 const health = ref<Health | null>(null);
+
+/** Claude Code's version and login; only in Docker, where TRACE ships its own CLI. */
+const cliStatus = computed(() => {
+    const cli = health.value?.claude_cli;
+    if (!cli) {
+        return null;
+    }
+    if (cli.version === null) {
+        return { text: t("apiStatus.cliMissing"), ok: false };
+    }
+    const login = t(cli.logged_in ? "apiStatus.loggedIn" : "apiStatus.notLoggedIn");
+    return { text: t("apiStatus.cli", { version: cli.version, login }), ok: cli.logged_in };
+});
 
 async function check(): Promise<void> {
     health.value = await fetchHealth();
@@ -35,6 +48,9 @@ onUnmounted(() => {
             {{
                 t("apiStatus.details", { version: health.version, backend: health.grader_backend })
             }}
+        </p>
+        <p v-if="cliStatus" class="text-xs" :class="cliStatus.ok ? 'text-muted' : 'text-warning'">
+            {{ cliStatus.text }}
         </p>
     </div>
 </template>

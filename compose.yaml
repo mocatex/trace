@@ -1,0 +1,26 @@
+# TRACE for real exams.
+#   docker compose up -d --build     start (or update after code changes)
+#   docker compose stop              stop; otherwise TRACE starts again with Docker Desktop
+# Then open http://localhost:8000
+
+services:
+  trace:
+    build: .
+    image: trace:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000" # reachable only from this computer
+    env_file:
+      - path: .env # Claude token and settings, see .env.example
+        required: false
+    environment:
+      TRACE_DATA_DIR: /app/data
+      TRACE_FRONTEND_DIR: /app/frontend/dist
+    volumes:
+      # Real exams: ~/TRACE-data, or the folder set as TRACE_DATA_PATH in .env.
+      - ${TRACE_DATA_PATH:-~/TRACE-data}:/app/data
+      # Claude Code's own files, e.g. a login made inside the container.
+      - claude-config:/home/trace/.claude-config
+
+volumes:
+  claude-config:

@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from trace_app import __version__
 from trace_app.api import health
 from trace_app.config import Settings
+from trace_app.frontend import serve_frontend
+from trace_app.llm.claude_cli import ClaudeCli
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
@@ -31,7 +33,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         swagger_ui_oauth2_redirect_url=None,  # no login -> no OAuth2 needed for docs
     )
     app.state.settings = settings
+    app.state.claude_cli = (
+        ClaudeCli(expected_version=settings.claude_version)
+        if settings.claude_version is not None
+        else None
+    )
     app.include_router(health.router, prefix="/api")
+    if settings.frontend_dir is not None:
+        serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 
     logger.info("TRACE %s started (grader backend: %s)", __version__, settings.grader_backend)
     return app
