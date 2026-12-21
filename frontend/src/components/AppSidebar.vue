@@ -10,6 +10,7 @@ const { t, locale } = useI18n();
 
 const items = computed<NavigationMenuItem[]>(() => [
     { label: t("nav.classes"), icon: "i-lucide-users", to: "/classes" },
+    { label: t("nav.modules"), icon: "i-lucide-book-open", to: "/modules" },
     { label: t("nav.exams"), icon: "i-lucide-file-text", to: "/exams" },
     { label: t("nav.settings"), icon: "i-lucide-settings", to: "/settings" },
     { label: t("nav.trash"), icon: "i-lucide-trash-2", to: "/trash" },

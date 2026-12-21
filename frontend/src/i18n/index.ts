@@ -1,6 +1,8 @@
 import { watch } from "vue";
 import { createI18n } from "vue-i18n";
 
+import { ApiError } from "@/api/errors";
+
 import de from "./de.json";
 import en from "./en.json";
 
@@ -29,3 +31,13 @@ watch(
     },
     { immediate: true },
 );
+
+/** The translated message for a failed request: `errors.<code>` (e.g. `errors.class_name_taken`),
+ * or a general message for codes without their own text. */
+export function errorMessage(error: unknown): string {
+    const messages = i18n.global;
+    if (error instanceof ApiError && messages.te(`errors.${error.code}`)) {
+        return messages.t(`errors.${error.code}`);
+    }
+    return messages.t("errors.unexpected");
+}

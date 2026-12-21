@@ -9,8 +9,9 @@ export default defineConfig({
         vue(),
         ui({
             ui: { colors: { primary: "emerald", neutral: "zinc" } },
-            // Bundle every icon used in .vue files, so no icon is loaded from the internet.
-            icon: { clientBundle: { scan: true } },
+            // Bundle every icon used in .vue and .ts files (e.g. the undo toast's), so no icon
+            // is loaded from the internet.
+            icon: { clientBundle: { scan: { globInclude: ["src/**/*.{vue,ts}"] } } },
         }),
     ],
     resolve: {
