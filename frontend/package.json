@@ -12,7 +12,9 @@
         "lint": "oxlint && eslint .",
         "format": "oxfmt",
         "format:check": "oxfmt --check",
-        "gen:api": "uv run --project ../backend python -m trace_app.openapi_schema | openapi-typescript -o src/api/schema.d.ts"
+        "api:schema": "TRACE_LOG_LEVEL=WARNING uv run --project ../backend python -m trace_app.openapi_schema",
+        "gen:api": "pnpm -s api:schema | openapi-typescript -o src/api/schema.d.ts",
+        "check:api": "pnpm -s api:schema | openapi-typescript --check -o src/api/schema.d.ts || (echo 'API types are out of date: run `pnpm gen:api` in frontend/, then commit src/api/schema.d.ts.' && exit 1)"
     },
     "dependencies": {
         "@nuxt/ui": "^4.13.3",

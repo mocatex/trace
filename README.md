@@ -43,4 +43,13 @@ pnpm lint                # lint (oxlint, then ESLint)
 pnpm build               # production build into dist/, then type check (vue-tsc)
 pnpm typecheck           # type check only; checks component props once a build has run
 pnpm gen:api             # regenerate src/api/schema.d.ts after a backend API change
+pnpm check:api           # check that src/api/schema.d.ts matches the backend
 ```
+
+## Git hooks
+
+Install once, in the project folder: `prek install`. The hooks are defined in `prek.toml`.
+
+- **Before each commit:** blocks student data (scans, images, databases, files over 500 KB) and secrets (`.env`, API keys, tokens), cleans up whitespace and line endings, then runs ruff, oxlint and oxfmt. When a hook fixes a file, the commit stops: check `git diff`, add the files and commit again.
+- **Before each push:** ty, pytest, the API types check, ESLint, the frontend build with vue-tsc, and Vitest, each only if its part of the code changed (about 10 seconds for everything).
+- **By hand:** `prek run --all-files` (commit hooks), `prek run --stage pre-push --all-files` (push hooks).

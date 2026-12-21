@@ -1,0 +1,165 @@
+# Git hooks, run by prek (https://prek.j178.dev).
+# Install them once with `prek install`. Run them by hand:
+#   prek run --all-files                    the pre-commit hooks
+#   prek run --stage pre-push --all-files   the pre-push hooks
+# Hooks that fix files (formatters, `--fix`) stop the commit: check `git diff`, add, commit again.
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = ["pre-commit", "pre-push"]
+default_stages = ["pre-commit"] # hooks without `stages` run before commits only
+
+# ---- Built-in checks ------------------------------------------------------------------
+
+[[repos]]
+repo = "builtin"
+
+# Student data and secrets (a second safety net besides .gitignore)
+
+[[repos.hooks]]
+id = "deny-filename-pattern"
+name = "no scans, images or databases (student data)"
+args = ["--ignore-case", '\.(pdf|png|jpe?g|tiff?|heic|webp|gif|bmp|db|sqlite3?)$']
+exclude = '^backend/tests/fixtures/' # made-up test exams only
+
+[[repos.hooks]]
+id = "check-added-large-files"
+name = "no files over 500 KB"
+args = ["--maxkb=500"]
+exclude = '^backend/tests/fixtures/'
+
+[[repos.hooks]]
+id = "deny-filename-pattern"
+name = "no .env files"
+args = ['(^|/)\.env']
+exclude = '(^|/)\.env\.example$'
+
+[[repos.hooks]]
+id = "deny-pattern"
+name = "no Anthropic API keys or Claude tokens"
+args = ['sk-ant-[A-Za-z0-9_-]{8,}']
+
+[[repos.hooks]]
+id = "detect-private-key"
+
+# File hygiene
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+args = ["--markdown-linebreak-ext=md"] # two trailing spaces are a line break in Markdown
+stages = ["pre-commit"] # never change files during a push
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+stages = ["pre-commit"] # never change files during a push
+
+[[repos.hooks]]
+id = "mixed-line-ending"
+args = ["--fix=lf"]
+
+[[repos.hooks]]
+id = "check-yaml"
+
+[[repos.hooks]]
+id = "check-toml"
+
+[[repos.hooks]]
+id = "check-json"
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+
+[[repos.hooks]]
+id = "check-case-conflict"
+
+# ---- Project tools (the versions pinned in uv.lock and pnpm-lock.yaml) ----------------
+
+[[repos]]
+repo = "local"
+
+# Backend, before each commit
+
+[[repos.hooks]]
+id = "ruff-check"
+name = "ruff check (fixes what it can)"
+entry = "uv run --project backend ruff check --fix"
+language = "system"
+types = ["python"]
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "ruff format"
+entry = "uv run --project backend ruff format"
+language = "system"
+types = ["python"]
+
+# Frontend, before each commit
+
+[[repos.hooks]]
+id = "oxlint"
+name = "oxlint (fixes what it can)"
+entry = "frontend/node_modules/.bin/oxlint --fix"
+language = "system"
+files = '^frontend/.*\.(ts|vue)$'
+
+[[repos.hooks]]
+id = "oxfmt"
+name = "oxfmt"
+entry = "frontend/node_modules/.bin/oxfmt"
+language = "system"
+files = '^frontend/.*\.(ts|vue|json|css|html|md|ya?ml)$'
+
+# Before each push: the slower checks, each only if its part of the code changed
+
+[[repos.hooks]]
+id = "ty"
+name = "ty (backend types)"
+entry = "uv run --project backend ty check"
+language = "system"
+files = '^(backend/|ty\.toml$)'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "pytest"
+name = "pytest (backend tests)"
+entry = "uv run --directory backend pytest -q"
+language = "system"
+files = '^backend/'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "api-types"
+name = "frontend API types match the backend"
+entry = "pnpm --silent --dir frontend check:api"
+language = "system"
+files = '^(backend/src/|frontend/src/api/)'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "eslint"
+name = "ESLint (frontend)"
+entry = "pnpm --dir frontend exec eslint ."
+language = "system"
+files = '^frontend/'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "frontend-build"
+name = "frontend build + vue-tsc (frontend types)"
+entry = "pnpm --dir frontend build"
+language = "system"
+files = '^frontend/'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "vitest"
+name = "Vitest (frontend tests)"
+entry = "pnpm --dir frontend test"
+language = "system"
+files = '^frontend/'
+pass_filenames = false
+stages = ["pre-push"]
