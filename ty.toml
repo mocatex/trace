@@ -1,7 +1,7 @@
 # ty (type checker) settings for the backend
 
 [environment]
-root = ["backend/src"]
+root = ["backend/src", "backend"] # backend/: so tests can import tests/helpers.py
 python = "backend/.venv"
 
 [rules]

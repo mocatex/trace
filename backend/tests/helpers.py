@@ -1,0 +1,38 @@
+"""Small helpers shared by the API tests: create things through the API, return their id."""
+
+from fastapi.testclient import TestClient
+from httpx2 import Response
+
+
+def new_id(created: dict[str, object]) -> int:
+    id_: object = created["id"]
+    assert isinstance(id_, int)
+    return id_
+
+
+def create_class(client: TestClient, name: str = "INF23a") -> int:
+    response: Response = client.post(url="/api/classes", json={"name": name})
+    assert response.status_code == 201
+    return new_id(created=response.json())
+
+
+def add_student(client: TestClient, class_id: int, last: str, first: str) -> int:
+    response: Response = client.post(
+        url=f"/api/classes/{class_id}/students", json={"last_name": last, "first_name": first}
+    )
+    assert response.status_code == 201
+    return new_id(created=response.json())
+
+
+def create_module(client: TestClient, code: str = "m319", name: str | None = None) -> int:
+    response: Response = client.post(url="/api/modules", json={"code": code, "name": name})
+    assert response.status_code == 201
+    return new_id(created=response.json())
+
+
+def create_course(client: TestClient, class_id: int, module_id: int, term: str) -> int:
+    response: Response = client.post(
+        url=f"/api/classes/{class_id}/courses", json={"module_id": module_id, "term": term}
+    )
+    assert response.status_code == 201
+    return new_id(created=response.json())

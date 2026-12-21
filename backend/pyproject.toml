@@ -23,8 +23,15 @@ dev = ["httpx2>=2.18.1", "pytest>=9.2.0", "ruff>=0.17.8", "ty>=1.5.0"]
 script_location = "%(here)s/src/trace_app/db/migrations"
 revision_environment = true # run env.py for every new migration, so it gets the next number
 
+# New migration files get sorted imports and are formatted like the rest of the code.
 [[tool.alembic.post_write_hooks]]
-name = "ruff" # new migration files are formatted like the rest of the code
+name = "ruff_imports"
+type = "module"
+module = "ruff"
+options = "check --select I --fix REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
 type = "module"
 module = "ruff"
 options = "format REVISION_SCRIPT_FILENAME"
@@ -58,5 +65,6 @@ max-complexity = 10 # split functions with more branches into smaller ones
 [tool.pytest]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
+pythonpath = ["."]                    # so tests can import tests/helpers.py
 strict = true
 filterwarnings = ["error"]            # deprecations fail the tests instead of scrolling by

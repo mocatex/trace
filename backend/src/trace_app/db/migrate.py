@@ -18,6 +18,17 @@ logger: logging.Logger = logging.getLogger(name=__name__)
 MIGRATIONS_DIR: Path = Path(__file__).parent / "migrations"
 
 
+class DatabaseTooNewError(RuntimeError):
+    """The database was migrated by a newer TRACE version than this one."""
+
+    def __init__(self, revision: str) -> None:
+        super().__init__(
+            f"The database is at revision {revision}, which this TRACE version doesn't know. "
+            "A newer TRACE version has used it: start that version, or restore a backup "
+            "(db.sqlite.bak-<revision>) from before that."
+        )
+
+
 def alembic_config() -> Config:
     config = Config()
     config.set_main_option(name="script_location", value=str(object=MIGRATIONS_DIR))
@@ -27,12 +38,15 @@ def alembic_config() -> Config:
 def upgrade_database(engine: Engine, data_dir: DataDir) -> str | None:
     """Run all pending migrations. Returns the database's revision afterwards."""
     config: Config = alembic_config()
-    head: str | None = ScriptDirectory.from_config(config).get_current_head()
+    script: ScriptDirectory = ScriptDirectory.from_config(config)
+    head: str | None = script.get_current_head()
     existed: bool = data_dir.database.exists()
     with engine.connect() as connection:
         current: str | None = MigrationContext.configure(connection).get_current_revision()
     if current == head:
         return current
+    if current is not None and current not in {r.revision for r in script.walk_revisions()}:
+        raise DatabaseTooNewError(revision=current)  # before the backup: nothing to migrate
 
     if existed:
         backup: Path = data_dir.database_backup(revision=current or "base")

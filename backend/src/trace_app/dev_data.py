@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
-from trace_app.services import classes, students
+from trace_app.db.models.course import Module
+from trace_app.db.models.school_class import SchoolClass, Student
+from trace_app.services import classes, courses, modules, students
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -35,7 +37,7 @@ def rebuild(data_dir: DataDir) -> str | None:
             if child == data_dir.lock_file:
                 continue
             if child.is_dir():
-                shutil.rmtree(child)
+                shutil.rmtree(path=child)
             else:
                 child.unlink()
         engine: Engine = create_db_engine(path=data_dir.database)
@@ -55,17 +57,37 @@ def add_test_data(session: Session) -> None:
     """Made-up test data, created through the services just like real data.
 
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
-    accents, one student who left, one class with student numbers.
+    accents, one student who left, one class with student numbers; four modules (one
+    without a name, one unused) and courses in school years and semesters.
     """
-    inf23a = classes.create_class(session, name="INF23a")
-    students.import_students(session, inf23a.id, text=INF23A, dry_run=False)
-    left = next(s for s in classes.get_class(session, inf23a.id).students if s.last_name == "Frei")
-    students.set_left(session, left.id, left=True)
+    inf23a: SchoolClass = classes.create_class(session, name="INF23a")
+    students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
+    left: Student = next(
+        s for s in classes.get_class(session, class_id=inf23a.id).students if s.last_name == "Frei"
+    )
+    students.set_left(session, student_id=left.id, left=True)
 
-    inf23b = classes.create_class(session, name="INF23b")
-    students.import_students(session, inf23b.id, text=INF23B, dry_run=False)
+    inf23b: SchoolClass = classes.create_class(session, name="INF23b")
+    students.import_students(session, class_id=inf23b.id, text=INF23B, dry_run=False)
 
     classes.create_class(session, name="INF24a")  # an empty class
+
+    m319: Module = modules.create_module(
+        session, code="m319", name="Applikationen entwerfen und entwickeln"
+    )
+    m320: Module = modules.create_module(
+        session, code="m320", name="Objektorientiert programmieren"
+    )
+    m164: Module = modules.create_module(session, code="m164", name=None)  # a module without a name
+    modules.create_module(session, code="m431", name="Aufträge im IT-Umfeld")  # unused
+    for school_class, module, term in [
+        (inf23a, m319, "2026/27"),
+        (inf23a, m320, "HS26"),
+        (inf23a, m164, "2025/26"),
+        (inf23b, m319, "2026/27"),
+        (inf23b, m164, "FS27"),
+    ]:
+        courses.create_course(session, class_id=school_class.id, module_id=module.id, term=term)
 
 
 INF23A = """\

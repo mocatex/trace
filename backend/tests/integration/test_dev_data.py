@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from trace_app.db.engine import create_db_engine
 from trace_app.dev_data import rebuild
-from trace_app.services import classes
+from trace_app.services import classes, courses, modules
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -24,6 +24,8 @@ def test_rebuild_replaces_everything_with_a_fresh_database(tmp_path: Path) -> No
     engine: Engine = create_db_engine(path=data_dir.database)
     with Session(bind=engine) as session:
         assert len(classes.list_classes(session)) == 3
+        assert len(modules.list_modules(session)) == 4
+        assert len(courses.list_courses_of_class(session, class_id=1)) == 3
     engine.dispose()
     assert not data_dir.lock_file.exists()  # released again
 

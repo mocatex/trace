@@ -1,50 +1,15 @@
 """Classes and students through the API, on a real (temporary) database."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
-from httpx2._models import Response
+from httpx2 import Response
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
-from trace_app.config import Settings
-from trace_app.db.engine import create_db_engine
+from tests.helpers import add_student, create_class
 from trace_app.db.models.audit import AuditEvent
-from trace_app.storage.data_dir import DataDir
-
-
-@pytest.fixture
-def engine(settings: Settings) -> Iterator[Engine]:
-    """A second connection to the app's database, to look at what the API stored.
-
-    It connects only when first used; tests that use it also use `client`, which has
-    created the database by then.
-    """
-    engine: Engine = create_db_engine(path=DataDir(root=settings.data_dir).database)
-    yield engine
-    engine.dispose()
-
-
-def new_id(created: dict[str, object]) -> int:
-    id_: object = created["id"]
-    assert isinstance(id_, int)
-    return id_
-
-
-def create_class(client: TestClient, name: str = "INF23a") -> int:
-    response: Response = client.post(url="/api/classes", json={"name": name})
-    assert response.status_code == 201
-    return new_id(created=response.json())
-
-
-def add_student(client: TestClient, class_id: int, last: str, first: str) -> int:
-    response: Response = client.post(
-        url=f"/api/classes/{class_id}/students", json={"last_name": last, "first_name": first}
-    )
-    assert response.status_code == 201
-    return new_id(created=response.json())
 
 
 def test_create_and_list_classes(client: TestClient) -> None:
@@ -155,7 +120,7 @@ def test_student_with_exam_data_cannot_be_removed(client: TestClient, engine: En
 
 def test_import_preview_saves_nothing_then_import_adds(client: TestClient) -> None:
     class_id: int = create_class(client)
-    add_student(client, class_id, "Keller", first="Ben")
+    add_student(client, class_id, last="Keller", first="Ben")
     pasted = "Müller, Anna\nKeller, Ben\nnot a name"
 
     preview: Response = client.post(
