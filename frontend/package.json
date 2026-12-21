@@ -1,0 +1,47 @@
+{
+    "name": "trace-frontend",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build && vue-tsc --build",
+        "preview": "vite preview",
+        "test": "vitest run",
+        "typecheck": "vue-tsc --build",
+        "lint": "oxlint && eslint .",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check",
+        "gen:api": "uv run --project ../backend python -m trace_app.openapi_schema | openapi-typescript -o src/api/schema.d.ts"
+    },
+    "dependencies": {
+        "@nuxt/ui": "^4.13.3",
+        "openapi-fetch": "^0.17.0",
+        "pinia": "^4.1.1",
+        "tailwindcss": "^4.3.5",
+        "vue": "^3.5.48",
+        "vue-i18n": "^11.5.2",
+        "vue-router": "^5.7.6"
+    },
+    "devDependencies": {
+        "@iconify-json/lucide": "^1.2.168",
+        "@types/node": "^26.6.12",
+        "@vitejs/plugin-vue": "^6.1.2",
+        "@vue/eslint-config-typescript": "^14.9.0",
+        "@vue/test-utils": "^2.6.0",
+        "@vue/tsconfig": "^0.9.1",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-oxlint": "^1.98.0",
+        "eslint-plugin-vue": "^10.13.0",
+        "jsdom": "^31.3.0",
+        "openapi-typescript": "^7.13.0",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "^8.76.0",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2",
+        "vue-tsc": "^3.4.3"
+    }
+}

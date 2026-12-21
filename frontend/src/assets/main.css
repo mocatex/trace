@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/*
+ * Base font size. Nuxt UI sizes text, spacing and icons relative to it (rem),
+ * so these values scale the whole interface, like browser zoom.
+ * Percentages keep a larger default font size set in the browser working.
+ */
+html {
+    font-size: 106.25%; /* 17 px with the browser's default 16 px */
+}
+
+@media (min-width: 1920px) {
+    html {
+        font-size: 112.5%; /* 18 px on very wide windows */
+    }
+}
+
+/* Darker green in light mode, so green text stays readable on white (Nuxt UI's default is 500). */
+:root:not(.dark) {
+    --ui-primary: var(--ui-color-primary-600);
+}

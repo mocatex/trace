@@ -29,3 +29,18 @@ uv run ruff format .     # format
 uv run ruff check .      # lint
 uv run ty check          # type check (settings in ../ty.toml)
 ```
+
+## Frontend
+
+In `frontend/` (the backend must be running for the app to show "API: ok"):
+
+```sh
+pnpm install             # installs the dependencies from pnpm-lock.yaml
+pnpm dev                 # -> http://localhost:5173, forwards /api to the backend on port 8000
+pnpm test                # tests (Vitest)
+pnpm format              # format (oxfmt)
+pnpm lint                # lint (oxlint, then ESLint)
+pnpm build               # production build into dist/, then type check (vue-tsc)
+pnpm typecheck           # type check only; checks component props once a build has run
+pnpm gen:api             # regenerate src/api/schema.d.ts after a backend API change
+```

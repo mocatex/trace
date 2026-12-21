@@ -1,0 +1,17 @@
+{
+    "nav": {
+        "classes": "Klassen",
+        "exams": "Prüfungen",
+        "settings": "Einstellungen",
+        "trash": "Papierkorb"
+    },
+    "placeholder": {
+        "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
+    },
+    "apiStatus": {
+        "checking": "API: wird geprüft …",
+        "ok": "API: ok",
+        "unreachable": "API: nicht erreichbar",
+        "details": "Version {version} · Korrektur: {backend}"
+    }
+}

@@ -19,6 +19,9 @@ __pycache__/
 # node / frontend
 node_modules/
 frontend/dist/
+# written by Nuxt UI's Vite plugin on every dev start, build and test run
+frontend/auto-imports.d.ts
+frontend/components.d.ts
 
 # OS
 .DS_Store

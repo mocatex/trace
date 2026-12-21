@@ -1,0 +1,5 @@
+allowBuilds:
+    vue-demi: false
+permissions:
+    vue-router:
+        skills: false

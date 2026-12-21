@@ -1,0 +1,17 @@
+{
+    "nav": {
+        "classes": "Classes",
+        "exams": "Exams",
+        "settings": "Settings",
+        "trash": "Trash"
+    },
+    "placeholder": {
+        "comingSoon": "This page is built in a later milestone."
+    },
+    "apiStatus": {
+        "checking": "API: checking …",
+        "ok": "API: ok",
+        "unreachable": "API: unreachable",
+        "details": "Version {version} · grader: {backend}"
+    }
+}
