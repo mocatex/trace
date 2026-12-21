@@ -76,30 +76,52 @@ def test_edit_student(client: TestClient) -> None:
     assert response.json()["student_number"] == "1042"
 
 
-def test_leaving_and_rejoining(client: TestClient) -> None:
+def test_leaving_and_rejoining_several_students(client: TestClient) -> None:
     class_id: int = create_class(client)
-    student_id: int = add_student(client, class_id, last="Müller", first="Anna")
+    anna: int = add_student(client, class_id, last="Müller", first="Anna")
+    ben: int = add_student(client, class_id, last="Keller", first="Ben")
 
-    left: Any = client.post(url=f"/api/students/{student_id}/leave").json()
+    left: Response = client.post(url="/api/students/leave", json={"ids": [anna, ben]})
     count_while_left: Any = client.get(url="/api/classes").json()[0]["student_count"]
-    rejoined: Any = client.post(url=f"/api/students/{student_id}/rejoin").json()
+    client.post(url="/api/students/rejoin", json={"ids": [ben]})
 
-    assert left["left_at"] is not None
+    assert left.status_code == 204
     assert count_while_left == 0
-    assert rejoined["left_at"] is None
+    listed: Any = client.get(url=f"/api/classes/{class_id}").json()["students"]
+    assert [(s["first_name"], s["left_at"] is not None) for s in listed] == [
+        ("Ben", False),
+        ("Anna", True),
+    ]
 
 
-def test_remove_student_without_exam_data(client: TestClient) -> None:
+def test_batch_actions_need_existing_ids(client: TestClient) -> None:
     class_id: int = create_class(client)
-    student_id: int = add_student(client, class_id, last="Müller", first="Anna")
+    anna: int = add_student(client, class_id, last="Müller", first="Anna")
 
-    assert client.delete(url=f"/api/students/{student_id}").status_code == 204
+    unknown: Response = client.post(url="/api/students/leave", json={"ids": [anna, 999]})
+    empty: Response = client.post(url="/api/students/leave", json={"ids": []})
+
+    assert (unknown.status_code, unknown.json()["ids"]) == (404, [999])
+    assert empty.status_code == 422
+    assert client.get(url=f"/api/classes/{class_id}").json()["students"][0]["left_at"] is None
+
+
+def test_remove_students_without_exam_data(client: TestClient) -> None:
+    class_id: int = create_class(client)
+    anna: int = add_student(client, class_id, last="Müller", first="Anna")
+    ben: int = add_student(client, class_id, last="Keller", first="Ben")
+
+    removed: Response = client.post(url="/api/students/remove", json={"ids": [anna, ben]})
+
+    assert removed.status_code == 204
     assert client.get(url=f"/api/classes/{class_id}").json()["students"] == []
 
 
-def test_student_with_exam_data_cannot_be_removed(client: TestClient, engine: Engine) -> None:
+def test_removing_is_all_or_nothing(client: TestClient, engine: Engine) -> None:
     class_id: int = create_class(client)
-    student_id: int = add_student(client, class_id, last="Müller", first="Anna")
+    anna: int = add_student(client, class_id, last="Müller", first="Anna")
+    ben: int = add_student(client, class_id, last="Keller", first="Ben")
+    lea: int = add_student(client, class_id, last="Schneider", first="Lea")
     with engine.begin() as connection:  # stands in for exam tables, which come later
         connection.execute(
             statement=text(
@@ -107,15 +129,40 @@ def test_student_with_exam_data_cannot_be_removed(client: TestClient, engine: En
                 "(id INTEGER PRIMARY KEY, student_id REFERENCES student)"
             )
         )
-        connection.execute(
-            statement=text(text=f"INSERT INTO exam_data (student_id) VALUES ({student_id})")
-        )
+        for student_id in (anna, lea):  # Anna and Lea have exam data, Ben doesn't
+            connection.execute(
+                statement=text(text=f"INSERT INTO exam_data (student_id) VALUES ({student_id})")
+            )
 
-    response: Response = client.delete(url=f"/api/students/{student_id}")
+    response: Response = client.post(url="/api/students/remove", json={"ids": [anna, ben, lea]})
 
     assert response.status_code == 409
     assert response.json()["code"] == "student_has_exam_data"
-    assert len(client.get(url=f"/api/classes/{class_id}").json()["students"]) == 1
+    assert response.json()["ids"] == [anna, lea]  # all blocking students, not only the first
+    assert len(client.get(url=f"/api/classes/{class_id}").json()["students"]) == 3
+
+
+def test_archived_classes_are_hidden_and_read_only(client: TestClient) -> None:
+    old: int = create_class(client, name="INF21a")
+    current: int = create_class(client, name="INF23a")
+    anna: int = add_student(client, class_id=old, last="Müller", first="Anna")
+
+    client.post(url="/api/classes/archive", json={"ids": [old]})
+    active: Any = client.get(url="/api/classes").json()
+    archived: Any = client.get(url="/api/classes", params={"archived": True}).json()
+    rename: Response = client.put(url=f"/api/classes/{old}", json={"name": "INF21b"})
+    leave: Response = client.post(url="/api/students/leave", json={"ids": [anna]})
+    add: Response = client.post(
+        url=f"/api/classes/{old}/students", json={"last_name": "Keller", "first_name": "Ben"}
+    )
+
+    assert [c["id"] for c in active] == [current]
+    assert [(c["id"], c["archived_at"] is not None) for c in archived] == [(old, True)]
+    for refused in (rename, leave, add):
+        assert (refused.status_code, refused.json()["code"]) == (409, "class_archived")
+
+    client.post(url="/api/classes/unarchive", json={"ids": [old]})
+    assert client.put(url=f"/api/classes/{old}", json={"name": "INF21b"}).status_code == 200
 
 
 def test_import_preview_saves_nothing_then_import_adds(client: TestClient) -> None:
@@ -142,8 +189,9 @@ def test_every_change_is_audited_with_its_class(client: TestClient, engine: Engi
     class_id: int = create_class(client)
     client.put(url=f"/api/classes/{class_id}", json={"name": "INF23b"})
     student_id: int = add_student(client, class_id, last="Müller", first="Anna")
-    client.post(url=f"/api/students/{student_id}/leave")
-    client.delete(url=f"/api/students/{student_id}")
+    client.post(url="/api/students/leave", json={"ids": [student_id]})
+    client.post(url="/api/students/remove", json={"ids": [student_id]})
+    client.post(url="/api/classes/archive", json={"ids": [class_id]})
 
     with Session(bind=engine) as session:
         events: Sequence[AuditEvent] = session.scalars(
@@ -156,6 +204,7 @@ def test_every_change_is_audited_with_its_class(client: TestClient, engine: Engi
         ("student", "created"),
         ("student", "left"),
         ("student", "deleted"),
+        ("school_class", "archived"),
     ]
     assert {e.class_id for e in events} == {class_id}
     assert events[1].payload == {"from": "INF23a", "to": "INF23b"}

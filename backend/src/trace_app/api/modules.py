@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from trace_app.api.common import IdsIn
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.services import modules
@@ -66,7 +67,7 @@ def edit_module(module_id: int, body: ModuleIn, session: SessionDep) -> ModuleOu
     )
 
 
-@router.delete(path="/{module_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_module(module_id: int, session: SessionDep) -> None:
-    """Only while no course uses the module (409 `module_in_use` otherwise)."""
-    modules.delete_module(session, module_id)
+@router.post(path="/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_modules(body: IdsIn, session: SessionDep) -> None:
+    """All or none: 409 `module_in_use` (with their `ids`) if a course uses any of them."""
+    modules.delete_modules(session, module_ids=body.ids)

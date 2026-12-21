@@ -5,7 +5,6 @@ from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.engine.result import ScalarResult
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from trace_app.db.models.course import Course
@@ -13,7 +12,8 @@ from trace_app.domain.json import JSONObject
 from trace_app.domain.names import clean, fold
 from trace_app.domain.terms import term_start
 from trace_app.services import audit
-from trace_app.services.classes import get_class
+from trace_app.services.batch import delete_all_or_nothing, get_all
+from trace_app.services.classes import get_active_class, get_class
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.modules import get_module
 
@@ -37,7 +37,7 @@ def get_course(session: Session, course_id: int) -> Course:
 
 
 def create_course(session: Session, class_id: int, module_id: int, term: str) -> Course:
-    get_class(session, class_id)  # 404s if they don't exist
+    get_active_class(session, class_id)  # 404 if they don't exist, 409 if archived
     get_module(session, module_id)
     term: str = clean(text=term)
     _check_not_taken(session, class_id, module_id, term)
@@ -54,7 +54,8 @@ def edit_course(
     """Class, module and term can change while the course has no exams (checked from M2 on,
     when exams exist)."""
     course: Course = get_course(session, course_id)
-    get_class(session, class_id)
+    get_active_class(session, course.class_id)
+    get_active_class(session, class_id)  # where it moves to (often the same class)
     get_module(session, module_id)
     term: str = clean(text=term)
     old: JSONObject = _fields(course)
@@ -70,16 +71,20 @@ def edit_course(
     return course
 
 
-def delete_course(session: Session, course_id: int) -> None:
-    """Only while the course has no exams (the database refuses otherwise, from M2 on)."""
-    course: Course = get_course(session, course_id)
-    audit.record(session, entity=course, action="deleted", payload=_fields(course))
-    session.delete(instance=course)
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise ConflictError(code="course_has_exams", message="The course has exams") from None
+def delete_courses(session: Session, course_ids: Sequence[int]) -> None:
+    """All of them, or none. Only courses without exams (the database refuses otherwise,
+    from M2 on) and not in an archived class."""
+    rows: list[Course] = get_all(session, model=Course, ids=course_ids, what="course")
+    for class_id in dict.fromkeys(c.class_id for c in rows):
+        get_active_class(session, class_id)
+    delete_all_or_nothing(
+        session,
+        rows=rows,
+        payload=_fields,
+        blocked=lambda ids: ConflictError(
+            code="course_has_exams", message="Courses with exams can't be deleted", ids=ids
+        ),
+    )
 
 
 def _check_not_taken(

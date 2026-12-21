@@ -1,4 +1,4 @@
-"""/api/students: editing, leaving and rejoining, removing a student."""
+"""/api/students: editing a student; leaving, rejoining and removing (several at once)."""
 
 from datetime import datetime
 from typing import Annotated
@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from trace_app.api.common import IdsIn
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.db.models.school_class import Student
@@ -47,17 +48,19 @@ def edit_student(student_id: int, body: StudentIn, session: SessionDep) -> Stude
     return StudentOut.model_validate(obj=student)
 
 
-@router.post(path="/{student_id}/leave")
-def leave_class(student_id: int, session: SessionDep) -> StudentOut:
-    return StudentOut.model_validate(obj=students.set_left(session, student_id, left=True))
+@router.post(path="/leave", status_code=status.HTTP_204_NO_CONTENT)
+def leave_class(body: IdsIn, session: SessionDep) -> None:
+    """Mark students as having left their class (shown greyed out; their data stays)."""
+    students.set_left(session, student_ids=body.ids, left=True)
 
 
-@router.post(path="/{student_id}/rejoin")
-def rejoin_class(student_id: int, session: SessionDep) -> StudentOut:
-    return StudentOut.model_validate(obj=students.set_left(session, student_id, left=False))
+@router.post(path="/rejoin", status_code=status.HTTP_204_NO_CONTENT)
+def rejoin_class(body: IdsIn, session: SessionDep) -> None:
+    students.set_left(session, student_ids=body.ids, left=False)
 
 
-@router.delete(path="/{student_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_student(student_id: int, session: SessionDep) -> None:
-    """Only while the student has no exam data (409 otherwise: mark them as left instead)."""
-    students.remove_student(session, student_id)
+@router.post(path="/remove", status_code=status.HTTP_204_NO_CONTENT)
+def remove_students(body: IdsIn, session: SessionDep) -> None:
+    """All or none: 409 `student_has_exam_data` (with their `ids`) if any has exam data;
+    mark those as left instead."""
+    students.remove_students(session, student_ids=body.ids)

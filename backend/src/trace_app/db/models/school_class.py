@@ -15,6 +15,8 @@ class SchoolClass(UpdatedAtMixin, Base):
     __tablename__ = "school_class"
 
     name: Mapped[str] = mapped_column(unique=True)
+    archived_at: Mapped[datetime | None]
+    """Set when archived: read-only and hidden from the default views (spec §4.12)."""
     students: Mapped[list[Student]] = relationship(
         back_populates="school_class",
         cascade="all, delete-orphan",

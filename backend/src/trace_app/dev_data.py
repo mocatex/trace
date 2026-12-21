@@ -58,14 +58,15 @@ def add_test_data(session: Session) -> None:
 
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
     accents, one student who left, one class with student numbers; four modules (one
-    without a name, one unused) and courses in school years and semesters.
+    without a name, one unused) and courses in school years and semesters; one archived
+    class with an old course.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
     left: Student = next(
         s for s in classes.get_class(session, class_id=inf23a.id).students if s.last_name == "Frei"
     )
-    students.set_left(session, student_id=left.id, left=True)
+    students.set_left(session, student_ids=[left.id], left=True)
 
     inf23b: SchoolClass = classes.create_class(session, name="INF23b")
     students.import_students(session, class_id=inf23b.id, text=INF23B, dry_run=False)
@@ -89,6 +90,11 @@ def add_test_data(session: Session) -> None:
     ]:
         courses.create_course(session, class_id=school_class.id, module_id=module.id, term=term)
 
+    inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
+    students.import_students(session, class_id=inf21a.id, text=INF21A, dry_run=False)
+    courses.create_course(session, class_id=inf21a.id, module_id=m319.id, term="2023/24")
+    classes.set_archived(session, class_ids=[inf21a.id], archived=True)
+
 
 INF23A = """\
 Müller, Anna
@@ -103,6 +109,12 @@ Baumann, Lina
 Fischer, Jonas
 Ärni, Zoë
 Gerber, Nina
+"""
+
+INF21A = """\
+Vogel, Marco
+Lüthi, Selina
+Imhof, Dario
 """
 
 INF23B = """\

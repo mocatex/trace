@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from trace_app.services.errors import ConflictError, NotFoundError, ServiceError
 
@@ -14,6 +14,8 @@ class ErrorOut(BaseModel):
     """Readable message (English), e.g. for the log."""
     code: str
     """Stable code the UI translates, e.g. "class_name_taken"."""
+    ids: list[int] = Field(default_factory=list)
+    """The items that caused it, e.g. the students of a batch that can't be removed."""
 
 
 ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
@@ -29,7 +31,7 @@ def register_error_handlers(app: FastAPI) -> None:
         status: Literal[404, 409] = 404 if isinstance(error, NotFoundError) else 409
         return JSONResponse(
             status_code=status,
-            content=ErrorOut(detail=error.message, code=error.code).model_dump(),
+            content=ErrorOut(detail=error.message, code=error.code, ids=error.ids).model_dump(),
         )
 
     app.add_exception_handler(exc_class_or_status_code=NotFoundError, handler=handle)

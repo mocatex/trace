@@ -24,6 +24,7 @@ def test_rebuild_replaces_everything_with_a_fresh_database(tmp_path: Path) -> No
     engine: Engine = create_db_engine(path=data_dir.database)
     with Session(bind=engine) as session:
         assert len(classes.list_classes(session)) == 3
+        assert len(classes.list_classes(session, archived=True)) == 1
         assert len(modules.list_modules(session)) == 4
         assert len(courses.list_courses_of_class(session, class_id=1)) == 3
     engine.dispose()

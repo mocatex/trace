@@ -5,13 +5,13 @@ from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.engine.row import Row
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from trace_app.db.models.course import Course, Module
 from trace_app.domain.json import JSONObject
 from trace_app.domain.names import clean, fold
 from trace_app.services import audit
+from trace_app.services.batch import delete_all_or_nothing, get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 
 
@@ -63,18 +63,16 @@ def edit_module(session: Session, module_id: int, code: str, name: str | None) -
     return module
 
 
-def delete_module(session: Session, module_id: int) -> None:
-    """Only while no course uses the module (the database refuses otherwise)."""
-    module: Module = get_module(session, module_id)
-    audit.record(session, entity=module, action="deleted", payload={"code": module.code})
-    session.delete(instance=module)
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise ConflictError(
-            code="module_in_use", message=f"Module {module.code} is used by a course"
-        ) from None
+def delete_modules(session: Session, module_ids: Sequence[int]) -> None:
+    """All of them, or none. Only modules no course uses (the database refuses otherwise)."""
+    delete_all_or_nothing(
+        session,
+        rows=get_all(session, model=Module, ids=module_ids, what="module"),
+        payload=lambda module: {"code": module.code},
+        blocked=lambda ids: ConflictError(
+            code="module_in_use", message="Modules used by a course can't be deleted", ids=ids
+        ),
+    )
 
 
 def _check_code_free(session: Session, code: str, ignore_id: int | None = None) -> None:

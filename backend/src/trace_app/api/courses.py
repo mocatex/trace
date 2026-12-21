@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from trace_app.api.common import IdsIn
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.modules import ModuleOut
@@ -70,7 +71,7 @@ def edit_course(course_id: int, body: CourseIn, session: SessionDep) -> CourseOu
     return CourseOut.model_validate(obj=course)
 
 
-@router.delete(path="/courses/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_course(course_id: int, session: SessionDep) -> None:
-    """Only while the course has no exams (from M2 on: 409 `course_has_exams` otherwise)."""
-    courses.delete_course(session, course_id)
+@router.post(path="/courses/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_courses(body: IdsIn, session: SessionDep) -> None:
+    """All or none: 409 `course_has_exams` (with their `ids`) if any has exams (from M2 on)."""
+    courses.delete_courses(session, course_ids=body.ids)

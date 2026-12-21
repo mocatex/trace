@@ -28,11 +28,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Classes */
+        /**
+         * List Classes
+         * @description The active classes, or with `?archived=true` the archived ones; sorted by name.
+         */
         get: operations["list_classes_api_classes_get"];
         put?: never;
         /** Create Class */
         post: operations["create_class_api_classes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classes/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Classes
+         * @description Archived classes are read-only and hidden from the default class list.
+         */
+        post: operations["archive_classes_api_classes_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classes/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Classes */
+        post: operations["unarchive_classes_api_classes_unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -102,17 +142,13 @@ export interface paths {
         /** Edit Student */
         put: operations["edit_student_api_students__student_id__put"];
         post?: never;
-        /**
-         * Remove Student
-         * @description Only while the student has no exam data (409 otherwise: mark them as left instead).
-         */
-        delete: operations["remove_student_api_students__student_id__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/students/{student_id}/leave": {
+    "/api/students/leave": {
         parameters: {
             query?: never;
             header?: never;
@@ -121,15 +157,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Leave Class */
-        post: operations["leave_class_api_students__student_id__leave_post"];
+        /**
+         * Leave Class
+         * @description Mark students as having left their class (shown greyed out; their data stays).
+         */
+        post: operations["leave_class_api_students_leave_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/students/{student_id}/rejoin": {
+    "/api/students/rejoin": {
         parameters: {
             query?: never;
             header?: never;
@@ -139,7 +178,28 @@ export interface paths {
         get?: never;
         put?: never;
         /** Rejoin Class */
-        post: operations["rejoin_class_api_students__student_id__rejoin_post"];
+        post: operations["rejoin_class_api_students_rejoin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Students
+         * @description All or none: 409 `student_has_exam_data` (with their `ids`) if any has exam data;
+         *     mark those as left instead.
+         */
+        post: operations["remove_students_api_students_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -181,11 +241,27 @@ export interface paths {
         /** Edit Module */
         put: operations["edit_module_api_modules__module_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/modules/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Delete Module
-         * @description Only while no course uses the module (409 `module_in_use` otherwise).
+         * Delete Modules
+         * @description All or none: 409 `module_in_use` (with their `ids`) if a course uses any of them.
          */
-        delete: operations["delete_module_api_modules__module_id__delete"];
+        post: operations["delete_modules_api_modules_delete_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -247,11 +323,27 @@ export interface paths {
         /** Edit Course */
         put: operations["edit_course_api_courses__course_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Delete Course
-         * @description Only while the course has no exams (from M2 on: 409 `course_has_exams` otherwise).
+         * Delete Courses
+         * @description All or none: 409 `course_has_exams` (with their `ids`) if any has exams (from M2 on).
          */
-        delete: operations["delete_course_api_courses__course_id__delete"];
+        post: operations["delete_courses_api_courses_delete_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -272,6 +364,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Archived At */
+            archived_at: string | null;
             /** Students */
             students: components["schemas"]["StudentOut"][];
         };
@@ -283,11 +377,15 @@ export interface components {
             name: string;
             /** Student Count */
             student_count: number;
+            /** Course Count */
+            course_count: number;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Archived At */
+            archived_at: string | null;
         };
         /** ClaudeCliStatus */
         ClaudeCliStatus: {
@@ -327,6 +425,8 @@ export interface components {
             detail: string;
             /** Code */
             code: string;
+            /** Ids */
+            ids?: number[];
         };
         /** @enum {string} */
         GraderBackendName: "fake" | "cli" | "api";
@@ -346,6 +446,14 @@ export interface components {
             version: string;
             grader_backend: components["schemas"]["GraderBackendName"];
             claude_cli: components["schemas"]["ClaudeCliStatus"] | null;
+        };
+        /**
+         * IdsIn
+         * @description The items a batch action applies to. All of them change, or none.
+         */
+        IdsIn: {
+            /** Ids */
+            ids: number[];
         };
         /** ListProblemOut */
         ListProblemOut: {
@@ -489,7 +597,9 @@ export interface operations {
     };
     list_classes_api_classes_get: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -523,6 +633,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     create_class_api_classes_post: {
@@ -546,6 +665,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClassOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_classes_api_classes_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_classes_api_classes_unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
@@ -837,16 +1054,18 @@ export interface operations {
             };
         };
     };
-    remove_student_api_students__student_id__delete: {
+    leave_class_api_students_leave_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                student_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -884,25 +1103,25 @@ export interface operations {
             };
         };
     };
-    leave_class_api_students__student_id__leave_post: {
+    rejoin_class_api_students_rejoin_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                student_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["StudentOut"];
-                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
@@ -933,25 +1152,25 @@ export interface operations {
             };
         };
     };
-    rejoin_class_api_students__student_id__rejoin_post: {
+    remove_students_api_students_remove_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                student_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["StudentOut"];
-                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
@@ -1124,16 +1343,18 @@ export interface operations {
             };
         };
     };
-    delete_module_api_modules__module_id__delete: {
+    delete_modules_api_modules_delete_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                module_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -1364,16 +1585,18 @@ export interface operations {
             };
         };
     };
-    delete_course_api_courses__course_id__delete: {
+    delete_courses_api_courses_delete_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                course_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

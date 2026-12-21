@@ -56,16 +56,18 @@ def test_edit_module(client: TestClient) -> None:
     assert taken.status_code == 409
 
 
-def test_module_can_be_deleted_only_while_unused(client: TestClient) -> None:
-    unused_id: int = create_module(client, code="m114")
-    used_id: int = create_module(client, code="m319")
-    create_course(client, class_id=create_class(client), module_id=used_id, term="2026/27")
+def test_modules_can_be_deleted_only_while_unused(client: TestClient) -> None:
+    unused_a: int = create_module(client, code="m114")
+    unused_b: int = create_module(client, code="m122")
+    used: int = create_module(client, code="m319")
+    create_course(client, class_id=create_class(client), module_id=used, term="2026/27")
 
-    assert client.delete(url=f"/api/modules/{unused_id}").status_code == 204
-    in_use: Response = client.delete(url=f"/api/modules/{used_id}")
+    in_use: Response = client.post(url="/api/modules/delete", json={"ids": [unused_a, used]})
+    deleted: Response = client.post(url="/api/modules/delete", json={"ids": [unused_a, unused_b]})
 
-    assert in_use.status_code == 409
-    assert in_use.json()["code"] == "module_in_use"
+    assert (in_use.status_code, in_use.json()["code"]) == (409, "module_in_use")
+    assert in_use.json()["ids"] == [used]
+    assert deleted.status_code == 204
     listed: Any = client.get(url="/api/modules").json()
     assert [(m["code"], m["course_count"]) for m in listed] == [("m319", 1)]
 
@@ -148,13 +150,34 @@ def test_edit_course(client: TestClient) -> None:
     assert taken.json()["code"] == "course_exists"
 
 
-def test_delete_course(client: TestClient) -> None:
+def test_delete_courses(client: TestClient) -> None:
     class_id: int = create_class(client)
-    course_id: int = create_course(client, class_id, module_id=create_module(client), term="HS26")
+    module_id: int = create_module(client)
+    hs26: int = create_course(client, class_id, module_id, term="HS26")
+    fs27: int = create_course(client, class_id, module_id, term="FS27")
 
-    assert client.delete(url=f"/api/courses/{course_id}").status_code == 204
+    deleted: Response = client.post(url="/api/courses/delete", json={"ids": [hs26, fs27]})
+
+    assert deleted.status_code == 204
     assert client.get(url=f"/api/classes/{class_id}/courses").json() == []
-    assert client.delete(url=f"/api/courses/{course_id}").status_code == 404
+    again: Response = client.post(url="/api/courses/delete", json={"ids": [hs26]})
+    assert again.status_code == 404
+
+
+def test_courses_of_an_archived_class_are_read_only(client: TestClient) -> None:
+    class_id: int = create_class(client)
+    module_id: int = create_module(client)
+    course_id: int = create_course(client, class_id, module_id, term="HS26")
+    client.post(url="/api/classes/archive", json={"ids": [class_id]})
+
+    new: Response = client.post(
+        url=f"/api/classes/{class_id}/courses", json={"module_id": module_id, "term": "FS27"}
+    )
+    deleted: Response = client.post(url="/api/courses/delete", json={"ids": [course_id]})
+
+    assert new.json()["code"] == "class_archived"
+    assert deleted.json()["code"] == "class_archived"
+    assert len(client.get(url=f"/api/classes/{class_id}/courses").json()) == 1
 
 
 def test_term_suggestions(client: TestClient) -> None:
