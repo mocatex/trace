@@ -5,6 +5,9 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEV_DATA_DIR = Path(__file__).resolve().parents[3] / "data-dev"
+"""data-dev/ at the project root. The Docker image sets TRACE_DATA_DIR=/app/data instead."""
+
 type GraderBackendName = Literal["fake", "cli", "api"]
 
 
@@ -19,6 +22,9 @@ class Settings(BaseSettings):
 
     grader_backend: GraderBackendName = "fake"
     """Which LLM backend grades. `fake` makes no LLM calls -> safe default."""
+
+    data_dir: Path = DEV_DATA_DIR
+    """Database, scans, reports, ... (build plan §3.6)."""
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

@@ -18,7 +18,6 @@ services:
       - path: .env # Claude token and settings, see .env.example
         required: false
     environment:
-      TRACE_DATA_DIR: /app/data
       TRACE_FRONTEND_DIR: /app/frontend/dist
     volumes:
       # Real exams: ~/TRACE-data, or the folder set as TRACE_DATA_PATH in .env.

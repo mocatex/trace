@@ -89,6 +89,8 @@ class ClaudeCli:
 
     def _read_auth(self) -> AuthStatus:
         try:
-            return AuthStatus.model_validate_json(json_data=self._run(["auth", "status", "--json"]) or "")
+            return AuthStatus.model_validate_json(
+                json_data=self._run(["auth", "status", "--json"]) or ""
+            )
         except ValidationError:
             return AuthStatus()  # no or unreadable answer: treat as not logged in

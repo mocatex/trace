@@ -15,8 +15,6 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
-      TRACE_DATA_DIR: /app/data
     volumes:
       - ./backend/src:/app/backend/src # your code, so changes apply without a rebuild
       - ./data-dev:/app/data

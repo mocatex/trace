@@ -1,8 +1,10 @@
 """Dependencies that routes declare as parameters (FastAPI dependency injection)."""
 
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
+from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import Settings
 from trace_app.llm.claude_cli import ClaudeCli
@@ -26,3 +28,16 @@ def get_claude_cli(request: Request) -> ClaudeCli | None:
 
 
 ClaudeCliDep = Annotated[ClaudeCli | None, Depends(get_claude_cli)]
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """A database session for one request. Services commit; anything not committed is
+    rolled back when the request ends."""
+    session_factory = request.app.state.session_factory
+    assert isinstance(session_factory, sessionmaker)
+    with session_factory() as session:
+        assert isinstance(session, Session)
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]

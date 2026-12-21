@@ -6,3 +6,11 @@ python = "backend/.venv"
 
 [rules]
 all = "error"
+
+# SQLAlchemy types `mapped_column()` loosely, so every `x: Mapped[int] = mapped_column(...)`
+# would count as unsound. That is the standard SQLAlchemy style, so allow it in db/ only.
+[[overrides]]
+include = ["backend/src/trace_app/db/**"]
+
+[overrides.rules]
+unsound-assignment = "ignore"

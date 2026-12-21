@@ -9,14 +9,14 @@ from trace_app.main import create_app
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> TestClient:
+def client(tmp_path: Path, settings: Settings) -> TestClient:
     """An app that serves a tiny built frontend from a temporary folder."""
     dist: Path = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<p>TRACE</p>")
     (dist / "assets" / "app.js").write_text("console.log(1)")
     (tmp_path / "secret.txt").write_text("outside the frontend folder")
-    return TestClient(create_app(Settings(frontend_dir=dist)))
+    return TestClient(create_app(settings.model_copy(update={"frontend_dir": dist})))
 
 
 def test_files_are_served(client: TestClient) -> None:

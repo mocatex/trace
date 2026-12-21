@@ -30,6 +30,16 @@ uv run ruff check .      # lint
 uv run ty check          # type check (settings in ../ty.toml)
 ```
 
+Native runs keep their data in `data-dev/` at the project root (change it with `TRACE_DATA_DIR`). Only one TRACE can use a data folder at a time.
+
+Database migrations (TRACE applies them itself at startup, after a backup copy):
+
+```sh
+uv run alembic revision --autogenerate -m "add classes"   # after changing models: next numbered file
+uv run alembic upgrade head                                # apply to data-dev/ by hand (backend stopped)
+uv run alembic current                                     # revision of data-dev/db.sqlite
+```
+
 ## Frontend
 
 In `frontend/` (the backend must be running for the app to show "API: ok"):

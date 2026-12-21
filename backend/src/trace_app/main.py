@@ -3,29 +3,63 @@ Start it with: uvicorn trace_app.main:create_app --factory
 """
 
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from trace_app import __version__
 from trace_app.api import health
 from trace_app.config import Settings
+from trace_app.db.engine import create_db_engine, create_session_factory
+from trace_app.db.migrate import upgrade_database
 from trace_app.frontend import serve_frontend
 from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.storage.data_dir import DataDir
+from trace_app.storage.lock import DataDirLock
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Create the app. Tests pass their own settings; otherwise they come from the environment."""
+    """Create the app. Tests pass their own settings; otherwise they come from the environment.
+
+    Creating the app touches no files; the data directory is opened at startup (`lifespan`).
+    """
     settings: Settings = settings or Settings()
     logging.basicConfig(
         level=settings.log_level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    # Alembic's routine lines at every start; trace_app.db.migrate logs what matters.
+    logging.getLogger(name="alembic.runtime.migration").setLevel(level=logging.WARNING)
+    data_dir = DataDir(root=settings.data_dir)
+    engine = create_db_engine(path=data_dir.database)  # connects only when first used
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        """Runs once at startup (before `yield`) and once at shutdown (after it)."""
+        data_dir.root.mkdir(parents=True, exist_ok=True)
+        lock = DataDirLock(path=data_dir.lock_file)
+        lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
+        try:
+            revision = upgrade_database(engine=engine, data_dir=data_dir)
+            logger.info(
+                "TRACE %s started (data: %s, database revision %s, grader backend: %s)",
+                __version__,
+                data_dir.root,
+                revision,
+                settings.grader_backend,
+            )
+            yield
+        finally:
+            engine.dispose()
+            lock.release()
 
     app = FastAPI(
         title="TRACE",
         version=__version__,
+        lifespan=lifespan,
         # All backend routes live under /api; every other path belongs to the frontend.
         openapi_url="/api/openapi.json",
         docs_url="/api/docs",
@@ -33,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         swagger_ui_oauth2_redirect_url=None,  # no login -> no OAuth2 needed for docs
     )
     app.state.settings = settings
+    app.state.session_factory = create_session_factory(engine=engine)
     app.state.claude_cli = (
         ClaudeCli(expected_version=settings.claude_version)
         if settings.claude_version is not None
@@ -42,5 +77,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.frontend_dir is not None:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 
-    logger.info("TRACE %s started (grader backend: %s)", __version__, settings.grader_backend)
     return app

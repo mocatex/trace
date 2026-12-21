@@ -47,6 +47,7 @@ ENV PATH=/home/trace/.local/bin:/app/backend/.venv/bin:$PATH \
     CLAUDE_CONFIG_DIR=/home/trace/.claude-config \
     DISABLE_AUTOUPDATER=1 \
     TRACE_CLAUDE_VERSION=${CLAUDE_VERSION} \
+    TRACE_DATA_DIR=/app/data \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never

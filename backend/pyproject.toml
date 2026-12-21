@@ -4,8 +4,10 @@ version = "0.1.0"
 description = "TRACE: Transparent, Reviewable AI Correction of Exams"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.168.3",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -15,6 +17,17 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = ["httpx2>=2.18.1", "pytest>=9.2.0", "ruff>=0.17.8", "ty>=1.5.0"]
+
+[tool.alembic]
+# For `uv run alembic ...` in this folder. At startup, TRACE configures Alembic itself.
+script_location = "%(here)s/src/trace_app/db/migrations"
+revision_environment = true # run env.py for every new migration, so it gets the next number
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff" # new migration files are formatted like the rest of the code
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
 
 [tool.ruff]
 line-length = 100
