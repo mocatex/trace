@@ -12,7 +12,8 @@ const uiLocale = computed(() => (locale.value === "de" ? de : en));
 
 <template>
     <UApp :locale="uiLocale">
-        <UDashboardGroup>
+        <!-- Sizes in rem, so the sidebar grows with the font size; grey window background. -->
+        <UDashboardGroup unit="rem" class="bg-(--trace-shell)">
             <AppSidebar />
             <RouterView />
         </UDashboardGroup>

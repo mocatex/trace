@@ -1,36 +1,51 @@
 <script setup lang="ts">
-import type { NavigationMenuItem } from "@nuxt/ui";
-import { de, en } from "@nuxt/ui/locale";
-import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ApiStatus from "@/components/ApiStatus.vue";
+import SidebarLink from "@/components/SidebarLink.vue";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
-const items = computed<NavigationMenuItem[]>(() => [
-    { label: t("nav.classes"), icon: "i-lucide-users", to: "/classes" },
-    { label: t("nav.modules"), icon: "i-lucide-book-open", to: "/modules" },
-    { label: t("nav.exams"), icon: "i-lucide-file-text", to: "/exams" },
-    { label: t("nav.settings"), icon: "i-lucide-settings", to: "/settings" },
-    { label: t("nav.trash"), icon: "i-lucide-trash-2", to: "/trash" },
-]);
+/** No border: the sidebar sits on the grey window background, next to the page card. */
+const SIDEBAR_UI = {
+    root: "flex border-e-0",
+    header: "h-auto px-4 pt-5 pb-4",
+    body: "gap-0.5 px-3 py-0",
+    footer: "flex-col items-stretch gap-0.5 px-3 pt-2 pb-3",
+} as const;
 </script>
 
 <template>
-    <UDashboardSidebar>
+    <UDashboardSidebar :default-size="15" :min-size="15" :max-size="15" :ui="SIDEBAR_UI">
         <template #header>
-            <span class="text-lg font-semibold">TRACE</span>
+            <RouterLink to="/" class="flex items-center gap-3 rounded-lg">
+                <span
+                    class="flex size-9 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-emerald-600 text-white shadow-sm"
+                    aria-hidden="true"
+                >
+                    <UIcon name="i-lucide-check-check" class="size-5" />
+                </span>
+                <span class="flex flex-col leading-tight">
+                    <span class="font-semibold tracking-tight text-highlighted">TRACE</span>
+                    <span class="text-xs text-muted">{{ t("brand.tagline") }}</span>
+                </span>
+            </RouterLink>
         </template>
 
-        <UNavigationMenu :items="items" orientation="vertical" />
+        <nav class="flex flex-col gap-0.5" :aria-label="t('nav.main')">
+            <SidebarLink kind="class" to="/classes" :label="t('nav.classes')" />
+            <SidebarLink kind="module" to="/modules" :label="t('nav.modules')" />
+            <SidebarLink kind="course" to="/courses" :label="t('nav.courses')" />
+            <SidebarLink kind="exam" to="/exams" :label="t('nav.exams')" />
+        </nav>
 
         <template #footer>
-            <div class="flex w-full flex-col gap-2">
-                <ApiStatus />
-                <ULocaleSelect v-model="locale" :locales="[en, de]" />
-                <UColorModeSelect />
-            </div>
+            <nav class="flex flex-col gap-0.5" :aria-label="t('nav.more')">
+                <SidebarLink kind="settings" to="/settings" :label="t('nav.settings')" />
+                <SidebarLink kind="trash" to="/trash" :label="t('nav.trash')" />
+            </nav>
+            <USeparator class="my-2" />
+            <ApiStatus />
         </template>
     </UDashboardSidebar>
 </template>

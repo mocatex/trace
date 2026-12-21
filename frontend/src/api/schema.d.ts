@@ -215,7 +215,7 @@ export interface paths {
         };
         /**
          * List Modules
-         * @description Sorted by code.
+         * @description The active modules, or with `?archived=true` the archived ones; sorted by code.
          */
         get: operations["list_modules_api_modules_get"];
         put?: never;
@@ -237,10 +237,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** Edit Module */
+        /** Get Module */
+        get: operations["get_module_api_modules__module_id__get"];
+        /**
+         * Edit Module
+         * @description 409 `module_archived` if archived, `module_code_taken` if the new code exists.
+         */
         put: operations["edit_module_api_modules__module_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/modules/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Modules
+         * @description E.g. when the module plan changes. Modules already archived are skipped.
+         */
+        post: operations["archive_modules_api_modules_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/modules/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Modules */
+        post: operations["unarchive_modules_api_modules_unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -288,7 +329,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/classes/{class_id}/courses": {
+    "/api/courses": {
         parameters: {
             query?: never;
             header?: never;
@@ -297,15 +338,58 @@ export interface paths {
         };
         /**
          * List Courses
-         * @description Newest term first, then by module code; terms TRACE doesn't recognize come last.
+         * @description All courses of the active classes, or with `?archived=true` those of the archived
+         *     classes. Newest term first, then by class and module; unrecognized terms come last.
          */
-        get: operations["list_courses_api_classes__class_id__courses_get"];
+        get: operations["list_courses_api_courses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classes/{class_id}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses Of Class
+         * @description Sorted like `GET /courses`.
+         */
+        get: operations["list_courses_of_class_api_classes__class_id__courses_get"];
         put?: never;
         /**
          * Create Course
-         * @description 409 `course_exists` if the class takes the module in this term already.
+         * @description 409 `course_exists` if the class takes the module in this term already,
+         *     `module_archived` if the module is archived.
          */
         post: operations["create_course_api_classes__class_id__courses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/modules/{module_id}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses Of Module
+         * @description Every class that takes or took the module, archived classes included; sorted like
+         *     `GET /courses`.
+         */
+        get: operations["list_courses_of_module_api_modules__module_id__courses_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -319,7 +403,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Course */
+        get: operations["get_course_api_courses__course_id__get"];
         /** Edit Course */
         put: operations["edit_course_api_courses__course_id__put"];
         post?: never;
@@ -369,6 +454,18 @@ export interface components {
             /** Students */
             students: components["schemas"]["StudentOut"][];
         };
+        /**
+         * ClassRefOut
+         * @description A class as part of something else, e.g. of a course.
+         */
+        ClassRefOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Archived At */
+            archived_at: string | null;
+        };
         /** ClassSummaryOut */
         ClassSummaryOut: {
             /** Id */
@@ -413,10 +510,9 @@ export interface components {
         CourseOut: {
             /** Id */
             id: number;
-            /** Class Id */
-            class_id: number;
             /** Term */
             term: string;
+            school_class: components["schemas"]["ClassRefOut"];
             module: components["schemas"]["ModuleOut"];
         };
         /** ErrorOut */
@@ -489,6 +585,8 @@ export interface components {
             code: string;
             /** Name */
             name: string | null;
+            /** Archived At */
+            archived_at: string | null;
         };
         /** ModuleSummaryOut */
         ModuleSummaryOut: {
@@ -498,6 +596,8 @@ export interface components {
             code: string;
             /** Name */
             name: string | null;
+            /** Archived At */
+            archived_at: string | null;
             /** Course Count */
             course_count: number;
         };
@@ -1203,7 +1303,9 @@ export interface operations {
     };
     list_modules_api_modules_get: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1237,6 +1339,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     create_module_api_modules_post: {
@@ -1254,6 +1365,55 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_module_api_modules__module_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1313,6 +1473,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ModuleOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_modules_api_modules_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_modules_api_modules_unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
@@ -1430,7 +1688,56 @@ export interface operations {
             };
         };
     };
-    list_courses_api_classes__class_id__courses_get: {
+    list_courses_api_courses_get: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_courses_of_class_api_classes__class_id__courses_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1496,6 +1803,104 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_courses_of_module_api_modules__module_id__courses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_course_api_courses__course_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

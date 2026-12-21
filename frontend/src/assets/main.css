@@ -1,5 +1,11 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+/* Inter, bundled with TRACE (no internet needed), so it looks the same on every computer. */
+@import "@fontsource-variable/inter";
+
+@theme {
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
 
 /*
  * Base font size. Nuxt UI sizes text, spacing and icons relative to it (rem),
@@ -19,4 +25,24 @@ html {
 /* Darker green in light mode, so green text stays readable on white (Nuxt UI's default is 500). */
 :root:not(.dark) {
     --ui-primary: var(--ui-color-primary-600);
+}
+
+/*
+ * The frame: the window background ("shell") behind the sidebar is a faint grey; each page
+ * sits on it as a white (dark mode: near-black) card (AppPage.vue).
+ */
+:root {
+    --trace-shell: var(--ui-color-neutral-100);
+}
+.dark {
+    --trace-shell: var(--ui-color-neutral-950);
+}
+
+/* A glow of the accent color at the top of each page card (AppPage.vue). */
+.trace-glow {
+    background-image: radial-gradient(
+        ellipse 75% 360px at 50% -150px,
+        color-mix(in oklab, var(--ui-primary) 24%, transparent),
+        transparent
+    );
 }

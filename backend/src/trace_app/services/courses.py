@@ -3,11 +3,13 @@
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.engine.result import ScalarResult
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.sql.elements import BinaryExpression
 
 from trace_app.db.models.course import Course
+from trace_app.db.models.school_class import SchoolClass
 from trace_app.domain.json import JSONObject
 from trace_app.domain.names import clean, fold
 from trace_app.domain.terms import term_start
@@ -15,18 +17,30 @@ from trace_app.services import audit
 from trace_app.services.batch import delete_all_or_nothing, get_all
 from trace_app.services.classes import get_active_class, get_class
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.modules import get_module
+from trace_app.services.modules import get_active_module, get_module
+
+
+def list_courses(session: Session, archived: bool = False) -> list[Course]:
+    """All courses of the active classes, or with `archived` those of the archived classes.
+    Newest term first, then by class and module; unrecognized terms last."""
+    is_archived: BinaryExpression[bool] = SchoolClass.archived_at.is_not(other=None)
+    return _sorted(
+        session,
+        statement=select(Course)
+        .join(target=Course.school_class)
+        .where(is_archived if archived else ~is_archived),
+    )
 
 
 def list_courses_of_class(session: Session, class_id: int) -> list[Course]:
-    """Newest term first; within a term by module code; unrecognized terms last."""
     get_class(session, class_id)  # 404s for an unknown class
-    courses: Sequence[Course] = session.scalars(
-        statement=select(Course)
-        .where(Course.class_id == class_id)
-        .options(joinedload(Course.module))
-    ).all()
-    return sorted(courses, key=_sort_key)
+    return _sorted(session, statement=select(Course).where(Course.class_id == class_id))
+
+
+def list_courses_of_module(session: Session, module_id: int) -> list[Course]:
+    """Every class that takes or took the module, archived classes included."""
+    get_module(session, module_id)  # 404s for an unknown module
+    return _sorted(session, statement=select(Course).where(Course.module_id == module_id))
 
 
 def get_course(session: Session, course_id: int) -> Course:
@@ -38,7 +52,7 @@ def get_course(session: Session, course_id: int) -> Course:
 
 def create_course(session: Session, class_id: int, module_id: int, term: str) -> Course:
     get_active_class(session, class_id)  # 404 if they don't exist, 409 if archived
-    get_module(session, module_id)
+    get_active_module(session, module_id)
     term: str = clean(text=term)
     _check_not_taken(session, class_id, module_id, term)
     course = Course(class_id=class_id, module_id=module_id, term=term)
@@ -56,7 +70,10 @@ def edit_course(
     course: Course = get_course(session, course_id)
     get_active_class(session, course.class_id)
     get_active_class(session, class_id)  # where it moves to (often the same class)
-    get_module(session, module_id)
+    if module_id != course.module_id:
+        get_active_module(session, module_id)  # an archived module can't be chosen anew
+    else:
+        get_module(session, module_id)
     term: str = clean(text=term)
     old: JSONObject = _fields(course)
     new: JSONObject = {"class_id": class_id, "module_id": module_id, "term": term}
@@ -101,10 +118,29 @@ def _check_not_taken(
             )
 
 
-def _sort_key(course: Course) -> tuple[bool, int, str]:
+def _sorted(session: Session, statement: Select[Course]) -> list[Course]:
+    """Run `statement` with class and module loaded, sorted for lists."""
+    courses: Sequence[Course] = session.scalars(
+        statement=statement.options(joinedload(Course.module), joinedload(Course.school_class))
+    ).all()
+    return sorted(courses, key=_sort_key)
+
+
+def _sort_key(course: Course) -> tuple[bool, int, str, str, str]:
+    """Newest term first, then by class name and module code; unrecognized terms last.
+
+    Terms that start on the same day ("2026/27" and "HS26") stay apart: each term forms
+    its own block, ordered by its text.
+    """
     start: date | None = term_start(course.term)
     newest_first: int = -start.toordinal() if start is not None else 0
-    return (start is None, newest_first, fold(text=course.module.code))
+    return (
+        start is None,
+        newest_first,
+        fold(text=course.term),
+        fold(text=course.school_class.name),
+        fold(text=course.module.code),
+    )
 
 
 def _fields(course: Course) -> JSONObject:

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from trace_app.api.classes import ClassRefOut
 from trace_app.api.common import IdsIn
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
@@ -34,8 +35,8 @@ class CourseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    class_id: int
     term: str
+    school_class: ClassRefOut
     module: ModuleOut
 
 
@@ -46,17 +47,35 @@ def get_term_suggestions() -> list[str]:
     return suggest_terms(today=datetime.now(tz=UTC).date())  # UTC date: close enough here
 
 
+@router.get(path="/courses")
+def list_courses(session: SessionDep, archived: bool = False) -> list[CourseOut]:
+    """All courses of the active classes, or with `?archived=true` those of the archived
+    classes. Newest term first, then by class and module; unrecognized terms come last."""
+    return _out(rows=courses.list_courses(session, archived=archived))
+
+
 @router.get(path="/classes/{class_id}/courses")
-def list_courses(class_id: int, session: SessionDep) -> list[CourseOut]:
-    """Newest term first, then by module code; terms TRACE doesn't recognize come last."""
-    return [
-        CourseOut.model_validate(obj=c) for c in courses.list_courses_of_class(session, class_id)
-    ]
+def list_courses_of_class(class_id: int, session: SessionDep) -> list[CourseOut]:
+    """Sorted like `GET /courses`."""
+    return _out(rows=courses.list_courses_of_class(session, class_id))
+
+
+@router.get(path="/modules/{module_id}/courses")
+def list_courses_of_module(module_id: int, session: SessionDep) -> list[CourseOut]:
+    """Every class that takes or took the module, archived classes included; sorted like
+    `GET /courses`."""
+    return _out(rows=courses.list_courses_of_module(session, module_id))
+
+
+@router.get(path="/courses/{course_id}")
+def get_course(course_id: int, session: SessionDep) -> CourseOut:
+    return CourseOut.model_validate(obj=courses.get_course(session, course_id))
 
 
 @router.post(path="/classes/{class_id}/courses", status_code=status.HTTP_201_CREATED)
 def create_course(class_id: int, body: NewCourseIn, session: SessionDep) -> CourseOut:
-    """409 `course_exists` if the class takes the module in this term already."""
+    """409 `course_exists` if the class takes the module in this term already,
+    `module_archived` if the module is archived."""
     course: Course = courses.create_course(
         session, class_id, module_id=body.module_id, term=body.term
     )
@@ -69,6 +88,10 @@ def edit_course(course_id: int, body: CourseIn, session: SessionDep) -> CourseOu
         session, course_id, class_id=body.class_id, module_id=body.module_id, term=body.term
     )
     return CourseOut.model_validate(obj=course)
+
+
+def _out(rows: list[Course]) -> list[CourseOut]:
+    return [CourseOut.model_validate(obj=c) for c in rows]
 
 
 @router.post(path="/courses/delete", status_code=status.HTTP_204_NO_CONTENT)

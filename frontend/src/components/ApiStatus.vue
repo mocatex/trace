@@ -11,6 +11,16 @@ const { t } = useI18n();
 const checked = ref(false);
 const health = ref<Health | null>(null);
 
+/** The dot and the first line: connected, not reachable, or still checking. */
+const state = computed(() => {
+    if (!checked.value) {
+        return { dot: "bg-neutral-400 animate-pulse", text: t("apiStatus.checking") };
+    }
+    return health.value
+        ? { dot: "bg-success", text: t("apiStatus.ok") }
+        : { dot: "bg-error", text: t("apiStatus.unreachable") };
+});
+
 /** Claude Code's version and login; only in Docker, where TRACE ships its own CLI. */
 const cliStatus = computed(() => {
     const cli = health.value?.claude_cli;
@@ -40,17 +50,25 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="flex flex-col gap-1">
-        <UBadge v-if="!checked" color="neutral" variant="subtle" :label="t('apiStatus.checking')" />
-        <UBadge v-else-if="health" color="success" variant="subtle" :label="t('apiStatus.ok')" />
-        <UBadge v-else color="error" variant="subtle" :label="t('apiStatus.unreachable')" />
-        <p v-if="health" class="text-xs text-muted">
-            {{
-                t("apiStatus.details", { version: health.version, backend: health.grader_backend })
-            }}
-        </p>
-        <p v-if="cliStatus" class="text-xs" :class="cliStatus.ok ? 'text-muted' : 'text-warning'">
-            {{ cliStatus.text }}
-        </p>
+    <div class="flex items-start gap-2.5 px-2.5 py-1" role="status">
+        <span :class="['mt-1.5 size-2 shrink-0 rounded-full', state.dot]" aria-hidden="true" />
+        <div class="flex min-w-0 flex-col gap-0.5">
+            <span class="text-sm font-medium text-default">{{ state.text }}</span>
+            <span v-if="health" class="text-xs text-muted">
+                {{
+                    t("apiStatus.details", {
+                        version: health.version,
+                        backend: health.grader_backend,
+                    })
+                }}
+            </span>
+            <span
+                v-if="cliStatus"
+                class="text-xs"
+                :class="cliStatus.ok ? 'text-muted' : 'text-warning'"
+            >
+                {{ cliStatus.text }}
+            </span>
+        </div>
     </div>
 </template>

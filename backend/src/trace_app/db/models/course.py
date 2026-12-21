@@ -1,5 +1,6 @@
 """Modules (the catalog) and courses (a class taking a module in a term)."""
 
+from datetime import datetime
 from typing import override
 
 from sqlalchemy import ForeignKey, UniqueConstraint
@@ -17,6 +18,9 @@ class Module(UpdatedAtMixin, Base):
     code: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str | None]
     """Optional; usually long, so shown small next to the code."""
+    archived_at: Mapped[datetime | None]
+    """Set when archived (e.g. the module plan changed): read-only, hidden from the default
+    list, can't be chosen for new courses. Its existing courses stay as they are."""
 
 
 class Course(UpdatedAtMixin, Base):

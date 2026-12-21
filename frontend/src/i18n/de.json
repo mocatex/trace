@@ -1,10 +1,16 @@
 {
+    "brand": {
+        "tagline": "Prüfungskorrektur"
+    },
     "nav": {
         "classes": "Klassen",
         "modules": "Module",
+        "courses": "Kurse",
         "exams": "Prüfungen",
         "settings": "Einstellungen",
-        "trash": "Papierkorb"
+        "trash": "Papierkorb",
+        "main": "Hauptmenü",
+        "more": "Weiteres"
     },
     "common": {
         "actions": "Aktionen",
@@ -14,11 +20,19 @@
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "undo": "Rückgängig",
-        "back": "Zurück",
         "loading": "Wird geladen …",
         "retry": "Erneut versuchen",
-        "selectAll": "Alle auswählen",
-        "selectRow": "Zeile auswählen"
+        "open": "Öffnen",
+        "expand": "Kurse anzeigen",
+        "active": "Aktiv",
+        "archivedTab": "Archiviert",
+        "archivedOn": "Archiviert am",
+        "archivedBadge": "archiviert",
+        "archive": "Archivieren",
+        "unarchive": "Wiederherstellen",
+        "archiveN": "Archivieren ({n})",
+        "unarchiveN": "Wiederherstellen ({n})",
+        "deleteN": "Löschen ({n})"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -27,21 +41,16 @@
         "namePlaceholder": "z. B. INF23a",
         "students": "Lernende",
         "courses": "Kurse",
-        "archivedOn": "Archiviert am",
-        "active": "Aktiv",
-        "archivedTab": "Archiviert",
         "empty": "Noch keine Klassen.",
         "emptyArchived": "Keine archivierten Klassen.",
-        "archive": "Archivieren",
-        "unarchive": "Wiederherstellen",
-        "archiveSelected": "Archivieren ({n})",
-        "unarchiveSelected": "Wiederherstellen ({n})",
         "archived": "{n} Klasse archiviert | {n} Klassen archiviert",
         "unarchived": "{n} Klasse wiederhergestellt | {n} Klassen wiederhergestellt",
         "created": "Klasse {name} erstellt",
         "renamed": "Klasse umbenannt in {name}",
         "pageComingSoon": "Kurse und Lernende dieser Klasse folgen im nächsten Schritt (M1.7).",
-        "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst."
+        "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst.",
+        "open": "Klasse öffnen",
+        "subtitle": "Deine Klassen und ihre Lernenden. Doppelklick öffnet eine Klasse."
     },
     "modules": {
         "new": "Neues Modul",
@@ -54,12 +63,39 @@
         "courses": "Kurse",
         "empty": "Noch keine Module.",
         "inUse": "Von einem Kurs verwendet: kann nicht gelöscht werden",
-        "deleteSelected": "Löschen ({n})",
         "confirmTitle": "{n} Modul löschen? | {n} Module löschen?",
         "confirmText": "{codes}",
         "confirmButton": "{n} Modul löschen | {n} Module löschen",
         "deleted": "{n} Modul gelöscht | {n} Module gelöscht",
-        "saved": "Modul {code} gespeichert"
+        "saved": "Modul {code} gespeichert",
+        "open": "Modul öffnen",
+        "emptyArchived": "Keine archivierten Module.",
+        "archived": "{n} Modul archiviert | {n} Module archiviert",
+        "unarchived": "{n} Modul wiederhergestellt | {n} Module wiederhergestellt",
+        "isArchived": "Dieses Modul ist archiviert: nur lesbar, und es kann nicht für neue Kurse gewählt werden. Seine Kurse bleiben, wie sie sind.",
+        "noCourses": "Noch keine Klasse besucht dieses Modul. Kurse werden auf der Seite einer Klasse hinzugefügt (nächster Schritt, M1.7).",
+        "subtitle": "Der Modulkatalog. Jede Klasse belegt Module als Kurse."
+    },
+    "courses": {
+        "term": "Zeitraum",
+        "class": "Klasse",
+        "module": "Modul",
+        "open": "Kurs öffnen",
+        "empty": "Noch keine Kurse.",
+        "emptyArchived": "Keine Kurse archivierter Klassen.",
+        "none": "Noch keine Kurse.",
+        "pageComingSoon": "Die Prüfungen dieses Kurses folgen in M2.",
+        "subtitle": "Jede Klasse in jedem Modul und Zeitraum, neueste zuerst."
+    },
+    "settings": {
+        "subtitle": "Wie TRACE aussieht. Einstellungen zur Korrektur folgen später.",
+        "appearance": "Darstellung",
+        "appearanceHint": "Hell, dunkel oder wie dein Computer.",
+        "system": "System",
+        "light": "Hell",
+        "dark": "Dunkel",
+        "language": "Sprache",
+        "languageHint": "Von TRACE selbst. Berichte an Lernende folgen der Sprache der Prüfung."
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -70,6 +106,7 @@
         "class_archived": "Diese Klasse ist archiviert: zuerst wiederherstellen.",
         "module_not_found": "Dieses Modul gibt es nicht (mehr).",
         "module_code_taken": "Ein Modul mit diesem Kürzel gibt es schon.",
+        "module_archived": "Dieses Modul ist archiviert: zuerst wiederherstellen.",
         "module_in_use": "Module, die ein Kurs verwendet, können nicht gelöscht werden. Es wurde nichts gelöscht.",
         "student_not_found": "Diese Person gibt es nicht (mehr).",
         "student_exists": "Diese Person ist schon in der Klasse.",
@@ -82,10 +119,10 @@
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
     },
     "apiStatus": {
-        "checking": "API: wird geprüft …",
-        "ok": "API: ok",
-        "unreachable": "API: nicht erreichbar",
-        "details": "Version {version} · Korrektur: {backend}",
+        "checking": "Verbinde …",
+        "ok": "Verbunden",
+        "unreachable": "Backend nicht erreichbar",
+        "details": "v{version} · Korrektur: {backend}",
         "cli": "Claude Code {version} · {login}",
         "loggedIn": "angemeldet",
         "notLoggedIn": "nicht angemeldet",

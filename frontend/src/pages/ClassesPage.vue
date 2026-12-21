@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 
 import {
     archiveClasses,
@@ -11,41 +12,49 @@ import {
     type ClassSummary,
     type SchoolClass,
 } from "@/api/classes";
+import { fetchCoursesOfClass } from "@/api/courses";
+import AppPage from "@/components/AppPage.vue";
+import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
 import ClassNameModal from "@/components/ClassNameModal.vue";
-import { useResource } from "@/composables/useResource";
+import CourseLinks from "@/components/CourseLinks.vue";
+import PageHeader from "@/components/PageHeader.vue";
+import SelectableTable from "@/components/SelectableTable.vue";
+import { useArchivableList } from "@/composables/useArchivableList";
+import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 
 const { t, locale } = useI18n();
+const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
 
-/** Which classes the list shows: the active ones (default) or the archived ones. */
-const tab = ref<"active" | "archived">("active");
-const classes = useResource(() => fetchClasses(tab.value === "archived"));
-
-/** Checked rows, by class id (the table's row selection). */
-const selection = ref<Record<string, boolean>>({});
-const selectedIds = computed<number[]>(() =>
-    (classes.data.value ?? []).filter((c) => selection.value[String(c.id)]).map((c) => c.id),
+/** The active classes (default) or the archived ones; both loaded for the switch's counts. */
+const classes = useArchivableList(fetchClasses);
+const tab = classes.tab;
+const rows = classes.rows;
+const selection = useSelection(() => rows.value.map((c) => c.id));
+const selectedRows = computed<ClassSummary[]>(() =>
+    rows.value.filter((c) => selection.selected.value.includes(c.id)),
 );
 
 watch(tab, () => {
-    selection.value = {};
-    void classes.reload();
+    selection.clear();
 });
 
 const columns = computed<TableColumn<ClassSummary>[]>(() => [
-    { id: "select" },
     { accessorKey: "name", header: t("classes.name") },
     { accessorKey: "student_count", header: t("classes.students") },
     { accessorKey: "course_count", header: t("classes.courses") },
     ...(tab.value === "archived"
-        ? [{ accessorKey: "archived_at", header: t("classes.archivedOn") }]
+        ? [{ accessorKey: "archived_at", header: t("common.archivedOn") }]
         : []),
-    { id: "actions" },
 ]);
+
+function open(schoolClass: ClassSummary): void {
+    void router.push(`/classes/${String(schoolClass.id)}`);
+}
 
 async function openNameModal(schoolClass?: ClassSummary): Promise<void> {
     const modal = overlay.create(ClassNameModal, { destroyOnClose: true });
@@ -58,7 +67,8 @@ async function openNameModal(schoolClass?: ClassSummary): Promise<void> {
 }
 
 /** Archive or unarchive; reversible, so no confirm dialog, but an Undo button. */
-async function setArchived(ids: number[], archived: boolean): Promise<void> {
+async function setArchived(selected: ClassSummary[], archived: boolean): Promise<void> {
+    const ids: number[] = selected.map((c) => c.id);
     const [run, reverse] = archived
         ? [archiveClasses, unarchiveClasses]
         : [unarchiveClasses, archiveClasses];
@@ -66,28 +76,55 @@ async function setArchived(ids: number[], archived: boolean): Promise<void> {
         done: t(archived ? "classes.archived" : "classes.unarchived", ids.length),
         run: () => run(ids),
         undo: () => reverse(ids),
-        after: async () => {
-            selection.value = {};
-            await classes.reload();
-        },
+        after: classes.reload,
     });
 }
 
-function rowActions(schoolClass: ClassSummary): DropdownMenuItem[] {
-    const archived = schoolClass.archived_at !== null;
+/** The menu for the selected classes (right-click and ⋮); with none selected, for the
+ * list itself. Items that need exactly one class are disabled for several. */
+function actions(selected: ClassSummary[]): DropdownMenuItem[][] {
+    const [first] = selected;
+    if (!first) {
+        return [[{ label: t("classes.new"), icon: "i-lucide-plus", onSelect: newClass }]];
+    }
+    const one: boolean = selected.length === 1;
+    const archived: boolean = tab.value === "archived";
+    const n: number = selected.length;
     return [
-        {
-            label: t("classes.rename"),
-            icon: "i-lucide-pencil",
-            disabled: archived, // archived classes are read-only
-            onSelect: () => void openNameModal(schoolClass),
-        },
-        {
-            label: archived ? t("classes.unarchive") : t("classes.archive"),
-            icon: archived ? "i-lucide-archive-restore" : "i-lucide-archive",
-            onSelect: () => void setArchived([schoolClass.id], !archived),
-        },
+        [
+            {
+                label: t("common.open"),
+                icon: "i-lucide-folder-open",
+                disabled: !one,
+                onSelect: () => {
+                    open(first);
+                },
+            },
+            {
+                label: t("classes.rename"),
+                icon: "i-lucide-pencil",
+                disabled: !one || archived, // archived classes are read-only
+                onSelect: () => void openNameModal(first),
+            },
+        ],
+        [
+            archived
+                ? {
+                      label: one ? t("common.unarchive") : t("common.unarchiveN", { n }),
+                      icon: "i-lucide-archive-restore",
+                      onSelect: () => void setArchived(selected, false),
+                  }
+                : {
+                      label: one ? t("common.archive") : t("common.archiveN", { n }),
+                      icon: "i-lucide-archive",
+                      onSelect: () => void setArchived(selected, true),
+                  },
+        ],
     ];
+}
+
+function newClass(): void {
+    void openNameModal();
 }
 
 function formatDate(iso: string | null): string {
@@ -96,104 +133,61 @@ function formatDate(iso: string | null): string {
 </script>
 
 <template>
-    <UDashboardPanel>
-        <template #header>
-            <UDashboardNavbar :title="t('nav.classes')">
-                <template #right>
-                    <UButton
-                        icon="i-lucide-plus"
-                        :label="t('classes.new')"
-                        @click="openNameModal()"
-                    />
-                </template>
-            </UDashboardNavbar>
-            <UDashboardToolbar>
-                <UTabs
-                    v-model="tab"
-                    :items="[
-                        { label: t('classes.active'), value: 'active' },
-                        { label: t('classes.archivedTab'), value: 'archived' },
-                    ]"
-                    :content="false"
-                    variant="link"
-                />
-                <template #right>
-                    <UButton
-                        v-if="selectedIds.length > 0 && tab === 'active'"
-                        icon="i-lucide-archive"
-                        color="neutral"
-                        variant="outline"
-                        :label="t('classes.archiveSelected', { n: selectedIds.length })"
-                        @click="setArchived(selectedIds, true)"
-                    />
-                    <UButton
-                        v-if="selectedIds.length > 0 && tab === 'archived'"
-                        icon="i-lucide-archive-restore"
-                        color="neutral"
-                        variant="outline"
-                        :label="t('classes.unarchiveSelected', { n: selectedIds.length })"
-                        @click="setArchived(selectedIds, false)"
-                    />
-                </template>
-            </UDashboardToolbar>
-        </template>
+    <AppPage>
+        <PageHeader kind="class" :title="t('nav.classes')" :subtitle="t('classes.subtitle')">
+            <template #actions>
+                <UButton icon="i-lucide-plus" :label="t('classes.new')" @click="newClass" />
+            </template>
+        </PageHeader>
 
-        <template #body>
-            <UAlert
-                v-if="classes.error.value"
-                color="error"
-                variant="subtle"
-                :title="errorMessage(classes.error.value)"
-                :actions="[{ label: t('common.retry'), onClick: () => void classes.reload() }]"
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <ArchiveSwitch
+                v-model="tab"
+                :active="classes.active.data.value?.length"
+                :archived="classes.archived.data.value?.length"
             />
-            <UTable
-                v-else
-                v-model:row-selection="selection"
-                :data="classes.data.value ?? []"
-                :columns="columns"
-                :get-row-id="(row: ClassSummary) => String(row.id)"
-                :loading="classes.loading.value"
-                :empty="tab === 'archived' ? t('classes.emptyArchived') : t('classes.empty')"
-            >
-                <template #select-header="{ table }">
-                    <UCheckbox
-                        :model-value="
-                            table.getIsSomePageRowsSelected()
-                                ? 'indeterminate'
-                                : table.getIsAllPageRowsSelected()
-                        "
-                        :aria-label="t('common.selectAll')"
-                        @update:model-value="(value) => table.toggleAllPageRowsSelected(!!value)"
-                    />
-                </template>
-                <template #select-cell="{ row }">
-                    <UCheckbox
-                        :model-value="row.getIsSelected()"
-                        :aria-label="t('common.selectRow')"
-                        @update:model-value="(value) => row.toggleSelected(!!value)"
-                    />
-                </template>
-                <template #name-cell="{ row }">
-                    <ULink :to="`/classes/${String(row.original.id)}`" class="font-medium">
-                        {{ row.original.name }}
-                    </ULink>
-                </template>
-                <template #archived_at-cell="{ row }">
-                    {{ formatDate(row.original.archived_at) }}
-                </template>
-                <template #actions-cell="{ row }">
-                    <div class="flex justify-end">
-                        <UDropdownMenu :items="rowActions(row.original)">
-                            <UButton
-                                icon="i-lucide-ellipsis-vertical"
-                                color="neutral"
-                                variant="ghost"
-                                :aria-label="t('common.actions')"
-                            />
-                        </UDropdownMenu>
-                    </div>
-                </template>
-            </UTable>
-        </template>
-    </UDashboardPanel>
+            <UButton
+                v-if="selectedRows.length > 0"
+                :icon="tab === 'active' ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
+                color="neutral"
+                variant="outline"
+                :label="
+                    t(tab === 'active' ? 'common.archiveN' : 'common.unarchiveN', {
+                        n: selectedRows.length,
+                    })
+                "
+                @click="setArchived(selectedRows, tab === 'active')"
+            />
+        </div>
+
+        <UAlert
+            v-if="classes.error.value"
+            color="error"
+            variant="subtle"
+            :title="errorMessage(classes.error.value)"
+            :actions="[{ label: t('common.retry'), onClick: () => void classes.reload() }]"
+        />
+        <SelectableTable
+            v-else
+            :rows="rows"
+            :columns="columns"
+            :selection="selection"
+            :actions="actions"
+            :loading="classes.loading.value"
+            :empty="tab === 'archived' ? t('classes.emptyArchived') : t('classes.empty')"
+            kind="class"
+            expandable
+            @open="open"
+        >
+            <template #name-cell="{ row }">
+                <span class="font-medium text-highlighted">{{ row.original.name }}</span>
+            </template>
+            <template #archived_at-cell="{ row }">
+                {{ formatDate(row.original.archived_at) }}
+            </template>
+            <template #expanded="{ row }">
+                <CourseLinks :load="() => fetchCoursesOfClass(row.original.id)" show="module" />
+            </template>
+        </SelectableTable>
+    </AppPage>
 </template>

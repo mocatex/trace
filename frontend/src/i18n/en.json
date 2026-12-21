@@ -1,10 +1,16 @@
 {
+    "brand": {
+        "tagline": "Exam correction"
+    },
     "nav": {
         "classes": "Classes",
         "modules": "Modules",
+        "courses": "Courses",
         "exams": "Exams",
         "settings": "Settings",
-        "trash": "Trash"
+        "trash": "Trash",
+        "main": "Main",
+        "more": "More"
     },
     "common": {
         "actions": "Actions",
@@ -14,11 +20,19 @@
         "edit": "Edit",
         "delete": "Delete",
         "undo": "Undo",
-        "back": "Back",
         "loading": "Loading …",
         "retry": "Try again",
-        "selectAll": "Select all",
-        "selectRow": "Select row"
+        "open": "Open",
+        "expand": "Show courses",
+        "active": "Active",
+        "archivedTab": "Archived",
+        "archivedOn": "Archived on",
+        "archivedBadge": "archived",
+        "archive": "Archive",
+        "unarchive": "Unarchive",
+        "archiveN": "Archive ({n})",
+        "unarchiveN": "Unarchive ({n})",
+        "deleteN": "Delete ({n})"
     },
     "classes": {
         "new": "New class",
@@ -27,21 +41,16 @@
         "namePlaceholder": "e.g. INF23a",
         "students": "Students",
         "courses": "Courses",
-        "archivedOn": "Archived on",
-        "active": "Active",
-        "archivedTab": "Archived",
         "empty": "No classes yet.",
         "emptyArchived": "No archived classes.",
-        "archive": "Archive",
-        "unarchive": "Unarchive",
-        "archiveSelected": "Archive ({n})",
-        "unarchiveSelected": "Unarchive ({n})",
         "archived": "{n} class archived | {n} classes archived",
         "unarchived": "{n} class unarchived | {n} classes unarchived",
         "created": "Class {name} created",
         "renamed": "Class renamed to {name}",
         "pageComingSoon": "Courses and students of this class follow in the next step (M1.7).",
-        "isArchived": "This class is archived: read-only until you unarchive it."
+        "isArchived": "This class is archived: read-only until you unarchive it.",
+        "open": "Open class",
+        "subtitle": "Your classes and their students. Double-click a class to open it."
     },
     "modules": {
         "new": "New module",
@@ -54,12 +63,39 @@
         "courses": "Courses",
         "empty": "No modules yet.",
         "inUse": "Used by a course: can't be deleted",
-        "deleteSelected": "Delete ({n})",
         "confirmTitle": "Delete {n} module? | Delete {n} modules?",
         "confirmText": "{codes}",
         "confirmButton": "Delete {n} module | Delete {n} modules",
         "deleted": "{n} module deleted | {n} modules deleted",
-        "saved": "Module {code} saved"
+        "saved": "Module {code} saved",
+        "open": "Open module",
+        "emptyArchived": "No archived modules.",
+        "archived": "{n} module archived | {n} modules archived",
+        "unarchived": "{n} module unarchived | {n} modules unarchived",
+        "isArchived": "This module is archived: read-only, and it can't be chosen for new courses. Its courses stay as they are.",
+        "noCourses": "No class takes this module yet. Courses are added on a class's page (next step, M1.7).",
+        "subtitle": "The module catalog. Each class takes modules as courses."
+    },
+    "courses": {
+        "term": "Term",
+        "class": "Class",
+        "module": "Module",
+        "open": "Open course",
+        "empty": "No courses yet.",
+        "emptyArchived": "No courses of archived classes.",
+        "none": "No courses yet.",
+        "pageComingSoon": "The exams of this course follow in M2.",
+        "subtitle": "Every class in every module and term, newest first."
+    },
+    "settings": {
+        "subtitle": "How TRACE looks. Grading settings follow later.",
+        "appearance": "Appearance",
+        "appearanceHint": "Light, dark, or like your computer.",
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark",
+        "language": "Language",
+        "languageHint": "Of TRACE itself. Student reports use each exam's language."
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
@@ -70,6 +106,7 @@
         "class_archived": "This class is archived: unarchive it first.",
         "module_not_found": "This module doesn't exist (anymore).",
         "module_code_taken": "A module with this code exists already.",
+        "module_archived": "This module is archived: unarchive it first.",
         "module_in_use": "Modules used by a course can't be deleted. Nothing was deleted.",
         "student_not_found": "This student doesn't exist (anymore).",
         "student_exists": "This student is already in the class.",
@@ -82,10 +119,10 @@
         "comingSoon": "This page is built in a later milestone."
     },
     "apiStatus": {
-        "checking": "API: checking …",
-        "ok": "API: ok",
-        "unreachable": "API: unreachable",
-        "details": "Version {version} · grader: {backend}",
+        "checking": "Connecting …",
+        "ok": "Connected",
+        "unreachable": "Backend not reachable",
+        "details": "v{version} · grader: {backend}",
         "cli": "Claude Code {version} · {login}",
         "loggedIn": "logged in",
         "notLoggedIn": "not logged in",

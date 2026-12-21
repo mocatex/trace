@@ -24,6 +24,16 @@ class ClassIn(BaseModel):
     name: ClassName
 
 
+class ClassRefOut(BaseModel):
+    """A class as part of something else, e.g. of a course."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    archived_at: datetime | None
+
+
 class ClassSummaryOut(BaseModel):
     id: int
     name: str

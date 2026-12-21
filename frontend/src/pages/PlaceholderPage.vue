@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 
-defineProps<{ titleKey: "nav.classes" | "nav.exams" | "nav.settings" | "nav.trash" }>();
+import AppPage from "@/components/AppPage.vue";
+import EmptyState from "@/components/EmptyState.vue";
+import PageHeader from "@/components/PageHeader.vue";
+import type { Kind } from "@/kinds";
+
+/** A section that gets its real page in a later milestone. */
+defineProps<{ titleKey: "nav.exams" | "nav.trash"; kind: Kind }>();
 
 const { t } = useI18n();
 </script>
 
 <template>
-    <UDashboardPanel>
-        <template #header>
-            <UDashboardNavbar :title="t(titleKey)" />
-        </template>
-        <template #body>
-            <p class="text-muted">{{ t("placeholder.comingSoon") }}</p>
-        </template>
-    </UDashboardPanel>
+    <AppPage>
+        <PageHeader :kind="kind" :title="t(titleKey)" />
+        <EmptyState icon="i-lucide-hammer" :text="t('placeholder.comingSoon')" />
+    </AppPage>
 </template>

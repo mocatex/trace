@@ -26,8 +26,8 @@ describe("ApiStatus", () => {
     it("shows ok with version and grader backend", async () => {
         vi.mocked(fetchHealth).mockResolvedValue(nativeHealth);
         const text = await mountApiStatus();
-        expect(text).toContain("API: ok");
-        expect(text).toContain("Version 1.2.3 · grader: fake");
+        expect(text).toContain("Connected");
+        expect(text).toContain("v1.2.3 · grader: fake");
         expect(text).not.toContain("Claude Code");
     });
 
@@ -49,6 +49,6 @@ describe("ApiStatus", () => {
     it("shows unreachable when the backend does not answer", async () => {
         vi.mocked(fetchHealth).mockResolvedValue(null);
         const text = await mountApiStatus();
-        expect(text).toContain("API: unreachable");
+        expect(text).toContain("Backend not reachable");
     });
 });

@@ -2,10 +2,14 @@
 import { useI18n } from "vue-i18n";
 
 import { fetchClass } from "@/api/classes";
+import AppPage from "@/components/AppPage.vue";
+import EmptyState from "@/components/EmptyState.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
+import { KINDS } from "@/kinds";
 
-/** One class. For now only its name; courses and students follow in M1.7. */
+/** One class. For now only its name; courses and students follow in M1.8. */
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
@@ -13,38 +17,39 @@ const schoolClass = useResource(() => fetchClass(props.id));
 </script>
 
 <template>
-    <UDashboardPanel>
-        <template #header>
-            <UDashboardNavbar :title="schoolClass.data.value?.name ?? ''">
-                <template #leading>
-                    <UButton
-                        icon="i-lucide-arrow-left"
+    <AppPage>
+        <UAlert
+            v-if="schoolClass.error.value"
+            color="error"
+            variant="subtle"
+            :title="errorMessage(schoolClass.error.value)"
+        />
+        <template v-else-if="schoolClass.data.value">
+            <PageHeader
+                kind="class"
+                :title="schoolClass.data.value.name"
+                :trail="[
+                    { label: t('nav.classes'), to: '/classes', icon: KINDS.class.icon },
+                    { label: schoolClass.data.value.name },
+                ]"
+            >
+                <template #badges>
+                    <UBadge
+                        v-if="schoolClass.data.value.archived_at"
+                        :label="t('common.archivedBadge')"
                         color="neutral"
-                        variant="ghost"
-                        to="/classes"
-                        :aria-label="t('common.back')"
+                        variant="subtle"
                     />
                 </template>
-            </UDashboardNavbar>
-        </template>
-
-        <template #body>
+            </PageHeader>
             <UAlert
-                v-if="schoolClass.error.value"
-                color="error"
+                v-if="schoolClass.data.value.archived_at"
+                color="warning"
                 variant="subtle"
-                :title="errorMessage(schoolClass.error.value)"
+                icon="i-lucide-archive"
+                :title="t('classes.isArchived')"
             />
-            <template v-else-if="schoolClass.data.value">
-                <UAlert
-                    v-if="schoolClass.data.value.archived_at"
-                    color="warning"
-                    variant="subtle"
-                    icon="i-lucide-archive"
-                    :title="t('classes.isArchived')"
-                />
-                <p class="text-muted">{{ t("classes.pageComingSoon") }}</p>
-            </template>
+            <EmptyState icon="i-lucide-hammer" :text="t('classes.pageComingSoon')" />
         </template>
-    </UDashboardPanel>
+    </AppPage>
 </template>

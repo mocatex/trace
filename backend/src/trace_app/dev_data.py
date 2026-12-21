@@ -59,7 +59,7 @@ def add_test_data(session: Session) -> None:
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
     accents, one student who left, one class with student numbers; four modules (one
     without a name, one unused) and courses in school years and semesters; one archived
-    class with an old course.
+    class with two old courses, one of them in an archived module.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -87,12 +87,18 @@ def add_test_data(session: Session) -> None:
         (inf23a, m164, "2025/26"),
         (inf23b, m319, "2026/27"),
         (inf23b, m164, "FS27"),
+        (inf23b, m319, "2025/26"),
     ]:
         courses.create_course(session, class_id=school_class.id, module_id=module.id, term=term)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
     students.import_students(session, class_id=inf21a.id, text=INF21A, dry_run=False)
     courses.create_course(session, class_id=inf21a.id, module_id=m319.id, term="2023/24")
+    m226: Module = modules.create_module(  # replaced by a newer module plan: archived
+        session, code="m226", name="Objektorientiert implementieren"
+    )
+    courses.create_course(session, class_id=inf21a.id, module_id=m226.id, term="2022/23")
+    modules.set_archived(session, module_ids=[m226.id], archived=True)
     classes.set_archived(session, class_ids=[inf21a.id], archived=True)
 
 
