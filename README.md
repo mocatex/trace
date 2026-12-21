@@ -32,6 +32,12 @@ uv run ty check          # type check (settings in ../ty.toml)
 
 Native runs keep their data in `data-dev/` at the project root (change it with `TRACE_DATA_DIR`). Only one TRACE can use a data folder at a time.
 
+Fresh test data (wipes `data-dev/`; stop the dev backend first):
+
+```sh
+uv run python -m trace_app.dev_data
+```
+
 Database migrations (TRACE applies them itself at startup, after a backup copy):
 
 ```sh
