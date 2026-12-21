@@ -1,0 +1,36 @@
+"""Turns service errors into HTTP responses: not found -> 404, conflict -> 409."""
+
+from typing import Literal
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from trace_app.services.errors import ConflictError, NotFoundError, ServiceError
+
+
+class ErrorOut(BaseModel):
+    detail: str
+    """Readable message (English), e.g. for the log."""
+    code: str
+    """Stable code the UI translates, e.g. "class_name_taken"."""
+
+
+ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
+    404: {"model": ErrorOut},
+    409: {"model": ErrorOut},
+}
+"""Routers pass this as `responses`, so the error shape appears in the API types."""
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    def handle(_request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, ServiceError)
+        status: Literal[404, 409] = 404 if isinstance(error, NotFoundError) else 409
+        return JSONResponse(
+            status_code=status,
+            content=ErrorOut(detail=error.message, code=error.code).model_dump(),
+        )
+
+    app.add_exception_handler(exc_class_or_status_code=NotFoundError, handler=handle)
+    app.add_exception_handler(exc_class_or_status_code=ConflictError, handler=handle)

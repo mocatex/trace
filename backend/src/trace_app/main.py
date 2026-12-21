@@ -7,9 +7,11 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy.engine.base import Engine
 
 from trace_app import __version__
-from trace_app.api import health
+from trace_app.api import classes, health, students
+from trace_app.api.errors import register_error_handlers
 from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
@@ -34,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Alembic's routine lines at every start; trace_app.db.migrate logs what matters.
     logging.getLogger(name="alembic.runtime.migration").setLevel(level=logging.WARNING)
     data_dir = DataDir(root=settings.data_dir)
-    engine = create_db_engine(path=data_dir.database)  # connects only when first used
+    engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -43,7 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lock = DataDirLock(path=data_dir.lock_file)
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
-            revision = upgrade_database(engine=engine, data_dir=data_dir)
+            revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
             logger.info(
                 "TRACE %s started (data: %s, database revision %s, grader backend: %s)",
                 __version__,
@@ -73,7 +75,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.claude_version is not None
         else None
     )
+    register_error_handlers(app)
     app.include_router(health.router, prefix="/api")
+    app.include_router(classes.router, prefix="/api")
+    app.include_router(students.router, prefix="/api")
     if settings.frontend_dir is not None:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 

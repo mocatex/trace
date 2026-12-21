@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
+from trace_app.services import classes, students
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -53,8 +54,46 @@ def rebuild(data_dir: DataDir) -> str | None:
 def add_test_data(session: Session) -> None:
     """Made-up test data, created through the services just like real data.
 
-    Grows with each milestone: classes and students come with M1.3.
+    Grows with each milestone. Now: three classes (one empty), students with umlauts and
+    accents, one student who left, one class with student numbers.
     """
+    inf23a = classes.create_class(session, name="INF23a")
+    students.import_students(session, inf23a.id, text=INF23A, dry_run=False)
+    left = next(s for s in classes.get_class(session, inf23a.id).students if s.last_name == "Frei")
+    students.set_left(session, left.id, left=True)
+
+    inf23b = classes.create_class(session, name="INF23b")
+    students.import_students(session, inf23b.id, text=INF23B, dry_run=False)
+
+    classes.create_class(session, name="INF24a")  # an empty class
+
+
+INF23A = """\
+Müller, Anna
+Keller, Ben
+Schneider, Lea
+Huber, Noah
+Meier, Mia
+Weber, Luca
+Brunner, Sara
+Frei, Elias
+Baumann, Lina
+Fischer, Jonas
+Ärni, Zoë
+Gerber, Nina
+"""
+
+INF23B = """\
+Steiner\tTim\t1001
+Graf\tLaura\t1002
+Zürcher\tJan\t1003
+Bühler\tEmma\t1004
+Wyss\tNico\t1005
+Kunz\tAlina\t1006
+Roth\tDavid\t1007
+Moser\tJulia\t1008
+"""
+"""Columns as copied from Excel: last name, first name, student number."""
 
 
 def main() -> None:

@@ -102,14 +102,16 @@ types = ["python"]
 [[repos.hooks]]
 id = "oxlint"
 name = "oxlint (fixes what it can)"
-entry = "frontend/node_modules/.bin/oxlint --fix"
+# The flag: a commit whose only frontend files are ignored ones (e.g. the generated
+# src/api/schema.d.ts) has nothing to check, which is fine, not an error.
+entry = "frontend/node_modules/.bin/oxlint --fix --no-error-on-unmatched-pattern"
 language = "system"
 files = '^frontend/.*\.(ts|vue)$'
 
 [[repos.hooks]]
 id = "oxfmt"
 name = "oxfmt"
-entry = "frontend/node_modules/.bin/oxfmt"
+entry = "frontend/node_modules/.bin/oxfmt --no-error-on-unmatched-pattern"
 language = "system"
 files = '^frontend/.*\.(ts|vue|json|css|html|md|ya?ml)$'
 

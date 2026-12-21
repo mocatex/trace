@@ -56,6 +56,10 @@ class Base(DeclarativeBase):
     id: Mapped[int] = mapped_column(primary_key=True, sort_order=-1)
     created_at: Mapped[datetime] = mapped_column(default=utc_now, sort_order=1)
 
+    def audit_class_id(self) -> int | None:
+        """The class this row belongs to, stored on its audit events (deleted with the class)."""
+        return None
+
 
 class UpdatedAtMixin:
     """For tables whose rows can change (not for grades or audit events, which never do)."""

@@ -25,6 +25,7 @@ def record(
         entity_id=entity.id,
         action=action,
         payload=payload or {},
+        class_id=entity.audit_class_id(),
     )
     session.add(instance=event)
     return event

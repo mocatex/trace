@@ -43,6 +43,7 @@ select = [
     "B",    # bugbear: likely bugs
     "SIM",  # simpler equivalent code
     "C4",   # better comprehensions
+    "C90",  # McCabe: functions with too many branches (limit below)
     "PTH",  # pathlib instead of os.path
     "DTZ",  # no datetimes without a time zone
     "ANN",  # type hints required on every function
@@ -50,6 +51,9 @@ select = [
     "FAST", # FastAPI best practices
     "RUF",  # ruff's own rules
 ]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10 # split functions with more branches into smaller ones
 
 [tool.pytest]
 testpaths = ["tests"]
