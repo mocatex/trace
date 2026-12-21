@@ -3,8 +3,11 @@
 # The backend reloads when you change backend/src. The frontend runs on your Mac with
 # `pnpm dev` (http://localhost:5173), which forwards /api to this container.
 
+name: trace # same project, container and login volume as compose.yaml
+
 services:
   trace:
+    container_name: trace
     build: .
     image: trace:local
     ports:

@@ -1,6 +1,8 @@
 # TRACE image: the built frontend, the backend and a pinned Claude Code CLI.
 # Python, Node.js, pnpm and uv versions must match backend/pyproject.toml and mise.toml
 # (checked by backend/tests/unit/test_version_pins.py).
+# Works with Docker and Podman; image names are written out in full, because Podman doesn't
+# guess the registry for short names like `python:3.14-slim`.
 
 ARG PYTHON_VERSION=3.14
 ARG NODE_VERSION=26.15.1
@@ -9,9 +11,9 @@ ARG UV_VERSION=0.14.0
 
 # ---- 1. Build the frontend ------------------------------------------------------------
 
-FROM node:${NODE_VERSION}-slim AS frontend
+FROM docker.io/library/node:${NODE_VERSION}-slim AS frontend
 ARG PNPM_VERSION
-RUN npm install --global pnpm@${PNPM_VERSION}
+RUN npm install --global --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 WORKDIR /frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
@@ -24,7 +26,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
 # ---- 3. The image that runs TRACE ------------------------------------------------------
 
-FROM python:${PYTHON_VERSION}-slim
+FROM docker.io/library/python:${PYTHON_VERSION}-slim
 
 # Pinned on purpose: a future release is announced to make --bare the default for -p, and
 # bare mode ignores subscription logins. Bump only as described in build plan §3.9.

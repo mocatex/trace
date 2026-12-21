@@ -68,6 +68,8 @@ docker compose logs -f         # follow the log
 
 Real exams are stored in `~/TRACE-data` (change it with `TRACE_DATA_PATH` in `.env`).
 
+Podman works too: use `podman compose` instead of `docker compose`. Podman has no background service, so after a restart of your computer you start TRACE again yourself.
+
 For development with the real CLI (test data in `./data-dev`, backend reloads on code changes; run the frontend with `pnpm dev`):
 
 ```sh
