@@ -2,11 +2,8 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { createModule, editModule, type Module } from "@/api/modules";
+import { createModule, editModule, MODULE_CODE_PATTERN, type Module } from "@/api/modules";
 import { errorMessage } from "@/i18n";
-
-/** The backend's rule for codes: they end up in exam codes and file names. */
-const CODE_PATTERN = /^[A-Za-z0-9._-]{1,20}$/;
 
 /** Create a module, or edit `module`. Closes with the saved module, or nothing. */
 const props = defineProps<{ module?: Module }>();
@@ -18,7 +15,7 @@ const name = ref(props.module?.name ?? "");
 const error = ref<string>();
 const saving = ref(false);
 
-const codeValid = computed(() => CODE_PATTERN.test(code.value.trim()));
+const codeValid = computed(() => MODULE_CODE_PATTERN.test(code.value.trim()));
 
 async function save(): Promise<void> {
     saving.value = true;

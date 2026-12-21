@@ -32,7 +32,8 @@
         "unarchive": "Wiederherstellen",
         "archiveN": "Archivieren ({n})",
         "unarchiveN": "Wiederherstellen ({n})",
-        "deleteN": "Löschen ({n})"
+        "deleteN": "Löschen ({n})",
+        "search": "Suchen …"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -47,7 +48,7 @@
         "unarchived": "{n} Klasse wiederhergestellt | {n} Klassen wiederhergestellt",
         "created": "Klasse {name} erstellt",
         "renamed": "Klasse umbenannt in {name}",
-        "pageComingSoon": "Kurse und Lernende dieser Klasse folgen im nächsten Schritt (M1.7).",
+        "pageComingSoon": "Die Lernenden dieser Klasse folgen im nächsten Schritt (M1.8b).",
         "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst.",
         "open": "Klasse öffnen",
         "subtitle": "Deine Klassen und ihre Lernenden. Doppelklick öffnet eine Klasse."
@@ -85,7 +86,26 @@
         "emptyArchived": "Keine Kurse archivierter Klassen.",
         "none": "Noch keine Kurse.",
         "pageComingSoon": "Die Prüfungen dieses Kurses folgen in M2.",
-        "subtitle": "Jede Klasse in jedem Modul und Zeitraum, neueste zuerst."
+        "subtitle": "Jede Klasse in jedem Modul und Zeitraum, neueste zuerst.",
+        "new": "Neuer Kurs",
+        "editTitle": "Kurs bearbeiten",
+        "forClass": "Für die Klasse {name}",
+        "forModule": "Für das Modul {code}",
+        "moduleHelp": "Nach Code oder Name suchen, oder den Code eines neuen Moduls eingeben.",
+        "moduleSearch": "Code oder Name …",
+        "createModule": "Modul {code} erstellen",
+        "newModuleBadge": "neues Modul",
+        "newModuleName": "Name des neuen Moduls",
+        "otherModule": "Anderes wählen",
+        "termHelp": "Ein Schuljahr, ein Semester oder ein anderer Text.",
+        "created": "Kurs {code} erstellt",
+        "saved": "Kurs {code} gespeichert",
+        "confirmTitle": "Diesen Kurs löschen? | {n} Kurse löschen?",
+        "confirmText": "{names}. Nur möglich, solange ein Kurs keine Prüfungen hat.",
+        "confirmButton": "Kurs löschen | {n} Kurse löschen",
+        "deleted": "Kurs gelöscht | {n} Kurse gelöscht",
+        "chooseClass": "Klasse wählen",
+        "chooseModule": "Modul wählen"
     },
     "settings": {
         "subtitle": "Wie TRACE aussieht. Einstellungen zur Korrektur folgen später.",

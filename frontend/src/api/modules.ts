@@ -6,6 +6,9 @@ export type ModuleSummary = components["schemas"]["ModuleSummaryOut"];
 export type Module = components["schemas"]["ModuleOut"];
 export type ModuleInput = components["schemas"]["ModuleIn"];
 
+/** The backend's rule for codes: they end up in exam codes and file names. */
+export const MODULE_CODE_PATTERN = /^[A-Za-z0-9._-]{1,20}$/;
+
 /** The active modules, or with `archived` the archived ones; sorted by code, each with
  * the number of courses using it. */
 export function fetchModules(archived: boolean): Promise<ModuleSummary[]> {

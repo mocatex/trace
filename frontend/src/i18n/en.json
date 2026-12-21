@@ -32,7 +32,8 @@
         "unarchive": "Unarchive",
         "archiveN": "Archive ({n})",
         "unarchiveN": "Unarchive ({n})",
-        "deleteN": "Delete ({n})"
+        "deleteN": "Delete ({n})",
+        "search": "Search …"
     },
     "classes": {
         "new": "New class",
@@ -47,7 +48,7 @@
         "unarchived": "{n} class unarchived | {n} classes unarchived",
         "created": "Class {name} created",
         "renamed": "Class renamed to {name}",
-        "pageComingSoon": "Courses and students of this class follow in the next step (M1.7).",
+        "pageComingSoon": "The students of this class follow in the next step (M1.8b).",
         "isArchived": "This class is archived: read-only until you unarchive it.",
         "open": "Open class",
         "subtitle": "Your classes and their students. Double-click a class to open it."
@@ -85,7 +86,26 @@
         "emptyArchived": "No courses of archived classes.",
         "none": "No courses yet.",
         "pageComingSoon": "The exams of this course follow in M2.",
-        "subtitle": "Every class in every module and term, newest first."
+        "subtitle": "Every class in every module and term, newest first.",
+        "new": "New course",
+        "editTitle": "Edit course",
+        "forClass": "For class {name}",
+        "forModule": "For module {code}",
+        "moduleHelp": "Search by code or name, or type the code of a new module.",
+        "moduleSearch": "Code or name …",
+        "createModule": "Create module {code}",
+        "newModuleBadge": "new module",
+        "newModuleName": "Name of the new module",
+        "otherModule": "Choose another",
+        "termHelp": "A school year, a semester or any other text.",
+        "created": "Course {code} created",
+        "saved": "Course {code} saved",
+        "confirmTitle": "Delete this course? | Delete {n} courses?",
+        "confirmText": "{names}. Possible only while a course has no exams.",
+        "confirmButton": "Delete course | Delete {n} courses",
+        "deleted": "Course deleted | {n} courses deleted",
+        "chooseClass": "Choose a class",
+        "chooseModule": "Choose a module"
     },
     "settings": {
         "subtitle": "How TRACE looks. Grading settings follow later.",
