@@ -582,6 +582,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forms/{form_id}/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Exercise
+         * @description The form's new last exercise, with a first rubric draft. Only in setup.
+         */
+        post: operations["create_exercise_api_forms__form_id__exercises_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forms/{form_id}/exercise-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder Exercises
+         * @description Labels stay as they are; 409 `exercise_order_mismatch` unless every exercise of the
+         *     form is listed once.
+         */
+        post: operations["reorder_exercises_api_forms__form_id__exercise_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exercise */
+        get: operations["get_exercise_api_exercises__exercise_id__get"];
+        /**
+         * Edit Exercise
+         * @description Only in setup. New points that break the confirmed rubric start a draft from it.
+         */
+        put: operations["edit_exercise_api_exercises__exercise_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Exercises
+         * @description With their rubric versions; all or none, only in setup.
+         */
+        post: operations["delete_exercises_api_exercises_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/rubric-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Rubric Draft
+         * @description Replaces the draft (saved as you type, unfinished is fine); without a draft, starts
+         *     the next version.
+         */
+        put: operations["save_rubric_draft_api_exercises__exercise_id__rubric_draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/rubric-draft/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Rubric
+         * @description Freezes the draft; 409 `rubric_has_problems` while `rubric_problems` isn't empty.
+         */
+        post: operations["confirm_rubric_api_exercises__exercise_id__rubric_draft_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/rubric-draft/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Rubric Draft
+         * @description Back to the confirmed rubric; 409 `rubric_draft_is_only_version` without one.
+         */
+        post: operations["discard_rubric_draft_api_exercises__exercise_id__rubric_draft_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/exam-defaults": {
         parameters: {
             query?: never;
@@ -686,6 +829,40 @@ export interface components {
             term: string;
             school_class: components["schemas"]["ClassRefOut"];
             module: components["schemas"]["ModuleOut"];
+        };
+        /** Criterion */
+        "Criterion-Input": {
+            /** Id */
+            id: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Max Points */
+            max_points: number | string;
+            /**
+             * Levels
+             * @default []
+             */
+            levels: components["schemas"]["Level-Input"][];
+        };
+        /** Criterion */
+        "Criterion-Output": {
+            /** Id */
+            id: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Max Points */
+            max_points: number;
+            /**
+             * Levels
+             * @default []
+             */
+            levels: components["schemas"]["Level-Output"][];
         };
         /** ErrorOut */
         ErrorOut: {
@@ -857,6 +1034,71 @@ export interface components {
             status: components["schemas"]["ExamStatus"];
             course: components["schemas"]["CourseOut"];
         };
+        /** ExerciseIn */
+        ExerciseIn: {
+            /** Label */
+            label: string;
+            /** Task */
+            task: string;
+            /** Max Points */
+            max_points: number | string;
+            /** Point Step */
+            point_step: number | string;
+            /** Sample Solution */
+            sample_solution: string;
+        };
+        /** ExerciseOrderIn */
+        ExerciseOrderIn: {
+            /** Ids */
+            ids: number[];
+        };
+        /** ExerciseOut */
+        ExerciseOut: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Label */
+            label: string;
+            /** Max Points */
+            max_points: number;
+            /** Point Step */
+            point_step: number;
+            /** Rubric Ready */
+            rubric_ready: boolean;
+            /** Has Draft */
+            has_draft: boolean;
+            /** Form Id */
+            form_id: number;
+            /** Task */
+            task: string;
+            /** Sample Solution */
+            sample_solution: string;
+            /** Rubric Versions */
+            rubric_versions: components["schemas"]["RubricVersionOut"][];
+            /** Rubric Problems */
+            rubric_problems: components["schemas"]["Problem"][];
+        };
+        /**
+         * ExerciseSummaryOut
+         * @description For the exam's overview; GET /api/exercises/{id} has everything.
+         */
+        ExerciseSummaryOut: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Label */
+            label: string;
+            /** Max Points */
+            max_points: number;
+            /** Point Step */
+            point_step: number;
+            /** Rubric Ready */
+            rubric_ready: boolean;
+            /** Has Draft */
+            has_draft: boolean;
+        };
         /** FormOut */
         FormOut: {
             /** Id */
@@ -872,6 +1114,8 @@ export interface components {
             marker_code: string;
             /** Total */
             total: number;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseSummaryOut"][];
         };
         /** GradeScaleSettings */
         "GradeScaleSettings-Input": {
@@ -922,6 +1166,26 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /** Level */
+        "Level-Input": {
+            /** Points */
+            points: number | string;
+            /**
+             * When
+             * @default
+             */
+            when: string;
+        };
+        /** Level */
+        "Level-Output": {
+            /** Points */
+            points: number;
+            /**
+             * When
+             * @default
+             */
+            when: string;
+        };
         /** ListProblemOut */
         ListProblemOut: {
             /** Line */
@@ -938,6 +1202,30 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
+        };
+        /** Mistake */
+        "Mistake-Input": {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Criterion */
+            criterion: string;
+            /** Deduction */
+            deduction: number | string;
+        };
+        /** Mistake */
+        "Mistake-Output": {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Criterion */
+            criterion: string;
+            /** Deduction */
+            deduction: number;
         };
         /** ModuleIn */
         ModuleIn: {
@@ -989,8 +1277,117 @@ export interface components {
             /** Exam Code */
             exam_code?: string | null;
         };
+        /** NewExerciseIn */
+        NewExerciseIn: {
+            /** Label */
+            label?: string | null;
+            /**
+             * Task
+             * @default
+             */
+            task: string;
+            /** Max Points */
+            max_points: number | string;
+            /** Point Step */
+            point_step?: number | string | null;
+            /**
+             * Sample Solution
+             * @default
+             */
+            sample_solution: string;
+        };
+        /**
+         * Problem
+         * @description Something that keeps a rubric from being confirmed. `code` is translated by the UI;
+         *     `criterion` and `points` fill in its details.
+         */
+        Problem: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_criteria" | "duplicate_criterion" | "criterion_without_description" | "criterion_without_points" | "criterion_off_step" | "points_dont_add_up" | "level_above_maximum" | "level_off_step" | "level_without_description" | "mistake_unknown_criterion" | "mistake_without_description" | "mistake_without_deduction" | "mistake_above_maximum" | "mistake_off_step";
+            /** Criterion */
+            criterion?: string | null;
+            /** Points */
+            points?: number | null;
+        };
         /** @enum {string} */
         ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
+        /** Rubric */
+        "Rubric-Input": {
+            /**
+             * Criteria
+             * @default []
+             */
+            criteria: components["schemas"]["Criterion-Input"][];
+            /**
+             * Accepted Alternatives
+             * @default []
+             */
+            accepted_alternatives: string[];
+            /**
+             * Common Mistakes
+             * @default []
+             */
+            common_mistakes: components["schemas"]["Mistake-Input"][];
+            /**
+             * Follow On Errors
+             * @default
+             */
+            follow_on_errors: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** Rubric */
+        "Rubric-Output": {
+            /**
+             * Criteria
+             * @default []
+             */
+            criteria: components["schemas"]["Criterion-Output"][];
+            /**
+             * Accepted Alternatives
+             * @default []
+             */
+            accepted_alternatives: string[];
+            /**
+             * Common Mistakes
+             * @default []
+             */
+            common_mistakes: components["schemas"]["Mistake-Output"][];
+            /**
+             * Follow On Errors
+             * @default
+             */
+            follow_on_errors: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** RubricVersionOut */
+        RubricVersionOut: {
+            /** Version */
+            version: number;
+            rubric: components["schemas"]["Rubric-Output"];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "structured" | "drafted_from_text" | "imported";
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** StudentImportIn */
         StudentImportIn: {
             /** Text */
@@ -2844,6 +3241,412 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_exercise_api_forms__form_id__exercises_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExerciseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_exercises_api_forms__form_id__exercise_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exercise_api_exercises__exercise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_exercise_api_exercises__exercise_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_exercises_api_exercises_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_rubric_draft_api_exercises__exercise_id__rubric_draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rubric-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_rubric_api_exercises__exercise_id__rubric_draft_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_rubric_draft_api_exercises__exercise_id__rubric_draft_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
             };
             /** @description Not Found */
             404: {

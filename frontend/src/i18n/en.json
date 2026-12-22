@@ -142,7 +142,15 @@
         "exam_not_in_setup": "This exam is past setup, so it can't change here.",
         "exam_in_use": "These exams can't be deleted. Nothing was deleted.",
         "exam_needs_a_form": "An exam keeps at least one form. Nothing was removed.",
-        "too_many_variants": "An exam can have at most 26 variants (A to Z)."
+        "too_many_variants": "An exam can have at most 26 variants (A to Z).",
+        "exercise_not_found": "This exercise doesn't exist (anymore).",
+        "rubric_draft_not_found": "This exercise has no rubric draft (anymore).",
+        "exercise_label_taken": "This exam form already has an exercise with this label.",
+        "max_points_off_step": "The maximum points must be a multiple of the point step.",
+        "exercise_order_mismatch": "The exercises changed meanwhile. Reload and try again.",
+        "exercise_in_use": "These exercises can't be deleted. Nothing was deleted.",
+        "rubric_has_problems": "The rubric isn't finished yet: fix the problems listed, then confirm.",
+        "rubric_draft_is_only_version": "This draft is the exercise's only rubric. Edit it instead of discarding it."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

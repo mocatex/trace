@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from trace_app.db.base import Base, UpdatedAtMixin
 from trace_app.db.models.course import Course
 from trace_app.domain.json import JSONObject
+from trace_app.domain.rubric import Problem, Rubric, problems
 
 
 class Exam(UpdatedAtMixin, Base):
@@ -137,6 +138,38 @@ class Exercise(UpdatedAtMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    @property
+    def rubric_draft(self) -> RubricVersion | None:
+        """The version being edited; at most one."""
+        return next((v for v in self.rubric_versions if v.confirmed_at is None), None)
+
+    @property
+    def confirmed_rubric(self) -> RubricVersion | None:
+        """The latest confirmed version: the one grading uses."""
+        return next((v for v in reversed(self.rubric_versions) if v.confirmed_at), None)
+
+    def problems_of(self, version: RubricVersion) -> list[Problem]:
+        """What keeps `version` from fitting this exercise's current points."""
+        rubric: Rubric = Rubric.model_validate(obj=version.rubric)
+        return problems(rubric, max_points=self.max_points, point_step=self.point_step)
+
+    @property
+    def rubric_problems(self) -> list[Problem]:
+        """Of the draft if there is one, else of the confirmed rubric."""
+        shown: RubricVersion | None = self.rubric_draft or self.confirmed_rubric
+        return [] if shown is None else self.problems_of(version=shown)
+
+    @property
+    def rubric_ready(self) -> bool:
+        """Grading can start: a confirmed rubric that fits the exercise's points. A pending
+        draft doesn't change that."""
+        confirmed: RubricVersion | None = self.confirmed_rubric
+        return confirmed is not None and not self.problems_of(version=confirmed)
+
+    @property
+    def has_draft(self) -> bool:
+        return self.rubric_draft is not None
 
     @override
     def audit_class_id(self) -> int | None:

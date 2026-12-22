@@ -11,6 +11,7 @@ from trace_app.api.common import IdsIn
 from trace_app.api.courses import CourseOut
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.api.exercises import ExerciseSummaryOut
 from trace_app.db.models.exam import Exam
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
 from trace_app.domain.exam_status import ExamStatus
@@ -56,6 +57,7 @@ class FormOut(BaseModel):
     marker_code: str
     total: Points
     """Sum of the exercises' maximum points. Variants must have equal totals before ingest."""
+    exercises: list[ExerciseSummaryOut]
 
 
 class ExamSummaryOut(BaseModel):

@@ -1,5 +1,7 @@
 """Small helpers shared by the API tests: create things through the API, return their id."""
 
+from typing import Any
+
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
@@ -47,3 +49,22 @@ def create_exam(
     )
     assert response.status_code == 201, response.json()
     return new_id(created=response.json())
+
+
+def create_exercise(client: TestClient, form_id: int, points: float = 4, **fields: object) -> Any:  # noqa: ANN401 -- JSON
+    response: Response = client.post(
+        url=f"/api/forms/{form_id}/exercises", json={"max_points": points} | fields
+    )
+    assert response.status_code == 201, response.json()
+    return response.json()
+
+
+def rubric_for(points: float) -> dict[str, object]:
+    """A rubric without problems for an exercise worth `points` (a multiple of 0.5, > 1)."""
+    return {
+        "criteria": [
+            {"id": "setup", "description": "Set up correctly", "max_points": points - 1},
+            {"id": "result", "description": "Correct result", "max_points": 1},
+        ],
+        "common_mistakes": [{"description": "Sign error", "criterion": "setup", "deduction": 0.5}],
+    }

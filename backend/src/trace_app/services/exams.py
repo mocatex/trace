@@ -171,7 +171,7 @@ def delete_exams(session: Session, exam_ids: Sequence[int]) -> None:
     states go through the trash (M14)."""
     exams: list[Exam] = get_all(session, model=Exam, ids=exam_ids, what="exam")
     for exam in exams:
-        _check_changeable(session, exam)
+        check_changeable(session, exam)
     delete_all_or_nothing(
         session,
         rows=exams,
@@ -186,8 +186,20 @@ def get_changeable_exam(session: Session, exam_id: int) -> Exam:
     """The exam, for a change: 409 unless it is in setup and its class and module are
     active."""
     exam: Exam = get_exam(session, exam_id)
-    _check_changeable(session, exam)
+    check_changeable(session, exam)
     return exam
+
+
+def check_changeable(session: Session, exam: Exam) -> None:
+    """409 unless the exam is in setup and its class and module are active."""
+    if exam.status != ExamStatus.SETUP:
+        raise ConflictError(
+            code="exam_not_in_setup",
+            message=f"Exam {exam.exam_code} is past setup and can't change here",
+            ids=[exam.id],
+        )
+    get_active_class(session, exam.course.class_id)  # 409 class_archived
+    get_active_module(session, exam.course.module_id)  # 409 module_archived
 
 
 # ---- Variants ---------------------------------------------------------------------------
@@ -300,17 +312,6 @@ def _sorted(session: Session, statement: Select[Exam]) -> list[Exam]:
             ).order_by(Exam.exam_date.desc(), Exam.id.desc())
         )
     )
-
-
-def _check_changeable(session: Session, exam: Exam) -> None:
-    if exam.status != ExamStatus.SETUP:
-        raise ConflictError(
-            code="exam_not_in_setup",
-            message=f"Exam {exam.exam_code} is past setup and can't change here",
-            ids=[exam.id],
-        )
-    get_active_class(session, exam.course.class_id)  # 409 class_archived
-    get_active_module(session, exam.course.module_id)  # 409 module_archived
 
 
 def _valid_code(code: str, variants: bool) -> str:

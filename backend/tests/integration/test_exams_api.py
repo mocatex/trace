@@ -10,12 +10,20 @@ from httpx2 import Response
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
-from tests.helpers import create_class, create_course, create_exam, create_module
+from tests.helpers import (
+    create_class,
+    create_course,
+    create_exam,
+    create_exercise,
+    create_module,
+    rubric_for,
+)
 from trace_app.db.base import utc_now
 from trace_app.db.engine import create_session_factory
 from trace_app.db.models.audit import AuditEvent
-from trace_app.db.models.exam import Exam, ExamForm, Exercise, RubricVersion
+from trace_app.db.models.exam import Exam, Exercise
 from trace_app.db.models.school_class import SchoolClass
+from trace_app.domain.rubric import Rubric
 
 
 @pytest.fixture
@@ -62,6 +70,7 @@ def test_a_new_exam_is_a_class_exam_with_the_suggested_code(
             "label": None,
             "marker_code": "M319-INF23A-01",
             "total": 0.0,
+            "exercises": [],
         }
     ]
     assert exam["settings"]["review_sample_percent"] == 5
@@ -151,31 +160,15 @@ def test_deleting_an_exam_keeps_its_deletion_in_the_class_log(
     ]
 
 
-def add_exercise(session: Session, exam_id: int, label: str, points: str) -> None:
-    """Exercises get their own API in M2.2b; until then straight into the database."""
-    form: ExamForm = session.scalars(
-        statement=select(ExamForm).where(ExamForm.exam_id == exam_id)
-    ).one()  # a class exam: one form
-    exercise = Exercise(
-        position=len(form.exercises) + 1,
-        label=label,
-        max_points=Decimal(points),
-        point_step=Decimal("0.5"),
-        task=f"Task {label}",
-    )
-    exercise.rubric_versions.append(
-        RubricVersion(version=1, rubric={"notes": "confirmed"}, origin="structured")
-    )
-    form.exercises.append(exercise)
-    session.commit()
-
-
 def test_add_variant_turns_a_class_exam_into_variants(
     client: TestClient, session: Session, course_id: int
 ) -> None:
     exam_id: int = create_exam(client, course_id)
-    add_exercise(session, exam_id, label="1", points="4")
-    add_exercise(session, exam_id, label="2", points="6.5")
+    form_id: Any = exam_json(client, exam_id)["forms"][0]["id"]
+    first: Any = create_exercise(client, form_id, points=4, task="Task 1")
+    create_exercise(client, form_id, points=6.5, task="Task 2")
+    client.put(url=f"/api/exercises/{first['id']}/rubric-draft", json=rubric_for(points=4))
+    client.post(url=f"/api/exercises/{first['id']}/rubric-draft/confirm")
 
     response: Response = client.post(url=f"/api/exams/{exam_id}/variants", json={})
     assert response.status_code == 201
@@ -194,7 +187,10 @@ def test_add_variant_turns_a_class_exam_into_variants(
         ("1", "Task 1", Decimal(4)),
         ("2", "Task 2", Decimal("6.5")),
     ]
-    assert [v.confirmed_at for v in copies[0].rubric_versions] == [None]  # a draft
+    # The latest rubric (here the confirmed one) as the copy's draft.
+    assert [(v.version, v.confirmed_at) for v in copies[0].rubric_versions] == [(1, None)]
+    copied: Rubric = Rubric.model_validate(obj=copies[0].rubric_versions[0].rubric)
+    assert [c.id for c in copied.criteria] == ["setup", "result"]
 
 
 def test_removing_variants_down_to_one_makes_a_class_exam(

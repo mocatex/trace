@@ -142,7 +142,15 @@
         "exam_not_in_setup": "Diese Prüfung ist über die Vorbereitung hinaus und kann hier nicht mehr geändert werden.",
         "exam_in_use": "Diese Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
         "exam_needs_a_form": "Eine Prüfung behält mindestens eine Form. Es wurde nichts entfernt.",
-        "too_many_variants": "Eine Prüfung kann höchstens 26 Varianten haben (A bis Z)."
+        "too_many_variants": "Eine Prüfung kann höchstens 26 Varianten haben (A bis Z).",
+        "exercise_not_found": "Diese Aufgabe gibt es nicht (mehr).",
+        "rubric_draft_not_found": "Diese Aufgabe hat keinen Bewertungsraster-Entwurf (mehr).",
+        "exercise_label_taken": "Diese Prüfungsform hat schon eine Aufgabe mit dieser Bezeichnung.",
+        "max_points_off_step": "Die Maximalpunktzahl muss ein Vielfaches des Punkteschritts sein.",
+        "exercise_order_mismatch": "Die Aufgaben haben sich inzwischen geändert. Neu laden und nochmals versuchen.",
+        "exercise_in_use": "Diese Aufgaben können nicht gelöscht werden. Es wurde nichts gelöscht.",
+        "rubric_has_problems": "Das Bewertungsraster ist noch nicht fertig: Behebe die aufgeführten Probleme und bestätige dann.",
+        "rubric_draft_is_only_version": "Dieser Entwurf ist das einzige Bewertungsraster der Aufgabe. Bearbeite ihn, statt ihn zu verwerfen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

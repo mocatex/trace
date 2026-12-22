@@ -18,9 +18,16 @@ from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
 from trace_app.db.models.course import Course, Module
-from trace_app.db.models.exam import Exam
+from trace_app.db.models.exam import Exam, Exercise
 from trace_app.db.models.school_class import SchoolClass, Student
-from trace_app.services import classes, courses, exams, modules, students
+from trace_app.dev_exams import (
+    TEST_1,
+    TEST_2,
+    VARIANT_B_SOLUTION_1,
+    VARIANT_B_TASK_1,
+    add_exercises,
+)
+from trace_app.services import classes, courses, exams, exercises, modules, students
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -62,7 +69,9 @@ def add_test_data(session: Session) -> None:
     accents, one student who left, one class pasted as Excel columns; four modules (one
     without a name, one unused) and courses in school years and semesters; one archived
     class with two old courses, one of them in an archived module. Exams: two class exams,
-    one with variants A and B, one in the archived class (exercises follow in M2.2b).
+    one with variants A and B, one in the archived class. Test 1 has three exercises with
+    confirmed rubrics; Test 2 two unfinished rubric drafts; variant B is a copy of A with
+    another number in exercise 1, rubrics confirmed.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -96,21 +105,15 @@ def add_test_data(session: Session) -> None:
         ]
     ]
     inf23a_m319, inf23b_m319 = created[0], created[3]
-    for title, held_on in [
-        ("Test 1: Grundlagen", date(2026, 10, 20)),
-        ("Test 2: Schleifen und Arrays", date(2026, 12, 15)),
+    for title, held_on, specs in [
+        ("Test 1: Grundlagen", date(2026, 10, 20), TEST_1),
+        ("Test 2: Schleifen und Arrays", date(2026, 12, 15), TEST_2),
     ]:
-        exams.create_exam(
+        exam: Exam = exams.create_exam(
             session, course_id=inf23a_m319.id, title=title, exam_date=held_on, exam_code=None
         )
-    variants: Exam = exams.create_exam(
-        session,
-        course_id=inf23b_m319.id,
-        title="Test 1",
-        exam_date=date(2026, 10, 22),
-        exam_code=None,
-    )
-    exams.add_variant(session, exam_id=variants.id, copy_from=None)  # A and B
+        add_exercises(session, form_id=exam.forms[0].id, specs=specs)
+    _add_variant_exam(session, course_id=inf23b_m319.id)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
     students.import_students(session, class_id=inf21a.id, text=INF21A, dry_run=False)
@@ -130,6 +133,28 @@ def add_test_data(session: Session) -> None:
     courses.create_course(session, class_id=inf21a.id, module_id=m226.id, term="2022/23")
     modules.set_archived(session, module_ids=[m226.id], archived=True)
     classes.set_archived(session, class_ids=[inf21a.id], archived=True)
+
+
+def _add_variant_exam(session: Session, course_id: int) -> None:
+    """Test 1 with variants: A as in INF23a, B a copy with another number in exercise 1."""
+    exam: Exam = exams.create_exam(
+        session, course_id=course_id, title="Test 1", exam_date=date(2026, 10, 22), exam_code=None
+    )
+    add_exercises(session, form_id=exam.forms[0].id, specs=TEST_1)
+    exam = exams.add_variant(session, exam_id=exam.id, copy_from=None)  # A and B
+    copies: list[Exercise] = exam.forms[1].exercises
+    first: Exercise = copies[0]
+    exercises.edit_exercise(
+        session,
+        first.id,
+        label=first.label,
+        task=VARIANT_B_TASK_1,
+        max_points=first.max_points,
+        point_step=first.point_step,
+        sample_solution=VARIANT_B_SOLUTION_1,
+    )
+    for copy in copies:  # the copied rubrics are drafts
+        exercises.confirm_rubric(session, copy.id)
 
 
 INF23A = """\
