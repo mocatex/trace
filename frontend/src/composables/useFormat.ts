@@ -1,0 +1,28 @@
+import { useLocalStorage } from "@vueuse/core";
+import { useI18n } from "vue-i18n";
+
+import { formatDate, formatDay, formatPoints, type DateStyle } from "@/format";
+
+/** The date style chosen in Settings, remembered in this browser like the language.
+ * Independent of the language: "15.12.2026" in English is fine too. */
+export const dateStyle = useLocalStorage<DateStyle>("trace-date-style", "numeric");
+
+export interface Format {
+    /** "2026-12-15" → "15.12.2026" or "15 Dec 2026". */
+    date: (isoDate: string) => string;
+    /** The local day of a moment, e.g. when a class was archived. */
+    day: (timestamp: string) => string;
+    /** 15, 10.5, 4.25. */
+    points: (points: number) => string;
+}
+
+/** Dates and points the way this browser is set up (Settings). Used in templates, they
+ * update by themselves when the date style or the language changes. */
+export function useFormat(): Format {
+    const { locale } = useI18n();
+    return {
+        date: (isoDate) => formatDate(isoDate, dateStyle.value, locale.value),
+        day: (timestamp) => formatDay(timestamp, dateStyle.value, locale.value),
+        points: (points) => formatPoints(points, locale.value),
+    };
+}

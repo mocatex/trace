@@ -21,8 +21,9 @@ const props = defineProps<{
     columns: TableColumn<T>[];
     selection: Selection;
     /** The actions for the selected rows, in groups. With none selected (a right-click
-     * on empty space): actions for the list itself, e.g. "New", or none. */
-    actions: (selected: T[]) => DropdownMenuItem[][];
+     * on empty space): actions for the list itself, e.g. "New", or none. Left out: no ⋮
+     * column and no right-click menu. */
+    actions?: (selected: T[]) => DropdownMenuItem[][];
     loading?: boolean;
     empty?: string;
     /** Each row gets a ▸ button that shows the `expanded` slot below it. */
@@ -52,7 +53,7 @@ const allColumns = computed<TableColumn<T>[]>(() => [
     ...(props.expandable ? [{ id: "expand", meta: NARROW_LEFT }] : []),
     ...(props.kind ? [{ id: "kind", meta: NARROW_LEFT }] : []),
     ...props.columns,
-    { id: "actions", meta: NARROW },
+    ...(props.actions ? [{ id: "actions", meta: NARROW }] : []),
 ]);
 /** The page's cell slots, handed on to the table. */
 const cellSlots = computed<string[]>(() =>
@@ -66,7 +67,7 @@ const selectedRows = computed<T[]>(() =>
 const rowSelection = computed<Record<string, boolean>>(() =>
     Object.fromEntries(props.selection.selected.value.map((id) => [String(id), true])),
 );
-const menu = computed<DropdownMenuItem[][]>(() => props.actions(selectedRows.value));
+const menu = computed<DropdownMenuItem[][]>(() => props.actions?.(selectedRows.value) ?? []);
 const meta = computed(() => ({
     class: { tr: (row: TableRow<T>): string => props.rowClass?.(row.original) ?? "" },
 }));
@@ -146,7 +147,7 @@ function onContextmenu(event: MouseEvent): void {
 </script>
 
 <template>
-    <UContextMenu :items="menu">
+    <UContextMenu :items="menu" :disabled="!actions">
         <div>
             <div ref="root" @keydown="onKeydown" @contextmenu="onContextmenu">
                 <UTable

@@ -71,6 +71,12 @@ class ExamSummaryOut(BaseModel):
     mode: Literal["class", "variants"]
     status: ExamStatus
     course: CourseOut
+    exercise_count: int
+    """Of all forms together."""
+    open_rubrics: int
+    """Exercises whose rubric isn't confirmed or doesn't fit their points yet."""
+    totals_differ: bool
+    """Variants with different totals: not ready for the scans."""
 
 
 class ExamOut(ExamSummaryOut):

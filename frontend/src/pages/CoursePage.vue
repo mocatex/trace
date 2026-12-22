@@ -3,21 +3,37 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchCourse } from "@/api/courses";
+import { fetchExamsOfCourse, type ExamSummary } from "@/api/exams";
 import AppPage from "@/components/AppPage.vue";
-import EmptyState from "@/components/EmptyState.vue";
+import ExamCard from "@/components/ExamCard.vue";
 import LinkCard from "@/components/LinkCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import { useExamActions } from "@/composables/useExamActions";
 import { useResource } from "@/composables/useResource";
+import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
 
-/** One course. For now only what it is; its exams follow in M2. */
+/** One course: its class and module, and its exams (newest first). */
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
+const undo = useUndo();
 const course = useResource(() => fetchCourse(props.id));
+const exams = useResource(() => fetchExamsOfCourse(props.id));
+const { openExamModal, menu } = useExamActions(exams.reload);
+
+/** Exams waiting to be deleted (Undo still possible) are hidden. */
+const shownExams = computed<ExamSummary[]>(() =>
+    undo.withoutPending("exam", exams.data.value ?? []),
+);
+
+/** No new exams, changes or deletions while the class or the module is archived. */
+const readOnly = computed<boolean>(() =>
+    Boolean(course.data.value?.school_class.archived_at ?? course.data.value?.module.archived_at),
+);
 
 /** E.g. "m319 · INF23a · HS26". */
 const title = computed<string>(() => {
@@ -75,8 +91,34 @@ const title = computed<string>(() => {
                 />
             </div>
             <section class="flex flex-col gap-3">
-                <SectionTitle>{{ t("nav.exams") }}</SectionTitle>
-                <EmptyState icon="i-lucide-file-plus" :text="t('courses.pageComingSoon')" />
+                <SectionTitle :count="shownExams.length">{{ t("nav.exams") }}</SectionTitle>
+                <UAlert
+                    v-if="exams.error.value"
+                    color="error"
+                    variant="subtle"
+                    :title="errorMessage(exams.error.value)"
+                    :actions="[{ label: t('common.retry'), onClick: () => void exams.reload() }]"
+                />
+                <div v-else class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                    <ExamCard
+                        v-for="exam in shownExams"
+                        :key="exam.id"
+                        :exam="exam"
+                        :actions="menu([exam], { onCoursePage: true, readOnly })"
+                    />
+                    <button
+                        v-if="!readOnly"
+                        type="button"
+                        class="flex min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accented text-muted transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                        @click="openExamModal(id)"
+                    >
+                        <UIcon name="i-lucide-plus" class="size-6" />
+                        <span class="font-medium">{{ t("exams.new") }}</span>
+                    </button>
+                </div>
+                <p v-if="readOnly && shownExams.length === 0" class="text-muted">
+                    {{ t("exams.none") }}
+                </p>
             </section>
         </template>
     </AppPage>

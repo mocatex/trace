@@ -4,6 +4,8 @@ import ClassesPage from "@/pages/ClassesPage.vue";
 import ClassPage from "@/pages/ClassPage.vue";
 import CoursePage from "@/pages/CoursePage.vue";
 import CoursesPage from "@/pages/CoursesPage.vue";
+import ExamPage from "@/pages/ExamPage.vue";
+import ExamsPage from "@/pages/ExamsPage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
 import PlaceholderPage from "@/pages/PlaceholderPage.vue";
@@ -31,13 +33,14 @@ export const router = createRouter({
             component: CoursePage,
             props: (route) => ({ id: Number(route.params.id) }),
         },
+        { path: "/exams", component: ExamsPage },
+        {
+            path: "/exams/:id(\\d+)",
+            component: ExamPage,
+            props: (route) => ({ id: Number(route.params.id) }),
+        },
         { path: "/settings", component: SettingsPage },
         // Placeholders until each area gets its real pages in a later milestone.
-        {
-            path: "/exams",
-            component: PlaceholderPage,
-            props: { titleKey: "nav.exams", kind: "exam" },
-        },
         {
             path: "/trash",
             component: PlaceholderPage,

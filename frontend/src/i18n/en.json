@@ -34,7 +34,8 @@
         "unarchiveN": "Unarchive ({n})",
         "deleteN": "Delete ({n})",
         "search": "Search …",
-        "done": "Done"
+        "done": "Done",
+        "pickDate": "Pick a date"
     },
     "classes": {
         "new": "New class",
@@ -85,7 +86,6 @@
         "empty": "No courses yet.",
         "emptyArchived": "No courses of archived classes.",
         "none": "No courses yet.",
-        "pageComingSoon": "The exams of this course follow in M2.",
         "subtitle": "Every class in every module and term, newest first.",
         "new": "New course",
         "editTitle": "Edit course",
@@ -107,6 +107,73 @@
         "chooseClass": "Choose a class",
         "chooseModule": "Choose a module"
     },
+    "exams": {
+        "subtitle": "Every exam of the active classes, newest first.",
+        "empty": "No exams yet.",
+        "emptyArchived": "No exams of archived classes.",
+        "none": "No exams yet.",
+        "new": "New exam",
+        "forCourse": "For {course}",
+        "course": "Course",
+        "chooseCourse": "Choose a course",
+        "title": "Title",
+        "titlePlaceholder": "e.g. Test 1: Basics",
+        "date": "Date",
+        "code": "Exam code",
+        "codeHelp": "Printed in the page markers, so every scan finds its exam. Letters, digits and hyphens.",
+        "status": "Status",
+        "open": "Open exam",
+        "created": "Exam {title} created",
+        "confirmTitle": "Delete this exam? | Delete {n} exams?",
+        "confirmText": "{names}. Only exams in setup can be deleted: they hold no student work yet.",
+        "confirmButton": "Delete exam | Delete {n} exams",
+        "deleted": "Exam deleted | {n} exams deleted",
+        "variantsBadge": "variants",
+        "exercises": "Exercises",
+        "noExercises": "No exercises yet.",
+        "variant": "Variant {label}",
+        "markerCode": "Marker code",
+        "totalPoints": "{points} points",
+        "label": "Exercise",
+        "points": "Points",
+        "pointStep": "Point step",
+        "rubricColumn": "Rubric",
+        "addVariant": "Add variant",
+        "addVariantHelp": "Copies the variant shown, with its exercises and rubrics (as drafts).",
+        "variantAdded": "Variant {label} added as a copy of {from}",
+        "removeVariant": "Remove variant",
+        "removeConfirmTitle": "Remove variant {label}?",
+        "removeConfirmText": "Its exercises and rubrics are removed too. With one variant left, the exam is a class exam again.",
+        "removeConfirmButton": "Remove variant",
+        "removed": "Variant {label} removed",
+        "readOnly": "This exam is past setup: its exercises and variants can't change here.",
+        "archivedReadOnly": "Its class or module is archived, so this exam is read-only.",
+        "ready": "Ready for the scans",
+        "readyHint": "Every exercise has a confirmed rubric that fits its points.",
+        "notReady": "Not ready for the scans yet",
+        "languages": {
+            "de": "German",
+            "en": "English"
+        },
+        "states": {
+            "setup": "Setup",
+            "ingest": "Scans",
+            "grading": "Grading",
+            "review": "Review",
+            "released": "Released",
+            "final": "Final"
+        },
+        "issues": {
+            "noExercises": "No exercises yet",
+            "openRubrics": "{n} rubric not confirmed | {n} rubrics not confirmed",
+            "totalsDiffer": "The variants have different totals"
+        },
+        "rubric": {
+            "confirmed": "Confirmed",
+            "confirmedWithDraft": "Confirmed, draft open",
+            "open": "Not confirmed"
+        }
+    },
     "settings": {
         "subtitle": "How TRACE looks. Grading settings follow later.",
         "appearance": "Appearance",
@@ -115,7 +182,9 @@
         "light": "Light",
         "dark": "Dark",
         "language": "Language",
-        "languageHint": "Of TRACE itself. Student reports use each exam's language."
+        "languageHint": "Of TRACE itself. Student reports use each exam's language.",
+        "dateFormat": "Date format",
+        "dateFormatHint": "How dates appear in TRACE, whatever the language. Date fields always take day, month, year."
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",

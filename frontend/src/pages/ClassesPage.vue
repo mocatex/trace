@@ -15,11 +15,13 @@ import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
 import { useArchiving } from "@/composables/useArchiving";
+import { useFormat } from "@/composables/useFormat";
 import { useSelection } from "@/composables/useSelection";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const format = useFormat();
 const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
@@ -115,10 +117,6 @@ function actions(selected: ClassSummary[]): DropdownMenuItem[][] {
 function newClass(): void {
     void openNameModal();
 }
-
-function formatDate(iso: string | null): string {
-    return iso ? new Date(iso).toLocaleDateString(locale.value) : "";
-}
 </script>
 
 <template>
@@ -172,7 +170,7 @@ function formatDate(iso: string | null): string {
                 <span class="font-medium text-highlighted">{{ row.original.name }}</span>
             </template>
             <template #archived_at-cell="{ row }">
-                {{ formatDate(row.original.archived_at) }}
+                {{ row.original.archived_at ? format.day(row.original.archived_at) : "" }}
             </template>
             <template #expanded="{ row }">
                 <CourseLinks :load="() => fetchCoursesOfClass(row.original.id)" show="module" />

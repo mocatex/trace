@@ -308,7 +308,9 @@ def _sorted(session: Session, statement: Select[Exam]) -> list[Exam]:
             statement=statement.options(
                 joinedload(Exam.course).joinedload(Course.school_class),
                 joinedload(Exam.course).joinedload(Course.module),
-                selectinload(Exam.forms),
+                selectinload(Exam.forms)  # for the readiness: exercises and their rubrics
+                .selectinload(ExamForm.exercises)
+                .selectinload(Exercise.rubric_versions),
             ).order_by(Exam.exam_date.desc(), Exam.id.desc())
         )
     )

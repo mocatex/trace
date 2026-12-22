@@ -240,3 +240,23 @@ def test_exam_lists(client: TestClient, course_id: int) -> None:
     of_course: Any = client.get(url=f"/api/courses/{course_id}/exams").json()
     assert [e["id"] for e in of_course] == [newer.json()["id"], older]
     assert client.get(url="/api/exams", params={"archived": True}).json() == []
+
+
+def test_lists_say_how_ready_an_exam_is(client: TestClient, course_id: int) -> None:
+    exam_id: int = create_exam(client, course_id)
+
+    def readiness() -> Any:  # noqa: ANN401 -- JSON
+        [exam] = client.get(url=f"/api/courses/{course_id}/exams").json()
+        return exam["exercise_count"], exam["open_rubrics"], exam["totals_differ"]
+
+    assert readiness() == (0, 0, False)
+    form_id: Any = exam_json(client, exam_id)["forms"][0]["id"]
+    exercise: Any = create_exercise(client, form_id, points=4)
+    assert readiness() == (1, 1, False)
+    client.put(url=f"/api/exercises/{exercise['id']}/rubric-draft", json=rubric_for(points=4))
+    client.post(url=f"/api/exercises/{exercise['id']}/rubric-draft/confirm")
+    assert readiness() == (1, 0, False)
+    variant_b: Any = client.post(url=f"/api/exams/{exam_id}/variants", json={}).json()["forms"][1]
+    assert readiness() == (2, 1, False)  # B's copied rubric is a draft
+    create_exercise(client, variant_b["id"], points=2)
+    assert readiness() == (3, 2, True)  # B: 6 points, A: 4

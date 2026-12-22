@@ -3,4 +3,5 @@ export const paths = {
     class: (id: number): string => `/classes/${String(id)}`,
     module: (id: number): string => `/modules/${String(id)}`,
     course: (id: number): string => `/courses/${String(id)}`,
+    exam: (id: number): string => `/exams/${String(id)}`,
 };

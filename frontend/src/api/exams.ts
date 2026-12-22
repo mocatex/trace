@@ -1,0 +1,68 @@
+import { api } from "./client";
+import { send, sendVoid } from "./errors";
+import type { components } from "./schema";
+
+/** An exam in a list: what it is, its course, how ready it is. */
+export type ExamSummary = components["schemas"]["ExamSummaryOut"];
+/** One exam with its settings and its forms (one, or one per variant). */
+export type Exam = components["schemas"]["ExamOut"];
+export type ExamForm = components["schemas"]["FormOut"];
+export type ExamStatus = ExamSummary["status"];
+export type NewExamInput = components["schemas"]["NewExamIn"];
+export type ExerciseSummary = components["schemas"]["ExerciseSummaryOut"];
+
+/** The exams of the active classes, or with `archived` those of the archived classes;
+ * newest first. */
+export function fetchExams(archived: boolean): Promise<ExamSummary[]> {
+    return send(api.GET("/api/exams", { params: { query: { archived } } }));
+}
+
+export function fetchExamsOfCourse(courseId: number): Promise<ExamSummary[]> {
+    return send(
+        api.GET("/api/courses/{course_id}/exams", { params: { path: { course_id: courseId } } }),
+    );
+}
+
+export function fetchExam(id: number): Promise<Exam> {
+    return send(api.GET("/api/exams/{exam_id}", { params: { path: { exam_id: id } } }));
+}
+
+/** Module, class and the course's next number, e.g. "M319-INF23A-02"; never taken. */
+export async function suggestExamCode(courseId: number): Promise<string> {
+    const suggestion = await send(
+        api.GET("/api/courses/{course_id}/exam-code-suggestion", {
+            params: { path: { course_id: courseId } },
+        }),
+    );
+    return suggestion.code;
+}
+
+/** A class exam with one empty form; refused while the class or module is archived. */
+export function createExam(courseId: number, exam: NewExamInput): Promise<Exam> {
+    return send(
+        api.POST("/api/courses/{course_id}/exams", {
+            params: { path: { course_id: courseId } },
+            body: exam,
+        }),
+    );
+}
+
+/** All or none; only exams in setup (`exam_not_in_setup` otherwise). */
+export function deleteExams(ids: number[]): Promise<void> {
+    return sendVoid(api.POST("/api/exams/delete", { body: { ids } }));
+}
+
+/** A copy of the form `copyFrom` as the next variant; a class exam's form becomes A. */
+export function addVariant(examId: number, copyFrom: number): Promise<Exam> {
+    return send(
+        api.POST("/api/exams/{exam_id}/variants", {
+            params: { path: { exam_id: examId } },
+            body: { copy_from: copyFrom },
+        }),
+    );
+}
+
+/** Remove variants with their exercises; with one left, it's a class exam again. */
+export function deleteForms(ids: number[]): Promise<void> {
+    return sendVoid(api.POST("/api/forms/delete", { body: { ids } }));
+}

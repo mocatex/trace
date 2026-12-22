@@ -34,7 +34,8 @@
         "unarchiveN": "Wiederherstellen ({n})",
         "deleteN": "Löschen ({n})",
         "search": "Suchen …",
-        "done": "Fertig"
+        "done": "Fertig",
+        "pickDate": "Datum wählen"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -85,7 +86,6 @@
         "empty": "Noch keine Kurse.",
         "emptyArchived": "Keine Kurse archivierter Klassen.",
         "none": "Noch keine Kurse.",
-        "pageComingSoon": "Die Prüfungen dieses Kurses folgen in M2.",
         "subtitle": "Jede Klasse in jedem Modul und Zeitraum, neueste zuerst.",
         "new": "Neuer Kurs",
         "editTitle": "Kurs bearbeiten",
@@ -107,6 +107,73 @@
         "chooseClass": "Klasse wählen",
         "chooseModule": "Modul wählen"
     },
+    "exams": {
+        "subtitle": "Alle Prüfungen der aktiven Klassen, die neusten zuerst.",
+        "empty": "Noch keine Prüfungen.",
+        "emptyArchived": "Keine Prüfungen archivierter Klassen.",
+        "none": "Noch keine Prüfungen.",
+        "new": "Neue Prüfung",
+        "forCourse": "Für {course}",
+        "course": "Kurs",
+        "chooseCourse": "Kurs wählen",
+        "title": "Titel",
+        "titlePlaceholder": "z. B. Test 1: Grundlagen",
+        "date": "Datum",
+        "code": "Prüfungscode",
+        "codeHelp": "Wird in die Seitenmarker gedruckt, damit jeder Scan seine Prüfung findet. Buchstaben, Ziffern und Bindestriche.",
+        "status": "Status",
+        "open": "Prüfung öffnen",
+        "created": "Prüfung {title} erstellt",
+        "confirmTitle": "Diese Prüfung löschen? | {n} Prüfungen löschen?",
+        "confirmText": "{names}. Nur Prüfungen in Vorbereitung können gelöscht werden: Sie enthalten noch keine Arbeiten von Lernenden.",
+        "confirmButton": "Prüfung löschen | {n} Prüfungen löschen",
+        "deleted": "Prüfung gelöscht | {n} Prüfungen gelöscht",
+        "variantsBadge": "Varianten",
+        "exercises": "Aufgaben",
+        "noExercises": "Noch keine Aufgaben.",
+        "variant": "Variante {label}",
+        "markerCode": "Markercode",
+        "totalPoints": "{points} Punkte",
+        "label": "Aufgabe",
+        "points": "Punkte",
+        "pointStep": "Punkteschritt",
+        "rubricColumn": "Bewertungsraster",
+        "addVariant": "Variante hinzufügen",
+        "addVariantHelp": "Kopiert die angezeigte Variante mit ihren Aufgaben und Bewertungsrastern (als Entwürfe).",
+        "variantAdded": "Variante {label} als Kopie von {from} hinzugefügt",
+        "removeVariant": "Variante entfernen",
+        "removeConfirmTitle": "Variante {label} entfernen?",
+        "removeConfirmText": "Ihre Aufgaben und Bewertungsraster werden mit entfernt. Bleibt eine Variante übrig, ist es wieder eine Klassenprüfung.",
+        "removeConfirmButton": "Variante entfernen",
+        "removed": "Variante {label} entfernt",
+        "readOnly": "Diese Prüfung ist über die Vorbereitung hinaus: Aufgaben und Varianten ändern sich hier nicht mehr.",
+        "archivedReadOnly": "Ihre Klasse oder ihr Modul ist archiviert, deshalb kann diese Prüfung nur gelesen werden.",
+        "ready": "Bereit für die Scans",
+        "readyHint": "Jede Aufgabe hat ein bestätigtes Bewertungsraster, das zu ihren Punkten passt.",
+        "notReady": "Noch nicht bereit für die Scans",
+        "languages": {
+            "de": "Deutsch",
+            "en": "Englisch"
+        },
+        "states": {
+            "setup": "Vorbereitung",
+            "ingest": "Scans",
+            "grading": "Bewertung",
+            "review": "Durchsicht",
+            "released": "Freigegeben",
+            "final": "Abgeschlossen"
+        },
+        "issues": {
+            "noExercises": "Noch keine Aufgaben",
+            "openRubrics": "{n} Bewertungsraster nicht bestätigt | {n} Bewertungsraster nicht bestätigt",
+            "totalsDiffer": "Die Varianten haben verschiedene Totale"
+        },
+        "rubric": {
+            "confirmed": "Bestätigt",
+            "confirmedWithDraft": "Bestätigt, Entwurf offen",
+            "open": "Nicht bestätigt"
+        }
+    },
     "settings": {
         "subtitle": "Wie TRACE aussieht. Einstellungen zur Korrektur folgen später.",
         "appearance": "Darstellung",
@@ -115,7 +182,9 @@
         "light": "Hell",
         "dark": "Dunkel",
         "language": "Sprache",
-        "languageHint": "Von TRACE selbst. Berichte an Lernende folgen der Sprache der Prüfung."
+        "languageHint": "Von TRACE selbst. Berichte an Lernende folgen der Sprache der Prüfung.",
+        "dateFormat": "Datumsformat",
+        "dateFormatHint": "Wie Daten in TRACE erscheinen, unabhängig von der Sprache. Datumsfelder nehmen immer Tag, Monat, Jahr."
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",

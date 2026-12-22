@@ -6,6 +6,8 @@ import { useI18n } from "vue-i18n";
 
 import AppPage from "@/components/AppPage.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { dateStyle } from "@/composables/useFormat";
+import { formatDate, todayIso, type DateStyle } from "@/format";
 
 /** TRACE's settings. For now how it looks; grading settings follow in M8. */
 const { t, locale } = useI18n();
@@ -24,6 +26,14 @@ const languages: RadioGroupItem[] = [
     { value: "en", label: "English" },
     { value: "de", label: "Deutsch" },
 ];
+
+/** Each date style shown as today's date in it, in the interface language. */
+const dateStyles = computed<RadioGroupItem[]>(() =>
+    (["numeric", "monthName"] satisfies DateStyle[]).map((style) => ({
+        value: style,
+        label: formatDate(todayIso(), style, locale.value),
+    })),
+);
 
 /** Big selectable cards, all the same width. */
 const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
@@ -56,6 +66,20 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 <URadioGroup
                     v-model="locale"
                     :items="languages"
+                    variant="card"
+                    orientation="horizontal"
+                    indicator="hidden"
+                    :ui="CHOICE_UI"
+                />
+            </section>
+            <section class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]">
+                <div>
+                    <h2 class="font-semibold text-highlighted">{{ t("settings.dateFormat") }}</h2>
+                    <p class="text-sm text-muted">{{ t("settings.dateFormatHint") }}</p>
+                </div>
+                <URadioGroup
+                    v-model="dateStyle"
+                    :items="dateStyles"
                     variant="card"
                     orientation="horizontal"
                     indicator="hidden"

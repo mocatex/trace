@@ -54,6 +54,21 @@ class Exam(UpdatedAtMixin, Base):
         passive_deletes=True,  # the database deletes them (ON DELETE CASCADE)
     )
 
+    @property
+    def exercise_count(self) -> int:
+        """Of all forms together."""
+        return sum(len(form.exercises) for form in self.forms)
+
+    @property
+    def open_rubrics(self) -> int:
+        """Exercises whose rubric isn't ready for grading yet."""
+        return sum(not e.rubric_ready for form in self.forms for e in form.exercises)
+
+    @property
+    def totals_differ(self) -> bool:
+        """Variants must have the same total before the scans come in."""
+        return len({form.total for form in self.forms}) > 1
+
     @override
     def audit_class_id(self) -> int | None:
         return self.course.class_id

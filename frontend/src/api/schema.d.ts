@@ -922,6 +922,12 @@ export interface components {
             mode: "class" | "variants";
             status: components["schemas"]["ExamStatus"];
             course: components["schemas"]["CourseOut"];
+            /** Exercise Count */
+            exercise_count: number;
+            /** Open Rubrics */
+            open_rubrics: number;
+            /** Totals Differ */
+            totals_differ: boolean;
             settings: components["schemas"]["ExamSettings-Output"];
             grade_scale: components["schemas"]["GradeScaleSettings-Output"];
             /** Forms */
@@ -1033,6 +1039,12 @@ export interface components {
             mode: "class" | "variants";
             status: components["schemas"]["ExamStatus"];
             course: components["schemas"]["CourseOut"];
+            /** Exercise Count */
+            exercise_count: number;
+            /** Open Rubrics */
+            open_rubrics: number;
+            /** Totals Differ */
+            totals_differ: boolean;
         };
         /** ExerciseIn */
         ExerciseIn: {
