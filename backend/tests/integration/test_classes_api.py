@@ -69,11 +69,10 @@ def test_edit_student(client: TestClient) -> None:
 
     response: Response = client.put(
         url=f"/api/students/{student_id}",
-        json={"last_name": "Müller", "first_name": "Anna", "student_number": " 1042 "},
+        json={"last_name": " Müller ", "first_name": "Anna"},
     )
 
     assert response.json()["last_name"] == "Müller"
-    assert response.json()["student_number"] == "1042"
 
 
 def test_leaving_and_rejoining_several_students(client: TestClient) -> None:

@@ -57,7 +57,7 @@ def add_test_data(session: Session) -> None:
     """Made-up test data, created through the services just like real data.
 
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
-    accents, one student who left, one class with student numbers; four modules (one
+    accents, one student who left, one class pasted as Excel columns; four modules (one
     without a name, one unused) and courses in school years and semesters; one archived
     class with two old courses, one of them in an archived module.
     """
@@ -124,16 +124,16 @@ Imhof, Dario
 """
 
 INF23B = """\
-Steiner\tTim\t1001
-Graf\tLaura\t1002
-Zürcher\tJan\t1003
-Bühler\tEmma\t1004
-Wyss\tNico\t1005
-Kunz\tAlina\t1006
-Roth\tDavid\t1007
-Moser\tJulia\t1008
+Steiner\tTim
+Graf\tLaura
+Zürcher\tJan
+Bühler\tEmma
+Wyss\tNico
+Kunz\tAlina
+Roth\tDavid
+Moser\tJulia
 """
-"""Columns as copied from Excel: last name, first name, student number."""
+"""Columns as copied from Excel: last name, first name."""
 
 
 def main() -> None:

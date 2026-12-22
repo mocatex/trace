@@ -29,17 +29,11 @@ def add_student(
     class_id: int,
     last_name: str,
     first_name: str,
-    student_number: str | None = None,
 ) -> Student:
     get_active_class(session, class_id)  # 404 if it doesn't exist, 409 if archived
     last_name, first_name = clean(text=last_name), clean(text=first_name)
     _check_not_in_class(session, class_id, last_name, first_name)
-    student = Student(
-        class_id=class_id,
-        last_name=last_name,
-        first_name=first_name,
-        student_number=_clean_number(student_number),
-    )
+    student = Student(class_id=class_id, last_name=last_name, first_name=first_name)
     session.add(instance=student)
     audit.record(session, entity=student, action="created", payload=_names(student))
     session.commit()
@@ -51,25 +45,18 @@ def edit_student(
     student_id: int,
     last_name: str,
     first_name: str,
-    student_number: str | None,
 ) -> Student:
     student: Student = get_student(session, student_id)
     get_active_class(session, student.class_id)
     last_name, first_name = clean(text=last_name), clean(text=first_name)
-    student_number: str | None = _clean_number(student_number)
     old: JSONObject = _names(student)
-    new: JSONObject = {
-        "last_name": last_name,
-        "first_name": first_name,
-        "student_number": student_number,
-    }
+    new: JSONObject = {"last_name": last_name, "first_name": first_name}
     changes: JSONObject = {k: {"from": old[k], "to": v} for k, v in new.items() if old[k] != v}
     if not changes:
         return student
     _check_not_in_class(session, student.class_id, last_name, first_name, ignore=student)
     student.last_name = last_name
     student.first_name = first_name
-    student.student_number = student_number
     audit.record(session, entity=student, action="edited", payload=changes)
     session.commit()
     return student
@@ -119,10 +106,7 @@ def import_students(session: Session, class_id: int, text: str, dry_run: bool) -
     created: list[Student] = []
     for listed in plan.students:
         student = Student(
-            class_id=class_id,
-            last_name=listed.last_name,
-            first_name=listed.first_name,
-            student_number=listed.student_number,
+            class_id=class_id, last_name=listed.last_name, first_name=listed.first_name
         )
         session.add(instance=student)
         audit.record(
@@ -161,16 +145,5 @@ def _check_not_in_class(
             )
 
 
-def _clean_number(student_number: str | None) -> str | None:
-    """An empty or blank student number counts as none."""
-    if student_number is None:
-        return None
-    return clean(text=student_number) or None
-
-
 def _names(student: Student) -> JSONObject:
-    return {
-        "last_name": student.last_name,
-        "first_name": student.first_name,
-        "student_number": student.student_number,
-    }
+    return {"last_name": student.last_name, "first_name": student.first_name}

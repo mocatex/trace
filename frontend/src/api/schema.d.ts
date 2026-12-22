@@ -567,8 +567,6 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
-            /** Student Number */
-            student_number: string | null;
         };
         /** ModuleIn */
         ModuleIn: {
@@ -635,8 +633,6 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
-            /** Student Number */
-            student_number?: string | null;
         };
         /** StudentOut */
         StudentOut: {
@@ -648,8 +644,6 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
-            /** Student Number */
-            student_number: string | null;
             /** Left At */
             left_at: string | null;
         };

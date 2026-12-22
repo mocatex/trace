@@ -33,7 +33,8 @@
         "archiveN": "Archivieren ({n})",
         "unarchiveN": "Wiederherstellen ({n})",
         "deleteN": "Löschen ({n})",
-        "search": "Suchen …"
+        "search": "Suchen …",
+        "done": "Fertig"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -48,7 +49,6 @@
         "unarchived": "{n} Klasse wiederhergestellt | {n} Klassen wiederhergestellt",
         "created": "Klasse {name} erstellt",
         "renamed": "Klasse umbenannt in {name}",
-        "pageComingSoon": "Die Lernenden dieser Klasse folgen im nächsten Schritt (M1.8b).",
         "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst.",
         "open": "Klasse öffnen",
         "subtitle": "Deine Klassen und ihre Lernenden. Doppelklick öffnet eine Klasse."
@@ -147,5 +147,44 @@
         "loggedIn": "angemeldet",
         "notLoggedIn": "nicht angemeldet",
         "cliMissing": "Claude Code: nicht gefunden"
+    },
+    "students": {
+        "add": "Lernende hinzufügen",
+        "addOne": "Hinzufügen",
+        "addHint": "Der Dialog bleibt offen, so kannst du mehrere Lernende nacheinander hinzufügen.",
+        "editTitle": "Lernende bearbeiten",
+        "lastName": "Nachname",
+        "firstName": "Vorname",
+        "addedSoFar": "Hinzugefügt: {names}",
+        "added": "Niemand hinzugefügt | {n} Person hinzugefügt | {n} Personen hinzugefügt",
+        "saved": "Gespeichert",
+        "import": "Liste einfügen",
+        "importHint": "Eine Person pro Zeile: «Nachname, Vorname», oder Zeilen aus Excel oder Numbers (zwei Spalten: Nachname, Vorname).",
+        "importList": "Liste",
+        "preview": "Vorschau",
+        "previewEmpty": "Füge links eine Liste ein oder tippe sie; die Vorschau zeigt, was hinzugefügt wird.",
+        "willAdd": "{n} Person wird hinzugefügt | {n} Personen werden hinzugefügt",
+        "willSkip": "{n} Zeile wird übersprungen | {n} Zeilen werden übersprungen",
+        "problem": {
+            "format": "nicht lesbar",
+            "duplicate_in_list": "doppelt in der Liste",
+            "already_in_class": "schon in der Klasse"
+        },
+        "addN": "Hinzufügen | {n} Person hinzufügen | {n} Personen hinzufügen",
+        "empty": "Noch keine Lernenden: füge sie einzeln hinzu oder füge eine Liste ein.",
+        "leftCount": "{n} ausgetreten | {n} ausgetreten",
+        "leftBadge": "ausgetreten",
+        "markLeft": "Als ausgetreten markieren",
+        "markLeftN": "Als ausgetreten markieren ({n})",
+        "markRejoined": "Wieder in der Klasse",
+        "markRejoinedN": "Wieder in der Klasse ({n})",
+        "leftDone": "{n} Person als ausgetreten markiert | {n} Personen als ausgetreten markiert",
+        "rejoinedDone": "{n} Person wieder in der Klasse | {n} Personen wieder in der Klasse",
+        "remove": "Entfernen",
+        "removeN": "Entfernen ({n})",
+        "confirmTitle": "Diese Person entfernen? | {n} Personen entfernen?",
+        "confirmText": "{names}. Nur möglich, solange keine Prüfungsdaten vorhanden sind; sonst als ausgetreten markieren.",
+        "confirmButton": "Person entfernen | {n} Personen entfernen",
+        "removed": "Person entfernt | {n} Personen entfernt"
     }
 }

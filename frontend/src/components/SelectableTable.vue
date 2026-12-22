@@ -29,6 +29,8 @@ const props = defineProps<{
     expandable?: boolean;
     /** What each row is: its icon tile in a narrow first column. */
     kind?: Kind;
+    /** Extra classes for a row, e.g. to grey out students who left. */
+    rowClass?: (row: T) => string;
 }>();
 
 const emit = defineEmits<{
@@ -65,6 +67,9 @@ const rowSelection = computed<Record<string, boolean>>(() =>
     Object.fromEntries(props.selection.selected.value.map((id) => [String(id), true])),
 );
 const menu = computed<DropdownMenuItem[][]>(() => props.actions(selectedRows.value));
+const meta = computed(() => ({
+    class: { tr: (row: TableRow<T>): string => props.rowClass?.(row.original) ?? "" },
+}));
 const expanded = ref<Record<string, boolean>>({});
 
 /** The look: a rounded card, a soft header, selected rows tinted with a bar on the left. */
@@ -153,6 +158,7 @@ function onContextmenu(event: MouseEvent): void {
                     :loading="loading"
                     :empty="empty"
                     :ui="TABLE_UI"
+                    :meta="meta"
                     @select="onSelect"
                     @contextmenu="onRowContextmenu"
                 >

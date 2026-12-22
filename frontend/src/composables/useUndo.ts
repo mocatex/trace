@@ -8,8 +8,9 @@ import { errorMessage } from "@/i18n";
 /** How long the Undo button stays (spec §4.12). */
 export const UNDO_MS = 10_000;
 
-/** The countdown bar moves every frame; Nuxt UI's 200 ms transition on it made it lag. */
-const SMOOTH_PROGRESS = { ui: { indicator: "transition-none" } };
+/** The countdown bar: our own CSS animation (`trace-countdown` in main.css), instead of
+ * Nuxt UI's bar, which is moved from JavaScript in steps and stuttered. */
+const COUNTDOWN = { progress: false, ui: { root: "trace-countdown" } } as const;
 
 /** Rows waiting to be deleted, e.g. "module:3"; lists hide them. Shared by all pages, so a
  * row stays hidden when you leave a page and come back within the 10 seconds. */
@@ -87,7 +88,7 @@ export function useUndo(): Undo {
             title: options.done,
             icon: "i-lucide-trash-2",
             duration: UNDO_MS,
-            progress: SMOOTH_PROGRESS,
+            ...COUNTDOWN,
             // The deletion happens when the toast closes: after the 10 s, which pause while the
             // mouse is on the toast or the window is in the background, or when it's dismissed.
             // Checked a moment later, so a click on Undo (which also closes it) counts first.
@@ -126,7 +127,7 @@ export function useUndo(): Undo {
             title: options.done,
             icon: "i-lucide-check",
             duration: UNDO_MS,
-            progress: SMOOTH_PROGRESS,
+            ...COUNTDOWN,
             actions: [
                 {
                     label: t("common.undo"),

@@ -1,5 +1,5 @@
 """Reading a pasted list of students: "Lastname, Firstname" per line, or rows copied from
-Excel or Numbers (columns: last name, first name, optional student number)."""
+Excel or Numbers (two columns: last name, first name)."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -15,7 +15,6 @@ class ListedStudent:
     line: int
     last_name: str
     first_name: str
-    student_number: str | None
 
 
 @dataclass(frozen=True)
@@ -62,11 +61,6 @@ def _read_line(number: int, line: str) -> ListedStudent | None:
     fields: list[str] = [clean(text=f) for f in line.split(sep="\t" if "\t" in line else ",")]
     while fields and not fields[-1]:  # copied rows often end with empty columns
         fields.pop()
-    if len(fields) not in (2, 3) or not fields[0] or not fields[1]:
+    if len(fields) != 2 or not fields[0] or not fields[1]:
         return None
-    return ListedStudent(
-        line=number,
-        last_name=fields[0],
-        first_name=fields[1],
-        student_number=fields[2] if len(fields) == 3 else None,
-    )
+    return ListedStudent(line=number, last_name=fields[0], first_name=fields[1])

@@ -38,7 +38,6 @@ class Student(UpdatedAtMixin, Base):
     )
     last_name: Mapped[str]
     first_name: Mapped[str]
-    student_number: Mapped[str | None]
     left_at: Mapped[datetime | None]
     """When the student left the class: data stays, shown greyed out, skipped by new exams."""
 

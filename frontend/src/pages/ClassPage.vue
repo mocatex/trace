@@ -9,9 +9,9 @@ import { archiveClasses, fetchClass, unarchiveClasses, type SchoolClass } from "
 import { deleteCourses, fetchCoursesOfClass, type Course } from "@/api/courses";
 import AppPage from "@/components/AppPage.vue";
 import ClassNameModal from "@/components/ClassNameModal.vue";
+import ClassStudents from "@/components/ClassStudents.vue";
 import CourseCard from "@/components/CourseCard.vue";
 import CourseModal from "@/components/CourseModal.vue";
-import EmptyState from "@/components/EmptyState.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import { useResource } from "@/composables/useResource";
@@ -19,7 +19,7 @@ import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 
-/** One class: its courses as cards, then its students (M1.8b). */
+/** One class: its courses as cards, then its students. */
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
@@ -190,7 +190,7 @@ function courseActions(course: Course): DropdownMenuItem[][] {
                     <button
                         v-if="!archived"
                         type="button"
-                        class="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-accented text-muted transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                        class="flex min-h-22 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accented text-muted transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
                         @click="openCourseModal()"
                     >
                         <UIcon name="i-lucide-plus" class="size-6" />
@@ -202,10 +202,12 @@ function courseActions(course: Course): DropdownMenuItem[][] {
                 </p>
             </section>
 
-            <section class="flex flex-col gap-3">
-                <SectionTitle>{{ t("classes.students") }}</SectionTitle>
-                <EmptyState icon="i-lucide-hammer" :text="t('classes.pageComingSoon')" />
-            </section>
+            <ClassStudents
+                :class-id="id"
+                :students="schoolClass.data.value.students"
+                :archived="archived"
+                :reload="schoolClass.reload"
+            />
         </template>
     </AppPage>
 </template>

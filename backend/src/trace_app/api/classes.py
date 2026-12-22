@@ -67,7 +67,6 @@ class ListedStudentOut(BaseModel):
     line: int
     last_name: str
     first_name: str
-    student_number: str | None
 
 
 class ListProblemOut(BaseModel):
@@ -135,7 +134,6 @@ def add_student(class_id: int, body: StudentIn, session: SessionDep) -> StudentO
         class_id,
         last_name=body.last_name,
         first_name=body.first_name,
-        student_number=body.student_number,
     )
     return StudentOut.model_validate(obj=student)
 

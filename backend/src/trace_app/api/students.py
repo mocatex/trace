@@ -15,13 +15,11 @@ from trace_app.services import students
 router = APIRouter(prefix="/students", tags=["students"], responses=ERROR_RESPONSES)
 
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-StudentNumber = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 
 
 class StudentIn(BaseModel):
     last_name: PersonName
     first_name: PersonName
-    student_number: StudentNumber | None = None
 
 
 class StudentOut(BaseModel):
@@ -31,7 +29,6 @@ class StudentOut(BaseModel):
     class_id: int
     last_name: str
     first_name: str
-    student_number: str | None
     left_at: datetime | None
     """Set if the student left the class: shown greyed out, skipped by new exams."""
 
@@ -43,7 +40,6 @@ def edit_student(student_id: int, body: StudentIn, session: SessionDep) -> Stude
         student_id,
         last_name=body.last_name,
         first_name=body.first_name,
-        student_number=body.student_number,
     )
     return StudentOut.model_validate(obj=student)
 

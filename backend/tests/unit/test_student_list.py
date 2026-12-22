@@ -10,17 +10,20 @@ def test_comma_list() -> None:
     result: StudentList = parse_student_list("Müller, Anna\nKeller,Ben\n")
 
     assert result.students == [
-        ListedStudent(line=1, last_name="Müller", first_name="Anna", student_number=None),
-        ListedStudent(line=2, last_name="Keller", first_name="Ben", student_number=None),
+        ListedStudent(line=1, last_name="Müller", first_name="Anna"),
+        ListedStudent(line=2, last_name="Keller", first_name="Ben"),
     ]
     assert result.problems == []
 
 
-def test_columns_copied_from_excel_with_student_number() -> None:
-    result: StudentList = parse_student_list("Müller\tAnna\t1042\t\t\nKeller\tBen\n")
+def test_columns_copied_from_excel() -> None:
+    result: StudentList = parse_student_list("Müller\tAnna\t\t\nKeller\tBen\nRossi\tLuca\tS-17\n")
 
-    assert result.students[0].student_number == "1042"
-    assert result.students[1].student_number is None
+    assert [(s.last_name, s.first_name) for s in result.students] == [
+        ("Müller", "Anna"),  # empty columns at the end are fine
+        ("Keller", "Ben"),
+    ]
+    assert result.problems == [ListProblem(line=3, text="Rossi\tLuca\tS-17", reason="format")]
 
 
 def test_empty_lines_are_ignored_and_line_numbers_kept() -> None:

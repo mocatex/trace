@@ -46,3 +46,32 @@ html {
         transparent
     );
 }
+
+/*
+ * The countdown bar of the Undo toasts (useUndo.ts): a CSS animation, so the browser draws it
+ * smoothly by itself. It pauses when the toast's own timer does: mouse on the toasts, focus in
+ * them, or the window in the background (class set by useToastFixes.ts).
+ */
+@keyframes trace-countdown {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+.trace-countdown::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--ui-primary);
+    transform-origin: left;
+    animation: trace-countdown 10s linear forwards; /* 10 s = UNDO_MS in useUndo.ts */
+}
+[data-slot="viewport"]:hover .trace-countdown::after,
+[data-slot="viewport"]:focus-within .trace-countdown::after,
+.trace-window-inactive .trace-countdown::after {
+    animation-play-state: paused;
+}

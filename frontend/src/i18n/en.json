@@ -33,7 +33,8 @@
         "archiveN": "Archive ({n})",
         "unarchiveN": "Unarchive ({n})",
         "deleteN": "Delete ({n})",
-        "search": "Search …"
+        "search": "Search …",
+        "done": "Done"
     },
     "classes": {
         "new": "New class",
@@ -48,7 +49,6 @@
         "unarchived": "{n} class unarchived | {n} classes unarchived",
         "created": "Class {name} created",
         "renamed": "Class renamed to {name}",
-        "pageComingSoon": "The students of this class follow in the next step (M1.8b).",
         "isArchived": "This class is archived: read-only until you unarchive it.",
         "open": "Open class",
         "subtitle": "Your classes and their students. Double-click a class to open it."
@@ -147,5 +147,44 @@
         "loggedIn": "logged in",
         "notLoggedIn": "not logged in",
         "cliMissing": "Claude Code: not found"
+    },
+    "students": {
+        "add": "Add student",
+        "addOne": "Add",
+        "addHint": "The dialog stays open, so you can add several students one after the other.",
+        "editTitle": "Edit student",
+        "lastName": "Last name",
+        "firstName": "First name",
+        "addedSoFar": "Added: {names}",
+        "added": "No student added | {n} student added | {n} students added",
+        "saved": "Student saved",
+        "import": "Paste list",
+        "importHint": "One student per line: \"Lastname, Firstname\", or rows copied from Excel or Numbers (two columns: last name, first name).",
+        "importList": "List",
+        "preview": "Preview",
+        "previewEmpty": "Paste or type a list on the left; the preview shows what will be added.",
+        "willAdd": "{n} student will be added | {n} students will be added",
+        "willSkip": "{n} line is skipped | {n} lines are skipped",
+        "problem": {
+            "format": "not readable",
+            "duplicate_in_list": "twice in the list",
+            "already_in_class": "already in the class"
+        },
+        "addN": "Add students | Add {n} student | Add {n} students",
+        "empty": "No students yet: add them one by one, or paste a list.",
+        "leftCount": "{n} left the class | {n} left the class",
+        "leftBadge": "left",
+        "markLeft": "Mark as left",
+        "markLeftN": "Mark as left ({n})",
+        "markRejoined": "Back in the class",
+        "markRejoinedN": "Back in the class ({n})",
+        "leftDone": "{n} student marked as left | {n} students marked as left",
+        "rejoinedDone": "{n} student back in the class | {n} students back in the class",
+        "remove": "Remove",
+        "removeN": "Remove ({n})",
+        "confirmTitle": "Remove this student? | Remove {n} students?",
+        "confirmText": "{names}. Possible only while they have no exam data; otherwise mark them as left.",
+        "confirmButton": "Remove student | Remove {n} students",
+        "removed": "Student removed | {n} students removed"
     }
 }
