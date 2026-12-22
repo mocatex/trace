@@ -206,7 +206,7 @@ def test_every_change_is_audited_with_its_class(client: TestClient, engine: Engi
         ("school_class", "archived"),
     ]
     assert {e.class_id for e in events} == {class_id}
-    assert events[1].payload == {"from": "INF23a", "to": "INF23b"}
+    assert events[1].payload == {"name": {"from": "INF23a", "to": "INF23b"}}
 
 
 def test_deleting_a_class_deletes_its_students_and_audit_events(

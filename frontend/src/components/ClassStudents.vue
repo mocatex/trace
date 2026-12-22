@@ -29,9 +29,7 @@ const overlay = useOverlay();
 const undo = useUndo();
 
 /** Students waiting to be removed (Undo still possible) are hidden. */
-const rows = computed<Student[]>(() =>
-    props.students.filter((s) => !undo.isPending("student", s.id)),
-);
+const rows = computed<Student[]>(() => undo.withoutPending("student", props.students));
 const leftCount = computed<number>(() => rows.value.filter((s) => s.left_at).length);
 const selection = useSelection(() => rows.value.map((s) => s.id));
 const selectedRows = computed<Student[]>(() =>

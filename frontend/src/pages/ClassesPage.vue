@@ -5,13 +5,7 @@ import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-import {
-    archiveClasses,
-    fetchClasses,
-    unarchiveClasses,
-    type ClassSummary,
-    type SchoolClass,
-} from "@/api/classes";
+import { fetchClasses, type ClassSummary, type SchoolClass } from "@/api/classes";
 import { fetchCoursesOfClass } from "@/api/courses";
 import AppPage from "@/components/AppPage.vue";
 import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
@@ -20,15 +14,15 @@ import CourseLinks from "@/components/CourseLinks.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
+import { useArchiving } from "@/composables/useArchiving";
 import { useSelection } from "@/composables/useSelection";
-import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
+import { paths } from "@/router/paths";
 
 const { t, locale } = useI18n();
 const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
-const undo = useUndo();
 
 /** The active classes (default) or the archived ones; both loaded for the switch's counts. */
 const classes = useArchivableList(fetchClasses);
@@ -53,7 +47,7 @@ const columns = computed<TableColumn<ClassSummary>[]>(() => [
 ]);
 
 function open(schoolClass: ClassSummary): void {
-    void router.push(`/classes/${String(schoolClass.id)}`);
+    void router.push(paths.class(schoolClass.id));
 }
 
 async function openNameModal(schoolClass?: ClassSummary): Promise<void> {
@@ -66,18 +60,13 @@ async function openNameModal(schoolClass?: ClassSummary): Promise<void> {
     }
 }
 
-/** Archive or unarchive; reversible, so no confirm dialog, but an Undo button. */
-async function setArchived(selected: ClassSummary[], archived: boolean): Promise<void> {
-    const ids: number[] = selected.map((c) => c.id);
-    const [run, reverse] = archived
-        ? [archiveClasses, unarchiveClasses]
-        : [unarchiveClasses, archiveClasses];
-    await undo.changeNow({
-        done: t(archived ? "classes.archived" : "classes.unarchived", ids.length),
-        run: () => run(ids),
-        undo: () => reverse(ids),
-        after: classes.reload,
-    });
+const archiving = useArchiving("classes", classes.reload);
+
+function setArchived(selected: ClassSummary[], archived: boolean): Promise<void> {
+    return archiving(
+        selected.map((c) => c.id),
+        archived,
+    );
 }
 
 /** The menu for the selected classes (right-click and ⋮); with none selected, for the

@@ -77,7 +77,7 @@ def edit_course(
     term: str = clean(text=term)
     old: JSONObject = _fields(course)
     new: JSONObject = {"class_id": class_id, "module_id": module_id, "term": term}
-    changes: JSONObject = {k: {"from": old[k], "to": v} for k, v in new.items() if old[k] != v}
+    changes: JSONObject = audit.changes(old=old, new=new)
     if not changes:
         return course
     _check_not_taken(session, class_id, module_id, term, ignore_id=course_id)

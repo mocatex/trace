@@ -43,11 +43,17 @@ export interface ChangeOptions {
 export interface Undo {
     /** Whether the row is waiting to be deleted (and should be hidden). */
     isPending: (kind: string, id: number) => boolean;
+    /** The rows without those waiting to be deleted: what a list shows. */
+    withoutPending: <T extends { id: number }>(kind: string, rows: readonly T[]) => T[];
     /** Confirm → rows disappear → toast with Undo for 10 s → only then the request (when
      * the toast closes, so it waits while the toast is paused). */
     deleteLater: (options: DeleteOptions) => Promise<void>;
     /** A reversible change: done right away; Undo runs the opposite change. */
     changeNow: (options: ChangeOptions) => Promise<void>;
+}
+
+function isPending(kind: string, id: number): boolean {
+    return pending.has(`${kind}:${String(id)}`);
 }
 
 export function useUndo(): Undo {
@@ -150,7 +156,9 @@ export function useUndo(): Undo {
     }
 
     return {
-        isPending: (kind: string, id: number): boolean => pending.has(`${kind}:${String(id)}`),
+        isPending,
+        withoutPending: <T extends { id: number }>(kind: string, rows: readonly T[]): T[] =>
+            rows.filter((row) => !isPending(kind, row.id)),
         deleteLater,
         changeNow,
     };

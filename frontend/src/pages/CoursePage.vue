@@ -11,6 +11,7 @@ import SectionTitle from "@/components/SectionTitle.vue";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
+import { paths } from "@/router/paths";
 
 /** One course. For now only what it is; its exams follow in M2. */
 const props = defineProps<{ id: number }>();
@@ -55,7 +56,7 @@ const title = computed<string>(() => {
             <div class="grid gap-3 sm:grid-cols-2">
                 <LinkCard
                     kind="class"
-                    :to="`/classes/${String(course.data.value.school_class.id)}`"
+                    :to="paths.class(course.data.value.school_class.id)"
                     :prefix="t('courses.class')"
                     :title="course.data.value.school_class.name"
                     :note="
@@ -66,7 +67,7 @@ const title = computed<string>(() => {
                 />
                 <LinkCard
                     kind="module"
-                    :to="`/modules/${String(course.data.value.module.id)}`"
+                    :to="paths.module(course.data.value.module.id)"
                     :prefix="t('courses.module')"
                     :title="course.data.value.module.code"
                     :subtitle="course.data.value.module.name"

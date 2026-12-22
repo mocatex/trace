@@ -9,6 +9,7 @@ import type { Course } from "@/api/courses";
 import LinkCard from "@/components/LinkCard.vue";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
+import { paths } from "@/router/paths";
 
 const props = defineProps<{
     load: () => Promise<Course[]>;
@@ -34,7 +35,7 @@ const courses = useResource(props.load);
         <li v-for="course in courses.data.value" :key="course.id">
             <LinkCard
                 v-if="show === 'module'"
-                :to="`/courses/${String(course.id)}`"
+                :to="paths.course(course.id)"
                 kind="course"
                 :prefix="t('courses.module')"
                 :title="course.module.code"
@@ -43,7 +44,7 @@ const courses = useResource(props.load);
             />
             <LinkCard
                 v-else
-                :to="`/courses/${String(course.id)}`"
+                :to="paths.course(course.id)"
                 kind="course"
                 :prefix="t('courses.class')"
                 :title="course.school_class.name"

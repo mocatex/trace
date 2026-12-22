@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from trace_app.db.base import Base
+from trace_app.db.base import Archivable, Base, utc_now
 from trace_app.domain.json import JSONObject
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -52,4 +52,15 @@ def delete_all_or_nothing[M: Base](
     if refused:
         session.rollback()
         raise blocked(refused)
+    session.commit()
+
+
+def set_archived[M: Archivable](session: Session, rows: Sequence[M], archived: bool) -> None:
+    """Archive the rows, or unarchive them, with an audit event each, and commit. Rows that
+    are in that state already stay as they are (and get no event)."""
+    for row in rows:
+        if archived == (row.archived_at is not None):
+            continue
+        row.archived_at = utc_now() if archived else None
+        audit.record(session, entity=row, action="archived" if archived else "unarchived")
     session.commit()

@@ -29,3 +29,9 @@ def record(
     )
     session.add(instance=event)
     return event
+
+
+def changes(old: JSONObject, new: JSONObject) -> JSONObject:
+    """The payload of an "edited" event: the fields whose value differs, as
+    `{"term": {"from": "HS26", "to": "FS27"}}`. Empty if nothing changed."""
+    return {key: {"from": old[key], "to": value} for key, value in new.items() if old[key] != value}

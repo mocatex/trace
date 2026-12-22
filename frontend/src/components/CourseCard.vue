@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 
 import type { Course } from "@/api/courses";
 import KindIcon from "@/components/KindIcon.vue";
+import { paths } from "@/router/paths";
 
 defineProps<{ course: Course; actions: DropdownMenuItem[][] }>();
 
@@ -24,7 +25,7 @@ const { t } = useI18n();
                 <div class="flex items-center gap-2">
                     <!-- The link covers the whole card (after:inset-0); the ⋮ button sits above it. -->
                     <RouterLink
-                        :to="`/courses/${String(course.id)}`"
+                        :to="paths.course(course.id)"
                         class="text-lg font-semibold text-highlighted after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
                     >
                         {{ course.module.code }}

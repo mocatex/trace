@@ -5,20 +5,22 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-import { deleteCourses, fetchCoursesOfModule, type Course } from "@/api/courses";
-import { archiveModules, fetchModule, unarchiveModules, type Module } from "@/api/modules";
+import { fetchCoursesOfModule, type Course } from "@/api/courses";
+import { fetchModule, type Module } from "@/api/modules";
 import AppPage from "@/components/AppPage.vue";
-import CourseModal from "@/components/CourseModal.vue";
 import KindRef from "@/components/KindRef.vue";
 import ModuleModal from "@/components/ModuleModal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import { useArchiving } from "@/composables/useArchiving";
+import { useCourseActions } from "@/composables/useCourseActions";
 import { useResource } from "@/composables/useResource";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
+import { paths } from "@/router/paths";
 
 /** One module and every class that takes or took it. */
 const props = defineProps<{ id: number }>();
@@ -32,9 +34,7 @@ const undo = useUndo();
 const module = useResource(() => fetchModule(props.id));
 const courses = useResource(() => fetchCoursesOfModule(props.id));
 /** Courses waiting to be deleted (Undo still possible) are hidden. */
-const rows = computed<Course[]>(() =>
-    (courses.data.value ?? []).filter((c) => !undo.isPending("course", c.id)),
-);
+const rows = computed<Course[]>(() => undo.withoutPending("course", courses.data.value ?? []));
 const selection = useSelection(() => rows.value.map((c) => c.id));
 const archived = computed<boolean>(() => Boolean(module.data.value?.archived_at));
 
@@ -45,7 +45,7 @@ const columns = computed<TableColumn<Course>[]>(() => [
 ]);
 
 function open(course: Course): void {
-    void router.push(`/courses/${String(course.id)}`);
+    void router.push(paths.course(course.id));
 }
 
 async function edit(current: Module): Promise<void> {
@@ -57,52 +57,20 @@ async function edit(current: Module): Promise<void> {
     }
 }
 
-async function setArchived(value: boolean): Promise<void> {
-    const ids: number[] = [props.id];
-    const [run, reverse] = value
-        ? [archiveModules, unarchiveModules]
-        : [unarchiveModules, archiveModules];
-    await undo.changeNow({
-        done: t(value ? "modules.archived" : "modules.unarchived", 1),
-        run: () => run(ids),
-        undo: () => reverse(ids),
-        after: module.reload,
-    });
-}
+const setArchived = useArchiving("modules", module.reload);
+const { openCourseModal, removeCourses, openItems } = useCourseActions(
+    { moduleId: props.id },
+    courses.reload,
+);
 
-/** New course of this module (no `course`), or edit one. */
-async function openCourseModal(course?: Course): Promise<void> {
-    const modal = overlay.create(CourseModal, { destroyOnClose: true });
-    const saved: Course | undefined = await modal.open({ course, moduleId: props.id }).result;
-    if (saved) {
-        const key = course ? "courses.saved" : "courses.created";
-        toast.add({ title: t(key, { code: saved.module.code }), icon: "i-lucide-check" });
-        await courses.reload();
-    }
-}
-
-async function removeCourses(selected: Course[]): Promise<void> {
+/** The Delete key and the menu: courses of an archived class can't be deleted. */
+async function remove(selected: Course[]): Promise<void> {
     if (selected.some(readOnly)) {
-        // e.g. the Delete key on a course of an archived class
         const key = archived.value ? "errors.module_archived" : "errors.class_archived";
         toast.add({ title: t(key), color: "error", icon: "i-lucide-ban" });
         return;
     }
-    const ids: number[] = selected.map((c) => c.id);
-    await undo.deleteLater({
-        kind: "course",
-        ids,
-        confirm: {
-            title: t("courses.confirmTitle", ids.length),
-            description: t("courses.confirmText", {
-                names: selected.map((c) => `${c.school_class.name} · ${c.term}`).join(", "),
-            }),
-            confirmLabel: t("courses.confirmButton", ids.length),
-        },
-        done: t("courses.deleted", ids.length),
-        run: deleteCourses,
-        after: courses.reload,
-    });
+    await removeCourses(selected);
 }
 
 /** A course can't be changed while its module or its class is archived. */
@@ -124,20 +92,7 @@ function actions(selected: Course[]): DropdownMenuItem[][] {
     const n: number = selected.length;
     return [
         [
-            {
-                label: t("courses.open"),
-                icon: "i-lucide-folder-open",
-                disabled: !one,
-                onSelect: () => {
-                    open(first);
-                },
-            },
-            {
-                label: t("classes.open"),
-                icon: "i-lucide-users",
-                disabled: !one,
-                onSelect: () => void router.push(`/classes/${String(first.school_class.id)}`),
-            },
+            ...openItems(first, one, "module"),
             {
                 label: t("common.edit"),
                 icon: "i-lucide-pencil",
@@ -151,7 +106,7 @@ function actions(selected: Course[]): DropdownMenuItem[][] {
                 icon: "i-lucide-trash-2",
                 color: "error",
                 disabled: locked,
-                onSelect: () => void removeCourses(selected),
+                onSelect: () => void remove(selected),
             },
         ],
     ];
@@ -202,7 +157,7 @@ function newCourse(): void {
                         color="neutral"
                         variant="outline"
                         :label="archived ? t('common.unarchive') : t('common.archive')"
-                        @click="setArchived(!archived)"
+                        @click="setArchived([id], !archived)"
                     />
                 </template>
             </PageHeader>
@@ -234,7 +189,7 @@ function newCourse(): void {
                     :empty="t('modules.noCourses')"
                     kind="course"
                     @open="open"
-                    @delete="removeCourses"
+                    @delete="remove"
                 >
                     <template #class-cell="{ row }">
                         <KindRef kind="class">

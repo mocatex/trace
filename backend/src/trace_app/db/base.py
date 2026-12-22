@@ -61,6 +61,16 @@ class Base(DeclarativeBase):
         return None
 
 
+class Archivable(Base):
+    """For tables whose rows can be archived: read-only and hidden from the default views
+    until unarchived (spec §4.12). See `set_archived` in services/batch.py."""
+
+    __abstract__ = True
+
+    archived_at: Mapped[datetime | None]
+    """Set when archived, None while active."""
+
+
 class UpdatedAtMixin:
     """For tables whose rows can change (not for grades or audit events, which never do)."""
 

@@ -6,14 +6,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { fetchCoursesOfModule } from "@/api/courses";
-import {
-    archiveModules,
-    deleteModules,
-    fetchModules,
-    unarchiveModules,
-    type Module,
-    type ModuleSummary,
-} from "@/api/modules";
+import { deleteModules, fetchModules, type Module, type ModuleSummary } from "@/api/modules";
 import AppPage from "@/components/AppPage.vue";
 import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
 import CourseLinks from "@/components/CourseLinks.vue";
@@ -21,9 +14,11 @@ import ModuleModal from "@/components/ModuleModal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
+import { useArchiving } from "@/composables/useArchiving";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
+import { paths } from "@/router/paths";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -36,7 +31,7 @@ const modules = useArchivableList(fetchModules);
 const tab = modules.tab;
 /** Modules waiting to be deleted (Undo still possible) are hidden. */
 function visible(list: ModuleSummary[] | undefined): ModuleSummary[] {
-    return (list ?? []).filter((m) => !undo.isPending("module", m.id));
+    return undo.withoutPending("module", list ?? []);
 }
 function count(list: ModuleSummary[] | undefined): number | undefined {
     return list && visible(list).length;
@@ -58,7 +53,7 @@ const columns = computed<TableColumn<ModuleSummary>[]>(() => [
 ]);
 
 function open(module: ModuleSummary): void {
-    void router.push(`/modules/${String(module.id)}`);
+    void router.push(paths.module(module.id));
 }
 
 async function openModuleModal(module?: Module): Promise<void> {
@@ -70,18 +65,13 @@ async function openModuleModal(module?: Module): Promise<void> {
     }
 }
 
-/** Archive or unarchive; reversible, so no confirm dialog, but an Undo button. */
-async function setArchived(selected: ModuleSummary[], archived: boolean): Promise<void> {
-    const ids: number[] = selected.map((m) => m.id);
-    const [run, reverse] = archived
-        ? [archiveModules, unarchiveModules]
-        : [unarchiveModules, archiveModules];
-    await undo.changeNow({
-        done: t(archived ? "modules.archived" : "modules.unarchived", ids.length),
-        run: () => run(ids),
-        undo: () => reverse(ids),
-        after: modules.reload,
-    });
+const archiving = useArchiving("modules", modules.reload);
+
+function setArchived(selected: ModuleSummary[], archived: boolean): Promise<void> {
+    return archiving(
+        selected.map((m) => m.id),
+        archived,
+    );
 }
 
 /** Only unused modules can be deleted; otherwise say why, without asking first. */

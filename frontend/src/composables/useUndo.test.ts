@@ -76,6 +76,7 @@ describe("useUndo", () => {
         await undo.deleteLater({ kind: "module", ids: [3], confirm, done: "Gone", run, after });
         await vi.advanceTimersByTimeAsync(UNDO_MS - 1000);
         expect(undo.isPending("module", 3)).toBe(true);
+        expect(undo.withoutPending("module", [{ id: 2 }, { id: 3 }])).toEqual([{ id: 2 }]);
         expect(run).not.toHaveBeenCalled();
 
         await vi.advanceTimersByTimeAsync(2000);

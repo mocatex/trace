@@ -51,7 +51,7 @@ def edit_student(
     last_name, first_name = clean(text=last_name), clean(text=first_name)
     old: JSONObject = _names(student)
     new: JSONObject = {"last_name": last_name, "first_name": first_name}
-    changes: JSONObject = {k: {"from": old[k], "to": v} for k, v in new.items() if old[k] != v}
+    changes: JSONObject = audit.changes(old=old, new=new)
     if not changes:
         return student
     _check_not_in_class(session, student.class_id, last_name, first_name, ignore=student)

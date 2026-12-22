@@ -6,17 +6,18 @@ from typing import override
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from trace_app.db.base import Base, UpdatedAtMixin
+from trace_app.db.base import Archivable, Base, UpdatedAtMixin
 
 
-class SchoolClass(UpdatedAtMixin, Base):
-    """A group of students that stays together over the years, e.g. "INF23a"."""
+class SchoolClass(UpdatedAtMixin, Archivable):
+    """A group of students that stays together over the years, e.g. "INF23a".
+
+    Archived classes are read-only, with their students and courses.
+    """
 
     __tablename__ = "school_class"
 
     name: Mapped[str] = mapped_column(unique=True)
-    archived_at: Mapped[datetime | None]
-    """Set when archived: read-only and hidden from the default views (spec §4.12)."""
     students: Mapped[list[Student]] = relationship(
         back_populates="school_class",
         cascade="all, delete-orphan",

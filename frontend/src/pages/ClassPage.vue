@@ -3,17 +3,17 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
-import { archiveClasses, fetchClass, unarchiveClasses, type SchoolClass } from "@/api/classes";
-import { deleteCourses, fetchCoursesOfClass, type Course } from "@/api/courses";
+import { fetchClass, type SchoolClass } from "@/api/classes";
+import { fetchCoursesOfClass, type Course } from "@/api/courses";
 import AppPage from "@/components/AppPage.vue";
 import ClassNameModal from "@/components/ClassNameModal.vue";
 import ClassStudents from "@/components/ClassStudents.vue";
 import CourseCard from "@/components/CourseCard.vue";
-import CourseModal from "@/components/CourseModal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import { useArchiving } from "@/composables/useArchiving";
+import { useCourseActions } from "@/composables/useCourseActions";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
@@ -23,7 +23,6 @@ import { KINDS } from "@/kinds";
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
-const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
@@ -35,7 +34,12 @@ const courses = useResource(() => fetchCoursesOfClass(props.id));
 const archived = computed<boolean>(() => Boolean(schoolClass.data.value?.archived_at));
 /** Courses waiting to be deleted (Undo still possible) are hidden. */
 const shownCourses = computed<Course[]>(() =>
-    (courses.data.value ?? []).filter((c) => !undo.isPending("course", c.id)),
+    undo.withoutPending("course", courses.data.value ?? []),
+);
+const setArchived = useArchiving("classes", schoolClass.reload);
+const { openCourseModal, removeCourses, openItems } = useCourseActions(
+    { classId: props.id },
+    courses.reload,
 );
 
 async function rename(current: SchoolClass): Promise<void> {
@@ -47,61 +51,16 @@ async function rename(current: SchoolClass): Promise<void> {
     }
 }
 
-/** Archive or unarchive; reversible, so no confirm dialog, but an Undo button. */
-async function setArchived(value: boolean): Promise<void> {
-    const ids: number[] = [props.id];
-    const [run, reverse] = value
-        ? [archiveClasses, unarchiveClasses]
-        : [unarchiveClasses, archiveClasses];
-    await undo.changeNow({
-        done: t(value ? "classes.archived" : "classes.unarchived", 1),
-        run: () => run(ids),
-        undo: () => reverse(ids),
-        after: schoolClass.reload,
-    });
-}
-
-/** New course for this class (no `course`), or edit one. */
-async function openCourseModal(course?: Course): Promise<void> {
-    const modal = overlay.create(CourseModal, { destroyOnClose: true });
-    const saved: Course | undefined = await modal.open({ course, classId: props.id }).result;
-    if (saved) {
-        const key = course ? "courses.saved" : "courses.created";
-        toast.add({ title: t(key, { code: saved.module.code }), icon: "i-lucide-check" });
-        await courses.reload();
-    }
-}
-
-async function removeCourse(course: Course): Promise<void> {
-    await undo.deleteLater({
-        kind: "course",
-        ids: [course.id],
-        confirm: {
-            title: t("courses.confirmTitle", 1),
-            description: t("courses.confirmText", {
-                names: `${course.module.code} · ${course.term}`,
-            }),
-            confirmLabel: t("courses.confirmButton", 1),
-        },
-        done: t("courses.deleted", 1),
-        run: deleteCourses,
-        after: courses.reload,
-    });
-}
-
-/** The ⋮ and right-click menu of a course card; only Open while the class is archived. */
+/** The ⋮ and right-click menu of a course card; only the Open items while the class is
+ * archived. */
 function courseActions(course: Course): DropdownMenuItem[][] {
-    const openItem: DropdownMenuItem = {
-        label: t("courses.open"),
-        icon: "i-lucide-folder-open",
-        onSelect: () => void router.push(`/courses/${String(course.id)}`),
-    };
+    const open: DropdownMenuItem[] = openItems(course, true, "class");
     if (archived.value) {
-        return [[openItem]];
+        return [open];
     }
     return [
         [
-            openItem,
+            ...open,
             {
                 label: t("common.edit"),
                 icon: "i-lucide-pencil",
@@ -113,7 +72,7 @@ function courseActions(course: Course): DropdownMenuItem[][] {
                 label: t("common.delete"),
                 icon: "i-lucide-trash-2",
                 color: "error",
-                onSelect: () => void removeCourse(course),
+                onSelect: () => void removeCourses([course]),
             },
         ],
     ];
@@ -159,7 +118,7 @@ function courseActions(course: Course): DropdownMenuItem[][] {
                         color="neutral"
                         variant="outline"
                         :label="archived ? t('common.unarchive') : t('common.archive')"
-                        @click="setArchived(!archived)"
+                        @click="setArchived([id], !archived)"
                     />
                 </template>
             </PageHeader>

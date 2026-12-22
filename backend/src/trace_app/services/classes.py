@@ -8,11 +8,10 @@ from sqlalchemy.engine.row import Row
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import BinaryExpression
 
-from trace_app.db.base import utc_now
 from trace_app.db.models.course import Course
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.domain.names import clean, fold, student_key
-from trace_app.services import audit
+from trace_app.services import audit, batch
 from trace_app.services.batch import get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 
@@ -95,7 +94,7 @@ def rename_class(session: Session, class_id: int, name: str) -> SchoolClass:
         session,
         entity=school_class,
         action="renamed",
-        payload={"from": school_class.name, "to": name},
+        payload=audit.changes(old={"name": school_class.name}, new={"name": name}),
     )
     school_class.name = name
     session.commit()
@@ -104,12 +103,8 @@ def rename_class(session: Session, class_id: int, name: str) -> SchoolClass:
 
 def set_archived(session: Session, class_ids: Sequence[int], archived: bool) -> None:
     """Archive classes, or unarchive them. Classes already in that state stay as they are."""
-    for school_class in get_all(session, model=SchoolClass, ids=class_ids, what="class"):
-        if archived == (school_class.archived_at is not None):
-            continue
-        school_class.archived_at = utc_now() if archived else None
-        audit.record(session, entity=school_class, action="archived" if archived else "unarchived")
-    session.commit()
+    rows: list[SchoolClass] = get_all(session, model=SchoolClass, ids=class_ids, what="class")
+    batch.set_archived(session, rows=rows, archived=archived)
 
 
 def _check_name_free(session: Session, name: str, ignore_id: int | None = None) -> None:

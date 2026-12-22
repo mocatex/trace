@@ -1,26 +1,26 @@
 """Modules (the catalog) and courses (a class taking a module in a term)."""
 
-from datetime import datetime
 from typing import override
 
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from trace_app.db.base import Base, UpdatedAtMixin
+from trace_app.db.base import Archivable, Base, UpdatedAtMixin
 from trace_app.db.models.school_class import SchoolClass
 
 
-class Module(UpdatedAtMixin, Base):
-    """E.g. code "m319", name "Applikationen entwerfen und entwickeln"."""
+class Module(UpdatedAtMixin, Archivable):
+    """E.g. code "m319", name "Applikationen entwerfen und entwickeln".
+
+    Archived modules (e.g. after the module plan changed) are read-only and can't be chosen
+    for new courses; their existing courses stay as they are.
+    """
 
     __tablename__ = "module"
 
     code: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str | None]
     """Optional; usually long, so shown small next to the code."""
-    archived_at: Mapped[datetime | None]
-    """Set when archived (e.g. the module plan changed): read-only, hidden from the default
-    list, can't be chosen for new courses. Its existing courses stay as they are."""
 
 
 class Course(UpdatedAtMixin, Base):

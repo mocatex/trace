@@ -8,11 +8,10 @@ from sqlalchemy.engine.row import Row
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import BinaryExpression
 
-from trace_app.db.base import utc_now
 from trace_app.db.models.course import Course, Module
 from trace_app.domain.json import JSONObject
 from trace_app.domain.names import clean, fold
-from trace_app.services import audit
+from trace_app.services import audit, batch
 from trace_app.services.batch import delete_all_or_nothing, get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 
@@ -71,7 +70,7 @@ def edit_module(session: Session, module_id: int, code: str, name: str | None) -
     code, name = code.strip(), _clean_name(name)
     old: JSONObject = {"code": module.code, "name": module.name}
     new: JSONObject = {"code": code, "name": name}
-    changes: JSONObject = {k: {"from": old[k], "to": v} for k, v in new.items() if old[k] != v}
+    changes: JSONObject = audit.changes(old=old, new=new)
     if not changes:
         return module
     _check_code_free(session, code, ignore_id=module_id)
@@ -83,12 +82,8 @@ def edit_module(session: Session, module_id: int, code: str, name: str | None) -
 
 def set_archived(session: Session, module_ids: Sequence[int], archived: bool) -> None:
     """Archive modules, or unarchive them. Modules already in that state stay as they are."""
-    for module in get_all(session, model=Module, ids=module_ids, what="module"):
-        if archived == (module.archived_at is not None):
-            continue
-        module.archived_at = utc_now() if archived else None
-        audit.record(session, entity=module, action="archived" if archived else "unarchived")
-    session.commit()
+    rows: list[Module] = get_all(session, model=Module, ids=module_ids, what="module")
+    batch.set_archived(session, rows=rows, archived=archived)
 
 
 def delete_modules(session: Session, module_ids: Sequence[int]) -> None:
