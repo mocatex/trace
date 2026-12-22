@@ -1,0 +1,150 @@
+"""/api/exams and /api/courses/{course_id}/exams: exams, their forms (variants), and
+/api/forms for removing variants."""
+
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, status
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from trace_app.api.common import IdsIn
+from trace_app.api.courses import CourseOut
+from trace_app.api.deps import SessionDep
+from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.db.models.exam import Exam
+from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
+from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.points import Points
+from trace_app.services import exams
+
+router = APIRouter(tags=["exams"], responses=ERROR_RESPONSES)
+
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+ExamCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+"""Letters, digits and single hyphens; stored in capitals (409 `exam_code_invalid` otherwise).
+With variants at most 18 characters, leaving room for "-A"."""
+
+
+class NewExamIn(BaseModel):
+    title: Title
+    exam_date: date
+    exam_code: ExamCode | None = None
+    """None: TRACE's suggestion (see exam-code-suggestion)."""
+
+
+class ExamIn(BaseModel):
+    title: Title
+    exam_date: date
+    language: Language
+    exam_code: ExamCode
+    settings: ExamSettings
+    grade_scale: GradeScaleSettings
+
+
+class VariantIn(BaseModel):
+    copy_from: int | None = None
+    """The form to copy; None: the first form."""
+
+
+class FormOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: Literal["class", "variant"]
+    label: str | None
+    """"A", "B", … for variants; None for a class exam's form."""
+    marker_code: str
+    total: Points
+    """Sum of the exercises' maximum points. Variants must have equal totals before ingest."""
+
+
+class ExamSummaryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    exam_date: date
+    language: Language
+    exam_code: str
+    mode: Literal["class", "variants"]
+    status: ExamStatus
+    course: CourseOut
+
+
+class ExamOut(ExamSummaryOut):
+    settings: ExamSettings
+    grade_scale: GradeScaleSettings
+    forms: list[FormOut]
+
+
+class ExamCodeSuggestionOut(BaseModel):
+    code: str
+
+
+@router.get(path="/exams")
+def list_exams(session: SessionDep, archived: bool = False) -> list[ExamSummaryOut]:
+    """The exams of the active classes, or with `?archived=true` those of the archived
+    classes; newest first."""
+    return [ExamSummaryOut.model_validate(obj=e) for e in exams.list_exams(session, archived)]
+
+
+@router.get(path="/courses/{course_id}/exams")
+def list_exams_of_course(course_id: int, session: SessionDep) -> list[ExamSummaryOut]:
+    rows: list[Exam] = exams.list_exams_of_course(session, course_id)
+    return [ExamSummaryOut.model_validate(obj=e) for e in rows]
+
+
+@router.get(path="/courses/{course_id}/exam-code-suggestion")
+def suggest_exam_code(course_id: int, session: SessionDep) -> ExamCodeSuggestionOut:
+    """Module, class and the course's next number, e.g. "M319-INF23A-02"; never taken."""
+    return ExamCodeSuggestionOut(code=exams.suggest_exam_code(session, course_id))
+
+
+@router.post(path="/courses/{course_id}/exams", status_code=status.HTTP_201_CREATED)
+def create_exam(course_id: int, body: NewExamIn, session: SessionDep) -> ExamOut:
+    """A class exam with one empty form; settings from the defaults for new exams, the
+    language from the exam created last. 409 while the course's class or module is archived."""
+    exam: Exam = exams.create_exam(
+        session, course_id, title=body.title, exam_date=body.exam_date, exam_code=body.exam_code
+    )
+    return ExamOut.model_validate(obj=exam)
+
+
+@router.get(path="/exams/{exam_id}")
+def get_exam(exam_id: int, session: SessionDep) -> ExamOut:
+    return ExamOut.model_validate(obj=exams.get_exam(session, exam_id))
+
+
+@router.put(path="/exams/{exam_id}")
+def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
+    """Only in setup (409 `exam_not_in_setup`). A new code renames the forms' marker codes."""
+    exam: Exam = exams.edit_exam(
+        session,
+        exam_id,
+        title=body.title,
+        exam_date=body.exam_date,
+        language=body.language,
+        exam_code=body.exam_code,
+        settings=body.settings,
+        grade_scale=body.grade_scale,
+    )
+    return ExamOut.model_validate(obj=exam)
+
+
+@router.post(path="/exams/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_exams(body: IdsIn, session: SessionDep) -> None:
+    """All or none; only exams in setup (409 `exam_not_in_setup` otherwise)."""
+    exams.delete_exams(session, exam_ids=body.ids)
+
+
+@router.post(path="/exams/{exam_id}/variants", status_code=status.HTTP_201_CREATED)
+def add_variant(exam_id: int, body: VariantIn, session: SessionDep) -> ExamOut:
+    """A copy of a form as the next variant; a class exam's form becomes variant A first."""
+    return ExamOut.model_validate(obj=exams.add_variant(session, exam_id, body.copy_from))
+
+
+@router.post(path="/forms/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_forms(body: IdsIn, session: SessionDep) -> None:
+    """Remove variants with their exercises; an exam keeps at least one form (409
+    `exam_needs_a_form`). With one left, it becomes a class exam again."""
+    exams.delete_forms(session, form_ids=body.ids)

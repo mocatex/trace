@@ -36,3 +36,14 @@ def create_course(client: TestClient, class_id: int, module_id: int, term: str) 
     )
     assert response.status_code == 201
     return new_id(created=response.json())
+
+
+def create_exam(
+    client: TestClient, course_id: int, title: str = "Test 1", code: str | None = None
+) -> int:
+    response: Response = client.post(
+        url=f"/api/courses/{course_id}/exams",
+        json={"title": title, "exam_date": "2026-11-03", "exam_code": code},
+    )
+    assert response.status_code == 201, response.json()
+    return new_id(created=response.json())

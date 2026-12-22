@@ -134,7 +134,15 @@
         "course_not_found": "This course doesn't exist (anymore).",
         "course_exists": "The class takes this module in this term already.",
         "course_has_exams": "Courses with exams can't be deleted. Nothing was deleted.",
-        "course_locked_by_exams": "This course has exams, so its class and module stay. Only the term can change."
+        "course_locked_by_exams": "This course has exams, so its class and module stay. Only the term can change.",
+        "exam_not_found": "This exam doesn't exist (anymore).",
+        "form_not_found": "This variant doesn't exist (anymore).",
+        "exam_code_taken": "This code is already used by another exam (archived ones included). Choose another one.",
+        "exam_code_invalid": "Use letters, digits and single hyphens only, at most 20 characters (18 with variants), e.g. M319-INF23A-01.",
+        "exam_not_in_setup": "This exam is past setup, so it can't change here.",
+        "exam_in_use": "These exams can't be deleted. Nothing was deleted.",
+        "exam_needs_a_form": "An exam keeps at least one form. Nothing was removed.",
+        "too_many_variants": "An exam can have at most 26 variants (A to Z)."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

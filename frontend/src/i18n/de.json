@@ -134,7 +134,15 @@
         "course_not_found": "Diesen Kurs gibt es nicht (mehr).",
         "course_exists": "Die Klasse besucht dieses Modul in diesem Semester bzw. Schuljahr schon.",
         "course_has_exams": "Kurse mit Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
-        "course_locked_by_exams": "Dieser Kurs hat Prüfungen, deshalb bleiben Klasse und Modul. Nur der Zeitraum kann sich ändern."
+        "course_locked_by_exams": "Dieser Kurs hat Prüfungen, deshalb bleiben Klasse und Modul. Nur der Zeitraum kann sich ändern.",
+        "exam_not_found": "Diese Prüfung gibt es nicht (mehr).",
+        "form_not_found": "Diese Variante gibt es nicht (mehr).",
+        "exam_code_taken": "Dieser Code gehört schon einer anderen Prüfung (auch archivierte zählen). Wähle einen anderen.",
+        "exam_code_invalid": "Nur Buchstaben, Ziffern und einzelne Bindestriche, höchstens 20 Zeichen (18 mit Varianten), z. B. M319-INF23A-01.",
+        "exam_not_in_setup": "Diese Prüfung ist über die Vorbereitung hinaus und kann hier nicht mehr geändert werden.",
+        "exam_in_use": "Diese Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
+        "exam_needs_a_form": "Eine Prüfung behält mindestens eine Form. Es wurde nichts entfernt.",
+        "too_many_variants": "Eine Prüfung kann höchstens 26 Varianten haben (A bis Z)."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

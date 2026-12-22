@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import override
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, UniqueConstraint, inspect, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base, UpdatedAtMixin
@@ -59,7 +59,9 @@ class Exam(UpdatedAtMixin, Base):
 
     @override
     def audit_exam_id(self) -> int | None:
-        return self.id
+        # The event of the exam's own deletion stays with the class; every other event of the
+        # exam goes with it.
+        return None if inspect(self).was_deleted else self.id
 
 
 class ExamForm(UpdatedAtMixin, Base):
@@ -91,6 +93,11 @@ class ExamForm(UpdatedAtMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    @property
+    def total(self) -> Decimal:
+        """The form's maximum: the sum of its exercises' (derived, never entered)."""
+        return sum((e.max_points for e in self.exercises), start=Decimal(0))
 
     @override
     def audit_class_id(self) -> int | None:

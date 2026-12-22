@@ -9,6 +9,7 @@ test data to `add_test_data()`.
 
 import shutil
 import sys
+from datetime import date
 
 from sqlalchemy.engine.base import Engine
 from sqlalchemy.orm import Session
@@ -16,9 +17,10 @@ from sqlalchemy.orm import Session
 from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
-from trace_app.db.models.course import Module
+from trace_app.db.models.course import Course, Module
+from trace_app.db.models.exam import Exam
 from trace_app.db.models.school_class import SchoolClass, Student
-from trace_app.services import classes, courses, modules, students
+from trace_app.services import classes, courses, exams, modules, students
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -59,7 +61,8 @@ def add_test_data(session: Session) -> None:
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
     accents, one student who left, one class pasted as Excel columns; four modules (one
     without a name, one unused) and courses in school years and semesters; one archived
-    class with two old courses, one of them in an archived module.
+    class with two old courses, one of them in an archived module. Exams: two class exams,
+    one with variants A and B, one in the archived class (exercises follow in M2.2b).
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -81,19 +84,46 @@ def add_test_data(session: Session) -> None:
     )
     m164: Module = modules.create_module(session, code="m164", name=None)  # a module without a name
     modules.create_module(session, code="m431", name="Aufträge im IT-Umfeld")  # unused
-    for school_class, module, term in [
-        (inf23a, m319, "2026/27"),
-        (inf23a, m320, "HS26"),
-        (inf23a, m164, "2025/26"),
-        (inf23b, m319, "2026/27"),
-        (inf23b, m164, "FS27"),
-        (inf23b, m319, "2025/26"),
-    ]:
+    created: list[Course] = [
         courses.create_course(session, class_id=school_class.id, module_id=module.id, term=term)
+        for school_class, module, term in [
+            (inf23a, m319, "2026/27"),
+            (inf23a, m320, "HS26"),
+            (inf23a, m164, "2025/26"),
+            (inf23b, m319, "2026/27"),
+            (inf23b, m164, "FS27"),
+            (inf23b, m319, "2025/26"),
+        ]
+    ]
+    inf23a_m319, inf23b_m319 = created[0], created[3]
+    for title, held_on in [
+        ("Test 1: Grundlagen", date(2026, 10, 20)),
+        ("Test 2: Schleifen und Arrays", date(2026, 12, 15)),
+    ]:
+        exams.create_exam(
+            session, course_id=inf23a_m319.id, title=title, exam_date=held_on, exam_code=None
+        )
+    variants: Exam = exams.create_exam(
+        session,
+        course_id=inf23b_m319.id,
+        title="Test 1",
+        exam_date=date(2026, 10, 22),
+        exam_code=None,
+    )
+    exams.add_variant(session, exam_id=variants.id, copy_from=None)  # A and B
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
     students.import_students(session, class_id=inf21a.id, text=INF21A, dry_run=False)
-    courses.create_course(session, class_id=inf21a.id, module_id=m319.id, term="2023/24")
+    old: Course = courses.create_course(
+        session, class_id=inf21a.id, module_id=m319.id, term="2023/24"
+    )
+    exams.create_exam(
+        session,
+        course_id=old.id,
+        title="Schlussprüfung",
+        exam_date=date(2024, 6, 18),
+        exam_code=None,
+    )
     m226: Module = modules.create_module(  # replaced by a newer module plan: archived
         session, code="m226", name="Objektorientiert implementieren"
     )
