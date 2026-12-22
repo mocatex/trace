@@ -10,6 +10,10 @@ export type ExamForm = components["schemas"]["FormOut"];
 export type ExamStatus = ExamSummary["status"];
 export type NewExamInput = components["schemas"]["NewExamIn"];
 export type ExerciseSummary = components["schemas"]["ExerciseSummaryOut"];
+/** Review sample, report options, grading options and the point step for new exercises. */
+export type ExamSettings = components["schemas"]["ExamSettings-Output"];
+export type GradeScale = components["schemas"]["GradeScaleSettings-Output"];
+export type ExamInput = components["schemas"]["ExamIn"];
 
 /** The exams of the active classes, or with `archived` those of the archived classes;
  * newest first. */
@@ -35,6 +39,11 @@ export async function suggestExamCode(courseId: number): Promise<string> {
         }),
     );
     return suggestion.code;
+}
+
+/** Everything but its exercises; only in setup. A new code renames the marker codes. */
+export function editExam(id: number, exam: ExamInput): Promise<Exam> {
+    return send(api.PUT("/api/exams/{exam_id}", { params: { path: { exam_id: id } }, body: exam }));
 }
 
 /** A class exam with one empty form; refused while the class or module is archived. */

@@ -1,6 +1,6 @@
 import type { BadgeProps } from "@nuxt/ui";
 
-import type { ExamStatus, ExamSummary, ExerciseSummary } from "@/api/exams";
+import type { Exam, ExamStatus, ExamSummary, ExerciseSummary } from "@/api/exams";
 
 type Color = NonNullable<BadgeProps["color"]>;
 
@@ -14,6 +14,18 @@ export const STATUS_COLOR: Record<ExamStatus, Color> = {
     released: "success",
     final: "success",
 };
+
+/** The exam's total; with variants, the first one's (they must be equal before the scans). */
+export function examTotal(exam: Pick<Exam, "forms">): number {
+    return exam.forms[0]?.total ?? 0;
+}
+
+/** The finest step a student's total can move in, so the mark table counts in it;
+ * `fallback` while the exam has no exercises. */
+export function finestPointStep(exam: Pick<Exam, "forms">, fallback: number): number {
+    const steps: number[] = exam.forms.flatMap((f) => f.exercises.map((e) => e.point_step));
+    return steps.length > 0 ? Math.min(...steps) : fallback;
+}
 
 /** Something a setup exam still needs before the scans can come in. */
 export interface Issue {

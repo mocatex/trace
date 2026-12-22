@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TabsItem } from "@nuxt/ui";
-import { useToast } from "@nuxt/ui/composables";
+import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -12,8 +12,10 @@ import {
     type ExamForm,
     type ExerciseSummary,
 } from "@/api/exams";
+import { prefetchMarkScale } from "@/api/marks";
 import AppPage from "@/components/AppPage.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import ExamSettingsPanel from "@/components/ExamSettingsPanel.vue";
 import LinkCard from "@/components/LinkCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
@@ -22,22 +24,40 @@ import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
-import { readinessIssues, rubricBadge, STATUS_COLOR, type Issue } from "@/examState";
+import {
+    examTotal,
+    finestPointStep,
+    readinessIssues,
+    rubricBadge,
+    STATUS_COLOR,
+    type Issue,
+} from "@/examState";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
 
 /**
  * One exam: what it is, whether it's ready for the scans, and its exercises, one tab per
- * variant. Exercises are edited from M2.4 on; the settings panel follows in M2.3b.
+ * variant. Its settings open in a side panel; exercises are edited from M2.4 on.
  */
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
 const format = useFormat();
 const toast = useToast();
+const overlay = useOverlay();
 const undo = useUndo();
 const exam = useResource(() => fetchExam(props.id));
+
+// Fetches the mark table ahead, so it's there the moment the settings open.
+watch(exam.data, (current) => {
+    if (current) {
+        prefetchMarkScale({
+            pointsForTopMark: current.grade_scale.points_for_top_mark ?? examTotal(current),
+            pointStep: finestPointStep(current, current.settings.point_step),
+        });
+    }
+});
 
 /** Forms waiting to be removed (Undo still possible) are hidden. */
 const forms = computed<ExamForm[]>(() => undo.withoutPending("form", exam.data.value?.forms ?? []));
@@ -99,6 +119,17 @@ async function addVariantOfShown(current: Exam, from: ExamForm): Promise<void> {
     }
 }
 
+/** The settings panel; after "Save" the page shows the new values (code, date, …). */
+async function openSettings(current: Exam): Promise<void> {
+    const panel = overlay.create(ExamSettingsPanel, { destroyOnClose: true });
+    const saved: Exam | undefined = await panel.open({ exam: current, readOnly: !changeable.value })
+        .result;
+    if (saved) {
+        await exam.reload();
+        toast.add({ title: t("examSettings.saved"), icon: "i-lucide-check" });
+    }
+}
+
 async function removeVariant(form: ExamForm): Promise<void> {
     const label: string = form.label ?? "";
     await undo.deleteLater({
@@ -147,6 +178,15 @@ async function removeVariant(form: ExamForm): Promise<void> {
                         variant="outline"
                         size="lg"
                         class="font-mono"
+                    />
+                </template>
+                <template #actions>
+                    <UButton
+                        icon="i-lucide-settings-2"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('examSettings.open')"
+                        @click="openSettings(exam.data.value)"
                     />
                 </template>
             </PageHeader>

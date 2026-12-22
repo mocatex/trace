@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from sqlalchemy.engine.base import Engine
 
 from trace_app import __version__
-from trace_app.api import classes, courses, exams, exercises, health, modules, students
+from trace_app.api import classes, courses, exams, exercises, health, marks, modules, students
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
 from trace_app.api.errors import register_error_handlers
 from trace_app.config import Settings
@@ -84,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(courses.router, prefix="/api")
     app.include_router(exams.router, prefix="/api")
     app.include_router(exercises.router, prefix="/api")
+    app.include_router(marks.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")
     if settings.frontend_dir is not None:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths

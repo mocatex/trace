@@ -43,6 +43,36 @@ export function formatPoints(points: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(points);
 }
 
+/** Typed points as a number, or null when the text is empty: "47.5" and "47,5" both give
+ * 47.5. Undefined if it isn't one: letters, a minus sign, more than two decimals. */
+export function parsePoints(text: string): number | null | undefined {
+    const trimmed: string = text.trim();
+    if (trimmed === "") {
+        return null;
+    }
+    if (!/^\d+([.,]\d{0,2})?$/.test(trimmed)) {
+        return undefined;
+    }
+    return Number(trimmed.replace(",", "."));
+}
+
+/** A typed date as the API expects it, or undefined if it isn't one: "18.6.2024",
+ * "18.06.24" and "18/6/2024" all give "2024-06-18"; "31.2.2024" gives undefined.
+ * Two-digit years are 20xx. */
+export function parseDateText(text: string): string | undefined {
+    const match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(text.trim());
+    if (!match) {
+        return undefined;
+    }
+    const [day, month, year] = match.slice(1).map(Number) as [number, number, number];
+    const fullYear: number = year < 100 ? 2000 + year : year;
+    const date = new Date(fullYear, month - 1, day);
+    if (date.getDate() !== day || date.getMonth() !== month - 1) {
+        return undefined; // e.g. 31.2.: Date would roll over into March
+    }
+    return `${String(fullYear)}-${pad(month)}-${pad(day)}`;
+}
+
 /** Today as the API expects a date: "2026-12-22" (local, not UTC). */
 export function todayIso(): string {
     const now = new Date();

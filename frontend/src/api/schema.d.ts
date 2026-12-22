@@ -725,6 +725,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mark-scale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Mark Scale
+         * @description The Swiss scale for an exam's settings, before they are saved: the points needed for
+         *     each half mark (in multiples of `point_step`), and the mark for `points`.
+         */
+        get: operations["get_mark_scale_api_mark_scale_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/exam-defaults": {
         parameters: {
             query?: never;
@@ -1215,6 +1236,13 @@ export interface components {
             /** First Name */
             first_name: string;
         };
+        /** MarkScaleOut */
+        MarkScaleOut: {
+            /** Points Needed */
+            points_needed: components["schemas"]["PointsNeededOut"][];
+            /** Mark */
+            mark: number | null;
+        };
         /** Mistake */
         "Mistake-Input": {
             /**
@@ -1307,6 +1335,13 @@ export interface components {
              * @default
              */
             sample_solution: string;
+        };
+        /** PointsNeededOut */
+        PointsNeededOut: {
+            /** Mark */
+            mark: number;
+            /** Points */
+            points: number;
         };
         /**
          * Problem
@@ -3658,6 +3693,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mark_scale_api_mark_scale_get: {
+        parameters: {
+            query: {
+                points_for_top_mark: number | string;
+                point_step: number | string;
+                points?: number | string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkScaleOut"];
                 };
             };
             /** @description Not Found */

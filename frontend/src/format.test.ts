@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { formatDate, formatDay, formatPoints, todayIso } from "./format";
+import {
+    formatDate,
+    formatDay,
+    formatPoints,
+    parseDateText,
+    parsePoints,
+    todayIso,
+} from "./format";
 
 describe("format", () => {
     it("shows dates as day.month.year in every language", () => {
@@ -17,6 +24,41 @@ describe("format", () => {
         const moment = new Date(2026, 11, 2, 0, 30); // just after midnight, local time
         expect(formatDay(moment.toISOString(), "numeric", "en")).toBe("02.12.2026");
         expect(formatDay(moment.toISOString(), "monthName", "en")).toBe("2 Dec 2026");
+    });
+
+    it("reads typed points with a point or a comma", () => {
+        expect(parsePoints("47.5")).toBe(47.5);
+        expect(parsePoints(" 47,5 ")).toBe(47.5);
+        expect(parsePoints("47,")).toBe(47); // halfway through typing "47,5"
+        expect(parsePoints("4.25")).toBe(4.25);
+        expect(parsePoints("")).toBeNull();
+    });
+
+    it("refuses what isn't points", () => {
+        for (const text of ["4.555", "-1", "abc", "4.5.1", ",5", "1 000"]) {
+            expect(parsePoints(text)).toBeUndefined();
+        }
+    });
+
+    it("reads typed dates, day first", () => {
+        expect(parseDateText("18.06.2024")).toBe("2024-06-18");
+        expect(parseDateText(" 18.6.24 ")).toBe("2024-06-18");
+        expect(parseDateText("1/2/2027")).toBe("2027-02-01");
+        expect(parseDateText("29.2.2028")).toBe("2028-02-29"); // a leap year
+    });
+
+    it("refuses what isn't a date", () => {
+        for (const text of [
+            "",
+            "18.06",
+            "31.2.2027",
+            "29.2.2027",
+            "13.13.2027",
+            "2027-01-05",
+            "abc",
+        ]) {
+            expect(parseDateText(text)).toBeUndefined();
+        }
     });
 
     it("shows points with at most two decimals and a decimal point", () => {
