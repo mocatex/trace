@@ -1,9 +1,10 @@
-"""The base every ORM model inherits from: integer id, created_at, UTC datetimes."""
+"""The base every ORM model inherits from: integer id, created_at, UTC datetimes, points."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import ClassVar, override
 
-from sqlalchemy import DateTime, Dialect, MetaData
+from sqlalchemy import DateTime, Dialect, Float, MetaData
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -35,6 +36,30 @@ class UTCDateTime(TypeDecorator[datetime]):
         return value.replace(tzinfo=UTC) if value is not None else None
 
 
+class PointsType(TypeDecorator[Decimal]):
+    """Points (`Decimal`, at most two places) stored as a plain number.
+
+    SQLite has no decimal type. A float holds every two-place value closely enough that its
+    shortest form ("4.25", "0.1") gives back the exact decimal, so the database stays readable
+    and points come back exact.
+    """
+
+    impl = Float
+    cache_ok = True
+
+    @override
+    def process_bind_param(self, value: Decimal | None, dialect: Dialect) -> float | None:
+        if value is None:
+            return None
+        if value != value.quantize(Decimal("0.01")):
+            raise ValueError(f"points with more than two decimal places: {value}")
+        return float(value)
+
+    @override
+    def process_result_value(self, value: float | None, dialect: Dialect) -> Decimal | None:
+        return Decimal(str(value)) if value is not None else None
+
+
 class Base(DeclarativeBase):
     """Every table gets an integer `id` and `created_at`."""
 
@@ -49,8 +74,9 @@ class Base(DeclarativeBase):
         }
     )
     type_annotation_map: ClassVar[dict[type, type]] = {
-        datetime: UTCDateTime
-    }  # Mapped[datetime] -> UTCDateTime column
+        datetime: UTCDateTime,  # Mapped[datetime] -> UTCDateTime column
+        Decimal: PointsType,  # Mapped[Decimal] -> PointsType column
+    }
 
     # sort_order: in tables and migrations, id comes first and the timestamps come last.
     id: Mapped[int] = mapped_column(primary_key=True, sort_order=-1)
@@ -58,6 +84,10 @@ class Base(DeclarativeBase):
 
     def audit_class_id(self) -> int | None:
         """The class this row belongs to, stored on its audit events (deleted with the class)."""
+        return None
+
+    def audit_exam_id(self) -> int | None:
+        """The exam this row belongs to, stored on its audit events (deleted with the exam)."""
         return None
 
 

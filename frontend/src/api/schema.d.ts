@@ -405,7 +405,10 @@ export interface paths {
         };
         /** Get Course */
         get: operations["get_course_api_courses__course_id__get"];
-        /** Edit Course */
+        /**
+         * Edit Course
+         * @description A course with exams keeps its class and module (409 `course_locked_by_exams`).
+         */
         put: operations["edit_course_api_courses__course_id__put"];
         post?: never;
         delete?: never;
@@ -425,7 +428,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Courses
-         * @description All or none: 409 `course_has_exams` (with their `ids`) if any has exams (from M2 on).
+         * @description All or none: 409 `course_has_exams` (with their `ids`) if any has exams.
          */
         post: operations["delete_courses_api_courses_delete_post"];
         delete?: never;

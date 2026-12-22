@@ -133,7 +133,8 @@
         "student_has_exam_data": "Students with exam data can't be removed: mark them as left instead. Nothing was removed.",
         "course_not_found": "This course doesn't exist (anymore).",
         "course_exists": "The class takes this module in this term already.",
-        "course_has_exams": "Courses with exams can't be deleted. Nothing was deleted."
+        "course_has_exams": "Courses with exams can't be deleted. Nothing was deleted.",
+        "course_locked_by_exams": "This course has exams, so its class and module stay. Only the term can change."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

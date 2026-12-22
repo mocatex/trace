@@ -84,6 +84,7 @@ def create_course(class_id: int, body: NewCourseIn, session: SessionDep) -> Cour
 
 @router.put(path="/courses/{course_id}")
 def edit_course(course_id: int, body: CourseIn, session: SessionDep) -> CourseOut:
+    """A course with exams keeps its class and module (409 `course_locked_by_exams`)."""
     course: Course = courses.edit_course(
         session, course_id, class_id=body.class_id, module_id=body.module_id, term=body.term
     )
@@ -96,5 +97,5 @@ def _out(rows: list[Course]) -> list[CourseOut]:
 
 @router.post(path="/courses/delete", status_code=status.HTTP_204_NO_CONTENT)
 def delete_courses(body: IdsIn, session: SessionDep) -> None:
-    """All or none: 409 `course_has_exams` (with their `ids`) if any has exams (from M2 on)."""
+    """All or none: 409 `course_has_exams` (with their `ids`) if any has exams."""
     courses.delete_courses(session, course_ids=body.ids)

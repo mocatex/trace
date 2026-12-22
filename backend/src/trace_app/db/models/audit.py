@@ -11,7 +11,7 @@ class AuditEvent(Base):
     """What changed, when, with the details in `payload`.
 
     A database trigger (migration 0002) refuses every UPDATE. Rows disappear only when the
-    teacher permanently deletes their class (class_id) or exam (exam_id, added with exams).
+    teacher permanently deletes their class (class_id) or exam (exam_id).
     """
 
     __tablename__ = "audit_event"
@@ -30,3 +30,7 @@ class AuditEvent(Base):
         ForeignKey(column="school_class.id", ondelete="CASCADE"), index=True
     )
     """The class the changed row belongs to; deleting the class deletes its events."""
+    exam_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exam.id", ondelete="CASCADE"), index=True
+    )
+    """The exam the changed row belongs to; deleting the exam deletes its events."""

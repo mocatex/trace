@@ -54,7 +54,7 @@ export function editCourse(id: number, course: CourseInput): Promise<Course> {
     );
 }
 
-/** All or none: refused (`course_has_exams`) if any of them has exams (from M2 on). */
+/** All or none: refused (`course_has_exams`) if any of them has exams. */
 export function deleteCourses(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/courses/delete", { body: { ids } }));
 }

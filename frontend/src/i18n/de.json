@@ -133,7 +133,8 @@
         "student_has_exam_data": "Lernende mit Prüfungsdaten können nicht entfernt werden: markiere sie stattdessen als ausgetreten. Es wurde niemand entfernt.",
         "course_not_found": "Diesen Kurs gibt es nicht (mehr).",
         "course_exists": "Die Klasse besucht dieses Modul in diesem Semester bzw. Schuljahr schon.",
-        "course_has_exams": "Kurse mit Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht."
+        "course_has_exams": "Kurse mit Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
+        "course_locked_by_exams": "Dieser Kurs hat Prüfungen, deshalb bleiben Klasse und Modul. Nur der Zeitraum kann sich ändern."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

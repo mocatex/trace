@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.sql.elements import BinaryExpression
 
 from trace_app.db.models.course import Course
+from trace_app.db.models.exam import Exam
 from trace_app.db.models.school_class import SchoolClass
 from trace_app.domain.json import JSONObject
 from trace_app.domain.names import clean, fold
@@ -65,8 +66,8 @@ def create_course(session: Session, class_id: int, module_id: int, term: str) ->
 def edit_course(
     session: Session, course_id: int, class_id: int, module_id: int, term: str
 ) -> Course:
-    """Class, module and term can change while the course has no exams (checked from M2 on,
-    when exams exist)."""
+    """Class, module and term can change while the course has no exams; afterwards only the
+    term (409 `course_locked_by_exams`): its exams were written by that class in that module."""
     course: Course = get_course(session, course_id)
     get_active_class(session, course.class_id)
     get_active_class(session, class_id)  # where it moves to (often the same class)
@@ -80,6 +81,12 @@ def edit_course(
     changes: JSONObject = audit.changes(old=old, new=new)
     if not changes:
         return course
+    if ("class_id" in changes or "module_id" in changes) and _has_exams(session, course_id):
+        raise ConflictError(
+            code="course_locked_by_exams",
+            message="A course with exams keeps its class and module; only its term can change",
+            ids=[course_id],
+        )
     _check_not_taken(session, class_id, module_id, term, ignore_id=course_id)
     course.class_id, course.module_id, course.term = class_id, module_id, term
     audit.record(session, entity=course, action="edited", payload=changes)
@@ -101,6 +108,13 @@ def delete_courses(session: Session, course_ids: Sequence[int]) -> None:
         blocked=lambda ids: ConflictError(
             code="course_has_exams", message="Courses with exams can't be deleted", ids=ids
         ),
+    )
+
+
+def _has_exams(session: Session, course_id: int) -> bool:
+    return (
+        session.scalar(statement=select(Exam.id).where(Exam.course_id == course_id).limit(1))
+        is not None
     )
 
 
