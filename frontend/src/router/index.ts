@@ -6,6 +6,7 @@ import CoursePage from "@/pages/CoursePage.vue";
 import CoursesPage from "@/pages/CoursesPage.vue";
 import ExamPage from "@/pages/ExamPage.vue";
 import ExamsPage from "@/pages/ExamsPage.vue";
+import ExercisePage from "@/pages/ExercisePage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
 import PlaceholderPage from "@/pages/PlaceholderPage.vue";
@@ -37,6 +38,11 @@ export const router = createRouter({
         {
             path: "/exams/:id(\\d+)",
             component: ExamPage,
+            props: (route) => ({ id: Number(route.params.id) }),
+        },
+        {
+            path: "/exercises/:id(\\d+)",
+            component: ExercisePage,
             props: (route) => ({ id: Number(route.params.id) }),
         },
         { path: "/settings", component: SettingsPage },

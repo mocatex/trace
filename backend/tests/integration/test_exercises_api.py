@@ -48,7 +48,7 @@ def url(exercise: Any, path: str = "") -> str:  # noqa: ANN401 -- JSON
 
 
 def edit_body(exercise: Any, **changes: object) -> dict[str, object]:  # noqa: ANN401 -- JSON
-    fields = ("label", "task", "max_points", "point_step", "sample_solution")
+    fields = ("label", "title", "task", "max_points", "point_step", "sample_solution")
     return {key: exercise[key] for key in fields} | changes
 
 
@@ -59,6 +59,7 @@ def codes(exercise: Any) -> list[str]:  # noqa: ANN401 -- JSON
 def test_a_new_exercise_starts_with_a_rubric_draft(client: TestClient, form_id: int) -> None:
     exercise: Any = create_exercise(client, form_id, points=4, task="Schreibe eine Schleife.")
     assert (exercise["label"], exercise["position"], exercise["point_step"]) == ("1", 1, 0.5)
+    assert (exercise["form_id"], exercise["title"]) == (form_id, None)
     assert (exercise["rubric_ready"], exercise["has_draft"]) == (False, True)
     assert codes(exercise) == ["no_criteria"]
     [draft] = exercise["rubric_versions"]
@@ -69,11 +70,49 @@ def test_a_new_exercise_starts_with_a_rubric_draft(client: TestClient, form_id: 
 def test_labels_are_suggested_and_unique_in_the_form(client: TestClient, form_id: int) -> None:
     create_exercise(client, form_id)
     create_exercise(client, form_id, label="2a")
-    assert create_exercise(client, form_id)["label"] == "2"
+    assert create_exercise(client, form_id)["label"] == "3"  # 2a belongs to exercise 2
     taken: Response = client.post(
         url=f"/api/forms/{form_id}/exercises", json={"max_points": 2, "label": "2A"}
     )
     assert (taken.status_code, taken.json()["code"]) == (409, "exercise_label_taken")
+
+
+def test_the_label_suggestion_is_the_next_number(client: TestClient, form_id: int) -> None:
+    suggestion: str = f"/api/forms/{form_id}/exercise-label-suggestion"
+    assert client.get(url=suggestion).json() == {"label": "1"}
+    create_exercise(client, form_id, label="1")
+    create_exercise(client, form_id, label="2a")
+    create_exercise(client, form_id, label="Bonus")
+    assert client.get(url=suggestion).json() == {"label": "3"}
+    assert client.get(url="/api/forms/999/exercise-label-suggestion").status_code == 404
+
+
+def test_the_title_is_optional_and_trimmed(client: TestClient, form_id: int) -> None:
+    exercise: Any = create_exercise(client, form_id, title="  Schleifen   mit  for ")
+    assert exercise["title"] == "Schleifen mit for"
+    cleared: Any = client.put(url=url(exercise), json=edit_body(exercise, title="  ")).json()
+    assert cleared["title"] is None
+    too_long: Response = client.put(url=url(exercise), json=edit_body(exercise, title="x" * 81))
+    assert too_long.status_code == 422
+
+
+def test_task_and_solution_come_as_html_and_as_a_plain_start(
+    client: TestClient, form_id: int, exam_id: int
+) -> None:
+    exercise: Any = create_exercise(
+        client,
+        form_id,
+        task="Schreibe **eine** Methode `summe`:\n\n```java\nint summe() {}\n```",
+        sample_solution="$x^2$ <b>fett?</b>",
+    )
+    assert exercise["exam_id"] == exam_id
+    assert exercise["task_html"].startswith("<p>Schreibe <strong>eine</strong> Methode")
+    assert '<span class="tok-kt">int</span>' in exercise["task_html"]  # colored Java
+    assert exercise["sample_solution_html"] == (
+        '<p><span class="math inline">x^2</span> &lt;b&gt;fett?&lt;/b&gt;</p>\n'
+    )
+    [summary] = client.get(url=f"/api/exams/{exam_id}").json()["forms"][0]["exercises"]
+    assert summary["task_start"] == "Schreibe eine Methode summe:"
 
 
 def test_points_must_fit_the_step(client: TestClient, form_id: int) -> None:

@@ -364,6 +364,7 @@ def _copy(exercise: Exercise) -> Exercise:
     copy = Exercise(
         position=exercise.position,
         label=exercise.label,
+        title=exercise.title,
         task=exercise.task,
         max_points=exercise.max_points,
         point_step=exercise.point_step,

@@ -165,7 +165,7 @@ def test_add_variant_turns_a_class_exam_into_variants(
 ) -> None:
     exam_id: int = create_exam(client, course_id)
     form_id: Any = exam_json(client, exam_id)["forms"][0]["id"]
-    first: Any = create_exercise(client, form_id, points=4, task="Task 1")
+    first: Any = create_exercise(client, form_id, points=4, task="Task 1", title="Loops")
     create_exercise(client, form_id, points=6.5, task="Task 2")
     client.put(url=f"/api/exercises/{first['id']}/rubric-draft", json=rubric_for(points=4))
     client.post(url=f"/api/exercises/{first['id']}/rubric-draft/confirm")
@@ -183,9 +183,9 @@ def test_add_variant_turns_a_class_exam_into_variants(
             statement=select(Exercise).where(Exercise.form_id == exam["forms"][1]["id"])
         )
     )
-    assert [(e.label, e.task, e.max_points) for e in copies] == [
-        ("1", "Task 1", Decimal(4)),
-        ("2", "Task 2", Decimal("6.5")),
+    assert [(e.label, e.title, e.task, e.max_points) for e in copies] == [
+        ("1", "Loops", "Task 1", Decimal(4)),
+        ("2", None, "Task 2", Decimal("6.5")),
     ]
     # The latest rubric (here the confirmed one) as the copy's draft.
     assert [(v.version, v.confirmed_at) for v in copies[0].rubric_versions] == [(1, None)]

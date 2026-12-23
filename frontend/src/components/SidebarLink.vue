@@ -2,18 +2,20 @@
 /**
  * One sidebar entry. Grey by default; the active one shows its icon and label in its kind's
  * color on a soft tint of it. A section stays active on its detail pages too (Classes on
- * /classes/3).
+ * /classes/3), and on the pages of its parts (`also`: Exams on /exercises/5).
  */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
 import { KINDS, type Kind } from "@/kinds";
 
-const props = defineProps<{ kind: Kind; to: string; label: string }>();
+const props = defineProps<{ kind: Kind; to: string; label: string; also?: string[] }>();
 
 const route = useRoute();
-const active = computed<boolean>(
-    () => route.path === props.to || route.path.startsWith(`${props.to}/`),
+const active = computed<boolean>(() =>
+    [props.to, ...(props.also ?? [])].some(
+        (path) => route.path === path || route.path.startsWith(`${path}/`),
+    ),
 );
 </script>
 

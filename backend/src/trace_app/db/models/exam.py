@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from trace_app.db.base import Base, UpdatedAtMixin
 from trace_app.db.models.course import Course
 from trace_app.domain.json import JSONObject
+from trace_app.domain.markdown import plain_start
 from trace_app.domain.rubric import Problem, Rubric, problems
 
 
@@ -140,6 +141,8 @@ class Exercise(UpdatedAtMixin, Base):
     position: Mapped[int]
     """Order within the form (1, 2, …)."""
     label: Mapped[str]
+    title: Mapped[str | None] = mapped_column(default=None)
+    """Optional and short, e.g. "Schleifen"; lists show the start of the task without it."""
     task: Mapped[str] = mapped_column(default="")
     max_points: Mapped[Decimal]
     point_step: Mapped[Decimal]
@@ -153,6 +156,15 @@ class Exercise(UpdatedAtMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    @property
+    def exam_id(self) -> int:
+        return self.form.exam_id
+
+    @property
+    def task_start(self) -> str:
+        """The start of the task as plain text, for lists."""
+        return plain_start(text=self.task)
 
     @property
     def rubric_draft(self) -> RubricVersion | None:

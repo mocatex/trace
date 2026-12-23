@@ -602,6 +602,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forms/{form_id}/exercise-label-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Exercise Label
+         * @description The label a new exercise gets unless another is typed: the next number.
+         */
+        get: operations["suggest_exercise_label_api_forms__form_id__exercise_label_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forms/{form_id}/exercise-order": {
         parameters: {
             query?: never;
@@ -740,6 +760,26 @@ export interface paths {
         get: operations["get_mark_scale_api_mark_scale_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render Markdown
+         * @description Raw HTML in the text stays text; formulas are left for KaTeX in the browser.
+         */
+        post: operations["render_markdown_api_markdown_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1071,6 +1111,8 @@ export interface components {
         ExerciseIn: {
             /** Label */
             label: string;
+            /** Title */
+            title: string | null;
             /** Task */
             task: string;
             /** Max Points */
@@ -1093,6 +1135,10 @@ export interface components {
             position: number;
             /** Label */
             label: string;
+            /** Title */
+            title: string | null;
+            /** Task Start */
+            task_start: string;
             /** Max Points */
             max_points: number;
             /** Point Step */
@@ -1103,6 +1149,8 @@ export interface components {
             has_draft: boolean;
             /** Form Id */
             form_id: number;
+            /** Exam Id */
+            exam_id: number;
             /** Task */
             task: string;
             /** Sample Solution */
@@ -1111,6 +1159,13 @@ export interface components {
             rubric_versions: components["schemas"]["RubricVersionOut"][];
             /** Rubric Problems */
             rubric_problems: components["schemas"]["Problem"][];
+            /**
+             * Task Html
+             * @description The task as it will look in the reports.
+             */
+            readonly task_html: string;
+            /** Sample Solution Html */
+            readonly sample_solution_html: string;
         };
         /**
          * ExerciseSummaryOut
@@ -1123,6 +1178,10 @@ export interface components {
             position: number;
             /** Label */
             label: string;
+            /** Title */
+            title: string | null;
+            /** Task Start */
+            task_start: string;
             /** Max Points */
             max_points: number;
             /** Point Step */
@@ -1199,6 +1258,11 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /** LabelSuggestionOut */
+        LabelSuggestionOut: {
+            /** Label */
+            label: string;
+        };
         /** Level */
         "Level-Input": {
             /** Points */
@@ -1242,6 +1306,16 @@ export interface components {
             points_needed: components["schemas"]["PointsNeededOut"][];
             /** Mark */
             mark: number | null;
+        };
+        /** MarkdownIn */
+        MarkdownIn: {
+            /** Text */
+            text: string;
+        };
+        /** MarkdownOut */
+        MarkdownOut: {
+            /** Html */
+            html: string;
         };
         /** Mistake */
         "Mistake-Input": {
@@ -1321,6 +1395,8 @@ export interface components {
         NewExerciseIn: {
             /** Label */
             label?: string | null;
+            /** Title */
+            title?: string | null;
             /**
              * Task
              * @default
@@ -3371,6 +3447,55 @@ export interface operations {
             };
         };
     };
+    suggest_exercise_label_api_forms__form_id__exercise_label_suggestion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelSuggestionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reorder_exercises_api_forms__form_id__exercise_order_post: {
         parameters: {
             query?: never;
@@ -3744,6 +3869,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkScaleOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_markdown_api_markdown_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkdownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkdownOut"];
                 };
             };
             /** @description Not Found */

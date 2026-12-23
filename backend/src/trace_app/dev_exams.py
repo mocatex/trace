@@ -21,6 +21,7 @@ class DevExercise:
     task: str
     sample_solution: str
     rubric: dict[str, Any]
+    title: str | None = None
     confirmed: bool = True
     """False: the rubric stays a draft (unfinished rubrics show their problems)."""
 
@@ -32,6 +33,7 @@ def add_exercises(session: Session, form_id: int, specs: list[DevExercise]) -> l
             session,
             form_id,
             label=spec.label,
+            title=spec.title,
             task=spec.task,
             max_points=Decimal(spec.max_points),
             point_step=None,  # the exam's: 0.5
@@ -48,6 +50,7 @@ def add_exercises(session: Session, form_id: int, specs: list[DevExercise]) -> l
 TEST_1: list[DevExercise] = [
     DevExercise(
         label="1",
+        title="Variablen und Ausgabe",
         max_points="4",
         task=(
             "Deklariere eine Variable `alter` mit dem passenden Datentyp und weise ihr den "
@@ -94,10 +97,13 @@ TEST_1: list[DevExercise] = [
     ),
     DevExercise(
         label="2",
+        title="Methode mit Bedingung",
         max_points="5",
         task=(
-            "Schreibe eine Methode `istVolljaehrig(int alter)`, die `true` zurückgibt, wenn "
-            "`alter` mindestens 18 ist, und sonst `false`."
+            "Schreibe die Methode `istVolljaehrig(int alter)` fertig: Sie gibt `true` zurück, "
+            "wenn `alter` mindestens 18 ist, und sonst `false`.\n\n"
+            "```java\npublic static boolean istVolljaehrig(int alter) {\n"
+            "    // dein Code\n}\n```"
         ),
         sample_solution=(
             "```java\npublic static boolean istVolljaehrig(int alter) {\n"
@@ -141,7 +147,12 @@ TEST_1: list[DevExercise] = [
     DevExercise(
         label="3",
         max_points="6",
-        task="Berechne mit einer Schleife die Summe der Zahlen von 1 bis 100 und gib sie aus.",
+        task=(  # no title: lists show the start of the task
+            "Berechne mit einer Schleife die Summe $\\sum_{i=1}^{100} i$ und gib sie aus. "
+            "Verwende diese Variablen:\n\n"
+            "| Variable | Bedeutung |\n| --- | --- |\n"
+            "| `i` | Zähler der Schleife |\n| `summe` | Summe bis jetzt |"
+        ),
         sample_solution=(
             "```java\nint summe = 0;\nfor (int i = 1; i <= 100; i++) {\n    summe += i;\n}\n"
             "System.out.println(summe); // 5050\n```"
@@ -225,8 +236,39 @@ TEST_2: list[DevExercise] = [
         rubric={"follow_on_errors": FOLLOW_ON},  # not started: no criteria yet
         confirmed=False,
     ),
+    DevExercise(
+        label="3",
+        title="Datentypen",
+        max_points="2",
+        task=(  # multiple choice: checkboxes, ticked in the sample solution
+            "Welche Aussagen stimmen? Kreuze alle richtigen an.\n\n"
+            "- [ ] `int` speichert Kommazahlen.\n"
+            "- [ ] Ein `String` steht in einfachen Anführungszeichen.\n"
+            "- [ ] `boolean` kennt nur `true` und `false`.\n"
+            "- [ ] Ein Array hat eine feste Länge."
+        ),
+        sample_solution=(
+            "- [ ] `int` speichert Kommazahlen.\n"
+            "- [ ] Ein `String` steht in einfachen Anführungszeichen.\n"
+            "- [x] `boolean` kennt nur `true` und `false`.\n"
+            "- [x] Ein Array hat eine feste Länge."
+        ),
+        rubric={
+            "criteria": [
+                {
+                    "id": "aussagen",
+                    "description": "Jede Aussage richtig angekreuzt oder richtig leer gelassen",
+                    "max_points": 2,
+                    "levels": [
+                        {"points": 2, "when": "Alle vier richtig"},
+                        {"points": 1, "when": "Drei richtig"},
+                    ],
+                },
+            ],
+        },
+    ),
 ]
-"""10 points; two rubrics still drafts, so the exam isn't ready for grading."""
+"""12 points; two rubrics still drafts, so the exam isn't ready for grading."""
 
 VARIANT_B_TASK_1: str = TEST_1[0].task.replace("17", "16")
 VARIANT_B_SOLUTION_1: str = TEST_1[0].sample_solution.replace("17", "16")

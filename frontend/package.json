@@ -21,8 +21,10 @@
         "@internationalized/date": "^3.12.4",
         "@nuxt/ui": "^4.13.3",
         "@vueuse/core": "^14.4.0",
+        "katex": "^0.19.1",
         "openapi-fetch": "^0.17.0",
         "pinia": "^4.1.1",
+        "sortablejs": "^1.15.7",
         "tailwindcss": "^4.3.5",
         "vue": "^3.5.48",
         "vue-i18n": "^11.5.2",
@@ -31,6 +33,7 @@
     "devDependencies": {
         "@iconify-json/lucide": "^1.2.168",
         "@types/node": "^26.6.12",
+        "@types/sortablejs": "^1.15.9",
         "@vitejs/plugin-vue": "^6.1.2",
         "@vue/eslint-config-typescript": "^14.9.0",
         "@vue/test-utils": "^2.6.0",

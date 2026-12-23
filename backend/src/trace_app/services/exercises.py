@@ -45,10 +45,16 @@ def get_exercise(session: Session, exercise_id: int) -> Exercise:
     return exercise
 
 
+def suggest_label(session: Session, form_id: int) -> str:
+    """The label a new exercise of the form gets unless another is typed."""
+    return _suggest_label(form=_get_form(session, form_id))
+
+
 def create_exercise(
     session: Session,
     form_id: int,
     label: str | None,
+    title: str | None,
     task: str,
     max_points: Decimal,
     point_step: Decimal | None,
@@ -69,6 +75,7 @@ def create_exercise(
     exercise = Exercise(
         position=max((e.position for e in form.exercises), default=0) + 1,
         label=label,
+        title=_clean_title(title),
         task=task,
         max_points=max_points,
         point_step=step,
@@ -91,6 +98,7 @@ def edit_exercise(
     session: Session,
     exercise_id: int,
     label: str,
+    title: str | None,
     task: str,
     max_points: Decimal,
     point_step: Decimal,
@@ -104,7 +112,8 @@ def edit_exercise(
     _check_label_free(exercise.form, label, exercise_id=exercise_id)
     _check_fits_step(max_points, point_step)
     old: JSONObject = _fields(exercise)
-    exercise.label, exercise.task, exercise.sample_solution = label, task, sample_solution
+    exercise.label, exercise.title = label, _clean_title(title)
+    exercise.task, exercise.sample_solution = task, sample_solution
     exercise.max_points, exercise.point_step = max_points, point_step
     changes: JSONObject = audit.changes(old=old, new=_fields(exercise))
     if not changes:
@@ -225,8 +234,10 @@ def _get_form(session: Session, form_id: int) -> ExamForm:
 
 
 def _suggest_label(form: ExamForm) -> str:
-    """The number after the highest numeric label: "1", "2", "2a" → "3"."""
-    numbers: list[int] = [int(e.label) for e in form.exercises if re.fullmatch(r"[0-9]+", e.label)]
+    """The number after the highest leading number: "1", "2a", "2b" → "3"; "Bonus" is skipped."""
+    numbers: list[int] = [
+        int(found.group()) for e in form.exercises if (found := re.match(r"[0-9]+", e.label))
+    ]
     taken: set[str] = {e.label for e in form.exercises}
     number: int = max(numbers, default=0) + 1
     while str(number) in taken:
@@ -275,9 +286,16 @@ def _draft(exercise: Exercise) -> RubricVersion:
     return draft
 
 
+def _clean_title(title: str | None) -> str | None:
+    """Trimmed; empty means none."""
+    cleaned: str = clean(text=title or "")
+    return cleaned or None
+
+
 def _fields(exercise: Exercise) -> JSONObject:
     return {
         "label": exercise.label,
+        "title": exercise.title,
         "task": exercise.task,
         "max_points": float(exercise.max_points),
         "point_step": float(exercise.point_step),

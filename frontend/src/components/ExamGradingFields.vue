@@ -4,27 +4,16 @@
  * cohort pass, calibration, double grading and the point step for new exercises. Used in an
  * exam's settings panel and for the defaults on the Settings page.
  */
-import type { SelectItem } from "@nuxt/ui";
-import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { ExamSettings } from "@/api/exams";
 import PointsInput from "@/components/PointsInput.vue";
-import { useFormat } from "@/composables/useFormat";
+import PointStepSelect from "@/components/PointStepSelect.vue";
 
 defineProps<{ disabled?: boolean }>();
 const settings = defineModel<ExamSettings>({ required: true });
 
 const { t } = useI18n();
-const format = useFormat();
-
-/** The usual steps; another one set through the API stays selectable. */
-const STEPS: number[] = [0.25, 0.5, 1];
-const stepChoices = computed<SelectItem[]>(() =>
-    [...new Set([...STEPS, settings.value.point_step])]
-        .toSorted((a, b) => a - b)
-        .map((step) => ({ label: format.points(step), value: step })),
-);
 
 /** One field of the settings, changed as a whole object, so `v-model` on the parent sees it. */
 function set<K extends keyof ExamSettings>(key: K, value: ExamSettings[K]): void {
@@ -95,12 +84,10 @@ function set<K extends keyof ExamSettings>(key: K, value: ExamSettings[K]): void
             </UFormField>
         </div>
         <UFormField :label="t('examSettings.pointStep')" :help="t('examSettings.pointStepHint')">
-            <USelect
+            <PointStepSelect
                 :model-value="settings.point_step"
-                :items="stepChoices"
                 :disabled="disabled"
-                class="w-36"
-                @update:model-value="(v: unknown) => set('point_step', Number(v))"
+                @update:model-value="(step: number) => set('point_step', step)"
             />
         </UFormField>
     </div>

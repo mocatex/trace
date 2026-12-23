@@ -148,6 +148,7 @@ def _add_variant_exam(session: Session, course_id: int) -> None:
         session,
         first.id,
         label=first.label,
+        title=first.title,
         task=VARIANT_B_TASK_1,
         max_points=first.max_points,
         point_step=first.point_step,

@@ -5,12 +5,13 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
-from trace_app.api.common import IdsIn
+from trace_app.api.common import IdsIn, Markdown
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.db.models.exam import Exercise
+from trace_app.domain import markdown
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Problem, Rubric
 from trace_app.services import exercises
@@ -19,12 +20,14 @@ router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 """As printed on the exam, e.g. "2a"; unique within the form, ignoring case."""
-Markdown = Annotated[str, StringConstraints(max_length=20_000)]
+Title = Annotated[str, StringConstraints(max_length=80)]
+"""Short, e.g. "Schleifen"; empty means none."""
 
 
 class NewExerciseIn(BaseModel):
     label: Label | None = None
     """None: the number after the highest numeric label."""
+    title: Title | None = None
     task: Markdown = ""
     max_points: PositivePoints
     point_step: PositivePoints | None = None
@@ -34,11 +37,16 @@ class NewExerciseIn(BaseModel):
 
 class ExerciseIn(BaseModel):
     label: Label
+    title: Title | None
     task: Markdown
     max_points: PositivePoints
     """A multiple of the point step (409 `max_points_off_step` otherwise)."""
     point_step: PositivePoints
     sample_solution: Markdown
+
+
+class LabelSuggestionOut(BaseModel):
+    label: str
 
 
 class ExerciseOrderIn(BaseModel):
@@ -65,6 +73,9 @@ class ExerciseSummaryOut(BaseModel):
     id: int
     position: int
     label: str
+    title: str | None
+    task_start: str
+    """The start of the task as plain text, for lists without a title."""
     max_points: Points
     point_step: Points
     rubric_ready: bool
@@ -74,12 +85,24 @@ class ExerciseSummaryOut(BaseModel):
 
 class ExerciseOut(ExerciseSummaryOut):
     form_id: int
+    exam_id: int
     task: str
     sample_solution: str
     rubric_versions: list[RubricVersionOut]
     """Oldest first; the last one may be the draft."""
     rubric_problems: list[Problem]
     """What keeps the draft (or else the confirmed rubric) from fitting the exercise."""
+
+    @computed_field
+    @property
+    def task_html(self) -> str:
+        """The task as it will look in the reports."""
+        return markdown.to_html(text=self.task)
+
+    @computed_field
+    @property
+    def sample_solution_html(self) -> str:
+        return markdown.to_html(text=self.sample_solution)
 
 
 @router.post(path="/forms/{form_id}/exercises", status_code=status.HTTP_201_CREATED)
@@ -89,12 +112,19 @@ def create_exercise(form_id: int, body: NewExerciseIn, session: SessionDep) -> E
         session,
         form_id,
         label=body.label,
+        title=body.title,
         task=body.task,
         max_points=body.max_points,
         point_step=body.point_step,
         sample_solution=body.sample_solution,
     )
     return ExerciseOut.model_validate(obj=exercise)
+
+
+@router.get(path="/forms/{form_id}/exercise-label-suggestion")
+def suggest_exercise_label(form_id: int, session: SessionDep) -> LabelSuggestionOut:
+    """The label a new exercise gets unless another is typed: the next number."""
+    return LabelSuggestionOut(label=exercises.suggest_label(session, form_id))
 
 
 @router.post(path="/forms/{form_id}/exercise-order", status_code=status.HTTP_204_NO_CONTENT)
@@ -116,6 +146,7 @@ def edit_exercise(exercise_id: int, body: ExerciseIn, session: SessionDep) -> Ex
         session,
         exercise_id,
         label=body.label,
+        title=body.title,
         task=body.task,
         max_points=body.max_points,
         point_step=body.point_step,

@@ -36,7 +36,7 @@ const SIDEBAR_UI = {
             <SidebarLink kind="class" to="/classes" :label="t('nav.classes')" />
             <SidebarLink kind="module" to="/modules" :label="t('nav.modules')" />
             <SidebarLink kind="course" to="/courses" :label="t('nav.courses')" />
-            <SidebarLink kind="exam" to="/exams" :label="t('nav.exams')" />
+            <SidebarLink kind="exam" to="/exams" :also="['/exercises']" :label="t('nav.exams')" />
         </nav>
 
         <template #footer>

@@ -6,15 +6,18 @@
  *
  * The page owns the selection (`useSelection`) and decides what the actions are; cells are
  * filled through the usual `#<column>-cell="{ row }"` slots, and `#expanded="{ row }"`
- * shows what's below an expanded row (with `expandable`).
+ * shows what's below an expanded row (with `expandable`). With `sortable`, rows can be
+ * dragged by a grip at their start; the page gets the new order and saves it.
  */
 import type { DropdownMenuItem, TableColumn, TableRow } from "@nuxt/ui";
-import { computed, ref, useTemplateRef } from "vue";
+import Sortable, { type SortableEvent } from "sortablejs";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import KindIcon from "@/components/KindIcon.vue";
 import type { Selection } from "@/composables/useSelection";
 import type { Kind } from "@/kinds";
+import { moved } from "@/lists";
 
 const props = defineProps<{
     rows: T[];
@@ -32,6 +35,8 @@ const props = defineProps<{
     kind?: Kind;
     /** Extra classes for a row, e.g. to grey out students who left. */
     rowClass?: (row: T) => string;
+    /** Rows can be dragged into a new order by a grip at their start (`reorder`). */
+    sortable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -39,6 +44,8 @@ const emit = defineEmits<{
     open: [row: T];
     /** The Delete or Backspace key, with the selected rows. */
     delete: [rows: T[]];
+    /** A row was dragged elsewhere: the ids of all rows in their new order. */
+    reorder: [ids: number[]];
 }>();
 
 const slots = defineSlots<Record<string, (props: { row: TableRow<T> }) => unknown>>();
@@ -50,6 +57,7 @@ const root = useTemplateRef<HTMLElement>("root");
 const NARROW = { class: { th: "w-0", td: "w-0" } };
 const NARROW_LEFT = { class: { th: "w-0 pe-0", td: "w-0 pe-0" } };
 const allColumns = computed<TableColumn<T>[]>(() => [
+    ...(props.sortable ? [{ id: "drag", meta: NARROW_LEFT }] : []),
     ...(props.expandable ? [{ id: "expand", meta: NARROW_LEFT }] : []),
     ...(props.kind ? [{ id: "kind", meta: NARROW_LEFT }] : []),
     ...props.columns,
@@ -125,6 +133,50 @@ function focusRow(id: number | undefined): void {
     root.value?.querySelectorAll<HTMLElement>("tbody > tr[data-selectable]")[index]?.focus();
 }
 
+/*
+ * Dragging rows. SortableJS moves the row in the page itself; it's put back at once, since Vue
+ * draws the rows: the page saves the new order, and the table follows the new data.
+ */
+let sorter: Sortable | undefined;
+
+function onDragEnd(event: SortableEvent): void {
+    const { item, from, oldIndex, newIndex, oldDraggableIndex, newDraggableIndex } = event;
+    if (
+        oldIndex === undefined ||
+        newIndex === undefined ||
+        oldDraggableIndex === undefined ||
+        newDraggableIndex === undefined ||
+        oldIndex === newIndex
+    ) {
+        return;
+    }
+    from.insertBefore(item, from.children[oldIndex > newIndex ? oldIndex + 1 : oldIndex] ?? null);
+    const ids: number[] = props.rows.map((row) => row.id);
+    emit("reorder", moved(ids, oldDraggableIndex, newDraggableIndex));
+}
+
+watch(
+    [() => props.sortable, root],
+    ([sortable, element]) => {
+        sorter?.destroy();
+        sorter = undefined;
+        const body: HTMLElement | null | undefined = element?.querySelector("tbody");
+        if (sortable && body) {
+            sorter = Sortable.create(body, {
+                handle: "[data-drag-handle]",
+                draggable: "tr[data-selectable]",
+                animation: 150,
+                onEnd: onDragEnd,
+            });
+        }
+    },
+    { flush: "post" },
+);
+
+onBeforeUnmount(() => {
+    sorter?.destroy();
+});
+
 /** Set by a right-click on a row; read (and reset) when the event reaches the wrapper. */
 let onRow = false;
 
@@ -163,6 +215,15 @@ function onContextmenu(event: MouseEvent): void {
                     @select="onSelect"
                     @contextmenu="onRowContextmenu"
                 >
+                    <template #drag-cell>
+                        <span
+                            data-drag-handle
+                            class="flex cursor-grab text-dimmed hover:text-highlighted active:cursor-grabbing"
+                            :title="t('common.dragToMove')"
+                        >
+                            <UIcon name="i-lucide-grip-vertical" class="size-5" />
+                        </span>
+                    </template>
                     <template #expand-cell="{ row }">
                         <UButton
                             icon="i-lucide-chevron-right"

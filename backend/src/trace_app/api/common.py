@@ -1,6 +1,11 @@
 """Request and response shapes shared by several routers."""
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
+
+Markdown = Annotated[str, StringConstraints(max_length=20_000)]
+"""A task or sample solution."""
 
 
 class IdsIn(BaseModel):

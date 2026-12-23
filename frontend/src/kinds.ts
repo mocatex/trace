@@ -44,6 +44,13 @@ export const KINDS = {
         tile: "bg-rose-500/15",
         nav: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
     },
+    /** Part of an exam, so in the exam's color. */
+    exercise: {
+        icon: "i-lucide-list-checks",
+        text: "text-rose-600 dark:text-rose-400",
+        tile: "bg-rose-500/15",
+        nav: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
+    },
     settings: {
         icon: "i-lucide-settings",
         text: "text-muted",
