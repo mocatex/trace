@@ -1422,7 +1422,8 @@ export interface components {
         /**
          * Problem
          * @description Something that keeps a rubric from being confirmed. `code` is translated by the UI;
-         *     `criterion` and `points` fill in its details.
+         *     `criterion` and `points` fill in its details, the indexes (counted from 0) say which
+         *     field the editor marks.
          */
         Problem: {
             /**
@@ -1434,6 +1435,12 @@ export interface components {
             criterion?: string | null;
             /** Points */
             points?: number | null;
+            /** Criterion Index */
+            criterion_index?: number | null;
+            /** Level Index */
+            level_index?: number | null;
+            /** Mistake Index */
+            mistake_index?: number | null;
         };
         /** @enum {string} */
         ProblemReason: "format" | "duplicate_in_list" | "already_in_class";

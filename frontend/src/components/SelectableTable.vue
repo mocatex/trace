@@ -10,12 +10,12 @@
  * dragged by a grip at their start; the page gets the new order and saves it.
  */
 import type { DropdownMenuItem, TableColumn, TableRow } from "@nuxt/ui";
-import Sortable, { type SortableEvent } from "sortablejs";
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import KindIcon from "@/components/KindIcon.vue";
 import type { Selection } from "@/composables/useSelection";
+import { useSortable } from "@/composables/useSortable";
 import type { Kind } from "@/kinds";
 import { moved } from "@/lists";
 
@@ -133,48 +133,21 @@ function focusRow(id: number | undefined): void {
     root.value?.querySelectorAll<HTMLElement>("tbody > tr[data-selectable]")[index]?.focus();
 }
 
-/*
- * Dragging rows. SortableJS moves the row in the page itself; it's put back at once, since Vue
- * draws the rows: the page saves the new order, and the table follows the new data.
- */
-let sorter: Sortable | undefined;
-
-function onDragEnd(event: SortableEvent): void {
-    const { item, from, oldIndex, newIndex, oldDraggableIndex, newDraggableIndex } = event;
-    if (
-        oldIndex === undefined ||
-        newIndex === undefined ||
-        oldDraggableIndex === undefined ||
-        newDraggableIndex === undefined ||
-        oldIndex === newIndex
-    ) {
-        return;
-    }
-    from.insertBefore(item, from.children[oldIndex > newIndex ? oldIndex + 1 : oldIndex] ?? null);
-    const ids: number[] = props.rows.map((row) => row.id);
-    emit("reorder", moved(ids, oldDraggableIndex, newDraggableIndex));
-}
-
-watch(
-    [() => props.sortable, root],
-    ([sortable, element]) => {
-        sorter?.destroy();
-        sorter = undefined;
-        const body: HTMLElement | null | undefined = element?.querySelector("tbody");
-        if (sortable && body) {
-            sorter = Sortable.create(body, {
-                handle: "[data-drag-handle]",
-                draggable: "tr[data-selectable]",
-                animation: 150,
-                onEnd: onDragEnd,
-            });
-        }
+// Dragging rows: the page saves the new order, and the table follows the new data.
+useSortable(() => root.value?.querySelector("tbody"), {
+    enabled: () => props.sortable,
+    handle: "[data-drag-handle]",
+    draggable: "tr[data-selectable]", // not the rows of expanded content
+    onMove: (from, to) => {
+        emit(
+            "reorder",
+            moved(
+                props.rows.map((row) => row.id),
+                from,
+                to,
+            ),
+        );
     },
-    { flush: "post" },
-);
-
-onBeforeUnmount(() => {
-    sorter?.destroy();
 });
 
 /** Set by a right-click on a row; read (and reset) when the event reaches the wrapper. */

@@ -92,12 +92,17 @@ ProblemCode = Literal[
 
 class Problem(BaseModel):
     """Something that keeps a rubric from being confirmed. `code` is translated by the UI;
-    `criterion` and `points` fill in its details."""
+    `criterion` and `points` fill in its details, the indexes (counted from 0) say which
+    field the editor marks."""
 
     code: ProblemCode
     criterion: str | None = None
     points: Points | None = None
     """For points_dont_add_up: the sum of the criteria (the maximum is the exercise's)."""
+    criterion_index: int | None = None
+    level_index: int | None = None
+    """Within the criterion."""
+    mistake_index: int | None = None
 
 
 def problems(rubric: Rubric, max_points: Decimal, point_step: Decimal) -> list[Problem]:
@@ -107,22 +112,36 @@ def problems(rubric: Rubric, max_points: Decimal, point_step: Decimal) -> list[P
     if not rubric.criteria:
         found.append(Problem(code="no_criteria"))
     counts: Counter[str] = Counter(c.id for c in rubric.criteria)
-    for criterion in rubric.criteria:
-        found += _criterion_problems(criterion, point_step, duplicate=counts[criterion.id] > 1)
+    for index, criterion in enumerate(rubric.criteria):
+        found += _criterion_problems(
+            criterion, index, point_step, duplicate=counts[criterion.id] > 1
+        )
     total: Decimal = sum((c.max_points for c in rubric.criteria), start=Decimal(0))
     if rubric.criteria and total != max_points:
         found.append(Problem(code="points_dont_add_up", points=total))
     maxima: dict[str, Decimal] = {c.id: c.max_points for c in rubric.criteria}
-    for mistake in rubric.common_mistakes:
-        found += _mistake_problems(mistake, point_step, maximum=maxima.get(mistake.criterion))
+    for index, mistake in enumerate(rubric.common_mistakes):
+        found += _mistake_problems(
+            mistake, index, point_step, maximum=maxima.get(mistake.criterion)
+        )
     return found
 
 
-def _criterion_problems(criterion: Criterion, step: Decimal, duplicate: bool) -> list[Problem]:
+def _criterion_problems(
+    criterion: Criterion, index: int, step: Decimal, duplicate: bool
+) -> list[Problem]:
     found: list[Problem] = []
 
-    def add(code: ProblemCode, points: Decimal | None = None) -> None:
-        found.append(Problem(code=code, criterion=criterion.id, points=points))
+    def add(code: ProblemCode, points: Decimal | None = None, level: int | None = None) -> None:
+        found.append(
+            Problem(
+                code=code,
+                criterion=criterion.id,
+                points=points,
+                criterion_index=index,
+                level_index=level,
+            )
+        )
 
     if duplicate:
         add(code="duplicate_criterion")
@@ -132,21 +151,30 @@ def _criterion_problems(criterion: Criterion, step: Decimal, duplicate: bool) ->
         add(code="criterion_without_points")
     elif not fits_step(points=criterion.max_points, step=step):
         add(code="criterion_off_step")
-    for level in criterion.levels:
+    for number, level in enumerate(criterion.levels):
         if level.points > criterion.max_points:
-            add(code="level_above_maximum", points=level.points)
+            add(code="level_above_maximum", points=level.points, level=number)
         elif not fits_step(points=level.points, step=step):
-            add(code="level_off_step", points=level.points)
+            add(code="level_off_step", points=level.points, level=number)
         if not level.when.strip():
-            add(code="level_without_description", points=level.points)
+            add(code="level_without_description", points=level.points, level=number)
     return found
 
 
-def _mistake_problems(mistake: Mistake, step: Decimal, maximum: Decimal | None) -> list[Problem]:
+def _mistake_problems(
+    mistake: Mistake, index: int, step: Decimal, maximum: Decimal | None
+) -> list[Problem]:
     found: list[Problem] = []
 
     def add(code: ProblemCode) -> None:
-        found.append(Problem(code=code, criterion=mistake.criterion, points=mistake.deduction))
+        found.append(
+            Problem(
+                code=code,
+                criterion=mistake.criterion,
+                points=mistake.deduction,
+                mistake_index=index,
+            )
+        )
 
     if maximum is None:
         add(code="mistake_unknown_criterion")

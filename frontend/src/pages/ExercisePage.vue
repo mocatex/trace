@@ -2,7 +2,11 @@
 /**
  * One exercise: its task and sample solution as students will see them, "Edit" switches a
  * text to Markdown with a live preview. Label, title and points change in a dialog.
- * "Previous / Next" go through the exercises of the same form. The rubric follows in M2.4b.
+ * "Previous / Next" go through the exercises of the same form.
+ *
+ * The rubric (RubricSection) sits beside the texts when the page is wide enough, so criteria
+ * are written with the sample solution in view; while a text is edited, it gets the whole
+ * width and the rubric moves below.
  */
 import type { BreadcrumbItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
@@ -15,10 +19,11 @@ import { fetchExam, type Exam, type ExamForm, type ExerciseSummary } from "@/api
 import { editExercise, fetchExercise, inputOf, type Exercise } from "@/api/exercises";
 import AppPage from "@/components/AppPage.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
+import GroupLabel from "@/components/GroupLabel.vue";
 import MarkdownEditor from "@/components/MarkdownEditor.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
 import PageHeader from "@/components/PageHeader.vue";
-import SectionTitle from "@/components/SectionTitle.vue";
+import RubricSection from "@/components/RubricSection.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -173,28 +178,57 @@ useEventListener(window, "beforeunload", (event: BeforeUnloadEvent) => {
     }
 });
 
-const sections = computed<{ field: TextField; title: string; html: string; empty: string }[]>(
-    () => {
-        const current: Exercise | undefined = exercise.value;
-        if (!current) {
-            return [];
-        }
-        return [
-            {
-                field: "task",
-                title: t("exercises.task"),
-                html: current.task_html,
-                empty: t("exercises.noTask"),
-            },
-            {
-                field: "sample_solution",
-                title: t("exercises.sampleSolution"),
-                html: current.sample_solution_html,
-                empty: t("exercises.noSampleSolution"),
-            },
-        ];
-    },
-);
+/** How a text section looks: by its role, so task and sample solution are never mixed up. */
+interface TextSection {
+    field: TextField;
+    title: string;
+    caption: string;
+    icon: string;
+    /** The card: the task follows the page (light or dark), the answer key is tinted. */
+    card: string;
+    chip: string;
+    html: string;
+    empty: string;
+}
+
+const sections = computed<TextSection[]>(() => {
+    const current: Exercise | undefined = exercise.value;
+    if (!current) {
+        return [];
+    }
+    const inReports: boolean = exam.value?.settings.show_sample_solution ?? false;
+    return [
+        {
+            field: "task",
+            title: t("exercises.task"),
+            caption: t("exercises.taskCaption"),
+            icon: "i-lucide-file-text",
+            card: "border-default bg-default",
+            chip: "bg-elevated text-toned",
+            html: current.task_html,
+            empty: t("exercises.noTask"),
+        },
+        {
+            field: "sample_solution",
+            title: t("exercises.sampleSolution"),
+            caption: inReports
+                ? t("exercises.sampleSolutionInReports")
+                : t("exercises.sampleSolutionNotInReports"),
+            icon: "i-lucide-circle-check",
+            card: "border-primary/25 bg-primary/5",
+            chip: "bg-primary/10 text-primary",
+            html: current.sample_solution_html,
+            empty: t("exercises.noSampleSolution"),
+        },
+    ];
+});
+
+/** The backend's answer to a rubric change: badge and problems follow it. */
+function rubricChanged(updated: Exercise): void {
+    if (page.data.value) {
+        page.data.value = { ...page.data.value, exercise: updated };
+    }
+}
 
 /** Label, title and points; new points that break a confirmed rubric start a draft. */
 async function editDetails(current: Exercise, of: Exam): Promise<void> {
@@ -271,45 +305,87 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                 :title="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
             />
 
-            <section v-for="section in sections" :key="section.field" class="flex flex-col gap-3">
-                <div class="flex items-center justify-between gap-3">
-                    <SectionTitle>{{ section.title }}</SectionTitle>
-                    <UButton
-                        v-if="editing !== section.field"
-                        icon="i-lucide-pencil"
-                        color="neutral"
-                        variant="ghost"
-                        :label="t('common.edit')"
-                        :disabled="!changeable || editing !== undefined"
-                        @click="startEditing(section.field)"
-                    />
-                </div>
-                <div v-if="editing === section.field" class="flex flex-col gap-3">
-                    <MarkdownEditor
-                        v-model="draft"
-                        :html="section.html"
-                        :placeholder="t('exercises.markdownPlaceholder')"
-                    />
-                    <UAlert v-if="saveError" color="error" variant="subtle" :title="saveError" />
-                    <div class="flex justify-end gap-2">
-                        <UButton
-                            color="neutral"
-                            variant="ghost"
-                            :label="t('common.cancel')"
-                            @click="cancel"
-                        />
-                        <UButton
-                            :label="t('common.save')"
-                            :loading="saving"
-                            :disabled="!unsaved"
-                            @click="save"
+            <div class="@container">
+                <div
+                    class="grid items-start gap-x-10 gap-y-10"
+                    :class="{ '@4xl:grid-cols-2': editing === undefined }"
+                >
+                    <div class="flex min-w-0 flex-col gap-4">
+                        <GroupLabel :label="t('exercises.groupExercise')" />
+                        <section
+                            v-for="section in sections"
+                            :key="section.field"
+                            class="rounded-xl border"
+                            :class="section.card"
+                        >
+                            <header class="flex items-start gap-3 px-5 pt-4 pb-3">
+                                <span
+                                    class="grid size-8 shrink-0 place-items-center rounded-lg"
+                                    :class="section.chip"
+                                >
+                                    <UIcon :name="section.icon" class="size-4" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h2 class="font-semibold text-highlighted">
+                                        {{ section.title }}
+                                    </h2>
+                                    <p class="text-xs text-muted">{{ section.caption }}</p>
+                                </div>
+                                <UButton
+                                    v-if="editing !== section.field"
+                                    icon="i-lucide-pencil"
+                                    color="neutral"
+                                    variant="ghost"
+                                    :label="t('common.edit')"
+                                    :disabled="!changeable || editing !== undefined"
+                                    @click="startEditing(section.field)"
+                                />
+                            </header>
+                            <div
+                                v-if="editing === section.field"
+                                class="flex flex-col gap-3 px-5 pb-5"
+                            >
+                                <MarkdownEditor
+                                    v-model="draft"
+                                    :html="section.html"
+                                    :placeholder="t('exercises.markdownPlaceholder')"
+                                />
+                                <UAlert
+                                    v-if="saveError"
+                                    color="error"
+                                    variant="subtle"
+                                    :title="saveError"
+                                />
+                                <div class="flex justify-end gap-2">
+                                    <UButton
+                                        color="neutral"
+                                        variant="ghost"
+                                        :label="t('common.cancel')"
+                                        @click="cancel"
+                                    />
+                                    <UButton
+                                        :label="t('common.save')"
+                                        :loading="saving"
+                                        :disabled="!unsaved"
+                                        @click="save"
+                                    />
+                                </div>
+                            </div>
+                            <div v-else class="px-5 pb-5">
+                                <MarkdownView :html="section.html" :empty="section.empty" />
+                            </div>
+                        </section>
+                    </div>
+                    <div class="flex min-w-0 flex-col gap-4">
+                        <GroupLabel :label="t('exercises.groupGrading')" />
+                        <RubricSection
+                            :exercise="exercise"
+                            :changeable="changeable"
+                            @changed="rubricChanged"
                         />
                     </div>
                 </div>
-                <div v-else class="rounded-xl border border-default p-5">
-                    <MarkdownView :html="section.html" :empty="section.empty" />
-                </div>
-            </section>
+            </div>
         </template>
     </AppPage>
 </template>

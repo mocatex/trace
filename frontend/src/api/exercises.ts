@@ -1,3 +1,5 @@
+import type { Rubric } from "@/rubric";
+
 import { api } from "./client";
 import { send, sendVoid } from "./errors";
 import type { components } from "./schema";
@@ -66,4 +68,32 @@ export function reorderExercises(formId: number, ids: number[]): Promise<void> {
 /** With their rubric versions; all or none, only in setup. */
 export function deleteExercises(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/exercises/delete", { body: { ids } }));
+}
+
+/** Replaces the draft (unfinished is fine); without one, starts the next version. */
+export function saveRubricDraft(id: number, rubric: Rubric): Promise<Exercise> {
+    return send(
+        api.PUT("/api/exercises/{exercise_id}/rubric-draft", {
+            params: { path: { exercise_id: id } },
+            body: rubric,
+        }),
+    );
+}
+
+/** Freezes the draft as the exercise's rubric; refused while it has problems. */
+export function confirmRubric(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercises/{exercise_id}/rubric-draft/confirm", {
+            params: { path: { exercise_id: id } },
+        }),
+    );
+}
+
+/** Back to the confirmed rubric. */
+export function discardRubricDraft(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercises/{exercise_id}/rubric-draft/discard", {
+            params: { path: { exercise_id: id } },
+        }),
+    );
 }

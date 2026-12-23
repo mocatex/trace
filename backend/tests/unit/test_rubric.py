@@ -84,6 +84,22 @@ def test_mistake_problems() -> None:
     ]
 
 
+def test_problems_say_where_they_are() -> None:
+    rubric = Rubric(
+        criteria=[criterion("a", "2"), criterion("b", "2", ("1", "ok"), ("0.25", "off step"))],
+        common_mistakes=[
+            Mistake(description="x", criterion="a", deduction=HALF),
+            Mistake(description="", criterion="b", deduction=HALF),
+        ],
+    )
+    found = problems(rubric, max_points=FOUR, point_step=HALF)
+    where = [(p.code, p.criterion_index, p.level_index, p.mistake_index) for p in found]
+    assert where == [
+        ("level_off_step", 1, 1, None),
+        ("mistake_without_description", None, None, 1),
+    ]
+
+
 def test_the_shape_is_checked_even_for_drafts() -> None:
     with pytest.raises(expected_exception=ValidationError):
         Rubric.model_validate(obj={"criteria": [{"id": "has space", "max_points": 1}]})
