@@ -29,6 +29,8 @@ import { useResource } from "@/composables/useResource";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import {
+    courseArchived,
+    examChangeable,
     examTotal,
     finestPointStep,
     readinessIssues,
@@ -81,12 +83,13 @@ const tabValue = computed<string | undefined>({
     },
 });
 
-const archived = computed<boolean>(() => {
-    const course = exam.data.value?.course;
-    return Boolean(course?.school_class.archived_at ?? course?.module.archived_at);
-});
+const archived = computed<boolean>(() =>
+    exam.data.value ? courseArchived(exam.data.value.course) : false,
+);
 /** Exercises and variants change only in setup, and not while class or module is archived. */
-const changeable = computed<boolean>(() => exam.data.value?.status === "setup" && !archived.value);
+const changeable = computed<boolean>(() =>
+    exam.data.value ? examChangeable(exam.data.value) : false,
+);
 const issues = computed<Issue[]>(() => (exam.data.value ? readinessIssues(exam.data.value) : []));
 
 const tabs = computed<TabsItem[]>(() =>
@@ -386,7 +389,7 @@ async function removeVariant(form: ExamForm): Promise<void> {
 
             <section class="flex flex-col gap-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <SectionTitle :count="exam.data.value.exercise_count">
+                    <SectionTitle :count="exercises.length">
                         {{ t("exams.exercises") }}
                     </SectionTitle>
                     <div class="flex flex-wrap gap-2">

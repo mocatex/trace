@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from trace_app.db.base import utc_now
 from trace_app.db.models.exam import ExamForm, Exercise, RubricVersion
-from trace_app.domain.exam_settings import ExamSettings
+from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.json import JSONObject, JSONValue, json_of
 from trace_app.domain.names import clean
 from trace_app.domain.points import fits_step
@@ -87,14 +87,14 @@ def create_exercise(
         sample_solution=sample_solution,
     )
     form.exercises.append(exercise)
-    language = "en" if form.exam.language == "en" else "de"
     audit.record(
         session,
         entity=exercise,
         action="created",
         payload={"label": label, "max_points": float(max_points)},
     )
-    _start_draft(session, exercise, rubric=new_rubric(language=language), origin="structured")
+    rubric: Rubric = new_rubric(language=as_language(form.exam.language))
+    _start_draft(session, exercise, rubric, origin="structured")
     session.commit()
     return get_exercise(session, exercise.id)
 

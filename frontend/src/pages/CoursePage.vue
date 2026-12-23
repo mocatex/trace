@@ -12,6 +12,7 @@ import SectionTitle from "@/components/SectionTitle.vue";
 import { useExamActions } from "@/composables/useExamActions";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
+import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -32,7 +33,7 @@ const shownExams = computed<ExamSummary[]>(() =>
 
 /** No new exams, changes or deletions while the class or the module is archived. */
 const readOnly = computed<boolean>(() =>
-    Boolean(course.data.value?.school_class.archived_at ?? course.data.value?.module.archived_at),
+    course.data.value ? courseArchived(course.data.value) : false,
 );
 
 /** E.g. "m319 · INF23a · HS26". */

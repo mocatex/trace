@@ -38,6 +38,17 @@ export function formatDay(timestamp: string, style: DateStyle, locale: string): 
     return showDate(new Date(timestamp), style, locale);
 }
 
+/** Two decimals at most, without the float noise of e.g. 0.1 + 0.2 (0.30000000000000004). */
+export function roundPoints(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+/** The count that picks the right "no points | 1 point | 2 points" text in vue-i18n: 0, 1, or
+ * 2 for every other amount, so 0.5 points are "points" too (0.5 itself would pick "point"). */
+export function pointsPlural(points: number): number {
+    return points === 0 || points === 1 ? points : 2;
+}
+
 /** Points with at most two decimals: 15, 10.5, 4.25. */
 export function formatPoints(points: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(points);

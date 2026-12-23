@@ -110,6 +110,25 @@ describe("useUndo", () => {
         expect(run).toHaveBeenCalled();
     });
 
+    it("shows the rows again even when the reload after the deletion fails", async () => {
+        const undo = await setUp();
+        const after = vi.fn(() => Promise.reject(new Error("offline")));
+
+        await undo.deleteLater({
+            kind: "module",
+            ids: [6],
+            confirm,
+            done: "Gone",
+            run: vi.fn(() => Promise.resolve()),
+            after,
+        });
+        await vi.advanceTimersByTimeAsync(UNDO_MS + 1000);
+        await flushPromises();
+
+        expect(after).toHaveBeenCalled();
+        expect(undo.isPending("module", 6)).toBe(false);
+    });
+
     it("deletes nothing when Undo is clicked", async () => {
         const undo = await setUp();
         const run = vi.fn(() => Promise.resolve());

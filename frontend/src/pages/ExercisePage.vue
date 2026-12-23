@@ -32,8 +32,9 @@ import RubricSection from "@/components/RubricSection.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { rubricBadge } from "@/examState";
+import { courseArchived, examChangeable, rubricBadge } from "@/examState";
 import { renameReferences } from "@/figures";
+import { pointsPlural } from "@/format";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -59,12 +60,9 @@ const form = computed<ExamForm | undefined>(() =>
     exam.value?.forms.find((f) => f.id === exercise.value?.form_id),
 );
 
-const archived = computed<boolean>(() => {
-    const course = exam.value?.course;
-    return Boolean(course?.school_class.archived_at ?? course?.module.archived_at);
-});
+const archived = computed<boolean>(() => (exam.value ? courseArchived(exam.value.course) : false));
 /** Exercises change only in setup, and not while class or module is archived. */
-const changeable = computed<boolean>(() => exam.value?.status === "setup" && !archived.value);
+const changeable = computed<boolean>(() => (exam.value ? examChangeable(exam.value) : false));
 
 const heading = computed<string>(() =>
     t("exercises.heading", { label: exercise.value?.label ?? "" }),
@@ -80,7 +78,7 @@ const subtitle = computed<string>(() => {
         t(
             "exercises.points",
             { points: format.points(current.max_points) },
-            current.max_points === 1 ? 1 : 2, // 0.5 points are "points", too
+            pointsPlural(current.max_points),
         ),
         t("exercises.step", { step: format.points(current.point_step) }),
     ]
@@ -404,6 +402,7 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                     :html="section.html"
                                     :placeholder="t('exercises.markdownPlaceholder')"
                                     :exercise-id="exercise.id"
+                                    :figures="exercise.figures"
                                     :add-picture="addPicture"
                                 />
                                 <UAlert

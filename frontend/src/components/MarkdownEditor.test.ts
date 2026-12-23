@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref, type Ref } from "vue";
 
+import type { Figure } from "@/api/figures";
 import { renderMarkdown } from "@/api/markdown";
 import { i18n } from "@/i18n";
 
@@ -22,6 +23,23 @@ afterEach(() => {
     wrapper?.unmount();
     vi.clearAllMocks();
 });
+
+/** Figure "erd" with its picture at `url` (a replaced picture gets a new address). */
+function figure(url: string): Figure {
+    return {
+        id: 1,
+        name: "erd",
+        file_name: "erd.png",
+        media_type: "image/png",
+        width: 400,
+        height: 300,
+        pixel_ratio: 1,
+        origin: "upload",
+        placed: true,
+        updated_at: "2026-12-23T10:00:00Z",
+        url,
+    };
+}
 
 type AddPicture = (file: File, origin: "upload" | "pasted") => Promise<string | undefined>;
 
@@ -57,6 +75,29 @@ describe("MarkdownEditor", () => {
             expect(wrapper?.get(".markdown").html()).toContain("Neu");
         });
         expect(renderMarkdown).toHaveBeenCalledWith("Neu", 7); // with the exercise's figures
+    });
+
+    it("draws the preview again when a figure changes while the text stays", async () => {
+        const figures = ref<Figure[]>([figure("/api/figure-files/old.png")]);
+        wrapper = mount(
+            defineComponent(
+                () => () =>
+                    h(MarkdownEditor, {
+                        html: "<p>Alt</p>",
+                        modelValue: "![](figure:erd)",
+                        exerciseId: 7,
+                        figures: figures.value,
+                    }),
+            ),
+            { global: { plugins: [i18n, ui] } },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 200)); // past the 150 ms wait
+        expect(renderMarkdown).not.toHaveBeenCalled();
+
+        figures.value = [figure("/api/figure-files/new.png")]; // picture replaced
+        await vi.waitFor(() => {
+            expect(renderMarkdown).toHaveBeenCalledWith("![](figure:erd)", 7);
+        });
     });
 
     it("indents by four spaces with Tab", async () => {

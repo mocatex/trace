@@ -15,6 +15,23 @@ export const STATUS_COLOR: Record<ExamStatus, Color> = {
     final: "success",
 };
 
+/** What the archive rules need of a course (and of an exam's course). */
+interface ArchivableCourse {
+    school_class: { archived_at: string | null };
+    module: { archived_at: string | null };
+}
+
+/** Whether the course's class or module is archived: then it and its exams are read-only. */
+export function courseArchived(course: ArchivableCourse): boolean {
+    return course.school_class.archived_at !== null || course.module.archived_at !== null;
+}
+
+/** Whether the exam can change (exercises, variants, settings) or be deleted: only in setup,
+ * and not while its class or module is archived. The backend checks the same. */
+export function examChangeable(exam: { status: ExamStatus; course: ArchivableCourse }): boolean {
+    return exam.status === "setup" && !courseArchived(exam.course);
+}
+
 /** The exam's total; with variants, the first one's (they must be equal before the scans). */
 export function examTotal(exam: Pick<Exam, "forms">): number {
     return exam.forms[0]?.total ?? 0;

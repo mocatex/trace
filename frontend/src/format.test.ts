@@ -6,8 +6,22 @@ import {
     formatPoints,
     parseDateText,
     parsePoints,
+    pointsPlural,
+    roundPoints,
     todayIso,
 } from "./format";
+
+describe("points", () => {
+    it("rounds to two decimals without float noise", () => {
+        expect(0.1 + 0.2).not.toBe(0.3);
+        expect(roundPoints(0.1 + 0.2)).toBe(0.3);
+        expect(roundPoints(4.255)).toBe(4.26);
+    });
+
+    it("picks the plural for 0, 1 and every other amount, halves included", () => {
+        expect([0, 1, 0.5, 1.5, 2, 48].map(pointsPlural)).toEqual([0, 1, 2, 2, 2, 2]);
+    });
+});
 
 describe("format", () => {
     it("shows dates as day.month.year in every language", () => {

@@ -63,8 +63,12 @@ def get_class(session: Session, class_id: int) -> SchoolClass:
 
 
 def get_active_class(session: Session, class_id: int) -> SchoolClass:
-    """Like `get_class`, for changes: an archived class is read-only (409 `class_archived`)."""
-    school_class: SchoolClass = get_class(session, class_id)
+    """The class, for a change (404 if unknown): an archived class is read-only (409
+    `class_archived`). Loads only the class, not its students: every change of an exam
+    checks this, the rubric's saving as you type included."""
+    school_class: SchoolClass | None = session.get(entity=SchoolClass, ident=class_id)
+    if school_class is None:
+        raise NotFoundError(what="class", id=class_id)
     if school_class.archived_at is not None:
         raise ConflictError(
             code="class_archived",
@@ -85,10 +89,11 @@ def create_class(session: Session, name: str) -> SchoolClass:
 
 
 def rename_class(session: Session, class_id: int, name: str) -> SchoolClass:
+    """Returns the class with its students, like `get_class`."""
     school_class: SchoolClass = get_active_class(session, class_id)
     name: str = clean(text=name)
     if name == school_class.name:
-        return school_class
+        return get_class(session, class_id)
     _check_name_free(session, name, ignore_id=class_id)
     audit.record(
         session,
@@ -98,7 +103,7 @@ def rename_class(session: Session, class_id: int, name: str) -> SchoolClass:
     )
     school_class.name = name
     session.commit()
-    return school_class
+    return get_class(session, class_id)
 
 
 def set_archived(session: Session, class_ids: Sequence[int], archived: bool) -> None:

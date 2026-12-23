@@ -3,6 +3,7 @@
  * Whether a rubric can be confirmed is decided by the backend (`rubric_problems`).
  */
 import type { components } from "@/api/schema";
+import { roundPoints } from "@/format";
 
 export type Rubric = components["schemas"]["Rubric-Output"];
 export type Criterion = components["schemas"]["Criterion-Output"];
@@ -10,11 +11,6 @@ export type Level = components["schemas"]["Level-Output"];
 export type Mistake = components["schemas"]["Mistake-Output"];
 export type RubricProblem = components["schemas"]["Problem"];
 export type RubricVersion = components["schemas"]["RubricVersionOut"];
-
-/** Two decimals at most, without the float noise of e.g. 0.1 + 0.2. */
-function round(value: number): number {
-    return Math.round(value * 100) / 100;
-}
 
 /**
  * The ID of a new criterion: k1, k2, …, one after the highest. Never shown; it stays when
@@ -30,7 +26,7 @@ export function nextCriterionId(criteria: readonly Criterion[]): string {
 
 /** The sum of the criteria's points. */
 export function distributedPoints(criteria: readonly Criterion[]): number {
-    return round(criteria.reduce((sum, criterion) => sum + criterion.max_points, 0));
+    return roundPoints(criteria.reduce((sum, criterion) => sum + criterion.max_points, 0));
 }
 
 /** A new criterion with the points that are still left (at least 0). */
@@ -38,7 +34,7 @@ export function newCriterion(criteria: readonly Criterion[], maxPoints: number):
     return {
         id: nextCriterionId(criteria),
         description: "",
-        max_points: Math.max(0, round(maxPoints - distributedPoints(criteria))),
+        max_points: Math.max(0, roundPoints(maxPoints - distributedPoints(criteria))),
         levels: [],
     };
 }

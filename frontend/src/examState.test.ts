@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { readinessIssues, rubricBadge } from "./examState";
+import { courseArchived, examChangeable, readinessIssues, rubricBadge } from "./examState";
+
+const ACTIVE_COURSE = { school_class: { archived_at: null }, module: { archived_at: null } };
+const ARCHIVED = "2026-12-01T10:00:00Z";
+
+describe("courseArchived and examChangeable", () => {
+    it("treat an archived class or an archived module alike", () => {
+        const classArchived = { ...ACTIVE_COURSE, school_class: { archived_at: ARCHIVED } };
+        const moduleArchived = { ...ACTIVE_COURSE, module: { archived_at: ARCHIVED } };
+        expect([ACTIVE_COURSE, classArchived, moduleArchived].map(courseArchived)).toEqual([
+            false,
+            true,
+            true,
+        ]);
+        expect(examChangeable({ status: "setup", course: moduleArchived })).toBe(false);
+    });
+
+    it("let an exam change only in setup", () => {
+        expect(examChangeable({ status: "setup", course: ACTIVE_COURSE })).toBe(true);
+        expect(examChangeable({ status: "grading", course: ACTIVE_COURSE })).toBe(false);
+    });
+});
 
 const READY = {
     status: "setup",

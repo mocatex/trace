@@ -91,11 +91,11 @@ def edit_course(course_id: int, body: CourseIn, session: SessionDep) -> CourseOu
     return CourseOut.model_validate(obj=course)
 
 
-def _out(rows: list[Course]) -> list[CourseOut]:
-    return [CourseOut.model_validate(obj=c) for c in rows]
-
-
 @router.post(path="/courses/delete", status_code=status.HTTP_204_NO_CONTENT)
 def delete_courses(body: IdsIn, session: SessionDep) -> None:
     """All or none: 409 `course_has_exams` (with their `ids`) if any has exams."""
     courses.delete_courses(session, course_ids=body.ids)
+
+
+def _out(rows: list[Course]) -> list[CourseOut]:
+    return [CourseOut.model_validate(obj=c) for c in rows]

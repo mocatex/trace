@@ -16,6 +16,11 @@ Language = Literal["de", "en"]
 """The exam's language; the AI writes its feedback in it."""
 
 
+def as_language(value: str) -> Language:
+    """A language as stored in the database ("de" or "en", a check constraint makes sure)."""
+    return "en" if value == "en" else "de"
+
+
 class ExamSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

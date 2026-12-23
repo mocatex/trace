@@ -7,6 +7,7 @@ import { useI18n } from "vue-i18n";
 
 import InlineCode from "@/components/InlineCode.vue";
 import { useFormat } from "@/composables/useFormat";
+import { pointsPlural } from "@/format";
 import type { Rubric } from "@/rubric";
 
 const props = defineProps<{ rubric: Rubric }>();
@@ -15,7 +16,7 @@ const { t } = useI18n();
 const format = useFormat();
 
 function points(value: number): string {
-    return t("exercises.points", { points: format.points(value) }, value === 1 ? 1 : 2);
+    return t("exercises.points", { points: format.points(value) }, pointsPlural(value));
 }
 
 /** "2 · Ausgabe …": the number of the criterion a mistake is deducted from. */

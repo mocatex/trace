@@ -85,9 +85,14 @@ export function useUndo(): Undo {
             } catch (error: unknown) {
                 showError(error); // all or nothing: then nothing was deleted
             }
-            await options.after();
-            for (const key of keys) {
-                pending.delete(key); // after the reload, so deleted rows don't flash up
+            try {
+                await options.after();
+            } catch (error: unknown) {
+                showError(error);
+            } finally {
+                for (const key of keys) {
+                    pending.delete(key); // after the reload, so deleted rows don't flash up
+                }
             }
         }
         toast.add({

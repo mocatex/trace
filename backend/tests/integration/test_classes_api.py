@@ -33,11 +33,16 @@ def test_class_names_are_unique_ignoring_case(client: TestClient) -> None:
 def test_rename_class(client: TestClient) -> None:
     class_id: int = create_class(client, name="INF23a")
     create_class(client, name="INF23b")
+    add_student(client, class_id, last="Zürcher", first="Tim")
+    add_student(client, class_id, last="Ärni", first="Lea")
 
-    assert (
-        client.put(url=f"/api/classes/{class_id}", json={"name": "INF23c"}).json()["name"]
-        == "INF23c"
-    )
+    renamed: Any = client.put(url=f"/api/classes/{class_id}", json={"name": "INF23c"}).json()
+    unchanged: Any = client.put(url=f"/api/classes/{class_id}", json={"name": "INF23c"}).json()
+
+    assert renamed["name"] == "INF23c"
+    # Both answers carry the students, sorted, like GET /api/classes/{id}.
+    assert [s["last_name"] for s in renamed["students"]] == ["Ärni", "Zürcher"]
+    assert [s["last_name"] for s in unchanged["students"]] == ["Ärni", "Zürcher"]
     assert client.put(url=f"/api/classes/{class_id}", json={"name": "INF23b"}).status_code == 409
 
 

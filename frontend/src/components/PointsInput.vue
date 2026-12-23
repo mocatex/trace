@@ -9,7 +9,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { parsePoints } from "@/format";
+import { parsePoints, roundPoints } from "@/format";
 
 const props = withDefaults(
     defineProps<{
@@ -25,14 +25,9 @@ const model = defineModel<number | null>({ required: true });
 
 const { t } = useI18n();
 
-/** Two decimals at most, without the float noise of e.g. 0.1 + 0.2. */
-function round(value: number): number {
-    return Math.round(value * 100) / 100;
-}
-
 /** Always with a decimal point, as the backend and the mark tables use it. */
 function shown(value: number | null): string {
-    return value === null ? "" : String(round(value));
+    return value === null ? "" : String(roundPoints(value));
 }
 
 function inRange(value: number): boolean {
@@ -75,7 +70,7 @@ async function tidy(): Promise<void> {
 
 function stepBy(direction: 1 | -1): void {
     const start: number = parsePoints(text.value) ?? model.value ?? props.min;
-    const next: number = clamp(round(start + direction * props.step));
+    const next: number = clamp(roundPoints(start + direction * props.step));
     model.value = next;
     text.value = shown(next);
 }

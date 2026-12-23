@@ -24,7 +24,7 @@ from trace_app.domain.exam_codes import (
     next_variant,
     suggest_code,
 )
-from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
+from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language, as_language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.names import clean
@@ -297,7 +297,10 @@ def delete_forms(session: Session, form_ids: Sequence[int]) -> None:
     """Remove variants, with their exercises; all of them or none. An exam keeps at least
     one form; with one left it becomes a class exam again (its marker code: the exam code)."""
     forms: list[ExamForm] = get_all(session, model=ExamForm, ids=form_ids, what="form")
-    exams: dict[int, Exam] = {f.exam_id: get_changeable_exam(session, f.exam_id) for f in forms}
+    exams: dict[int, Exam] = {
+        exam_id: get_changeable_exam(session, exam_id)
+        for exam_id in dict.fromkeys(f.exam_id for f in forms)
+    }
     for exam in exams.values():
         if all(form in forms for form in exam.forms):
             raise ConflictError(
@@ -451,7 +454,7 @@ def _last_language(session: Session) -> Language:
     language: str | None = session.scalar(
         statement=select(Exam.language).order_by(Exam.created_at.desc(), Exam.id.desc()).limit(1)
     )
-    return "en" if language == "en" else "de"
+    return as_language(language or "de")
 
 
 def _defaults_row(session: Session) -> Setting | None:

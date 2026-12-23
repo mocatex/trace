@@ -7,22 +7,24 @@
  * exercise and is placed at the cursor; `insertFigure` places an existing one.
  */
 import { watchDebounced } from "@vueuse/core";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { PictureOrigin } from "@/api/figures";
+import type { Figure, PictureOrigin } from "@/api/figures";
 import { renderMarkdown } from "@/api/markdown";
 import MarkdownView from "@/components/MarkdownView.vue";
 import { pictureIn, placeFigure } from "@/figures";
 import { errorMessage } from "@/i18n";
 
 /** `html`: the text as HTML when editing starts, so the preview is there at once.
- * `exerciseId`: whose figures the preview shows. `addPicture`: adds the picture as a figure
- * and returns its name (undefined if that failed; it has said why). */
+ * `exerciseId` and `figures`: whose figures the preview shows; when a figure is replaced,
+ * renamed or removed while the text is edited, the preview is drawn again. `addPicture`: adds
+ * the picture as a figure and returns its name (undefined if that failed; it has said why). */
 const props = defineProps<{
     html: string;
     placeholder?: string;
     exerciseId?: number;
+    figures?: readonly Figure[];
     addPicture?: (file: File, origin: PictureOrigin) => Promise<string | undefined>;
 }>();
 const text = defineModel<string>({ required: true });
@@ -35,9 +37,14 @@ const adding = ref<boolean>(false);
 /** Where the cursor was when the field lost focus, e.g. to click "Insert" on a figure. */
 let cursor: number | undefined;
 
+/** Changes when a figure is added, renamed, replaced (new address) or removed. */
+const figuresKey = computed<string>(() =>
+    (props.figures ?? []).map((figure) => `${figure.name}=${figure.url}`).join("|"),
+);
+
 watchDebounced(
-    text,
-    async (typed) => {
+    [text, figuresKey],
+    async ([typed]) => {
         try {
             const html: string = await renderMarkdown(typed, props.exerciseId);
             if (typed === text.value) {

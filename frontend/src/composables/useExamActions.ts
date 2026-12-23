@@ -6,6 +6,7 @@ import { useRouter } from "vue-router";
 import { deleteExams, type Exam, type ExamSummary } from "@/api/exams";
 import ExamModal from "@/components/ExamModal.vue";
 import { useUndo } from "@/composables/useUndo";
+import { examChangeable } from "@/examState";
 import { paths } from "@/router/paths";
 
 export interface ExamActions {
@@ -13,8 +14,8 @@ export interface ExamActions {
     openExamModal: (courseId?: number) => Promise<void>;
     /** Copy `source` into a course chosen in the dialog; opens the copy. */
     openCopyModal: (source: ExamSummary) => Promise<void>;
-    /** Only exams in setup: confirm, hide, then delete after the 10-second Undo. Otherwise
-     * say why, without asking first. */
+    /** Only exams that can change (in setup, class and module active): confirm, hide, then
+     * delete after the 10-second Undo. Otherwise say why, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
      * course page), copy it (also from archived classes: that's how old exams are reused),
@@ -61,9 +62,13 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     }
 
     async function removeExams(exams: ExamSummary[]): Promise<void> {
-        if (exams.some((e) => e.status !== "setup")) {
+        const locked: ExamSummary | undefined = exams.find((e) => !examChangeable(e));
+        if (locked) {
             toast.add({
-                title: t("errors.exam_not_in_setup"),
+                title:
+                    locked.status === "setup"
+                        ? t("exams.archivedReadOnly")
+                        : t("errors.exam_not_in_setup"),
                 color: "error",
                 icon: "i-lucide-ban",
             });
@@ -127,7 +132,7 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                     label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
                     icon: "i-lucide-trash-2",
                     color: "error",
-                    disabled: selected.some((e) => e.status !== "setup"),
+                    disabled: !selected.every(examChangeable),
                     onSelect: () => void removeExams(selected),
                 },
             ],

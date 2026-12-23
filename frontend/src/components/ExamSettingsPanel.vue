@@ -17,6 +17,7 @@ import PointsInput from "@/components/PointsInput.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { examTotal, finestPointStep } from "@/examState";
+import { pointsPlural } from "@/format";
 import { errorMessage } from "@/i18n";
 
 const props = defineProps<{ exam: Exam; readOnly: boolean }>();
@@ -61,11 +62,6 @@ const total = computed<number>(() => examTotal(props.exam));
 const topMark = computed<number>(() => form.value.pointsForTopMark ?? total.value);
 /** The difference to the total, shown next to the field. */
 const given = computed<number>(() => total.value - topMark.value);
-
-/** vue-i18n picks "none | one | more" by a whole number; 0.5 points are "more". */
-function pluralCount(points: number): number {
-    return points === 0 || points === 1 ? points : 2;
-}
 
 const pointStep = computed<number>(() =>
     finestPointStep(props.exam, form.value.settings.point_step),
@@ -195,7 +191,7 @@ async function save(): Promise<void> {
                                         t(
                                             "examSettings.pointsGiven",
                                             { n: format.points(given) },
-                                            pluralCount(given),
+                                            pointsPlural(given),
                                         )
                                     }}
                                 </span>
