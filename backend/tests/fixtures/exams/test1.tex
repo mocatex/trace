@@ -1,0 +1,93 @@
+% A made-up test exam for TRACE's test scans: no student data, no page markers.
+% Matches "Test 1: Grundlagen" of the test data (backend/src/trace_app/dev_exams.py).
+%
+% Built by `uv run python -m trace_app.dev_scans --exams`, which sets the macros below for
+% each PDF (the class exam, variants A and B). Every box drawn with \field also goes into
+% <jobname>.layout: one line per box, "kind;page;label;x;y;w;h" in mm from the top left
+% corner of the page, so the generator knows where to write without copied numbers.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[scaled]{helvet}
+\renewcommand\familydefault{\sfdefault}
+\usepackage[ngerman]{babel}
+\usepackage{amsmath}
+\usepackage{tikz}
+\pagestyle{empty}
+\pdftrailerid{}% no random ID: the same PDF on every build
+
+\providecommand\examtitle{Test 1: Grundlagen}
+\providecommand\examdate{20.10.2026}
+\providecommand\examcode{M319-INF23A-01}
+\providecommand\examvariant{}% A or B for a variant, empty for a class exam
+\providecommand\examage{17}% the number in exercise 1 (variant B: 16)
+\newcommand\pages{3}
+
+\newwrite\layoutfile
+\immediate\openout\layoutfile=\jobname.layout
+
+% \at{x}{y}{content}: content placed at x, y (mm from the top left), 170 mm wide.
+\newcommand\at[3]{%
+    \begin{tikzpicture}[remember picture, overlay]
+        \node[anchor=north west, inner sep=0pt, text width=170mm, align=left]
+            at ([xshift=#1mm, yshift=-#2mm]current page.north west) {#3};
+    \end{tikzpicture}%
+}
+% \field{kind}{label}{x}{y}{w}{h}: a frame where the student writes; also written to the layout.
+\newcommand\field[6]{%
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=0.5pt]
+            ([xshift=#3mm, yshift=-#4mm]current page.north west) rectangle ++(#5mm, -#6mm);
+    \end{tikzpicture}%
+    \immediate\write\layoutfile{#1;\thepage;#2;#3;#4;#5;#6}%
+}
+% Header and footer of every page.
+\newcommand\pageframe{%
+    \at{20}{10}{\small m319 · Applikationen entwerfen und entwickeln\hfill\examtitle\ · \examdate}%
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=0.4pt] ([xshift=20mm, yshift=-16mm]current page.north west) -- ++(170mm, 0);
+    \end{tikzpicture}%
+    \at{20}{282}{\footnotesize\ttfamily\examcode\hfill\sffamily Seite \thepage\ von \pages}%
+}
+\newcommand\exercise[3]{\textbf{Aufgabe #1 · #2} \hfill (#3 Punkte)}
+
+\begin{document}
+\noindent\null
+\pageframe
+\at{20}{22}{\Large\bfseries \examtitle%
+    \if\relax\detokenize\expandafter{\examvariant}\relax\else\hfill\fbox{Variante \examvariant}\fi}
+\at{20}{33}{\small Name}
+\field{name}{name}{20}{38}{110}{14}
+\at{140}{33}{\small Klasse}
+\field{class}{class}{140}{38}{50}{14}
+\at{20}{58}{\small Hilfsmittel: keine. Zeit: 45 Minuten. Schreibe deine Antworten in die Kästen;
+    brauchst du mehr Platz, nimm ein Zusatzblatt.}
+\at{20}{72}{\exercise{1}{Variablen und Ausgabe}{4}\par\medskip
+    Deklariere eine Variable \texttt{alter} mit dem passenden Datentyp und weise ihr den Wert
+    \examage\ zu. Gib danach mit \texttt{System.out.println} den Satz
+    \texttt{Ich bin \examage\ Jahre alt.} aus. Die Zahl soll dabei aus der Variable kommen.}
+\field{answer}{1}{20}{100}{170}{170}
+\newpage
+
+\noindent\null
+\pageframe
+\at{20}{22}{\exercise{2}{Methode mit Bedingung}{5}\par\medskip
+    Schreibe die Methode \texttt{istVolljaehrig(int alter)} fertig: Sie gibt \texttt{true}
+    zurück, wenn \texttt{alter} mindestens 18 ist, und sonst \texttt{false}.\par\medskip
+    \ttfamily public static boolean istVolljaehrig(int alter) \{\\
+    \ \ \ \ // dein Code\\
+    \}}
+\field{answer}{2}{20}{62}{170}{208}
+\newpage
+
+\noindent\null
+\pageframe
+\at{20}{22}{\exercise{3}{Summe mit einer Schleife}{6}\par\medskip
+    Berechne mit einer Schleife die Summe $\sum_{i=1}^{100} i$ und gib sie aus.
+    Verwende diese Variablen:\par\medskip
+    \begin{tabular}{@{}ll@{}}
+        \textbf{Variable} & \textbf{Bedeutung}\\
+        \texttt{i}        & Zähler der Schleife\\
+        \texttt{summe}    & Summe bis jetzt
+    \end{tabular}}
+\field{answer}{3}{20}{72}{170}{198}
+\end{document}

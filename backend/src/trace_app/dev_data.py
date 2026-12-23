@@ -79,7 +79,9 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
     left: Student = next(
-        s for s in classes.get_class(session, class_id=inf23a.id).students if s.last_name == "Frei"
+        s
+        for s in classes.get_class(session, class_id=inf23a.id).students
+        if s.last_name == INF23A_LEFT
     )
     students.set_left(session, student_ids=[left.id], left=True)
 
@@ -187,6 +189,9 @@ Fischer, Jonas
 Ärni, Zoë
 Gerber, Nina
 """
+
+INF23A_LEFT = "Frei"
+"""Last name of the student who left INF23a."""
 
 INF21A = """\
 Vogel, Marco

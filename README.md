@@ -38,6 +38,13 @@ Fresh test data (wipes `data-dev/`; stop the dev backend first):
 uv run python -m trace_app.dev_data
 ```
 
+Made-up scanned exams, for tests and for trying uploads by hand (sets with a `manifest.json` each, written to `backend/tests/fixtures/generated/`):
+
+```sh
+uv run python -m trace_app.dev_scans           # about 15 seconds
+uv run python -m trace_app.dev_scans --exams   # after changing tests/fixtures/exams/test1.tex (needs LaTeX)
+```
+
 Database migrations (TRACE applies them itself at startup, after a backup copy):
 
 ```sh

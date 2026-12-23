@@ -9,6 +9,8 @@ local_docs/
 data/
 # dev runs -> test data only
 data-dev/
+# made-up test scans, generated on demand (uv run python -m trace_app.dev_scans)
+backend/tests/fixtures/generated/
 
 # python
 .venv/
