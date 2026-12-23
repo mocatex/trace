@@ -1,0 +1,486 @@
+<script setup lang="ts">
+/**
+ * The Scans step once the scans have started: a summary with the warnings, the uploaded PDFs
+ * (with the progress while TRACE prepares their pages), and the page strip with the copies.
+ * PDFs dropped anywhere on the page open the upload dialog with them.
+ */
+import type { TabsItem } from "@nuxt/ui";
+import { useOverlay, useToast } from "@nuxt/ui/composables";
+import { useEventListener, useLocalStorage } from "@vueuse/core";
+import { computed, nextTick, ref } from "vue";
+import { useI18n } from "vue-i18n";
+
+import type { Exam } from "@/api/exams";
+import {
+    fetchScans,
+    setPagesPerCopy,
+    type ScanCopy,
+    type ScanPage,
+    type Scans,
+    type ScanUpload,
+} from "@/api/scans";
+import EmptyState from "@/components/EmptyState.vue";
+import PointsInput from "@/components/PointsInput.vue";
+import ScanPageViewer, { type ViewerPage } from "@/components/ScanPageViewer.vue";
+import ScanStrip, { type StripSize } from "@/components/ScanStrip.vue";
+import ScanUploadModal from "@/components/ScanUploadModal.vue";
+import ScanUploads from "@/components/ScanUploads.vue";
+import SectionTitle from "@/components/SectionTitle.vue";
+import { useResource } from "@/composables/useResource";
+import { useUndo } from "@/composables/useUndo";
+import { courseArchived } from "@/examState";
+import { errorMessage } from "@/i18n";
+import { stripGroups, type StripGroup } from "@/scans";
+
+const props = defineProps<{ exam: Exam }>();
+defineSlots<{
+    /** Beside "Upload scans", e.g. "Back to setup"; `hasScans`: something is uploaded. */
+    actions(props: { hasScans: boolean }): unknown;
+}>();
+const { t } = useI18n();
+const toast = useToast();
+const overlay = useOverlay();
+const undo = useUndo();
+
+const scans = useResource<Scans>(() => fetchScans(props.exam.id));
+
+/** Uploading and changing: while the scans come in, unless the class or module is archived. */
+const changeable = computed<boolean>(
+    () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
+);
+
+/** The variants by form id ("A", "B"); empty for a class exam. */
+const variants = computed<Map<number, string>>(() =>
+    props.exam.forms.length > 1
+        ? new Map(props.exam.forms.map((form) => [form.id, form.label ?? ""]))
+        : new Map(),
+);
+
+// ---- What is shown: uploads waiting to be deleted are hidden at once ----
+
+const uploads = computed<ScanUpload[]>(() =>
+    undo.withoutPending("upload", scans.data.value?.uploads ?? []),
+);
+/** The strip shows the pages of prepared uploads only; the others show their progress. */
+const pages = computed<ScanPage[]>(() => {
+    const ready = new Set<number>(
+        uploads.value.filter((u) => u.status === "ready").map((u) => u.id),
+    );
+    return (scans.data.value?.pages ?? []).filter((page) => ready.has(page.upload_id));
+});
+const copies = computed<ScanCopy[]>(() => {
+    const shown = new Set<number | null>(pages.value.map((page) => page.copy_id));
+    return (scans.data.value?.copies ?? []).filter((copy) => shown.has(copy.id));
+});
+const groups = computed<StripGroup[]>(() => stripGroups(pages.value, copies.value));
+const uploadNames = computed<Map<number, string>>(
+    () => new Map(uploads.value.map((u) => [u.id, u.original_name])),
+);
+const copyCounts = computed<Map<number, number>>(() => {
+    const byUpload = new Map<number, Set<number>>();
+    for (const page of pages.value) {
+        if (page.copy_id !== null) {
+            const set: Set<number> = byUpload.get(page.upload_id) ?? new Set<number>();
+            set.add(page.copy_id);
+            byUpload.set(page.upload_id, set);
+        }
+    }
+    return new Map([...byUpload].map(([id, set]) => [id, set.size]));
+});
+
+const setAside = computed<number>(() => pages.value.filter((p) => p.set_aside).length);
+const turned = computed<ScanPage[]>(() => pages.value.filter((p) => p.auto_rotated));
+const pagesPerCopy = computed<number | null>(() => scans.data.value?.pages_per_copy ?? null);
+
+// ---- Warnings ----
+
+const copyNumbers = computed<Map<number, number>>(
+    () => new Map(copies.value.map((copy, index) => [copy.id, index + 1])),
+);
+
+/** Copies without the printed number of pages: their number and page count. */
+const offCopies = computed<{ id: number; number: number; pages: number }[]>(() => {
+    const per: number | null = pagesPerCopy.value;
+    if (per === null) {
+        return [];
+    }
+    const counted = new Map<number, number>();
+    for (const group of groups.value) {
+        if (group.copy) {
+            counted.set(group.copy.id, (counted.get(group.copy.id) ?? 0) + group.counted);
+        }
+    }
+    return [...counted]
+        .filter(([, n]) => n !== per)
+        .map(([id, n]) => ({ id, number: copyNumbers.value.get(id) ?? 0, pages: n }))
+        .toSorted((a, b) => a.number - b.number);
+});
+
+const countWarning = computed<string | null>(() => {
+    const data: Scans | undefined = scans.data.value;
+    const warning = data?.warnings.find((w) => w.code !== "copy_page_count");
+    if (!data || !warning) {
+        return null;
+    }
+    const key: string =
+        warning.code === "fewer_copies"
+            ? "scans.warnings.fewerCopies"
+            : "scans.warnings.moreCopies";
+    return t(key, { n: warning.count, students: data.students }, warning.count);
+});
+
+/** Scroll to a copy or page in the strip and let it blink once. */
+async function show(elementId: string): Promise<void> {
+    await nextTick();
+    const element: HTMLElement | null = document.getElementById(elementId);
+    element?.scrollIntoView({ behavior: "smooth", block: "center" });
+    element?.animate(
+        [{ boxShadow: "0 0 0 4px var(--ui-primary)" }, { boxShadow: "0 0 0 0 transparent" }],
+        { duration: 1400, easing: "ease-out" },
+    );
+}
+
+// ---- Pages per copy ----
+
+const changingPages = ref<boolean>(false);
+const newPagesPerCopy = ref<number | null>(null);
+const savingPages = ref<boolean>(false);
+
+function startChangingPages(open: boolean): void {
+    changingPages.value = open;
+    if (open) {
+        newPagesPerCopy.value = pagesPerCopy.value;
+    }
+}
+
+async function savePagesPerCopy(): Promise<void> {
+    const value: number | null = newPagesPerCopy.value;
+    if (value === null || !Number.isInteger(value) || savingPages.value) {
+        return;
+    }
+    savingPages.value = true;
+    try {
+        scans.data.value = await setPagesPerCopy(props.exam.id, value);
+        changingPages.value = false;
+        toast.add({ title: t("scans.summary.changed"), icon: "i-lucide-check" });
+    } catch (error: unknown) {
+        toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+    } finally {
+        savingPages.value = false;
+    }
+}
+
+// ---- Uploading: the button, or PDFs dropped anywhere on the page ----
+
+const uploading = ref<boolean>(false);
+const dropping = ref<boolean>(false);
+
+async function openUpload(files?: File[]): Promise<void> {
+    if (!changeable.value || uploading.value) {
+        return;
+    }
+    uploading.value = true;
+    try {
+        const dialog = overlay.create(ScanUploadModal, { destroyOnClose: true });
+        const result: Scans | undefined = await dialog.open({
+            examId: props.exam.id,
+            variants: [...variants.value].map(([id, label]) => ({ id, label })),
+            askPagesPerCopy: uploads.value.length === 0,
+            pagesPerCopy: pagesPerCopy.value,
+            files,
+        }).result;
+        if (result) {
+            scans.data.value = result;
+            const n: number = result.uploads.filter((u) => u.status === "processing").length;
+            toast.add({ title: t("scans.modal.uploaded", { n }, n), icon: "i-lucide-upload" });
+        }
+    } finally {
+        uploading.value = false;
+    }
+}
+
+function hasFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes("Files") ?? false;
+}
+
+// On the window, so a drop anywhere counts; and a drop is never opened by the browser, which
+// would leave TRACE. While the dialog is open, it takes the files itself.
+useEventListener(window, "dragover", (event: DragEvent) => {
+    if (hasFiles(event)) {
+        event.preventDefault();
+        dropping.value = changeable.value && !uploading.value;
+    }
+});
+useEventListener(window, "dragleave", (event: DragEvent) => {
+    if (event.relatedTarget === null) {
+        dropping.value = false; // left the window
+    }
+});
+useEventListener(window, "drop", (event: DragEvent) => {
+    if (!hasFiles(event)) {
+        return;
+    }
+    event.preventDefault();
+    dropping.value = false;
+    if (!uploading.value) {
+        void openUpload(Array.from(event.dataTransfer?.files ?? []));
+    }
+});
+
+// ---- The strip: page size and the large view ----
+
+const size = useLocalStorage<StripSize>("trace-strip-size", "m");
+const sizes = computed<TabsItem[]>(() => [
+    { label: "S", value: "s", "aria-label": t("scans.strip.small") },
+    { label: "M", value: "m", "aria-label": t("scans.strip.medium") },
+    { label: "L", value: "l", "aria-label": t("scans.strip.large") },
+]);
+const SWITCH_UI = {
+    root: "w-fit",
+    list: "w-fit",
+    indicator: "bg-default shadow-xs dark:bg-accented",
+    trigger: "grow-0 px-3 data-[state=active]:text-highlighted",
+} as const;
+
+const viewerPages = computed<ViewerPage[]>(() =>
+    groups.value.flatMap((group) =>
+        group.pages.map((item) => ({
+            page: item.page,
+            title:
+                group.number !== null && item.place !== null
+                    ? `${t("scans.strip.copy", { n: group.number })} · ${t("scans.strip.pageOf", { n: item.place, total: group.counted })}`
+                    : t("scans.strip.setAside"),
+            description: t("scans.strip.pdfPage", {
+                name: uploadNames.value.get(item.page.upload_id) ?? "",
+                n: item.page.source_index + 1,
+            }),
+        })),
+    ),
+);
+
+function openPage(pageId: number): void {
+    const start: number = viewerPages.value.findIndex((item) => item.page.id === pageId);
+    void overlay
+        .create(ScanPageViewer, { destroyOnClose: true })
+        .open({ pages: viewerPages.value, start: Math.max(start, 0) }).result;
+}
+</script>
+
+<template>
+    <div class="relative flex flex-col gap-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div
+                v-if="pages.length > 0"
+                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-toned tabular-nums"
+                data-summary
+            >
+                <span class="font-semibold text-highlighted">{{
+                    t("scans.summary.copies", { n: copies.length }, copies.length)
+                }}</span>
+                <span class="text-dimmed">·</span>
+                <span>{{ t("scans.summary.pages", { n: pages.length }, pages.length) }}</span>
+                <template v-if="setAside > 0">
+                    <span class="text-dimmed">·</span>
+                    <span>{{ t("scans.summary.setAside", { n: setAside }) }}</span>
+                </template>
+                <template v-if="turned.length > 0">
+                    <span class="text-dimmed">·</span>
+                    <span>{{ t("scans.summary.turned", { n: turned.length }) }}</span>
+                </template>
+            </div>
+            <SectionTitle v-else>{{ t("scans.uploads") }}</SectionTitle>
+            <div class="flex flex-wrap items-center gap-2">
+                <slot name="actions" :has-scans="uploads.length > 0" />
+                <UButton
+                    v-if="changeable"
+                    icon="i-lucide-upload"
+                    :label="t('scans.upload')"
+                    @click="openUpload()"
+                />
+            </div>
+        </div>
+
+        <div
+            v-if="pagesPerCopy !== null && uploads.length > 0"
+            class="-mt-3 flex flex-wrap items-center gap-2 text-sm text-muted"
+        >
+            <UIcon name="i-lucide-files" class="size-4" />
+            <span data-pages-per-copy>{{
+                t("scans.summary.pagesPerCopy", { n: pagesPerCopy }, pagesPerCopy)
+            }}</span>
+            <UPopover v-if="changeable" :open="changingPages" @update:open="startChangingPages">
+                <UButton
+                    :label="t('scans.summary.change')"
+                    color="neutral"
+                    variant="link"
+                    size="sm"
+                    class="px-0"
+                />
+                <template #content>
+                    <form class="flex w-72 flex-col gap-3 p-4" @submit.prevent="savePagesPerCopy">
+                        <UFormField
+                            :label="t('scans.summary.changeTitle')"
+                            :help="t('scans.summary.changeHelp')"
+                        >
+                            <PointsInput v-model="newPagesPerCopy" :step="1" :min="1" :max="50" />
+                        </UFormField>
+                        <div class="flex justify-end gap-2">
+                            <UButton
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :label="t('common.cancel')"
+                                @click="changingPages = false"
+                            />
+                            <UButton
+                                type="submit"
+                                size="sm"
+                                :label="t('common.save')"
+                                :loading="savingPages"
+                                :disabled="
+                                    newPagesPerCopy === null ||
+                                    !Number.isInteger(newPagesPerCopy) ||
+                                    newPagesPerCopy === pagesPerCopy
+                                "
+                            />
+                        </div>
+                    </form>
+                </template>
+            </UPopover>
+        </div>
+
+        <div
+            v-if="offCopies.length > 0 || countWarning || turned.length > 0"
+            class="flex flex-col gap-2"
+            data-warnings
+        >
+            <div
+                v-if="offCopies.length > 0"
+                class="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm"
+                data-warning="copy_page_count"
+            >
+                <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
+                <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="text-highlighted">{{
+                        t("scans.warnings.copyPageCount", { expected: pagesPerCopy ?? 0 })
+                    }}</span>
+                    <UButton
+                        v-for="copy in offCopies"
+                        :key="copy.id"
+                        :label="`${t('scans.strip.copy', { n: copy.number })} (${t('scans.strip.otherPageCount', { n: copy.pages }, copy.pages)})`"
+                        color="warning"
+                        variant="soft"
+                        size="xs"
+                        @click="show(`scan-copy-${String(copy.id)}`)"
+                    />
+                </p>
+            </div>
+            <div
+                v-if="countWarning"
+                class="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-highlighted"
+                data-warning="copies"
+            >
+                <UIcon name="i-lucide-users" class="mt-0.5 size-4 shrink-0 text-warning" />
+                <p>{{ countWarning }}</p>
+            </div>
+            <div
+                v-if="turned.length > 0"
+                class="flex items-start gap-2.5 rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-sm text-highlighted"
+                data-warning="turned"
+            >
+                <UIcon name="i-lucide-rotate-cw" class="mt-0.5 size-4 shrink-0 text-info" />
+                <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>{{
+                        t("scans.warnings.turned", { n: turned.length }, turned.length)
+                    }}</span>
+                    <UButton
+                        :label="t('scans.warnings.show')"
+                        color="info"
+                        variant="soft"
+                        size="xs"
+                        @click="show(`scan-page-${String(turned[0]?.id ?? 0)}`)"
+                    />
+                </p>
+            </div>
+        </div>
+
+        <UAlert
+            v-if="scans.error.value"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :title="errorMessage(scans.error.value)"
+            :actions="[{ label: t('common.retry'), onClick: () => void scans.reload() }]"
+        />
+
+        <template v-else-if="scans.data.value && uploads.length === 0">
+            <button
+                v-if="changeable"
+                type="button"
+                class="flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-accented px-6 py-12 text-center text-muted transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                data-upload-zone
+                @click="openUpload()"
+            >
+                <span class="flex size-12 items-center justify-center rounded-full bg-primary/10">
+                    <UIcon name="i-lucide-file-up" class="size-6 text-primary" />
+                </span>
+                <span class="font-semibold text-highlighted">{{ t("scans.upload") }}</span>
+                <span>{{ t("scans.uploadZone") }}</span>
+            </button>
+            <EmptyState v-else icon="i-lucide-file-up" :text="t('scans.noScansYet')" />
+        </template>
+
+        <section v-if="uploads.length > 0" class="flex flex-col gap-3">
+            <SectionTitle :count="uploads.length">{{ t("scans.uploadList.title") }}</SectionTitle>
+            <ScanUploads
+                :uploads="uploads"
+                :variants="variants"
+                :copy-counts="copyCounts"
+                :changeable="changeable"
+                :reload="scans.reload"
+            />
+        </section>
+
+        <section v-if="groups.length > 0" class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-col">
+                    <SectionTitle :count="copies.length">{{ t("scans.strip.title") }}</SectionTitle>
+                    <p class="text-sm text-muted">{{ t("scans.strip.openHint") }}</p>
+                </div>
+                <UTabs
+                    v-model="size"
+                    :items="sizes"
+                    :content="false"
+                    variant="pill"
+                    color="neutral"
+                    size="sm"
+                    :ui="SWITCH_UI"
+                    :aria-label="t('scans.strip.size')"
+                />
+            </div>
+            <ScanStrip
+                :groups="groups"
+                :pages-per-copy="pagesPerCopy"
+                :variants="variants"
+                :upload-names="uploadNames"
+                :size="size"
+                @open="openPage"
+            />
+        </section>
+
+        <Teleport to="body">
+            <div
+                v-if="dropping"
+                class="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]"
+                data-drop-overlay
+            >
+                <div
+                    class="flex items-center gap-3 rounded-xl bg-default px-5 py-3 font-medium text-highlighted shadow-lg"
+                >
+                    <UIcon name="i-lucide-file-up" class="size-5 text-primary" />
+                    {{ t("scans.dropHere") }}
+                </div>
+            </div>
+        </Teleport>
+    </div>
+</template>

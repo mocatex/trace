@@ -239,7 +239,94 @@
         "backToSetup": "Back to setup",
         "backToSetupHint": "Unlocks the code, variants and exercises again; possible while no scan is uploaded.",
         "backInSetup": "The exam is in setup again",
-        "noScansYet": "No scans yet. Uploading them comes in the next version of TRACE."
+        "noScansYet": "No scans were uploaded.",
+        "upload": "Upload scans",
+        "uploadZone": "Click here, or drop PDF files anywhere on this page: a class stack or one PDF per student.",
+        "backToSetupBlocked": "The exam has scans: delete them first to go back to setup.",
+        "dropHere": "Drop PDF files to upload them",
+        "onlyPdf": "Only PDF files can be uploaded.",
+        "modal": {
+            "title": "Upload scans",
+            "files": "PDF files",
+            "filesHint": "Drop them here or choose them",
+            "kind": "What's in the files?",
+            "stack": "Class stack",
+            "stackHint": "All copies in one PDF, as scanned in one go. TRACE splits it into copies.",
+            "perStudent": "One PDF per student",
+            "perStudentHint": "Each file is one student's copy.",
+            "digital": "Digital exam",
+            "digitalHint": "Coming soon: the answers of a digital exam (JSON).",
+            "variant": "Variant",
+            "variantHint": "Mixed: the variant is chosen per copy when the students are assigned.",
+            "variantLabel": "Variant {label}",
+            "mixed": "Mixed (chosen per copy later)",
+            "choose": "Choose …",
+            "pagesPerCopy": "Pages per copy",
+            "pagesPerCopyHint": "As printed: how many pages one student's exam has. Asked while the exam has no scans.",
+            "submit": "Upload {n} file | Upload {n} files",
+            "uploaded": "{n} file uploaded: TRACE prepares its pages | {n} files uploaded: TRACE prepares their pages"
+        },
+        "summary": {
+            "copies": "{n} copy | {n} copies",
+            "pages": "{n} page | {n} pages",
+            "setAside": "{n} set aside",
+            "turned": "{n} turned",
+            "pagesPerCopy": "{n} page per copy | {n} pages per copy",
+            "change": "Change",
+            "changeTitle": "Pages per copy",
+            "changeHelp": "Stacks split by the page count are split again.",
+            "changed": "Pages per copy changed"
+        },
+        "warnings": {
+            "copyPageCount": "Not {expected} pages, as printed:",
+            "fewerCopies": "{n} copy fewer than students in the class ({students}): absent, or not scanned yet? | {n} copies fewer than students in the class ({students}): absent, or not scanned yet?",
+            "moreCopies": "{n} copy more than students in the class ({students}): split in two, or uploaded twice? | {n} copies more than students in the class ({students}): split in two, or uploaded twice?",
+            "turned": "TRACE turned {n} page that lay upside down: have a look at it in the strip. | TRACE turned {n} pages that lay upside down: have a look at them in the strip.",
+            "show": "Show"
+        },
+        "uploadList": {
+            "title": "Uploads",
+            "stack": "Class stack",
+            "perStudent": "One student",
+            "mixed": "Mixed",
+            "processing": "Preparing the pages …",
+            "stopped": "Not prepared: delete it and upload it again",
+            "split": {
+                "first_pages": "{n} copy · split at every page 1 | {n} copies · split at every page 1",
+                "page_count": "{n} copy · split by the page count | {n} copies · split by the page count",
+                "file": "One copy"
+            },
+            "job": "Preparing the pages of {names}",
+            "deleteBlocked": "Being prepared: cancel that first",
+            "confirmTitle": "Delete this upload? | Delete these uploads?",
+            "confirmText": "{names}: its pages and the copies made from them are deleted. | {names}: their pages and the copies made from them are deleted.",
+            "confirmButton": "Delete upload | Delete uploads",
+            "deleted": "Upload deleted | {n} uploads deleted",
+            "filesN": "{n} files"
+        },
+        "strip": {
+            "title": "Copies",
+            "copy": "Copy {n}",
+            "size": "Page size",
+            "small": "Small",
+            "medium": "Medium",
+            "large": "Large",
+            "setAside": "Set aside: empty",
+            "turned": "Turned by TRACE: it lay upside down",
+            "waiting": "Being prepared …",
+            "notSplit": "Not split into copies yet",
+            "pageOf": "Page {n} of {total}",
+            "pdfPage": "{name}, page {n}",
+            "openHint": "Double-click a page to see it large.",
+            "variantOpen": "Variant open",
+            "otherPageCount": "{n} page | {n} pages",
+            "empty": "empty"
+        },
+        "viewer": {
+            "previous": "Previous page",
+            "next": "Next page",
+            "setAside": "Set aside: empty page"
+        }
     },
     "examSettings": {
         "title": "Exam settings",
@@ -495,7 +582,16 @@
         "exam_locked": "Grading of this exam has started, so it can't change here.",
         "exam_not_deletable": "Only exams in setup can be deleted.",
         "exam_form_empty": "Every variant needs at least one exercise before the scans.",
-        "exam_status_change": "The exam has moved on in the meantime. The page shows its current step."
+        "exam_status_change": "The exam has moved on in the meantime. The page shows its current step.",
+        "scans_not_started": "Start the scans of this exam first.",
+        "pages_per_copy_missing": "Say how many pages one copy has before the first upload.",
+        "pages_per_copy_invalid": "A copy has 1 to 50 pages.",
+        "upload_no_files": "Choose at least one PDF file.",
+        "scan_too_large": "A file is larger than 500 MB: nothing was uploaded.",
+        "scan_unreadable": "A file isn't a readable PDF (damaged, or protected by a password): nothing was uploaded.",
+        "scan_page_count": "A file has no pages or more than 1000: nothing was uploaded.",
+        "upload_processing": "This upload is being prepared: cancel that first.",
+        "upload_not_found": "This upload doesn't exist (anymore)."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

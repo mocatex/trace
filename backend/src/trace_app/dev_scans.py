@@ -34,7 +34,7 @@ import numpy as np
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from trace_app.dev_data import INF23A, INF23A_LEFT, INF23B
+from trace_app.dev_classes import INF23A, INF23A_LEFT, INF23B
 from trace_app.domain.student_list import parse_student_list
 
 FIXTURES_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "tests" / "fixtures"

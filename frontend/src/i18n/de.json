@@ -239,7 +239,94 @@
         "backToSetup": "Zurück zur Vorbereitung",
         "backToSetupHint": "Gibt Code, Varianten und Aufgaben wieder frei; möglich, solange kein Scan hochgeladen ist.",
         "backInSetup": "Die Prüfung ist wieder in Vorbereitung",
-        "noScansYet": "Noch keine Scans. Das Hochladen kommt in der nächsten Version von TRACE."
+        "noScansYet": "Es wurden keine Scans hochgeladen.",
+        "upload": "Scans hochladen",
+        "uploadZone": "Klicke hier oder ziehe PDF-Dateien irgendwo auf diese Seite: einen Klassenstapel oder ein PDF pro Person.",
+        "backToSetupBlocked": "Die Prüfung hat Scans: Lösche sie zuerst, um zur Vorbereitung zurückzukehren.",
+        "dropHere": "PDF-Dateien loslassen, um sie hochzuladen",
+        "onlyPdf": "Nur PDF-Dateien können hochgeladen werden.",
+        "modal": {
+            "title": "Scans hochladen",
+            "files": "PDF-Dateien",
+            "filesHint": "Hierher ziehen oder auswählen",
+            "kind": "Was ist in den Dateien?",
+            "stack": "Klassenstapel",
+            "stackHint": "Alle Arbeiten in einem PDF, in einem Durchgang gescannt. TRACE teilt es in Arbeiten auf.",
+            "perStudent": "Ein PDF pro Person",
+            "perStudentHint": "Jede Datei ist die Arbeit einer Person.",
+            "digital": "Digitale Prüfung",
+            "digitalHint": "Bald verfügbar: die Antworten einer digitalen Prüfung (JSON).",
+            "variant": "Variante",
+            "variantHint": "Gemischt: Die Variante wird pro Arbeit gewählt, wenn die Lernenden zugeordnet werden.",
+            "variantLabel": "Variante {label}",
+            "mixed": "Gemischt (später pro Arbeit gewählt)",
+            "choose": "Wählen …",
+            "pagesPerCopy": "Seiten pro Arbeit",
+            "pagesPerCopyHint": "Wie gedruckt: wie viele Seiten die Prüfung einer Person hat. Gefragt, solange die Prüfung keine Scans hat.",
+            "submit": "{n} Datei hochladen | {n} Dateien hochladen",
+            "uploaded": "{n} Datei hochgeladen: TRACE bereitet die Seiten vor | {n} Dateien hochgeladen: TRACE bereitet die Seiten vor"
+        },
+        "summary": {
+            "copies": "{n} Arbeit | {n} Arbeiten",
+            "pages": "{n} Seite | {n} Seiten",
+            "setAside": "{n} beiseitegelegt",
+            "turned": "{n} gedreht",
+            "pagesPerCopy": "{n} Seite pro Arbeit | {n} Seiten pro Arbeit",
+            "change": "Ändern",
+            "changeTitle": "Seiten pro Arbeit",
+            "changeHelp": "Stapel, die nach Seitenzahl aufgeteilt wurden, werden neu aufgeteilt.",
+            "changed": "Seiten pro Arbeit geändert"
+        },
+        "warnings": {
+            "copyPageCount": "Nicht {expected} Seiten wie gedruckt:",
+            "fewerCopies": "{n} Arbeit weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt? | {n} Arbeiten weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt?",
+            "moreCopies": "{n} Arbeit mehr als Lernende in der Klasse ({students}): in zwei geteilt oder doppelt hochgeladen? | {n} Arbeiten mehr als Lernende in der Klasse ({students}): in zwei geteilt oder doppelt hochgeladen?",
+            "turned": "TRACE hat {n} Seite gedreht, die verkehrt herum lag: Schau sie dir im Streifen an. | TRACE hat {n} Seiten gedreht, die verkehrt herum lagen: Schau sie dir im Streifen an.",
+            "show": "Zeigen"
+        },
+        "uploadList": {
+            "title": "Hochgeladen",
+            "stack": "Klassenstapel",
+            "perStudent": "Eine Person",
+            "mixed": "Gemischt",
+            "processing": "Seiten werden vorbereitet …",
+            "stopped": "Nicht vorbereitet: Lösche es und lade es neu hoch",
+            "split": {
+                "first_pages": "{n} Arbeit · bei jeder Seite 1 geteilt | {n} Arbeiten · bei jeder Seite 1 geteilt",
+                "page_count": "{n} Arbeit · nach Seitenzahl geteilt | {n} Arbeiten · nach Seitenzahl geteilt",
+                "file": "Eine Arbeit"
+            },
+            "job": "Seiten von {names} vorbereiten",
+            "deleteBlocked": "Wird vorbereitet: Brich das zuerst ab",
+            "confirmTitle": "Diesen Upload löschen? | Diese Uploads löschen?",
+            "confirmText": "{names}: Die Seiten und die daraus gemachten Arbeiten werden gelöscht. | {names}: Die Seiten und die daraus gemachten Arbeiten werden gelöscht.",
+            "confirmButton": "Upload löschen | Uploads löschen",
+            "deleted": "Upload gelöscht | {n} Uploads gelöscht",
+            "filesN": "{n} Dateien"
+        },
+        "strip": {
+            "title": "Arbeiten",
+            "copy": "Arbeit {n}",
+            "size": "Seitengrösse",
+            "small": "Klein",
+            "medium": "Mittel",
+            "large": "Gross",
+            "setAside": "Beiseitegelegt: leer",
+            "turned": "Von TRACE gedreht: lag verkehrt herum",
+            "waiting": "Wird vorbereitet …",
+            "notSplit": "Noch nicht in Arbeiten aufgeteilt",
+            "pageOf": "Seite {n} von {total}",
+            "pdfPage": "{name}, Seite {n}",
+            "openHint": "Doppelklick auf eine Seite zeigt sie gross.",
+            "variantOpen": "Variante offen",
+            "otherPageCount": "{n} Seite | {n} Seiten",
+            "empty": "leer"
+        },
+        "viewer": {
+            "previous": "Vorherige Seite",
+            "next": "Nächste Seite",
+            "setAside": "Beiseitegelegt: leere Seite"
+        }
     },
     "examSettings": {
         "title": "Prüfungseinstellungen",
@@ -495,7 +582,16 @@
         "exam_locked": "Die Bewertung dieser Prüfung hat begonnen, deshalb ändert sie sich hier nicht mehr.",
         "exam_not_deletable": "Nur Prüfungen in Vorbereitung lassen sich löschen.",
         "exam_form_empty": "Jede Variante braucht vor den Scans mindestens eine Aufgabe.",
-        "exam_status_change": "Die Prüfung ist inzwischen weiter. Die Seite zeigt ihren aktuellen Schritt."
+        "exam_status_change": "Die Prüfung ist inzwischen weiter. Die Seite zeigt ihren aktuellen Schritt.",
+        "scans_not_started": "Starte zuerst die Scans dieser Prüfung.",
+        "pages_per_copy_missing": "Gib vor dem ersten Upload an, wie viele Seiten eine Arbeit hat.",
+        "pages_per_copy_invalid": "Eine Arbeit hat 1 bis 50 Seiten.",
+        "upload_no_files": "Wähle mindestens eine PDF-Datei.",
+        "scan_too_large": "Eine Datei ist grösser als 500 MB: Nichts wurde hochgeladen.",
+        "scan_unreadable": "Eine Datei ist kein lesbares PDF (beschädigt oder mit Passwort geschützt): Nichts wurde hochgeladen.",
+        "scan_page_count": "Eine Datei hat keine Seiten oder mehr als 1000: Nichts wurde hochgeladen.",
+        "upload_processing": "Dieser Upload wird vorbereitet: Brich das zuerst ab.",
+        "upload_not_found": "Diesen Upload gibt es nicht (mehr)."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

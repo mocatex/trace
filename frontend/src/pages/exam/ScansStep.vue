@@ -1,19 +1,19 @@
 <script setup lang="ts">
 /**
  * The Scans step. In setup: what the exam needs before the scans, what starting them locks,
- * and "Start scans". While the scans come in: the uploads (M3 step 4) and "Back to setup".
+ * and "Start scans". Afterwards: the uploaded scans and their copies (ScansPanel), and "Back
+ * to setup" while nothing is uploaded.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { backToSetup, startScans, type Exam } from "@/api/exams";
-import EmptyState from "@/components/EmptyState.vue";
-import SectionTitle from "@/components/SectionTitle.vue";
 import { courseArchived, readyForScans } from "@/examState";
 import { errorMessage } from "@/i18n";
 
 import { useExamOfPage } from "./examContext";
+import ScansPanel from "./ScansPanel.vue";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -149,24 +149,23 @@ async function change(to: (id: number) => Promise<Exam>, done: string): Promise<
             </div>
         </section>
 
-        <section v-else-if="exam.data.value.status === 'ingest'" class="flex flex-col gap-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <SectionTitle>{{ t("scans.uploads") }}</SectionTitle>
-                <UTooltip :text="t('scans.backToSetupHint')">
+        <ScansPanel v-else :exam="exam.data.value">
+            <template #actions="{ hasScans }">
+                <UTooltip
+                    v-if="exam.data.value.status === 'ingest'"
+                    :text="hasScans ? t('scans.backToSetupBlocked') : t('scans.backToSetupHint')"
+                >
                     <UButton
                         icon="i-lucide-undo-2"
                         color="neutral"
                         variant="outline"
                         :label="t('scans.backToSetup')"
-                        :disabled="archived"
+                        :disabled="archived || hasScans"
                         :loading="busy"
                         @click="change(backToSetup, t('scans.backInSetup'))"
                     />
                 </UTooltip>
-            </div>
-            <EmptyState icon="i-lucide-file-up" :text="t('scans.noScansYet')" />
-        </section>
-
-        <EmptyState v-else icon="i-lucide-scan-line" :text="t('steps.later')" />
+            </template>
+        </ScansPanel>
     </div>
 </template>

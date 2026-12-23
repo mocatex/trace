@@ -10,9 +10,10 @@ test data to `add_test_data()`.
 import shutil
 import sys
 from datetime import date
+from pathlib import Path
 
 from sqlalchemy.engine.base import Engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
@@ -20,6 +21,7 @@ from trace_app.db.migrate import upgrade_database
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.exam import Exam, Exercise
 from trace_app.db.models.school_class import SchoolClass, Student
+from trace_app.dev_classes import INF21A, INF23A, INF23A_LEFT, INF23B
 from trace_app.dev_exams import (
     TEST_1,
     TEST_2,
@@ -27,13 +29,19 @@ from trace_app.dev_exams import (
     VARIANT_B_TASK_1,
     add_exercises,
 )
-from trace_app.services import classes, courses, exams, exercises, modules, students
+from trace_app.dev_scans import GENERATED_DIR, make_sets
+from trace_app.jobs.handler import JobContext
+from trace_app.jobs.registry import HANDLERS
+from trace_app.jobs.worker import JobWorker
+from trace_app.services import classes, courses, exams, exercises, modules, scans, students
+from trace_app.services.scans import ScanFile
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
 
-def rebuild(data_dir: DataDir) -> str | None:
-    """Delete everything in `data_dir` and fill it with fresh test data.
+def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
+    """Delete everything in `data_dir` and fill it with fresh test data. `scan_sets`: where
+    the test scans are (trace_app.dev_scans); missing ones are generated there.
 
     Raises DataDirInUseError (and deletes nothing) if a TRACE is using it.
     Returns the database revision.
@@ -52,9 +60,17 @@ def rebuild(data_dir: DataDir) -> str | None:
         engine: Engine = create_db_engine(path=data_dir.database)
         try:
             revision: str | None = upgrade_database(data_dir=data_dir)
-            with create_session_factory(engine=engine)() as session:
-                add_test_data(session, data_dir)
+            session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
+            with session_factory() as session:
+                add_test_data(session, data_dir, scan_sets)
                 session.commit()
+            # The uploads' rendering jobs, here instead of at TRACE's next start.
+            worker = JobWorker(
+                context=JobContext(session_factory=session_factory, data_dir=data_dir),
+                handlers=HANDLERS,
+            )
+            while worker.run_next():
+                pass
         finally:
             engine.dispose()
     finally:
@@ -62,7 +78,7 @@ def rebuild(data_dir: DataDir) -> str | None:
     return revision
 
 
-def add_test_data(session: Session, data_dir: DataDir) -> None:
+def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
     """Made-up test data, created through the services just like real data.
 
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
@@ -73,8 +89,10 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     Test 1 has three exercises with confirmed rubrics; Test 2 two unfinished rubric drafts and
     two figures (one placed in 2a's task, a Retina screenshot with a transparent background;
     one not placed, in 2b); variant B is a copy of A with another number in exercise 1,
-    rubrics confirmed. Test 1's scans have started (status ingest). The old final exam has
-    Test 1's exercises; its copy, this year's final exam, has them with rubrics as drafts again.
+    rubrics confirmed. The old final exam has Test 1's exercises; its copy, this year's final
+    exam, has them with rubrics as drafts again. Scans: Test 1 has the messy test stack (a
+    missing student, an extra sheet, upside-down pages); a copy of it, "Test 1: Grundlagen
+    (sauberer Scan)", the clean one. Their rendering jobs run in `rebuild`.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -120,7 +138,19 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
         )
         add_exercises(session, data_dir, form_id=exam.forms[0].id, specs=specs)
         test_exams.append(exam)
-    exams.start_scans(session, exam_id=test_exams[0].id)
+    clean: Exam = exams.copy_exam(
+        session,
+        exam_id=test_exams[0].id,
+        course_id=inf23a_m319.id,
+        title="Test 1: Grundlagen (sauberer Scan)",
+        exam_date=date(2026, 10, 27),
+        exam_code=None,
+    )
+    for exercise in clean.forms[0].exercises:  # the copied rubrics are drafts
+        exercises.confirm_rubric(session, exercise.id)
+    for exam, stack in [(test_exams[0], "messy"), (clean, "clean")]:
+        exams.start_scans(session, exam_id=exam.id)
+        _upload_stack(session, data_dir, exam_id=exam.id, path=_scan_set(scan_sets, stack))
     _add_variant_exam(session, data_dir, course_id=inf23b_m319.id)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
@@ -152,6 +182,27 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     )
 
 
+def _scan_set(scan_sets: Path, name: str) -> Path:
+    """The stack of a test scan set, generated first if it isn't there."""
+    path: Path = scan_sets / name / f"{name}.pdf"
+    if not path.exists():
+        make_sets(out_dir=scan_sets, only=[name])
+    return path
+
+
+def _upload_stack(session: Session, data_dir: DataDir, exam_id: int, path: Path) -> None:
+    with path.open(mode="rb") as content:
+        scans.upload_scans(
+            session,
+            data_dir,
+            exam_id,
+            files=[ScanFile(name=path.name, content=content)],
+            kind="stack",
+            form_id=None,
+            pages_per_copy=3,
+        )
+
+
 def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> None:
     """Test 1 with variants: A as in INF23a, B a copy with another number in exercise 1."""
     exam: Exam = exams.create_exam(
@@ -173,43 +224,6 @@ def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> No
     )
     for copy in copies:  # the copied rubrics are drafts
         exercises.confirm_rubric(session, copy.id)
-
-
-INF23A = """\
-Müller, Anna
-Keller, Ben
-Schneider, Lea
-Huber, Noah
-Meier, Mia
-Weber, Luca
-Brunner, Sara
-Frei, Elias
-Baumann, Lina
-Fischer, Jonas
-Ärni, Zoë
-Gerber, Nina
-"""
-
-INF23A_LEFT = "Frei"
-"""Last name of the student who left INF23a."""
-
-INF21A = """\
-Vogel, Marco
-Lüthi, Selina
-Imhof, Dario
-"""
-
-INF23B = """\
-Steiner\tTim
-Graf\tLaura
-Zürcher\tJan
-Bühler\tEmma
-Wyss\tNico
-Kunz\tAlina
-Roth\tDavid
-Moser\tJulia
-"""
-"""Columns as copied from Excel: last name, first name."""
 
 
 def main() -> None:
