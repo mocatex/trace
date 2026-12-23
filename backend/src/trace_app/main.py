@@ -60,7 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lock = DataDirLock(path=data_dir.lock_file)
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
-            revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
+            revision: str | None = upgrade_database(data_dir=data_dir)
             with session_factory() as session:
                 removed: int = remove_unused_figure_files(session, data_dir)
             if removed:

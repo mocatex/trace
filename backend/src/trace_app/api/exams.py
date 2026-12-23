@@ -42,6 +42,13 @@ class ExamIn(BaseModel):
     grade_scale: GradeScaleSettings
 
 
+class ExamCopyIn(BaseModel):
+    course_id: int
+    title: Title
+    exam_date: date
+    exam_code: ExamCode | None = None
+
+
 class VariantIn(BaseModel):
     copy_from: int | None = None
     """The form to copy; None: the first form."""
@@ -79,10 +86,22 @@ class ExamSummaryOut(BaseModel):
     """Variants with different totals: not ready for the scans."""
 
 
+class ExamSourceOut(BaseModel):
+    """The exam a copy was made from."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    exam_code: str
+
+
 class ExamOut(ExamSummaryOut):
     settings: ExamSettings
     grade_scale: GradeScaleSettings
     forms: list[FormOut]
+    copied_from: ExamSourceOut | None
+    """None also when the source was deleted since."""
 
 
 class ExamCodeSuggestionOut(BaseModel):
@@ -114,6 +133,22 @@ def create_exam(course_id: int, body: NewExamIn, session: SessionDep) -> ExamOut
     language from the exam created last. 409 while the course's class or module is archived."""
     exam: Exam = exams.create_exam(
         session, course_id, title=body.title, exam_date=body.exam_date, exam_code=body.exam_code
+    )
+    return ExamOut.model_validate(obj=exam)
+
+
+@router.post(path="/exams/{exam_id}/copy", status_code=status.HTTP_201_CREATED)
+def copy_exam(exam_id: int, body: ExamCopyIn, session: SessionDep) -> ExamOut:
+    """A new exam in setup in the course `course_id`, made from any exam (archived ones too):
+    forms, exercises, figures, language, settings and grade scale; rubrics as drafts. 409
+    while the target course's class or module is archived."""
+    exam: Exam = exams.copy_exam(
+        session,
+        exam_id,
+        course_id=body.course_id,
+        title=body.title,
+        exam_date=body.exam_date,
+        exam_code=body.exam_code,
     )
     return ExamOut.model_validate(obj=exam)
 

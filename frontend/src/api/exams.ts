@@ -14,6 +14,7 @@ export type ExerciseSummary = components["schemas"]["ExerciseSummaryOut"];
 export type ExamSettings = components["schemas"]["ExamSettings-Output"];
 export type GradeScale = components["schemas"]["GradeScaleSettings-Output"];
 export type ExamInput = components["schemas"]["ExamIn"];
+export type ExamCopyInput = components["schemas"]["ExamCopyIn"];
 
 /** The exams of the active classes, or with `archived` those of the archived classes;
  * newest first. */
@@ -53,6 +54,14 @@ export function createExam(courseId: number, exam: NewExamInput): Promise<Exam> 
             params: { path: { course_id: courseId } },
             body: exam,
         }),
+    );
+}
+
+/** A new exam in setup in the course `course_id`, made from any exam (archived ones too):
+ * forms, exercises, figures, language, settings and grade scale; rubrics as drafts. */
+export function copyExam(id: number, copy: ExamCopyInput): Promise<Exam> {
+    return send(
+        api.POST("/api/exams/{exam_id}/copy", { params: { path: { exam_id: id } }, body: copy }),
     );
 }
 

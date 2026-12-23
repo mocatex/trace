@@ -18,7 +18,7 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
     """A migrated database (with the migration's trigger) in a temporary folder."""
     data_dir = DataDir(root=tmp_path)
     engine = create_db_engine(path=data_dir.database)
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
     yield engine
     engine.dispose()
 

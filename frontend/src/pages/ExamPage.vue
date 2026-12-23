@@ -23,6 +23,7 @@ import LinkCard from "@/components/LinkCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import { useExamActions } from "@/composables/useExamActions";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { useSelection } from "@/composables/useSelection";
@@ -53,6 +54,7 @@ const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
 const exam = useResource(() => fetchExam(props.id));
+const { openCopyModal } = useExamActions(exam.reload);
 
 // Fetches the mark table ahead, so it's there the moment the settings open.
 watch(exam.data, (current) => {
@@ -315,6 +317,13 @@ async function removeVariant(form: ExamForm): Promise<void> {
                 </template>
                 <template #actions>
                     <UButton
+                        icon="i-lucide-copy"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('exams.copy')"
+                        @click="openCopyModal(exam.data.value)"
+                    />
+                    <UButton
                         icon="i-lucide-settings-2"
                         color="neutral"
                         variant="outline"
@@ -333,6 +342,14 @@ async function removeVariant(form: ExamForm): Promise<void> {
                     :subtitle="exam.data.value.course.module.name"
                     :badge="exam.data.value.course.term"
                     :note="archived ? t('common.archivedBadge') : null"
+                />
+                <LinkCard
+                    v-if="exam.data.value.copied_from"
+                    kind="exam"
+                    :to="paths.exam(exam.data.value.copied_from.id)"
+                    :prefix="t('exams.copiedFrom')"
+                    :title="exam.data.value.copied_from.title"
+                    :badge="exam.data.value.copied_from.exam_code"
                 />
             </div>
 

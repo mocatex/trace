@@ -7,6 +7,14 @@
     --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Scrolls (trackpad, wheel, keys) without showing a scrollbar: for the page card. */
+@utility scrollbar-none {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none; /* browsers without scrollbar-width */
+    }
+}
+
 /*
  * Base font size. Nuxt UI sizes text, spacing and icons relative to it (rem),
  * so these values scale the whole interface, like browser zoom.

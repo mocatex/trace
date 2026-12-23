@@ -47,8 +47,14 @@ class Exam(UpdatedAtMixin, Base):
     """See domain/exam_status.py."""
     settings: Mapped[JSONObject] = mapped_column(JSON)
     grade_scale: Mapped[JSONObject] = mapped_column(JSON)
+    copied_from_exam_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exam.id", ondelete="SET NULL"), index=True
+    )
+    """The exam this one was copied from ("Copy exam to another course"); forgotten (NULL)
+    when that exam is deleted."""
 
     course: Mapped[Course] = relationship()
+    copied_from: Mapped[Exam | None] = relationship(remote_side="Exam.id")
     forms: Mapped[list[ExamForm]] = relationship(
         back_populates="exam",
         order_by="ExamForm.id",

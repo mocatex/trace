@@ -51,7 +51,7 @@ def rebuild(data_dir: DataDir) -> str | None:
                 child.unlink()
         engine: Engine = create_db_engine(path=data_dir.database)
         try:
-            revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
+            revision: str | None = upgrade_database(data_dir=data_dir)
             with create_session_factory(engine=engine)() as session:
                 add_test_data(session, data_dir)
                 session.commit()
@@ -69,10 +69,12 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     accents, one student who left, one class pasted as Excel columns; four modules (one
     without a name, one unused) and courses in school years and semesters; one archived
     class with two old courses, one of them in an archived module. Exams: two class exams,
-    one with variants A and B, one in the archived class. Test 1 has three exercises with
-    confirmed rubrics; Test 2 two unfinished rubric drafts and two figures (one placed in
-    2a's task, a Retina screenshot with a transparent background; one not placed, in 2b);
-    variant B is a copy of A with another number in exercise 1, rubrics confirmed.
+    one with variants A and B, one in the archived class, and a copy of that one in INF23a.
+    Test 1 has three exercises with confirmed rubrics; Test 2 two unfinished rubric drafts and
+    two figures (one placed in 2a's task, a Retina screenshot with a transparent background;
+    one not placed, in 2b); variant B is a copy of A with another number in exercise 1,
+    rubrics confirmed. The old final exam has Test 1's exercises; its copy, this year's final
+    exam, has them with rubrics as drafts again.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -121,19 +123,28 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     old: Course = courses.create_course(
         session, class_id=inf21a.id, module_id=m319.id, term="2023/24"
     )
-    exams.create_exam(
+    final: Exam = exams.create_exam(
         session,
         course_id=old.id,
         title="Schlussprüfung",
         exam_date=date(2024, 6, 18),
         exam_code=None,
     )
+    add_exercises(session, data_dir, form_id=final.forms[0].id, specs=TEST_1)
     m226: Module = modules.create_module(  # replaced by a newer module plan: archived
         session, code="m226", name="Objektorientiert implementieren"
     )
     courses.create_course(session, class_id=inf21a.id, module_id=m226.id, term="2022/23")
     modules.set_archived(session, module_ids=[m226.id], archived=True)
     classes.set_archived(session, class_ids=[inf21a.id], archived=True)
+    exams.copy_exam(  # reused this year, from the archived class
+        session,
+        exam_id=final.id,
+        course_id=inf23a_m319.id,
+        title="Schlussprüfung",
+        exam_date=date(2027, 6, 15),
+        exam_code=None,
+    )
 
 
 def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> None:

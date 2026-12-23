@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchCourses, type Course } from "@/api/courses";
-import { createExam, suggestExamCode, type Exam } from "@/api/exams";
+import { copyExam, createExam, suggestExamCode, type Exam, type ExamSummary } from "@/api/exams";
 import DateInput from "@/components/DateInput.vue";
 import { todayIso } from "@/format";
 import { errorMessage } from "@/i18n";
@@ -11,16 +11,17 @@ import { errorMessage } from "@/i18n";
 /**
  * Create an exam: title, date and exam code (TRACE's suggestion, editable). Opened from a
  * course (`courseId`) or from the Exams page, where the course is chosen here. Every exam
- * starts as a class exam; settings and variants are set on its page. Closes with the new
+ * starts as a class exam; settings and variants are set on its page. With `source`: copy
+ * that exam into the course chosen here (its title to start with). Closes with the new
  * exam, or nothing.
  */
-const props = defineProps<{ courseId?: number }>();
+const props = defineProps<{ courseId?: number; source?: ExamSummary }>();
 const emit = defineEmits<{ close: [saved?: Exam] }>();
 
 const { t } = useI18n();
 
 const courseId = ref<number | undefined>(props.courseId);
-const title = ref<string>("");
+const title = ref<string>(props.source?.title ?? "");
 const examDate = ref<string>(todayIso());
 const code = ref<string>("");
 /** The code TRACE suggested; a code the teacher typed isn't replaced by a new suggestion. */
@@ -55,6 +56,9 @@ const courseChoices = computed(() =>
 
 /** The title's second line: the course the exam is for. */
 const description = computed<string | undefined>(() => {
+    if (props.source) {
+        return t("exams.copyDescription", { title: props.source.title });
+    }
     const course = courses.value.find((c) => c.id === props.courseId);
     return course ? t("exams.forCourse", { course: courseLabel(course) }) : undefined;
 });
@@ -92,12 +96,15 @@ async function save(): Promise<void> {
     }
     saving.value = true;
     error.value = undefined;
+    const exam = {
+        title: title.value.trim(),
+        exam_date: examDate.value,
+        exam_code: code.value.trim(),
+    };
     try {
-        const saved: Exam = await createExam(courseId.value, {
-            title: title.value.trim(),
-            exam_date: examDate.value,
-            exam_code: code.value.trim(),
-        });
+        const saved: Exam = props.source
+            ? await copyExam(props.source.id, { ...exam, course_id: courseId.value })
+            : await createExam(courseId.value, exam);
         emit("close", saved);
     } catch (caught: unknown) {
         error.value = errorMessage(caught); // e.g. "This code is already used by another exam"
@@ -109,13 +116,17 @@ async function save(): Promise<void> {
 
 <template>
     <UModal
-        :title="t('exams.new')"
+        :title="source ? t('exams.copyTitle', { code: source.exam_code }) : t('exams.new')"
         :description="description"
         :close="{ onClick: () => emit('close') }"
     >
         <template #body>
             <form id="exam-form" class="flex flex-col gap-5" @submit.prevent="save">
-                <UFormField v-if="props.courseId === undefined" :label="t('exams.course')" required>
+                <UFormField
+                    v-if="props.courseId === undefined"
+                    :label="source ? t('exams.copyInto') : t('exams.course')"
+                    required
+                >
                     <USelectMenu
                         v-model="courseId"
                         :items="courseChoices"
@@ -145,6 +156,13 @@ async function save(): Promise<void> {
                         :ui="{ base: 'font-mono uppercase' }"
                     />
                 </UFormField>
+                <UAlert
+                    v-if="source"
+                    color="neutral"
+                    variant="subtle"
+                    icon="i-lucide-copy"
+                    :description="t('exams.copyInfo')"
+                />
                 <UAlert v-if="error" color="error" variant="subtle" :title="error" />
             </form>
         </template>
@@ -159,7 +177,7 @@ async function save(): Promise<void> {
                 <UButton
                     type="submit"
                     form="exam-form"
-                    :label="t('common.create')"
+                    :label="source ? t('exams.copyButton') : t('common.create')"
                     :loading="saving"
                     :disabled="!complete"
                 />

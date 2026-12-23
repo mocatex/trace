@@ -11,6 +11,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine
 
+from trace_app.db.engine import create_db_engine
 from trace_app.storage.data_dir import DataDir
 
 logger: logging.Logger = logging.getLogger(name=__name__)
@@ -35,12 +36,24 @@ def alembic_config() -> Config:
     return config
 
 
-def upgrade_database(engine: Engine, data_dir: DataDir) -> str | None:
-    """Run all pending migrations. Returns the database's revision afterwards."""
+def upgrade_database(data_dir: DataDir) -> str | None:
+    """Run all pending migrations. Returns the database's revision afterwards.
+
+    Through a connection of its own, with foreign keys off (see migrations/env.py): every
+    foreign key is checked before the commit instead.
+    """
+    engine: Engine = create_db_engine(path=data_dir.database, foreign_keys=False)
+    try:
+        return _upgrade(engine, data_dir)
+    finally:
+        engine.dispose()  # closes its connections: the app's own keep foreign keys on
+
+
+def _upgrade(engine: Engine, data_dir: DataDir) -> str | None:
     config: Config = alembic_config()
     script: ScriptDirectory = ScriptDirectory.from_config(config)
     head: str | None = script.get_current_head()
-    existed: bool = data_dir.database.exists()
+    existed: bool = data_dir.database.exists()  # before the first connection creates it
     with engine.connect() as connection:
         current: str | None = MigrationContext.configure(connection).get_current_revision()
     if current == head:

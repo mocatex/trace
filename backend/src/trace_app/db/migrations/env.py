@@ -3,6 +3,11 @@
 TRACE migrates by itself at startup (`trace_app.db.migrate`) and passes its connection in.
 Run from the command line (`uv run alembic ...` in backend/), Alembic uses the development
 database in the data directory from the settings (data-dev/ unless TRACE_DATA_DIR is set).
+
+Always with foreign keys off, then checked before the commit (SQLite's own recipe for schema
+changes): batch mode rebuilds a table by dropping it, and with foreign keys on, dropping
+`exam` would first delete every form, exercise and audit event of every exam
+(`ON DELETE CASCADE`).
 """
 
 from typing import Any, Literal
@@ -18,7 +23,7 @@ from sqlalchemy.types import TypeDecorator
 import trace_app.db.models  # noqa: F401 -- registers every table on Base.metadata
 from trace_app.config import Settings
 from trace_app.db.base import Base
-from trace_app.db.engine import create_db_engine
+from trace_app.db.engine import check_foreign_keys, create_db_engine, foreign_keys_on
 from trace_app.storage.data_dir import DataDir
 
 config: Config = context.config
@@ -55,6 +60,11 @@ def render_item(
 
 
 def run_migrations(connection: Connection) -> None:
+    if foreign_keys_on(connection):
+        raise RuntimeError(
+            "Migrations need a connection with foreign keys off: "
+            "create_db_engine(..., foreign_keys=False)"
+        )
     context.configure(
         connection=connection,
         target_metadata=Base.metadata,
@@ -65,6 +75,7 @@ def run_migrations(connection: Connection) -> None:
     )
     with context.begin_transaction():
         context.run_migrations()
+        check_foreign_keys(connection)  # raises, so everything is rolled back
 
 
 if context.is_offline_mode():
@@ -76,7 +87,7 @@ if connection is not None:
 else:
     data_dir = DataDir(Settings().data_dir)
     data_dir.root.mkdir(parents=True, exist_ok=True)
-    engine = create_db_engine(data_dir.database)
+    engine = create_db_engine(data_dir.database, foreign_keys=False)
     with engine.begin() as connection:
         run_migrations(connection)
     engine.dispose()

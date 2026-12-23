@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
@@ -15,8 +16,8 @@ from sqlalchemy.sql.base import ReadOnlyColumnCollection
 import trace_app.db.models  # noqa: F401 -- all tables on Base.metadata
 from trace_app.config import Settings
 from trace_app.db.base import Base, UTCDateTime
-from trace_app.db.engine import create_db_engine
-from trace_app.db.migrate import DatabaseTooNewError, upgrade_database
+from trace_app.db.engine import ForeignKeyViolationError, check_foreign_keys, create_db_engine
+from trace_app.db.migrate import DatabaseTooNewError, alembic_config, upgrade_database
 from trace_app.main import create_app
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError
@@ -96,7 +97,7 @@ def test_datetimes_without_zone_are_refused(engine: Engine) -> None:
 
 
 def test_new_database_is_migrated_without_backup(engine: Engine, data_dir: DataDir) -> None:
-    revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
+    revision: str | None = upgrade_database(data_dir=data_dir)
 
     assert revision is not None
     assert current_revision(path=data_dir.database) == revision
@@ -108,7 +109,7 @@ def test_existing_database_is_backed_up_before_migrating(engine: Engine, data_di
         connection.execute(statement=text(text="CREATE TABLE note (text TEXT)"))
         connection.execute(statement=text(text="INSERT INTO note VALUES ('keep me')"))
 
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
 
     backup: Engine = create_db_engine(path=data_dir.database_backup(revision="base"))
     with backup.connect() as connection:
@@ -123,7 +124,7 @@ def test_an_earlier_backup_is_never_overwritten(engine: Engine, data_dir: DataDi
         connection.execute(statement=text(text="CREATE TABLE note (text TEXT)"))
     data_dir.database_backup(revision="base").write_text(data="first backup")
 
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
 
     assert data_dir.database_backup(revision="base").read_text() == "first backup"
 
@@ -131,28 +132,28 @@ def test_an_earlier_backup_is_never_overwritten(engine: Engine, data_dir: DataDi
 def test_database_from_a_newer_trace_is_refused_without_backup(
     engine: Engine, data_dir: DataDir
 ) -> None:
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
     with engine.begin() as connection:  # as if a newer TRACE had migrated it further
         connection.execute(statement=text(text="UPDATE alembic_version SET version_num = '9999'"))
 
     with pytest.raises(expected_exception=DatabaseTooNewError, match="revision 9999"):
-        upgrade_database(engine=engine, data_dir=data_dir)
+        upgrade_database(data_dir=data_dir)
 
     assert not data_dir.database_backup(revision="9999").exists()
 
 
 def test_up_to_date_database_is_left_alone(engine: Engine, data_dir: DataDir) -> None:
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
     mtime = data_dir.database.stat().st_mtime_ns
 
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
 
     assert data_dir.database.stat().st_mtime_ns == mtime
 
 
 def test_migrations_match_the_models(engine: Engine, data_dir: DataDir) -> None:
     """Fails when a model changed without a migration: `uv run alembic revision --autogenerate`."""
-    upgrade_database(engine=engine, data_dir=data_dir)
+    upgrade_database(data_dir=data_dir)
 
     with engine.connect() as connection:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
@@ -176,3 +177,89 @@ def test_second_trace_on_the_same_data_refuses_to_start(
         monkeypatch.setattr(target=os, name="getpid", value=os.getppid)
         with pytest.raises(expected_exception=DataDirInUseError), TestClient(create_app(settings)):
             pass
+
+
+NOW = "'2026-12-01 10:00:00'"
+ROWS_AT_0010: tuple[str, ...] = (  # one exam with everything that refers to it, as of 0010
+    f"INSERT INTO module (code, name, created_at, updated_at) VALUES ('m1', 'M', {NOW}, {NOW})",
+    f"INSERT INTO school_class (name, created_at, updated_at) VALUES ('K', {NOW}, {NOW})",
+    "INSERT INTO course (class_id, module_id, term, created_at, updated_at)"
+    f" VALUES (1, 1, '2026/27', {NOW}, {NOW})",
+    "INSERT INTO exam (course_id, title, exam_date, language, exam_code, mode, status,"
+    " settings, grade_scale, created_at, updated_at)"
+    f" VALUES (1, 'T', '2027-01-01', 'de', 'X-01', 'class', 'setup', '{{}}', '{{}}', {NOW}, {NOW})",
+    "INSERT INTO exam_form (exam_id, kind, marker_code, created_at, updated_at)"
+    f" VALUES (1, 'class', 'X-01', {NOW}, {NOW})",
+    "INSERT INTO exercise (form_id, position, label, task, max_points, point_step,"
+    f" sample_solution, created_at, updated_at) VALUES (1, 1, '1', 't', 4, 0.5, 's', {NOW}, {NOW})",
+    "INSERT INTO rubric_version (exercise_id, version, rubric, origin, created_at, updated_at)"
+    f" VALUES (1, 1, '{{}}', 'structured', {NOW}, {NOW})",
+    "INSERT INTO figure (exercise_id, name, sha256, media_type, width, height, pixel_ratio,"
+    " origin, created_at, updated_at)"
+    f" VALUES (1, 'f', 'abc', 'image/png', 1, 1, 1, 'upload', {NOW}, {NOW})",
+    "INSERT INTO audit_event (created_at, entity_type, entity_id, action, payload, class_id,"
+    f" exam_id) VALUES ({NOW}, 'exam', 1, 'created', '{{}}', 1, 1)",
+)
+TABLES: tuple[str, ...] = (
+    "exam",
+    "exam_form",
+    "exercise",
+    "rubric_version",
+    "figure",
+    "audit_event",
+)
+
+
+def row_counts(engine: Engine) -> dict[str, Any]:
+    with engine.connect() as connection:
+        return {
+            table: connection.execute(statement=text(text=f"SELECT count(*) FROM {table}")).scalar()
+            for table in TABLES
+        }
+
+
+def test_migrations_keep_the_rows_that_refer_to_a_rebuilt_table(
+    engine: Engine, data_dir: DataDir
+) -> None:
+    """0011 rebuilds `exam` (batch mode). With foreign keys on, dropping the old table would
+    first delete every form, exercise, rubric, figure and audit event of every exam."""
+    migrating: Engine = create_db_engine(path=data_dir.database, foreign_keys=False)
+    config = alembic_config()
+    with migrating.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, revision="0010")
+    migrating.dispose()
+    with engine.begin() as connection:
+        for row in ROWS_AT_0010:
+            connection.execute(statement=text(text=row))
+    before: dict[str, Any] = row_counts(engine)
+
+    upgrade_database(data_dir=data_dir)
+
+    assert before == dict.fromkeys(TABLES, 1)
+    assert row_counts(engine) == before
+
+
+def test_migrations_refuse_a_connection_with_foreign_keys_on(engine: Engine) -> None:
+    config = alembic_config()
+    with engine.begin() as connection:  # the app's kind of connection
+        config.attributes["connection"] = connection
+        with pytest.raises(expected_exception=RuntimeError, match="foreign keys off"):
+            command.upgrade(config, revision="head")
+
+
+def test_the_foreign_key_check_finds_rows_whose_parent_is_missing(data_dir: DataDir) -> None:
+    unchecked: Engine = create_db_engine(path=data_dir.database, foreign_keys=False)
+    with unchecked.begin() as connection:
+        connection.execute(statement=text(text="CREATE TABLE parent (id INTEGER PRIMARY KEY)"))
+        connection.execute(
+            statement=text(
+                text="CREATE TABLE child (id INTEGER PRIMARY KEY,"
+                " parent_id INTEGER REFERENCES parent (id))"
+            )
+        )
+        connection.execute(statement=text(text="INSERT INTO child VALUES (1, 7)"))  # no parent 7
+
+        with pytest.raises(expected_exception=ForeignKeyViolationError, match="child row 1"):
+            check_foreign_keys(connection)
+    unchecked.dispose()

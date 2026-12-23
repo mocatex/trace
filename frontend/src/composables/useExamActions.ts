@@ -11,11 +11,14 @@ import { paths } from "@/router/paths";
 export interface ExamActions {
     /** The "New exam" dialog, for `courseId` or with a course to choose; opens the new exam. */
     openExamModal: (courseId?: number) => Promise<void>;
+    /** Copy `source` into a course chosen in the dialog; opens the copy. */
+    openCopyModal: (source: ExamSummary) => Promise<void>;
     /** Only exams in setup: confirm, hide, then delete after the 10-second Undo. Otherwise
      * say why, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
-     * course page), then delete (not for exams of archived classes: they're read-only). */
+     * course page), copy it (also from archived classes: that's how old exams are reused),
+     * then delete (not for exams of archived classes: they're read-only). */
     menu: (selected: ExamSummary[], where: MenuPlace) => DropdownMenuItem[][];
 }
 
@@ -38,6 +41,19 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
         if (saved) {
             toast.add({
                 title: t("exams.created", { title: saved.title }),
+                icon: "i-lucide-check",
+            });
+            await router.push(paths.exam(saved.id));
+        }
+    }
+
+    async function openCopyModal(source: ExamSummary): Promise<void> {
+        const modal = overlay.create(ExamModal, { destroyOnClose: true });
+        const saved: Exam | undefined = await modal.open({ source }).result;
+        if (saved) {
+            toast.add({
+                title: t("exams.copied", { title: saved.title }),
+                description: t("exams.copiedHint"),
                 icon: "i-lucide-check",
             });
             await router.push(paths.exam(saved.id));
@@ -92,11 +108,20 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                 onSelect: () => void router.push(paths.course(first.course.id)),
             });
         }
+        const copy: DropdownMenuItem[] = [
+            {
+                label: t("exams.copy"),
+                icon: "i-lucide-copy",
+                disabled: !one,
+                onSelect: () => void openCopyModal(first),
+            },
+        ];
         if (where.readOnly) {
-            return [open];
+            return [open, copy];
         }
         return [
             open,
+            copy,
             [
                 {
                     label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
@@ -109,5 +134,5 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
         ];
     }
 
-    return { openExamModal, removeExams, menu };
+    return { openExamModal, openCopyModal, removeExams, menu };
 }

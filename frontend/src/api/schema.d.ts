@@ -500,6 +500,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Exam
+         * @description A new exam in setup in the course `course_id`, made from any exam (archived ones too):
+         *     forms, exercises, figures, language, settings and grade scale; rubrics as drafts. 409
+         *     while the target course's class or module is archived.
+         */
+        post: operations["copy_exam_api_exams__exam_id__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/{exam_id}": {
         parameters: {
             query?: never;
@@ -1044,6 +1066,20 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ExamCopyIn */
+        ExamCopyIn: {
+            /** Course Id */
+            course_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Exam Date
+             * Format: date
+             */
+            exam_date: string;
+            /** Exam Code */
+            exam_code?: string | null;
+        };
         /** ExamIn */
         ExamIn: {
             /** Title */
@@ -1098,6 +1134,7 @@ export interface components {
             grade_scale: components["schemas"]["GradeScaleSettings-Output"];
             /** Forms */
             forms: components["schemas"]["FormOut"][];
+            copied_from: components["schemas"]["ExamSourceOut"] | null;
         };
         /** ExamSettings */
         "ExamSettings-Input": {
@@ -1174,6 +1211,18 @@ export interface components {
              * @default 0.5
              */
             point_step: number;
+        };
+        /**
+         * ExamSourceOut
+         * @description The exam a copy was made from.
+         */
+        ExamSourceOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Exam Code */
+            exam_code: string;
         };
         /**
          * ExamStatus
@@ -3270,6 +3319,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExamCodeSuggestionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_exam_api_exams__exam_id__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamCopyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
                 };
             };
             /** @description Not Found */

@@ -1,8 +1,9 @@
-"""Use cases for exams: create, edit, variants, delete; the defaults for new exams.
+"""Use cases for exams: create, copy, edit, variants, delete; the defaults for new exams.
 
 Every exam starts as a class exam with one form. "Add variant" turns that form into variant
 A and adds a copy as B; removing variants until one is left makes it a class exam again.
-Exams change only in `setup` and only while their class and module are active.
+Exams change only in `setup` and only while their class and module are active. Any exam can
+be copied into an active course (to reuse it, e.g. next year); copied rubrics are drafts.
 """
 
 from collections.abc import Sequence
@@ -66,6 +67,7 @@ def get_exam(session: Session, exam_id: int) -> Exam:
         .options(
             joinedload(Exam.course).joinedload(Course.school_class),
             joinedload(Exam.course).joinedload(Course.module),
+            joinedload(Exam.copied_from),
             selectinload(Exam.forms)
             .selectinload(ExamForm.exercises)
             .selectinload(Exercise.rubric_versions),
@@ -100,9 +102,7 @@ def create_exam(
 ) -> Exam:
     """A class exam with one empty form. Settings come from the defaults for new exams, the
     language from the exam created last (German the first time); no code: the suggestion."""
-    course: Course = get_course(session, course_id)
-    get_active_class(session, course.class_id)  # 409 while class or module is archived
-    get_active_module(session, course.module_id)
+    course: Course = _active_course(session, course_id)
     code: str = (
         _valid_code(exam_code, variants=False)
         if exam_code is not None
@@ -123,6 +123,54 @@ def create_exam(
     session.add(instance=exam)
     audit.record(
         session, entity=exam, action="created", payload={"title": exam.title, "code": code}
+    )
+    session.commit()
+    return get_exam(session, exam.id)
+
+
+def copy_exam(
+    session: Session,
+    exam_id: int,
+    course_id: int,
+    title: str,
+    exam_date: date,
+    exam_code: str | None,
+) -> Exam:
+    """A new exam in setup in `course_id`, made from `exam_id`: any exam, also one past setup
+    or of an archived class (last year's exams are the ones reused). Copied: its forms (a class
+    exam or variants), their exercises with titles, tasks, sample solutions, points and
+    figures, its language, settings and grade scale. Every rubric arrives as draft 1, to be
+    looked at and confirmed again before grading. The copy remembers its source. No code: the
+    suggestion for the course."""
+    source: Exam = get_exam(session, exam_id)
+    course: Course = _active_course(session, course_id)
+    code: str = _valid_code(
+        exam_code if exam_code is not None else suggest_exam_code(session, course_id),
+        variants=source.mode == "variants",  # room for "-A"
+    )
+    _check_codes_free(session, codes=[code, *(_marker(code, form) for form in source.forms)])
+    exam = Exam(
+        course=course,
+        title=clean(text=title),
+        exam_date=exam_date,
+        language=source.language,
+        exam_code=code,
+        mode=source.mode,
+        # Checked again on the way: an old exam's JSON gets today's defaults for new fields.
+        settings=json_of(model=ExamSettings.model_validate(obj=source.settings)),
+        grade_scale=json_of(model=GradeScaleSettings.model_validate(obj=source.grade_scale)),
+        copied_from=source,
+    )
+    for form in source.forms:
+        copy = ExamForm(kind=form.kind, label=form.label, marker_code=_marker(code, form))
+        copy.exercises = [_copy(exercise) for exercise in form.exercises]
+        exam.forms.append(copy)
+    session.add(instance=exam)
+    audit.record(
+        session,
+        entity=exam,
+        action="created",
+        payload={"title": exam.title, "code": code, "copied_from": source.exam_code},
     )
     session.commit()
     return get_exam(session, exam.id)
@@ -301,6 +349,14 @@ def set_exam_defaults(session: Session, defaults: ExamSettings) -> ExamSettings:
 # ---- Helpers ----------------------------------------------------------------------------
 
 
+def _active_course(session: Session, course_id: int) -> Course:
+    """The course, to put a new exam into: 409 while its class or module is archived."""
+    course: Course = get_course(session, course_id)
+    get_active_class(session, course.class_id)
+    get_active_module(session, course.module_id)
+    return course
+
+
 def _sorted(session: Session, statement: Select[Exam]) -> list[Exam]:
     """Newest exam first, with course, class and module loaded for lists."""
     return list(
@@ -360,8 +416,8 @@ def _source_form(exam: Exam, copy_from: int | None) -> ExamForm:
 
 
 def _copy(exercise: Exercise) -> Exercise:
-    """The exercise for a new variant, with its figures; its latest rubric (draft or
-    confirmed) as draft 1."""
+    """The exercise for a new variant or a copied exam, with its figures; its latest rubric
+    (draft or confirmed) as draft 1."""
     copy = Exercise(
         position=exercise.position,
         label=exercise.label,
