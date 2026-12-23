@@ -6,12 +6,19 @@ import { useRoute } from "vue-router";
 
 import AppSidebar from "@/components/AppSidebar.vue";
 import { useToastFixes } from "@/composables/useToastFixes";
+import { paths } from "@/router/paths";
 
 const { locale } = useI18n();
 const route = useRoute();
 // Nuxt UI's own texts (e.g. "Close", "No data") follow the app's language.
 const uiLocale = computed(() => (locale.value === "de" ? de : en));
 useToastFixes();
+
+/** A fresh page for every address, so another class or module loads its own data; but an
+ * exam's steps share one frame (ExamLayout), which isn't loaded again on every step. */
+const pageKey = computed<string>(() =>
+    route.meta.step ? paths.exam(Number(route.params.id)) : route.path,
+);
 </script>
 
 <template>
@@ -20,8 +27,7 @@ useToastFixes();
         <!-- Sizes in rem, so the sidebar grows with the font size; grey window background. -->
         <UDashboardGroup unit="rem" class="bg-(--trace-shell)">
             <AppSidebar />
-            <!-- keyed by path: another class or module gets a fresh page that loads its data -->
-            <RouterView :key="route.path" />
+            <RouterView :key="pageKey" />
         </UDashboardGroup>
     </UApp>
 </template>

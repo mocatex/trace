@@ -73,8 +73,8 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
     Test 1 has three exercises with confirmed rubrics; Test 2 two unfinished rubric drafts and
     two figures (one placed in 2a's task, a Retina screenshot with a transparent background;
     one not placed, in 2b); variant B is a copy of A with another number in exercise 1,
-    rubrics confirmed. The old final exam has Test 1's exercises; its copy, this year's final
-    exam, has them with rubrics as drafts again.
+    rubrics confirmed. Test 1's scans have started (status ingest). The old final exam has
+    Test 1's exercises; its copy, this year's final exam, has them with rubrics as drafts again.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -108,6 +108,7 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
         ]
     ]
     inf23a_m319, inf23b_m319 = created[0], created[3]
+    test_exams: list[Exam] = []
     for title, held_on, specs in [
         ("Test 1: Grundlagen", date(2026, 10, 20), TEST_1),
         ("Test 2: Schleifen und Arrays", date(2026, 12, 15), TEST_2),
@@ -116,6 +117,8 @@ def add_test_data(session: Session, data_dir: DataDir) -> None:
             session, course_id=inf23a_m319.id, title=title, exam_date=held_on, exam_code=None
         )
         add_exercises(session, data_dir, form_id=exam.forms[0].id, specs=specs)
+        test_exams.append(exam)
+    exams.start_scans(session, exam_id=test_exams[0].id)
     _add_variant_exam(session, data_dir, course_id=inf23b_m319.id)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived

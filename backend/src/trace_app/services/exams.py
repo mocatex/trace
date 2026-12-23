@@ -1,9 +1,19 @@
-"""Use cases for exams: create, copy, edit, variants, delete; the defaults for new exams.
+"""Use cases for exams: create, copy, edit, variants, delete, start the scans; the defaults
+for new exams.
 
 Every exam starts as a class exam with one form. "Add variant" turns that form into variant
 A and adds a copy as B; removing variants until one is left makes it a class exam again.
-Exams change only in `setup` and only while their class and module are active. Any exam can
-be copied into an active course (to reuse it, e.g. next year); copied rubrics are drafts.
+
+What can change depends on the exam's status (spec §5), and nothing changes while its class
+or module is archived:
+
+- **Structure** (exam code, variants, the list of exercises): only in `setup`. Starting the
+  scans locks it, since scans and regions refer to it.
+- **Content** (title, date, settings; tasks, sample solutions, points, rubrics, figures): in
+  `setup` and `ingest`, until grading starts.
+
+Any exam can be copied into an active course (to reuse it, e.g. next year); copied rubrics
+are drafts.
 """
 
 from collections.abc import Sequence
@@ -25,7 +35,7 @@ from trace_app.domain.exam_codes import (
     suggest_code,
 )
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language, as_language
-from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.exam_status import ExamStatus, StatusChangeError, check_change
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.names import clean
 from trace_app.services import audit
@@ -186,7 +196,8 @@ def edit_exam(
     settings: ExamSettings,
     grade_scale: GradeScaleSettings,
 ) -> Exam:
-    exam: Exam = get_changeable_exam(session, exam_id)
+    exam: Exam = get_exam(session, exam_id)
+    check_content_changeable(session, exam)
     code: str = _valid_code(exam_code, variants=exam.mode == "variants")
     old: JSONObject = _fields(exam)
     new: JSONObject = {
@@ -201,6 +212,7 @@ def edit_exam(
     if not changes:
         return exam
     if code != exam.exam_code:
+        check_structure_changeable(session, exam)  # scans and markers know the old code
         _check_codes_free(
             session, codes=[code, *(_marker(code, f) for f in exam.forms)], exam_id=exam_id
         )
@@ -218,8 +230,15 @@ def delete_exams(session: Session, exam_ids: Sequence[int]) -> None:
     """All of them, or none. Only exams in setup: they hold no student data yet. Later
     states go through the trash (M14)."""
     exams: list[Exam] = get_all(session, model=Exam, ids=exam_ids, what="exam")
+    past_setup: list[int] = [exam.id for exam in exams if exam.status != ExamStatus.SETUP]
+    if past_setup:
+        raise ConflictError(
+            code="exam_not_deletable",
+            message="Only exams in setup can be deleted",
+            ids=past_setup,
+        )
     for exam in exams:
-        check_changeable(session, exam)
+        check_structure_changeable(session, exam)  # 409 class_archived, module_archived
     delete_all_or_nothing(
         session,
         rows=exams,
@@ -230,24 +249,82 @@ def delete_exams(session: Session, exam_ids: Sequence[int]) -> None:
     )
 
 
-def get_changeable_exam(session: Session, exam_id: int) -> Exam:
-    """The exam, for a change: 409 unless it is in setup and its class and module are
-    active."""
-    exam: Exam = get_exam(session, exam_id)
-    check_changeable(session, exam)
-    return exam
-
-
-def check_changeable(session: Session, exam: Exam) -> None:
-    """409 unless the exam is in setup and its class and module are active."""
+def check_structure_changeable(session: Session, exam: Exam) -> None:
+    """For the exam code, variants and the list of exercises: 409 unless the exam is in setup
+    and its class and module are active."""
     if exam.status != ExamStatus.SETUP:
         raise ConflictError(
-            code="exam_not_in_setup",
-            message=f"Exam {exam.exam_code} is past setup and can't change here",
+            code="exam_structure_locked",
+            message=(
+                f"The scans of exam {exam.exam_code} have started: its code, variants and "
+                "exercises are locked"
+            ),
             ids=[exam.id],
         )
+    _check_course_active(session, exam)
+
+
+def check_content_changeable(session: Session, exam: Exam) -> None:
+    """For texts, points, rubrics, figures and settings: 409 once grading has started, and
+    while the class or module is archived."""
+    if exam.status not in {ExamStatus.SETUP, ExamStatus.INGEST}:
+        raise ConflictError(
+            code="exam_locked",
+            message=f"Grading of exam {exam.exam_code} has started: it can't change here",
+            ids=[exam.id],
+        )
+    _check_course_active(session, exam)
+
+
+def _check_course_active(session: Session, exam: Exam) -> None:
     get_active_class(session, exam.course.class_id)  # 409 class_archived
     get_active_module(session, exam.course.module_id)  # 409 module_archived
+
+
+# ---- Status -------------------------------------------------------------------------------
+
+
+def start_scans(session: Session, exam_id: int) -> Exam:
+    """setup → ingest, once every form has an exercise (409 `exam_form_empty` with the empty
+    forms). Rubrics may still be drafts: they must be confirmed before grading."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_course_active(session, exam)
+    _check_status_change(exam, new=ExamStatus.INGEST)
+    empty: list[ExamForm] = [form for form in exam.forms if not form.exercises]
+    if empty:
+        raise ConflictError(
+            code="exam_form_empty",
+            message="Every form needs at least one exercise before the scans",
+            ids=[form.id for form in empty],
+        )
+    return _set_status(session, exam, new=ExamStatus.INGEST)
+
+
+def back_to_setup(session: Session, exam_id: int) -> Exam:
+    """ingest → setup, which unlocks the structure again."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_course_active(session, exam)
+    _check_status_change(exam, new=ExamStatus.SETUP)
+    return _set_status(session, exam, new=ExamStatus.SETUP)
+
+
+def _check_status_change(exam: Exam, new: ExamStatus) -> None:
+    try:
+        check_change(current=ExamStatus(exam.status), new=new)
+    except StatusChangeError as error:
+        raise ConflictError(code="exam_status_change", message=str(error), ids=[exam.id]) from error
+
+
+def _set_status(session: Session, exam: Exam, new: ExamStatus) -> Exam:
+    audit.record(
+        session,
+        entity=exam,
+        action="status_changed",
+        payload={"from": exam.status, "to": new.value},
+    )
+    exam.status = new
+    session.commit()
+    return get_exam(session, exam.id)
 
 
 # ---- Variants ---------------------------------------------------------------------------
@@ -257,7 +334,8 @@ def add_variant(session: Session, exam_id: int, copy_from: int | None) -> Exam:
     """A new variant, copied from the form `copy_from` (default: the first form): exercises
     with task, sample solution and points, their latest rubric as a draft. A class exam
     becomes a variant exam first: its form turns into variant A."""
-    exam: Exam = get_changeable_exam(session, exam_id)
+    exam: Exam = get_exam(session, exam_id)
+    check_structure_changeable(session, exam)
     source: ExamForm = _source_form(exam, copy_from)
     _valid_code(exam.exam_code, variants=True)  # room for "-A"
     becomes_variants: bool = exam.mode == "class"
@@ -298,9 +376,10 @@ def delete_forms(session: Session, form_ids: Sequence[int]) -> None:
     one form; with one left it becomes a class exam again (its marker code: the exam code)."""
     forms: list[ExamForm] = get_all(session, model=ExamForm, ids=form_ids, what="form")
     exams: dict[int, Exam] = {
-        exam_id: get_changeable_exam(session, exam_id)
-        for exam_id in dict.fromkeys(f.exam_id for f in forms)
+        exam_id: get_exam(session, exam_id) for exam_id in dict.fromkeys(f.exam_id for f in forms)
     }
+    for exam in exams.values():
+        check_structure_changeable(session, exam)
     for exam in exams.values():
         if all(form in forms for form in exam.forms):
             raise ConflictError(

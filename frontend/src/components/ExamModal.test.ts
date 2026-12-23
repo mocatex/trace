@@ -35,6 +35,7 @@ const SOURCE: ExamSummary = {
     status: "final",
     course: OLD_COURSE,
     exercise_count: 3,
+    empty_forms: 0,
     open_rubrics: 0,
     totals_differ: false,
 };

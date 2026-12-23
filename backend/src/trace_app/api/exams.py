@@ -63,7 +63,7 @@ class FormOut(BaseModel):
     """"A", "B", … for variants; None for a class exam's form."""
     marker_code: str
     total: Points
-    """Sum of the exercises' maximum points. Variants must have equal totals before ingest."""
+    """Sum of the exercises' maximum points. Variants must have equal totals before grading."""
     exercises: list[ExerciseSummaryOut]
 
 
@@ -80,10 +80,13 @@ class ExamSummaryOut(BaseModel):
     course: CourseOut
     exercise_count: int
     """Of all forms together."""
+    empty_forms: int
+    """Forms without exercises: the scans can't start yet."""
     open_rubrics: int
-    """Exercises whose rubric isn't confirmed or doesn't fit their points yet."""
+    """Exercises whose rubric isn't confirmed or doesn't fit their points yet: grading can't
+    start yet."""
     totals_differ: bool
-    """Variants with different totals: not ready for the scans."""
+    """Variants with different totals: grading can't start yet."""
 
 
 class ExamSourceOut(BaseModel):
@@ -160,7 +163,8 @@ def get_exam(exam_id: int, session: SessionDep) -> ExamOut:
 
 @router.put(path="/exams/{exam_id}")
 def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
-    """Only in setup (409 `exam_not_in_setup`). A new code renames the forms' marker codes."""
+    """In setup and while the scans come in (409 `exam_locked` later); a new code only in setup
+    (409 `exam_structure_locked`). A new code renames the forms' marker codes."""
     exam: Exam = exams.edit_exam(
         session,
         exam_id,
@@ -176,8 +180,21 @@ def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
 
 @router.post(path="/exams/delete", status_code=status.HTTP_204_NO_CONTENT)
 def delete_exams(body: IdsIn, session: SessionDep) -> None:
-    """All or none; only exams in setup (409 `exam_not_in_setup` otherwise)."""
+    """All or none; only exams in setup (409 `exam_not_deletable` otherwise)."""
     exams.delete_exams(session, exam_ids=body.ids)
+
+
+@router.post(path="/exams/{exam_id}/start-scans")
+def start_scans(exam_id: int, session: SessionDep) -> ExamOut:
+    """setup → ingest, once every form has an exercise (409 `exam_form_empty`). The exam code,
+    variants and the list of exercises are locked from then on."""
+    return ExamOut.model_validate(obj=exams.start_scans(session, exam_id))
+
+
+@router.post(path="/exams/{exam_id}/back-to-setup")
+def back_to_setup(exam_id: int, session: SessionDep) -> ExamOut:
+    """ingest → setup, which unlocks the code, variants and exercises again."""
+    return ExamOut.model_validate(obj=exams.back_to_setup(session, exam_id))
 
 
 @router.post(path="/exams/{exam_id}/variants", status_code=status.HTTP_201_CREATED)

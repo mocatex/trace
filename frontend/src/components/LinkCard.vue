@@ -33,10 +33,14 @@ defineProps<{
         <span class="flex min-w-0 flex-1 flex-col">
             <span class="flex min-w-0 items-center gap-1.5">
                 <span v-if="prefix" class="shrink-0 text-muted">{{ prefix }}:</span>
-                <span class="truncate font-medium text-highlighted">{{ title }}</span>
+                <span class="truncate font-medium text-highlighted" :title="title">{{
+                    title
+                }}</span>
                 <UBadge v-if="note" :label="note" color="neutral" variant="subtle" size="sm" />
             </span>
-            <span v-if="subtitle" class="truncate text-sm text-muted">{{ subtitle }}</span>
+            <span v-if="subtitle" class="truncate text-sm text-muted" :title="subtitle">{{
+                subtitle
+            }}</span>
         </span>
         <UBadge v-if="badge" :label="badge" color="neutral" variant="subtle" />
         <UIcon

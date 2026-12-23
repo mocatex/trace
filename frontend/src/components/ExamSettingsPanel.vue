@@ -2,8 +2,9 @@
 /**
  * An exam's settings in a side panel: title, date, code, language, the points for a 6 with
  * the mark table, and the grading and report options. Nothing is stored until "Save";
- * closing with unsaved changes asks first. Read-only once the exam is past setup or its
- * class or module is archived. Closes with the saved exam, or nothing.
+ * closing with unsaved changes asks first. The code is locked once the scans have started;
+ * everything is read-only once grading has started or while the class or module is archived.
+ * Closes with the saved exam, or nothing.
  */
 import type { SelectItem } from "@nuxt/ui";
 import { computed, ref } from "vue";
@@ -20,7 +21,12 @@ import { examTotal, finestPointStep } from "@/examState";
 import { pointsPlural } from "@/format";
 import { errorMessage } from "@/i18n";
 
-const props = defineProps<{ exam: Exam; readOnly: boolean }>();
+const props = defineProps<{
+    exam: Exam;
+    readOnly: boolean;
+    /** The scans have started: scans and regions know the exam by its code. */
+    codeLocked: boolean;
+}>();
 const emit = defineEmits<{ close: [saved?: Exam] }>();
 
 const { t } = useI18n();
@@ -154,13 +160,15 @@ async function save(): Promise<void> {
                     </div>
                     <UFormField
                         :label="t('exams.code')"
-                        :help="t('examSettings.codeHelp')"
+                        :help="
+                            codeLocked ? t('examSettings.codeLocked') : t('examSettings.codeHelp')
+                        "
                         required
                     >
                         <UInput
                             v-model="form.examCode"
                             maxlength="20"
-                            :disabled="readOnly"
+                            :disabled="readOnly || codeLocked"
                             class="w-full"
                             :ui="{ base: 'font-mono uppercase' }"
                         />

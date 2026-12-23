@@ -1,14 +1,12 @@
 <script setup lang="ts">
-/** One line for an exam in setup: the first thing it still needs, or "Ready for the scans". */
+/** One line for an exam in setup or with its scans coming in: the first thing it still needs;
+ * in setup "Ready for the scans" when nothing is missing. */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { ExamSummary } from "@/api/exams";
-import { readinessIssues, type Issue } from "@/examState";
+import { readinessIssues, type Issue, type Readiness } from "@/examState";
 
-const props = defineProps<{
-    exam: Pick<ExamSummary, "status" | "exercise_count" | "open_rubrics" | "totals_differ">;
-}>();
+const props = defineProps<{ exam: Readiness }>();
 
 const { t } = useI18n();
 const issue = computed<Issue | undefined>(() => readinessIssues(props.exam)[0]);
@@ -16,6 +14,7 @@ const issue = computed<Issue | undefined>(() => readinessIssues(props.exam)[0]);
 
 <template>
     <span
+        v-if="issue || exam.status === 'setup'"
         :class="[
             'flex min-w-0 items-center gap-1.5 text-sm',
             issue ? 'text-warning' : 'text-success',

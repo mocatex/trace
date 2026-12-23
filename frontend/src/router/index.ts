@@ -1,16 +1,39 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 
+import { STEPS, type StepKey } from "@/examSteps";
 import ClassesPage from "@/pages/ClassesPage.vue";
 import ClassPage from "@/pages/ClassPage.vue";
 import CoursePage from "@/pages/CoursePage.vue";
 import CoursesPage from "@/pages/CoursesPage.vue";
-import ExamPage from "@/pages/ExamPage.vue";
+import ExamLayout from "@/pages/exam/ExamLayout.vue";
+import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
+import LaterStep from "@/pages/exam/LaterStep.vue";
+import ScansStep from "@/pages/exam/ScansStep.vue";
 import ExamsPage from "@/pages/ExamsPage.vue";
 import ExercisePage from "@/pages/ExercisePage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
 import PlaceholderPage from "@/pages/PlaceholderPage.vue";
 import SettingsPage from "@/pages/SettingsPage.vue";
+
+declare module "vue-router" {
+    interface RouteMeta {
+        /** The exam step a page shows (under /exams/<id>/). */
+        step?: StepKey;
+    }
+}
+
+const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
+    exercises: ExercisesStep,
+    scans: ScansStep,
+};
+
+/** One page per step; steps not built yet share a page that says so. */
+const examSteps: RouteRecordRaw[] = STEPS.map((step) => ({
+    path: step.key,
+    component: STEP_PAGES[step.key] ?? LaterStep,
+    meta: { step: step.key },
+}));
 
 export const router = createRouter({
     history: createWebHistory(),
@@ -36,9 +59,11 @@ export const router = createRouter({
         },
         { path: "/exams", component: ExamsPage },
         {
+            // The bare address opens the exam at its current step (ExamLayout decides).
             path: "/exams/:id(\\d+)",
-            component: ExamPage,
+            component: ExamLayout,
             props: (route) => ({ id: Number(route.params.id) }),
+            children: examSteps,
         },
         {
             path: "/exercises/:id(\\d+)",

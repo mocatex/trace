@@ -127,7 +127,12 @@
         "date": "Datum",
         "code": "Prüfungscode",
         "codeHelp": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte. Buchstaben, Ziffern und Bindestriche.",
-        "status": "Status",
+        "status": {
+            "readOnly": "Nur lesen",
+            "archived": "Ihre Klasse oder ihr Modul ist archiviert.",
+            "gradingStarted": "Die Bewertung hat begonnen.",
+            "locked": "Code, Varianten und die Liste der Aufgaben sind gesperrt."
+        },
         "open": "Prüfung öffnen",
         "created": "Prüfung {title} erstellt",
         "copy": "In Kurs kopieren …",
@@ -161,7 +166,7 @@
         "removeConfirmText": "Ihre Aufgaben und Bewertungsraster werden mit entfernt. Bleibt eine Variante übrig, ist es wieder eine Klassenprüfung.",
         "removeConfirmButton": "Variante entfernen",
         "removed": "Variante {label} entfernt",
-        "readOnly": "Diese Prüfung ist über die Vorbereitung hinaus: Aufgaben und Varianten ändern sich hier nicht mehr.",
+        "readOnly": "Die Bewertung hat begonnen: diese Prüfung ändert sich hier nicht mehr.",
         "archivedReadOnly": "Ihre Klasse oder ihr Modul ist archiviert, deshalb kann diese Prüfung nur gelesen werden.",
         "ready": "Bereit für die Scans",
         "readyHint": "Jede Aufgabe hat ein bestätigtes Bewertungsraster, das zu ihren Punkten passt.",
@@ -181,18 +186,65 @@
         "issues": {
             "noExercises": "Noch keine Aufgaben",
             "openRubrics": "{n} Bewertungsraster nicht bestätigt | {n} Bewertungsraster nicht bestätigt",
-            "totalsDiffer": "Die Varianten haben verschiedene Totale"
+            "totalsDiffer": "Die Varianten haben verschiedene Totale",
+            "emptyVariants": "{n} Variante ohne Aufgaben | {n} Varianten ohne Aufgaben"
         },
         "rubric": {
             "confirmed": "Bestätigt",
             "confirmedWithDraft": "Bestätigt, Entwurf offen",
             "open": "Nicht bestätigt"
+        },
+        "beforeGrading": "Vor der Bewertung: {issues}",
+        "structureLocked": "Die Scans sind gestartet"
+    },
+    "steps": {
+        "label": "Schritte der Prüfung",
+        "exercises": "Aufgaben",
+        "scans": "Scans",
+        "regions": "Bereiche",
+        "students": "Lernende",
+        "grading": "Bewertung",
+        "review": "Durchsicht",
+        "reports": "Berichte",
+        "later": "Kommt in einer späteren Version von TRACE",
+        "about": {
+            "regions": "Zeichne einmal ein, wo auf der Seite jede Antwort steht und wo die Namen sind; TRACE schneidet daraus die Antworten jeder Kopie aus und deckt die Namen ab.",
+            "students": "Ordne jede Kopie einer Person zu und prüfe dann, was die KI sieht: nirgends ein Name.",
+            "grading": "Die KI bewertet jede Antwort mit ihrem Bewertungsraster. Starte sie sofort oder in der Nacht; pausiere und setze sie fort, wann du willst.",
+            "review": "Prüfe die markierten Antworten und eine zufällige Stichprobe, und ändere Punkte, wo nötig.",
+            "reports": "Erstelle einen Bericht pro Person, verschicke sie und bearbeite Einsprachen, bevor die Noten gelten."
         }
+    },
+    "scans": {
+        "startTitle": "Scans starten",
+        "startIntro": "Danach lädst du hier die Prüfungen der Lernenden hoch.",
+        "checks": {
+            "noExercises": "Noch keine Aufgaben",
+            "emptyVariants": "{n} Variante hat keine Aufgaben | {n} Varianten haben keine Aufgaben",
+            "exercises": "{n} Aufgabe | {n} Aufgaben",
+            "exercisesPerVariant": "Jede Variante hat Aufgaben (insgesamt {n})",
+            "openRubrics": "{n} Bewertungsraster noch nicht bestätigt: nötig vor der Bewertung | {n} Bewertungsraster noch nicht bestätigt: nötig vor der Bewertung",
+            "rubrics": "Jedes Bewertungsraster ist bestätigt",
+            "totalsDiffer": "Die Varianten haben verschiedene Totale: vor der Bewertung müssen sie gleich sein",
+            "totals": "Die Varianten haben das gleiche Total"
+        },
+        "locks": "Gesperrt, sobald die Scans starten",
+        "locksWhat": "Prüfungscode, Varianten und die Liste der Aufgaben",
+        "stillOpen": "Bis zur Bewertung noch änderbar",
+        "stillOpenWhat": "Aufgabentexte, Musterlösungen, Punkte, Bewertungsraster, Abbildungen und Einstellungen",
+        "start": "Scans starten",
+        "startHint": "Zurück zur Vorbereitung geht, solange kein Scan hochgeladen ist.",
+        "started": "Die Scans sind gestartet",
+        "uploads": "Scans",
+        "backToSetup": "Zurück zur Vorbereitung",
+        "backToSetupHint": "Gibt Code, Varianten und Aufgaben wieder frei; möglich, solange kein Scan hochgeladen ist.",
+        "backInSetup": "Die Prüfung ist wieder in Vorbereitung",
+        "noScansYet": "Noch keine Scans. Das Hochladen kommt in der nächsten Version von TRACE."
     },
     "examSettings": {
         "title": "Prüfungseinstellungen",
         "open": "Einstellungen",
-        "readOnly": "Die Einstellungen lassen sich nur ändern, solange die Prüfung in Vorbereitung ist und Klasse und Modul aktiv sind.",
+        "readOnly": "Die Einstellungen ändern sich nicht mehr: die Bewertung hat begonnen, oder Klasse oder Modul sind archiviert.",
         "exam": "Prüfung",
         "language": "Sprache",
         "languageHint": "Die KI schreibt ihr Feedback in dieser Sprache.",
@@ -227,7 +279,8 @@
         "saved": "Einstellungen gespeichert",
         "discardTitle": "Änderungen verwerfen?",
         "discardText": "Die geänderten Einstellungen sind noch nicht gespeichert.",
-        "discard": "Änderungen verwerfen"
+        "discard": "Änderungen verwerfen",
+        "codeLocked": "Gesperrt, seit die Scans gestartet sind: Scans und Bereiche kennen die Prüfung unter ihrem Code."
     },
     "exercises": {
         "new": "Neue Aufgabe",
@@ -413,7 +466,6 @@
         "form_not_found": "Diese Variante gibt es nicht (mehr).",
         "exam_code_taken": "Dieser Code gehört schon einer anderen Prüfung (auch archivierte zählen). Wähle einen anderen.",
         "exam_code_invalid": "Nur Buchstaben, Ziffern und einzelne Bindestriche, höchstens 20 Zeichen (18 mit Varianten), z. B. M319-INF23A-01.",
-        "exam_not_in_setup": "Diese Prüfung ist über die Vorbereitung hinaus und kann hier nicht mehr geändert werden.",
         "exam_in_use": "Diese Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
         "exam_needs_a_form": "Eine Prüfung behält mindestens eine Form. Es wurde nichts entfernt.",
         "too_many_variants": "Eine Prüfung kann höchstens 26 Varianten haben (A bis Z).",
@@ -437,7 +489,12 @@
         "job_not_resumable": "Nur ein pausierter Auftrag kann fortgesetzt werden.",
         "job_finished": "Dieser Auftrag ist schon beendet.",
         "job_changed": "Der Auftrag hat sich inzwischen geändert: schau dir den neuen Stand an und versuche es nochmals.",
-        "job_end_before_start": "Die Endzeit muss nach der Startzeit und in der Zukunft liegen."
+        "job_end_before_start": "Die Endzeit muss nach der Startzeit und in der Zukunft liegen.",
+        "exam_structure_locked": "Die Scans dieser Prüfung sind gestartet: Code, Varianten und Aufgaben sind gesperrt. Geh zuerst zurück zur Vorbereitung (möglich, solange kein Scan hochgeladen ist).",
+        "exam_locked": "Die Bewertung dieser Prüfung hat begonnen, deshalb ändert sie sich hier nicht mehr.",
+        "exam_not_deletable": "Nur Prüfungen in Vorbereitung lassen sich löschen.",
+        "exam_form_empty": "Jede Variante braucht vor den Scans mindestens eine Aufgabe.",
+        "exam_status_change": "Die Prüfung ist inzwischen weiter. Die Seite zeigt ihren aktuellen Schritt."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

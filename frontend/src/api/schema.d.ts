@@ -533,7 +533,8 @@ export interface paths {
         get: operations["get_exam_api_exams__exam_id__get"];
         /**
          * Edit Exam
-         * @description Only in setup (409 `exam_not_in_setup`). A new code renames the forms' marker codes.
+         * @description In setup and while the scans come in (409 `exam_locked` later); a new code only in setup
+         *     (409 `exam_structure_locked`). A new code renames the forms' marker codes.
          */
         put: operations["edit_exam_api_exams__exam_id__put"];
         post?: never;
@@ -554,9 +555,50 @@ export interface paths {
         put?: never;
         /**
          * Delete Exams
-         * @description All or none; only exams in setup (409 `exam_not_in_setup` otherwise).
+         * @description All or none; only exams in setup (409 `exam_not_deletable` otherwise).
          */
         post: operations["delete_exams_api_exams_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/start-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Scans
+         * @description setup → ingest, once every form has an exercise (409 `exam_form_empty`). The exam code,
+         *     variants and the list of exercises are locked from then on.
+         */
+        post: operations["start_scans_api_exams__exam_id__start_scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/back-to-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back To Setup
+         * @description ingest → setup, which unlocks the code, variants and exercises again.
+         */
+        post: operations["back_to_setup_api_exams__exam_id__back_to_setup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1266,6 +1308,8 @@ export interface components {
             course: components["schemas"]["CourseOut"];
             /** Exercise Count */
             exercise_count: number;
+            /** Empty Forms */
+            empty_forms: number;
             /** Open Rubrics */
             open_rubrics: number;
             /** Totals Differ */
@@ -1396,6 +1440,8 @@ export interface components {
             course: components["schemas"]["CourseOut"];
             /** Exercise Count */
             exercise_count: number;
+            /** Empty Forms */
+            empty_forms: number;
             /** Open Rubrics */
             open_rubrics: number;
             /** Totals Differ */
@@ -3711,6 +3757,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_scans_api_exams__exam_id__start_scans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    back_to_setup_api_exams__exam_id__back_to_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
+                };
             };
             /** @description Not Found */
             404: {

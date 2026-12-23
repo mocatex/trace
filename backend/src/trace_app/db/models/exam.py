@@ -68,13 +68,18 @@ class Exam(UpdatedAtMixin, Base):
         return sum(len(form.exercises) for form in self.forms)
 
     @property
+    def empty_forms(self) -> int:
+        """Forms without exercises: the scans need at least one exercise per form."""
+        return sum(not form.exercises for form in self.forms)
+
+    @property
     def open_rubrics(self) -> int:
         """Exercises whose rubric isn't ready for grading yet."""
         return sum(not e.rubric_ready for form in self.forms for e in form.exercises)
 
     @property
     def totals_differ(self) -> bool:
-        """Variants must have the same total before the scans come in."""
+        """Variants must have the same total before grading."""
         return len({form.total for form in self.forms}) > 1
 
     @override

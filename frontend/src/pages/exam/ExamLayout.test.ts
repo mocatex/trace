@@ -1,0 +1,192 @@
+import UApp from "@nuxt/ui/components/App.vue";
+import UDashboardGroup from "@nuxt/ui/components/DashboardGroup.vue";
+import ui from "@nuxt/ui/vue-plugin";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import { createMemoryHistory, createRouter, RouterView, type Router } from "vue-router";
+
+import { fetchExam, startScans, type Exam } from "@/api/exams";
+import { i18n } from "@/i18n";
+
+import ExamLayout from "./ExamLayout.vue";
+import ExercisesStep from "./ExercisesStep.vue";
+import LaterStep from "./LaterStep.vue";
+import ScansStep from "./ScansStep.vue";
+
+vi.mock("@/api/exams"); // no real requests: the test decides what the backend "answers"
+vi.mock("@/api/marks");
+
+/** A class exam in setup with one exercise whose rubric is still a draft. */
+function exam(changes: Partial<Exam> = {}): Exam {
+    return {
+        id: 5,
+        title: "Test 3",
+        exam_date: "2027-01-20",
+        language: "de",
+        exam_code: "M319-INF23A-03",
+        mode: "class",
+        status: "setup",
+        settings: {
+            review_sample_percent: 5,
+            show_sample_solution: false,
+            cohort_pass: true,
+            calibration: false,
+            double_grading: false,
+            double_grading_threshold: 1,
+            point_step: 0.5,
+        },
+        grade_scale: { kind: "swiss", points_for_top_mark: null },
+        copied_from: null,
+        course: {
+            id: 1,
+            term: "2026/27",
+            school_class: { id: 1, name: "INF23a", archived_at: null },
+            module: { id: 1, code: "m319", name: null, archived_at: null },
+        },
+        forms: [
+            {
+                id: 9,
+                kind: "class",
+                label: null,
+                marker_code: "M319-INF23A-03",
+                total: 4,
+                exercises: [],
+            },
+        ],
+        exercise_count: 1,
+        empty_forms: 0,
+        open_rubrics: 1,
+        totals_differ: false,
+        ...changes,
+    };
+}
+
+let router: Router;
+let wrapper: VueWrapper | undefined;
+
+/** The exam pages as in the app: the layout with a page per step below it. */
+async function open(path: string): Promise<VueWrapper> {
+    router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            {
+                path: "/exams/:id(\\d+)",
+                component: ExamLayout,
+                props: (route) => ({ id: Number(route.params.id) }),
+                children: [
+                    { path: "exercises", component: ExercisesStep, meta: { step: "exercises" } },
+                    { path: "scans", component: ScansStep, meta: { step: "scans" } },
+                    { path: "grading", component: LaterStep, meta: { step: "grading" } },
+                ],
+            },
+        ],
+    });
+    await router.push(path);
+    wrapper = mount(
+        defineComponent(() => () => h(UApp, () => h(UDashboardGroup, () => h(RouterView)))),
+        { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
+    );
+    await flushPromises();
+    return wrapper;
+}
+
+/** The step bar's steps: name, and whether it's done (✓), current (●) or later (○). */
+function stepBar(page: VueWrapper): string[] {
+    return page.findAll("nav[aria-label='Steps of the exam'] li").map((li) => {
+        const marker: string = li.find("a > span").classes().join(" ");
+        const state: string = marker.includes("bg-primary/15")
+            ? "✓"
+            : marker.includes("bg-primary")
+              ? "●"
+              : "○";
+        return `${state} ${li.text()}`;
+    });
+}
+
+describe("ExamLayout", () => {
+    beforeAll(async () => {
+        await import("@nuxt/ui/components/Toast.vue"); // loaded on first use otherwise
+    });
+    afterEach(() => {
+        wrapper?.unmount();
+        vi.clearAllMocks();
+        document.body.innerHTML = "";
+    });
+
+    it("opens an exam at its current step and shows where it stands", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam({ status: "ingest" }));
+        const page = await open("/exams/5");
+
+        expect(router.currentRoute.value.path).toBe("/exams/5/scans");
+        expect(stepBar(page)).toEqual([
+            "✓ Exercises",
+            "● Scans",
+            "○ Regions",
+            "○ Students",
+            "○ Grading",
+            "○ Review",
+            "○ Reports",
+        ]);
+        expect(page.get("[aria-current=step]").text()).toBe("Scans");
+        expect(page.text()).toContain("Back to setup");
+    });
+
+    it("starts the scans: drafts are fine, the step bar follows at once", async () => {
+        vi.mocked(fetchExam).mockResolvedValueOnce(exam());
+        const page = await open("/exams/5/scans");
+        expect(page.text()).toContain("1 rubric not confirmed yet: needed before grading");
+        const start = page.findAll("button").find((b) => b.text() === "Start scans");
+        expect(start?.attributes("disabled")).toBeUndefined();
+
+        vi.mocked(startScans).mockResolvedValue(exam({ status: "ingest" }));
+        vi.mocked(fetchExam).mockResolvedValue(exam({ status: "ingest" }));
+        await start?.trigger("click");
+        await flushPromises();
+
+        expect(startScans).toHaveBeenCalledWith(5);
+        expect(stepBar(page).slice(0, 2)).toEqual(["✓ Exercises", "● Scans"]);
+        expect(page.text()).toContain("Back to setup");
+    });
+
+    it("can't start the scans while a variant has no exercises", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam({ empty_forms: 1 }));
+        const page = await open("/exams/5/scans");
+
+        expect(page.text()).toContain("1 variant has no exercises");
+        const start = page.findAll("button").find((b) => b.text() === "Start scans");
+        expect(start?.attributes("disabled")).toBeDefined();
+    });
+
+    it("shows where the exam stands first, next to its course and its source", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(
+            exam({
+                status: "ingest",
+                copied_from: { id: 2, title: "Schlussprüfung", exam_code: "M319-INF21A-01" },
+            }),
+        );
+        const page = await open("/exams/5/exercises");
+
+        const cards = page.get(".grid.gap-3").element.children;
+        // textContent runs the card's lines together: "title" + "line below".
+        expect([...cards].map((card) => card.textContent.replace(/\s+/g, " ").trim())).toEqual([
+            "The scans have startedBefore grading: 1 rubric not confirmed",
+            "Course:m319 · INF23a2026/27",
+            "Copied from:SchlussprüfungM319-INF21A-01",
+        ]);
+        expect(cards[0]?.getAttribute("href")).toBe("/exams/5/scans");
+        const locked = page
+            .findAll("button")
+            .filter((b) => /Add variant|New exercise/.test(b.text()));
+        expect(locked.map((b) => b.attributes("disabled") !== undefined)).toEqual([true, true]);
+    });
+
+    it("says what a step not built yet will do", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam());
+        const page = await open("/exams/5/grading");
+
+        expect(page.get("[aria-current=step]").text()).toBe("Grading");
+        expect(page.text()).toContain("The AI grades each answer with its rubric");
+        expect(page.text()).toContain("Comes in a later version of TRACE");
+    });
+});

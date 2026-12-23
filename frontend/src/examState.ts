@@ -26,13 +26,22 @@ export function courseArchived(course: ArchivableCourse): boolean {
     return course.school_class.archived_at !== null || course.module.archived_at !== null;
 }
 
-/** Whether the exam can change (exercises, variants, settings) or be deleted: only in setup,
- * and not while its class or module is archived. The backend checks the same. */
-export function examChangeable(exam: { status: ExamStatus; course: ArchivableCourse }): boolean {
+type ExamState = { status: ExamStatus; course: ArchivableCourse };
+
+/** Whether the exam's structure can change (its code, variants, the list of exercises) or the
+ * exam be deleted: only in setup, since scans and regions refer to it, and not while its class
+ * or module is archived. The backend checks the same. */
+export function structureChangeable(exam: ExamState): boolean {
     return exam.status === "setup" && !courseArchived(exam.course);
 }
 
-/** The exam's total; with variants, the first one's (they must be equal before the scans). */
+/** Whether texts, points, rubrics, figures and settings can change: until grading starts, and
+ * not while the class or module is archived. */
+export function contentChangeable(exam: ExamState): boolean {
+    return (exam.status === "setup" || exam.status === "ingest") && !courseArchived(exam.course);
+}
+
+/** The exam's total; with variants, the first one's (they must be equal before grading). */
 export function examTotal(exam: Pick<Exam, "forms">): number {
     return exam.forms[0]?.total ?? 0;
 }
@@ -44,37 +53,63 @@ export function finestPointStep(exam: Pick<Exam, "forms">, fallback: number): nu
     return steps.length > 0 ? Math.min(...steps) : fallback;
 }
 
-/** Something a setup exam still needs before the scans can come in. */
+/** Something an exam still needs: before the scans can start, or before grading can. */
 export interface Issue {
     /** i18n key; plural keys get `n`. */
     key: string;
     n: number;
     icon: string;
+    before: "scans" | "grading";
 }
 
-/** What keeps an exam in setup from being ready for the scans, most basic first; empty when
- * it's ready (or past setup). */
-export function readinessIssues(
-    exam: Pick<ExamSummary, "status" | "exercise_count" | "open_rubrics" | "totals_differ">,
-): Issue[] {
-    if (exam.status !== "setup") {
+export type Readiness = Pick<
+    ExamSummary,
+    "status" | "exercise_count" | "empty_forms" | "open_rubrics" | "totals_differ"
+>;
+
+/** What an exam in setup or with its scans coming in still needs, most basic first: exercises
+ * in every form before the scans; confirmed rubrics and equal variant totals before grading.
+ * Empty when nothing is missing, and once grading has started. */
+export function readinessIssues(exam: Readiness): Issue[] {
+    if (exam.status !== "setup" && exam.status !== "ingest") {
         return [];
     }
     if (exam.exercise_count === 0) {
-        return [{ key: "exams.issues.noExercises", n: 0, icon: "i-lucide-list-plus" }];
+        return [
+            { key: "exams.issues.noExercises", n: 0, icon: "i-lucide-list-plus", before: "scans" },
+        ];
     }
     const issues: Issue[] = [];
+    if (exam.empty_forms > 0) {
+        issues.push({
+            key: "exams.issues.emptyVariants",
+            n: exam.empty_forms,
+            icon: "i-lucide-list-plus",
+            before: "scans",
+        });
+    }
     if (exam.open_rubrics > 0) {
         issues.push({
             key: "exams.issues.openRubrics",
             n: exam.open_rubrics,
             icon: "i-lucide-list-checks",
+            before: "grading",
         });
     }
     if (exam.totals_differ) {
-        issues.push({ key: "exams.issues.totalsDiffer", n: 0, icon: "i-lucide-scale" });
+        issues.push({
+            key: "exams.issues.totalsDiffer",
+            n: 0,
+            icon: "i-lucide-scale",
+            before: "grading",
+        });
     }
     return issues;
+}
+
+/** Whether the scans can start: in setup, every form has an exercise. */
+export function readyForScans(exam: Readiness): boolean {
+    return exam.status === "setup" && !readinessIssues(exam).some((i) => i.before === "scans");
 }
 
 /** An exercise's rubric in one badge. */

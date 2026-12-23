@@ -214,20 +214,23 @@ def test_other_formats_are_refused(client: TestClient, exercise: Json) -> None:
     assert (response.status_code, response.json()["code"]) == (409, "figure_format_not_supported")
 
 
-def test_figures_change_only_in_setup(
+def test_figures_change_until_grading_starts(
     client: TestClient, exercise: Json, exam_id: int, session: Session
 ) -> None:
     figure: Any = add(client, exercise).json()["figure"]
     session.execute(statement=update(table=Exam).values(status="ingest"))
     session.commit()
+    renamed: Response = client.put(url=f"/api/figures/{figure['id']}", json={"name": "neu"})
+    assert renamed.status_code == 200  # the scans have started: content can still change
+
+    session.execute(statement=update(table=Exam).values(status="grading"))
+    session.commit()
     responses: list[Response] = [
         add(client, exercise),
-        client.put(url=f"/api/figures/{figure['id']}", json={"name": "neu"}),
+        client.put(url=f"/api/figures/{figure['id']}", json={"name": "neuer"}),
         client.post(url="/api/figures/delete", json={"ids": [figure["id"]]}),
     ]
-    assert [(r.status_code, r.json()["code"]) for r in responses] == [
-        (409, "exam_not_in_setup")
-    ] * 3
+    assert [(r.status_code, r.json()["code"]) for r in responses] == [(409, "exam_locked")] * 3
 
 
 def test_a_new_variant_shares_the_figures(client: TestClient, exercise: Json, exam_id: int) -> None:

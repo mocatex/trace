@@ -1,6 +1,7 @@
 """Use cases for the exercises of an exam form and their rubrics.
 
-Exercises change only while their exam is in setup. A rubric is a draft until confirmed; a
+Adding, removing and reordering exercises is possible only while their exam is in setup;
+texts, points and rubrics can change until grading starts. A rubric is a draft until confirmed; a
 confirmed version never changes (a database trigger refuses it), editing it starts the next
 draft. Saving a draft writes no audit event (it is saved as you type): starting, confirming
 and discarding one do.
@@ -23,7 +24,7 @@ from trace_app.domain.rubric import Problem, Rubric, new_rubric
 from trace_app.services import audit
 from trace_app.services.batch import delete_all_or_nothing, get_all
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_changeable
+from trace_app.services.exams import check_content_changeable, check_structure_changeable
 
 TEXT_FIELDS: tuple[str, ...] = ("task", "sample_solution")
 """Long Markdown: an "edited" event names them instead of copying them."""
@@ -68,7 +69,7 @@ def create_exercise(
     """A new last exercise of the form, with a first rubric draft. No label: the next
     number; no point step: the exam's setting."""
     form: ExamForm = _get_form(session, form_id)
-    check_changeable(session, exam=form.exam)
+    check_structure_changeable(session, exam=form.exam)
     step: Decimal = (
         point_step
         if point_step is not None
@@ -112,7 +113,7 @@ def edit_exercise(
     """A change of max points or point step that breaks the confirmed rubric starts a new
     draft from it, which must be fixed and confirmed before grading."""
     exercise: Exercise = get_exercise(session, exercise_id)
-    check_changeable(session, exam=exercise.form.exam)
+    check_content_changeable(session, exam=exercise.form.exam)
     label = clean(text=label)
     _check_label_free(exercise.form, label, exercise_id=exercise_id)
     _check_fits_step(max_points, point_step)
@@ -137,7 +138,7 @@ def edit_exercise(
 def reorder_exercises(session: Session, form_id: int, exercise_ids: Sequence[int]) -> None:
     """`exercise_ids`: every exercise of the form, once, in the new order. Labels stay."""
     form: ExamForm = _get_form(session, form_id)
-    check_changeable(session, exam=form.exam)
+    check_structure_changeable(session, exam=form.exam)
     by_id: dict[int, Exercise] = {e.id: e for e in form.exercises}
     if sorted(exercise_ids) != sorted(by_id):
         raise ConflictError(
@@ -160,7 +161,7 @@ def delete_exercises(session: Session, exercise_ids: Sequence[int]) -> None:
     (gaps don't matter: positions only sort)."""
     exercises: list[Exercise] = get_all(session, model=Exercise, ids=exercise_ids, what="exercise")
     for exercise in exercises:
-        check_changeable(session, exam=exercise.form.exam)
+        check_structure_changeable(session, exam=exercise.form.exam)
     delete_all_or_nothing(
         session,
         rows=exercises,
@@ -178,7 +179,7 @@ def save_rubric_draft(session: Session, exercise_id: int, rubric: Rubric) -> Exe
     """Replace the draft; without one, start the next version. Unfinished is fine: the
     exercise's `rubric_problems` say what is still wrong."""
     exercise: Exercise = get_exercise(session, exercise_id)
-    check_changeable(session, exam=exercise.form.exam)
+    check_content_changeable(session, exam=exercise.form.exam)
     draft: RubricVersion | None = exercise.rubric_draft
     if draft is None:
         _start_draft(session, exercise, rubric, origin="structured")
@@ -191,7 +192,7 @@ def save_rubric_draft(session: Session, exercise_id: int, rubric: Rubric) -> Exe
 def confirm_rubric(session: Session, exercise_id: int) -> Exercise:
     """Freeze the draft as the exercise's rubric; only without problems."""
     exercise: Exercise = get_exercise(session, exercise_id)
-    check_changeable(session, exam=exercise.form.exam)
+    check_content_changeable(session, exam=exercise.form.exam)
     draft: RubricVersion = _draft(exercise)
     found: list[Problem] = exercise.problems_of(version=draft)
     if found:
@@ -209,7 +210,7 @@ def confirm_rubric(session: Session, exercise_id: int) -> Exercise:
 def discard_rubric_draft(session: Session, exercise_id: int) -> Exercise:
     """Back to the confirmed rubric. An exercise without one keeps its draft."""
     exercise: Exercise = get_exercise(session, exercise_id)
-    check_changeable(session, exam=exercise.form.exam)
+    check_content_changeable(session, exam=exercise.form.exam)
     draft: RubricVersion = _draft(exercise)
     if exercise.confirmed_rubric is None:
         raise ConflictError(

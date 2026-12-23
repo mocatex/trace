@@ -26,7 +26,7 @@ from trace_app.domain.figures import (
 from trace_app.services import audit
 from trace_app.services.batch import delete_all_or_nothing, get_all
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_changeable
+from trace_app.services.exams import check_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
@@ -44,7 +44,7 @@ def add_figure(
 ) -> Figure:
     """A new figure, named after the file (a pasted picture: fig-1, fig-2, …)."""
     exercise: Exercise = get_exercise(session, exercise_id)
-    check_changeable(session, exam=exercise.form.exam)
+    check_content_changeable(session, exam=exercise.form.exam)
     info: ImageInfo = _inspect(data)
     wanted: str = (
         name_from_file(file_name) if origin == "upload" and file_name is not None else FALLBACK_NAME
@@ -98,7 +98,7 @@ def delete_figures(session: Session, figure_ids: Sequence[int]) -> None:
     """All of them or none. Texts that place them show a "missing figure" note instead."""
     figures: list[Figure] = get_all(session, model=Figure, ids=figure_ids, what="figure")
     for figure in figures:
-        check_changeable(session, exam=figure.exercise.form.exam)
+        check_content_changeable(session, exam=figure.exercise.form.exam)
     delete_all_or_nothing(
         session,
         rows=figures,
@@ -119,7 +119,7 @@ def _get_changeable(session: Session, figure_id: int) -> Figure:
     figure: Figure | None = session.get(entity=Figure, ident=figure_id)
     if figure is None:
         raise NotFoundError(what="figure", id=figure_id)
-    check_changeable(session, exam=figure.exercise.form.exam)
+    check_content_changeable(session, exam=figure.exercise.form.exam)
     return figure
 
 

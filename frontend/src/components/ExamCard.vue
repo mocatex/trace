@@ -60,12 +60,15 @@ const format = useFormat();
                 </p>
                 <div class="mt-1 flex min-h-6 items-center justify-between gap-3">
                     <ReadinessHint v-if="exam.status === 'setup'" :exam="exam" />
-                    <UBadge
-                        v-else
-                        :label="t(`exams.states.${exam.status}`)"
-                        :color="STATUS_COLOR[exam.status]"
-                        variant="subtle"
-                    />
+                    <div v-else class="flex min-w-0 items-center gap-3">
+                        <UBadge
+                            :label="t(`exams.states.${exam.status}`)"
+                            :color="STATUS_COLOR[exam.status]"
+                            variant="subtle"
+                        />
+                        <!-- While the scans come in: what grading still needs, if anything. -->
+                        <ReadinessHint :exam="exam" />
+                    </div>
                     <span
                         class="ms-auto flex shrink-0 items-center gap-1 text-sm text-muted transition-colors group-hover:text-highlighted"
                     >

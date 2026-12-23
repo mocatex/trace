@@ -145,7 +145,7 @@ function remove(selected: ExamSummary[]): void {
                         :color="STATUS_COLOR[row.original.status]"
                         variant="subtle"
                     />
-                    <ReadinessHint v-if="row.original.status === 'setup'" :exam="row.original" />
+                    <ReadinessHint :exam="row.original" />
                 </div>
             </template>
         </SelectableTable>

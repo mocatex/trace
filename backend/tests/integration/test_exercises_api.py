@@ -221,17 +221,35 @@ def test_deleting_exercises_updates_the_total(
     assert client.get(url=url(first)).status_code == 404
 
 
-def test_exercises_change_only_in_setup(client: TestClient, session: Session, form_id: int) -> None:
+def test_the_exercise_list_locks_with_the_scans_and_the_content_with_grading(
+    client: TestClient, session: Session, form_id: int
+) -> None:
     exercise: Any = create_exercise(client, form_id)
+    other: Any = create_exercise(client, form_id)
     session.execute(statement=update(table=Exam).values(status="ingest"))
     session.commit()
     for response in (
         client.post(url=f"/api/forms/{form_id}/exercises", json={"max_points": 2}),
+        client.post(url="/api/exercises/delete", json={"ids": [exercise["id"]]}),
+        client.post(
+            url=f"/api/forms/{form_id}/exercise-order", json={"ids": [other["id"], exercise["id"]]}
+        ),
+    ):
+        assert (response.status_code, response.json()["code"]) == (409, "exam_structure_locked")
+    for response in (
+        client.put(url=url(exercise), json=edit_body(exercise, task="Neu", max_points=5)),
+        client.put(url=url(exercise, "/rubric-draft"), json=rubric_for(points=5)),
+        client.post(url=url(exercise, "/rubric-draft/confirm")),
+    ):
+        assert response.status_code == 200
+
+    session.execute(statement=update(table=Exam).values(status="grading"))
+    session.commit()
+    for response in (
         client.put(url=url(exercise), json=edit_body(exercise, label="X")),
         client.put(url=url(exercise, "/rubric-draft"), json=rubric_for(points=4)),
-        client.post(url="/api/exercises/delete", json={"ids": [exercise["id"]]}),
     ):
-        assert (response.status_code, response.json()["code"]) == (409, "exam_not_in_setup")
+        assert (response.status_code, response.json()["code"]) == (409, "exam_locked")
 
 
 def test_audit_events_skip_draft_saves_and_long_texts(

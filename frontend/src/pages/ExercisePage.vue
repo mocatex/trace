@@ -32,7 +32,7 @@ import RubricSection from "@/components/RubricSection.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { courseArchived, examChangeable, rubricBadge } from "@/examState";
+import { contentChangeable, courseArchived, rubricBadge } from "@/examState";
 import { renameReferences } from "@/figures";
 import { pointsPlural } from "@/format";
 import { errorMessage } from "@/i18n";
@@ -61,8 +61,9 @@ const form = computed<ExamForm | undefined>(() =>
 );
 
 const archived = computed<boolean>(() => (exam.value ? courseArchived(exam.value.course) : false));
-/** Exercises change only in setup, and not while class or module is archived. */
-const changeable = computed<boolean>(() => (exam.value ? examChangeable(exam.value) : false));
+/** Texts, points and the rubric change until grading starts, and not while the class or
+ * module is archived. */
+const changeable = computed<boolean>(() => (exam.value ? contentChangeable(exam.value) : false));
 
 const heading = computed<string>(() =>
     t("exercises.heading", { label: exercise.value?.label ?? "" }),
@@ -97,7 +98,7 @@ const trail = computed<BreadcrumbItem[]>(() => {
             : "";
     return [
         { label: t("nav.exams"), to: "/exams", icon: KINDS.exam.icon },
-        { label: current.title, to: paths.exam(current.id) },
+        { label: current.title, to: paths.exam(current.id, "exercises") },
         { label: heading.value + variant },
     ];
 });

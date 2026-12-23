@@ -52,16 +52,18 @@ const exam: Exam = {
         },
     ],
     exercise_count: 0,
+    empty_forms: 1,
     open_rubrics: 0,
     totals_differ: false,
 };
 
 let wrapper: VueWrapper | undefined;
 
-async function openPanel(readOnly = false): Promise<VueWrapper> {
+async function openPanel(readOnly = false, codeLocked = false): Promise<VueWrapper> {
     wrapper = mount(
         defineComponent(
-            () => () => h(UApp, () => h(ExamSettingsPanel, { exam, readOnly, open: true })),
+            () => () =>
+                h(UApp, () => h(ExamSettingsPanel, { exam, readOnly, codeLocked, open: true })),
         ),
         { global: { plugins: [i18n, ui] }, attachTo: document.body },
     );
@@ -118,8 +120,17 @@ describe("ExamSettingsPanel", () => {
     });
 
     it("offers no Save when the exam can't be changed", async () => {
-        await openPanel(true);
+        await openPanel(true, true);
         expect(saveButton()).toBeUndefined();
-        expect(document.body.textContent).toContain("only while the exam is in setup");
+        expect(document.body.textContent).toContain("grading has started");
+    });
+
+    it("locks only the code once the scans have started", async () => {
+        await openPanel(false, true);
+        const inputs: HTMLInputElement[] = [...document.querySelectorAll("input")];
+        const code: HTMLInputElement | undefined = inputs.find((i) => i.value === exam.exam_code);
+        const title: HTMLInputElement | undefined = inputs.find((i) => i.value === exam.title);
+        expect([code?.disabled, title?.disabled]).toEqual([true, false]);
+        expect(document.body.textContent).toContain("Locked since the scans started");
     });
 });

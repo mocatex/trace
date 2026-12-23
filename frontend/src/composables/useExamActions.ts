@@ -6,7 +6,7 @@ import { useRouter } from "vue-router";
 import { deleteExams, type Exam, type ExamSummary } from "@/api/exams";
 import ExamModal from "@/components/ExamModal.vue";
 import { useUndo } from "@/composables/useUndo";
-import { examChangeable } from "@/examState";
+import { structureChangeable } from "@/examState";
 import { paths } from "@/router/paths";
 
 export interface ExamActions {
@@ -62,13 +62,13 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     }
 
     async function removeExams(exams: ExamSummary[]): Promise<void> {
-        const locked: ExamSummary | undefined = exams.find((e) => !examChangeable(e));
+        const locked: ExamSummary | undefined = exams.find((e) => !structureChangeable(e));
         if (locked) {
             toast.add({
                 title:
                     locked.status === "setup"
                         ? t("exams.archivedReadOnly")
-                        : t("errors.exam_not_in_setup"),
+                        : t("errors.exam_not_deletable"),
                 color: "error",
                 icon: "i-lucide-ban",
             });
@@ -132,7 +132,7 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                     label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
                     icon: "i-lucide-trash-2",
                     color: "error",
-                    disabled: !selected.every(examChangeable),
+                    disabled: !selected.every(structureChangeable),
                     onSelect: () => void removeExams(selected),
                 },
             ],

@@ -65,7 +65,7 @@ export function copyExam(id: number, copy: ExamCopyInput): Promise<Exam> {
     );
 }
 
-/** All or none; only exams in setup (`exam_not_in_setup` otherwise). */
+/** All or none; only exams in setup (`exam_not_deletable` otherwise). */
 export function deleteExams(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/exams/delete", { body: { ids } }));
 }
@@ -77,6 +77,21 @@ export function addVariant(examId: number, copyFrom: number): Promise<Exam> {
             params: { path: { exam_id: examId } },
             body: { copy_from: copyFrom },
         }),
+    );
+}
+
+/** setup → ingest, once every form has an exercise (`exam_form_empty` otherwise). The exam
+ * code, variants and the list of exercises are locked from then on. */
+export function startScans(id: number): Promise<Exam> {
+    return send(
+        api.POST("/api/exams/{exam_id}/start-scans", { params: { path: { exam_id: id } } }),
+    );
+}
+
+/** ingest → setup, which unlocks the code, variants and exercises again. */
+export function backToSetup(id: number): Promise<Exam> {
+    return send(
+        api.POST("/api/exams/{exam_id}/back-to-setup", { params: { path: { exam_id: id } } }),
     );
 }
 

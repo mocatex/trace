@@ -123,19 +123,35 @@ def test_a_new_code_renames_the_marker_codes(client: TestClient, course_id: int)
     assert [f["marker_code"] for f in edited.json()["forms"]] == ["T-1-A", "T-1-B"]
 
 
-def test_only_exams_in_setup_of_active_classes_change(
+def test_the_code_locks_with_the_scans_and_everything_with_grading(
     client: TestClient, session: Session, course_id: int
 ) -> None:
     exam_id: int = create_exam(client, course_id)
     exam: Any = exam_json(client, exam_id)
     session.execute(statement=update(table=Exam).values(status="ingest"))
     session.commit()
-    refused: Response = client.put(url=f"/api/exams/{exam_id}", json=edit_body(exam, title="X"))
-    assert (refused.status_code, refused.json()["code"]) == (409, "exam_not_in_setup")
+    retitled: Response = client.put(url=f"/api/exams/{exam_id}", json=edit_body(exam, title="X"))
+    assert retitled.status_code == 200
+    recoded: Response = client.put(
+        url=f"/api/exams/{exam_id}", json=edit_body(exam, title="X", exam_code="T-9")
+    )
+    assert (recoded.status_code, recoded.json()["code"]) == (409, "exam_structure_locked")
+    variant: Response = client.post(url=f"/api/exams/{exam_id}/variants", json={})
+    assert (variant.status_code, variant.json()["code"]) == (409, "exam_structure_locked")
     deleted: Response = client.post(url="/api/exams/delete", json={"ids": [exam_id]})
-    assert (deleted.status_code, deleted.json()["code"]) == (409, "exam_not_in_setup")
+    assert (deleted.status_code, deleted.json()["code"]) == (409, "exam_not_deletable")
 
-    session.execute(statement=update(table=Exam).values(status="setup"))
+    session.execute(statement=update(table=Exam).values(status="grading"))
+    session.commit()
+    locked: Response = client.put(url=f"/api/exams/{exam_id}", json=edit_body(exam, title="Y"))
+    assert (locked.status_code, locked.json()["code"]) == (409, "exam_locked")
+
+
+def test_exams_of_archived_classes_dont_change(
+    client: TestClient, session: Session, course_id: int
+) -> None:
+    exam_id: int = create_exam(client, course_id)
+    exam: Any = exam_json(client, exam_id)
     session.execute(statement=update(table=SchoolClass).values(archived_at=utc_now()))
     session.commit()
     archived: Response = client.put(url=f"/api/exams/{exam_id}", json=edit_body(exam, title="X"))
@@ -250,6 +266,7 @@ def test_lists_say_how_ready_an_exam_is(client: TestClient, course_id: int) -> N
         return exam["exercise_count"], exam["open_rubrics"], exam["totals_differ"]
 
     assert readiness() == (0, 0, False)
+    assert exam_json(client, exam_id)["empty_forms"] == 1
     form_id: Any = exam_json(client, exam_id)["forms"][0]["id"]
     exercise: Any = create_exercise(client, form_id, points=4)
     assert readiness() == (1, 1, False)
