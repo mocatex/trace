@@ -1,0 +1,73 @@
+"""Writing files so that a crash or power cut never leaves half a file under its real name.
+
+The data goes to "<name>.partial" first, is flushed to the disk (fsync), and only then gets its
+real name in one step. A leftover ".partial" file is harmless; the startup clean-up removes it.
+"""
+
+import os
+import shutil
+from pathlib import Path
+from typing import BinaryIO
+
+PARTIAL_SUFFIX = ".partial"
+_CHUNK: int = 1024 * 1024
+
+
+class FileTooLargeError(Exception):
+    """The file is larger than the allowed size; nothing was kept."""
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    """Write `data` to `path` (its folder is created if needed)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial: Path = _partial(path)
+    with partial.open(mode="wb") as file:
+        file.write(data)
+        _flush(file)
+    _rename(partial, path)
+
+
+def copy_atomic(path: Path, source: BinaryIO, max_bytes: int) -> int:
+    """Copy `source` to `path` in chunks (never all in memory) and return the bytes written.
+    More than `max_bytes`: FileTooLargeError, and nothing is kept."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial: Path = _partial(path)
+    written: int = 0
+    try:
+        with partial.open(mode="wb") as file:
+            while chunk := source.read(_CHUNK):
+                written += len(chunk)
+                if written > max_bytes:
+                    raise FileTooLargeError(f"larger than {max_bytes // (1024 * 1024)} MB")
+                file.write(chunk)
+            _flush(file)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    _rename(partial, path)
+    return written
+
+
+def remove_folder(path: Path) -> None:
+    """Delete a folder with everything in it; nothing happens if it isn't there."""
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def _partial(path: Path) -> Path:
+    return path.with_name(name=f"{path.name}{PARTIAL_SUFFIX}")
+
+
+def _flush(file: BinaryIO) -> None:
+    file.flush()
+    os.fsync(file.fileno())  # on the disk, not only in the system's cache
+
+
+def _rename(partial: Path, path: Path) -> None:
+    partial.replace(target=path)  # all at once: the old file or the new one, never half
+    # The new name itself must reach the disk too: flush the folder (not possible on Windows).
+    if os.name == "posix":
+        folder: int = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)

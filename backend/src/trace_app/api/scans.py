@@ -1,0 +1,185 @@
+"""Scans of an exam: uploads, copies, pages and their images (M3)."""
+
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from trace_app.api.common import IdsIn
+from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.db.models.scan import Page, Submission
+from trace_app.domain.scans import MAX_PAGES_PER_COPY, UploadStatus, WarningCode
+from trace_app.services import scans
+from trace_app.services.scans import ScanFile, Scans
+
+router = APIRouter(tags=["scans"], responses=ERROR_RESPONSES)
+
+
+class UploadOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    form_id: int | None
+    """None: a mixed stack (variant chosen per copy)."""
+    kind: Literal["stack", "per_student"]
+    original_name: str
+    page_count: int
+    status: UploadStatus
+    job_id: int | None
+    """The job rendering it: its progress, pause and cancel."""
+    split_method: Literal["first_pages", "page_count", "file"] | None
+    created_at: datetime
+
+
+class PageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    upload_id: int
+    copy_id: int | None = Field(validation_alias="submission_id")
+    """None: set aside, or not split into copies yet."""
+    source_index: int
+    """Its page in the uploaded PDF, from 0."""
+    rotation: Literal[0, 90, 180, 270]
+    """Degrees clockwise, applied when shown."""
+    rendered: bool
+    width: int | None
+    height: int | None
+    empty: bool
+    set_aside: bool
+    auto_rotated: bool
+    """TRACE turned it: for the teacher to check."""
+
+    @computed_field
+    @property
+    def image_url(self) -> str:
+        return f"/api/pages/{self.id}/image"
+
+    @computed_field
+    @property
+    def thumbnail_url(self) -> str:
+        return f"/api/pages/{self.id}/thumbnail"
+
+
+class CopyOut(BaseModel):
+    id: int
+    form_id: int | None
+    """None: undecided (from a mixed stack)."""
+    page_ids: list[int]
+    """In order; pages set aside belong to no copy."""
+
+
+class ScanWarningOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: WarningCode
+    ids: list[int]
+    """The copies it's about."""
+    count: int
+    """How many copies are missing or extra."""
+
+
+class ScansOut(BaseModel):
+    pages_per_copy: int | None
+    students: int
+    """Active students of the class."""
+    uploads: list[UploadOut]
+    copies: list[CopyOut]
+    pages: list[PageOut]
+    """In the order of the page strip."""
+    warnings: list[ScanWarningOut]
+
+
+class PagesPerCopyIn(BaseModel):
+    pages_per_copy: int = Field(ge=1, le=MAX_PAGES_PER_COPY)
+
+
+@router.get(path="/exams/{exam_id}/scans")
+def get_scans(exam_id: int, session: SessionDep) -> ScansOut:
+    return _out(scans.get_scans(session, exam_id))
+
+
+@router.post(path="/exams/{exam_id}/uploads", status_code=status.HTTP_201_CREATED)
+def upload_scans(
+    exam_id: int,
+    files: Annotated[list[UploadFile], File(description="PDFs")],
+    kind: Annotated[Literal["stack", "per_student"], Form()],
+    session: SessionDep,
+    data_dir: DataDirDep,
+    form_id: Annotated[int | None, Form(description="Empty: a mixed stack")] = None,
+    pages_per_copy: Annotated[
+        int | None, Form(ge=1, le=MAX_PAGES_PER_COPY, description="Required at the first upload")
+    ] = None,
+) -> ScansOut:
+    """Each file becomes an upload; one job renders them all and splits them into copies."""
+    scans.upload_scans(
+        session,
+        data_dir,
+        exam_id,
+        files=[ScanFile(name=file.filename or "", content=file.file) for file in files],
+        kind=kind,
+        form_id=form_id,
+        pages_per_copy=pages_per_copy,
+    )
+    return _out(scans.get_scans(session, exam_id))
+
+
+@router.put(path="/exams/{exam_id}/pages-per-copy")
+def set_pages_per_copy(exam_id: int, body: PagesPerCopyIn, session: SessionDep) -> ScansOut:
+    """Stacks that were split by the page count are split again."""
+    scans.set_pages_per_copy(session, exam_id, pages_per_copy=body.pages_per_copy)
+    return _out(scans.get_scans(session, exam_id))
+
+
+@router.post(path="/uploads/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_uploads(body: IdsIn, session: SessionDep, data_dir: DataDirDep) -> Response:
+    """With their pages and files; copies left without pages go too."""
+    scans.delete_uploads(session, data_dir, upload_ids=body.ids)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(path="/pages/{page_id}/image", response_class=FileResponse)
+def page_image(
+    page_id: int, request: Request, session: SessionDep, data_dir: DataDirDep
+) -> Response:
+    """The page as scanned (WebP); `rotation` is applied when it's shown."""
+    return _image(request, scans.page_file(session, data_dir, page_id, thumbnail=False))
+
+
+@router.get(path="/pages/{page_id}/thumbnail", response_class=FileResponse)
+def page_thumbnail(
+    page_id: int, request: Request, session: SessionDep, data_dir: DataDirDep
+) -> Response:
+    return _image(request, scans.page_file(session, data_dir, page_id, thumbnail=True))
+
+
+def _image(request: Request, path: Path) -> Response:
+    """The picture, or "304 Not Modified" if the browser has it already: it asks every time
+    (`no-cache`), since a page id can come back after its upload was deleted."""
+    stat: os.stat_result = path.stat()
+    etag: str = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+    headers: dict[str, str] = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return FileResponse(path=path, media_type="image/webp", stat_result=stat, headers=headers)
+
+
+def _out(found: Scans) -> ScansOut:
+    return ScansOut(
+        pages_per_copy=found.exam.pages_per_copy,
+        students=found.students,
+        uploads=[UploadOut.model_validate(upload) for upload in found.uploads],
+        copies=[_copy(copy) for copy in found.copies],
+        pages=[PageOut.model_validate(page) for page in found.pages],
+        warnings=[ScanWarningOut.model_validate(warning) for warning in found.warnings],
+    )
+
+
+def _copy(copy: Submission) -> CopyOut:
+    pages: list[Page] = copy.pages
+    return CopyOut(id=copy.id, form_id=copy.form_id, page_ids=[page.id for page in pages])

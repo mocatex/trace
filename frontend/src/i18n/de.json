@@ -490,6 +490,7 @@
         "job_finished": "Dieser Auftrag ist schon beendet.",
         "job_changed": "Der Auftrag hat sich inzwischen geändert: schau dir den neuen Stand an und versuche es nochmals.",
         "job_end_before_start": "Die Endzeit muss nach der Startzeit und in der Zukunft liegen.",
+        "exam_has_scans": "Diese Prüfung hat Scans: Lösche sie im Schritt Scans, um zur Vorbereitung zurückzukehren.",
         "exam_structure_locked": "Die Scans dieser Prüfung sind gestartet: Code, Varianten und Aufgaben sind gesperrt. Geh zuerst zurück zur Vorbereitung (möglich, solange kein Scan hochgeladen ist).",
         "exam_locked": "Die Bewertung dieser Prüfung hat begonnen, deshalb ändert sie sich hier nicht mehr.",
         "exam_not_deletable": "Nur Prüfungen in Vorbereitung lassen sich löschen.",

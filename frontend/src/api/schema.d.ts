@@ -1060,6 +1060,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Scans */
+        get: operations["get_scans_api_exams__exam_id__scans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Scans
+         * @description Each file becomes an upload; one job renders them all and splits them into copies.
+         */
+        post: operations["upload_scans_api_exams__exam_id__uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/pages-per-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Pages Per Copy
+         * @description Stacks that were split by the page count are split again.
+         */
+        put: operations["set_pages_per_copy_api_exams__exam_id__pages_per_copy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Uploads
+         * @description With their pages and files; copies left without pages go too.
+         */
+        post: operations["delete_uploads_api_uploads_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pages/{page_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page Image
+         * @description The page as scanned (WebP); `rotation` is applied when it's shown.
+         */
+        get: operations["page_image_api_pages__page_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pages/{page_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Thumbnail */
+        get: operations["page_thumbnail_api_pages__page_id__thumbnail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1105,6 +1219,29 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** Body_upload_scans_api_exams__exam_id__uploads_post */
+        Body_upload_scans_api_exams__exam_id__uploads_post: {
+            /**
+             * Files
+             * @description PDFs
+             */
+            files: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stack" | "per_student";
+            /**
+             * Form Id
+             * @description Empty: a mixed stack
+             */
+            form_id?: number | null;
+            /**
+             * Pages Per Copy
+             * @description Required at the first upload
+             */
+            pages_per_copy?: number | null;
         };
         /** ClassIn */
         ClassIn: {
@@ -1164,6 +1301,15 @@ export interface components {
             auth_method: string | null;
             /** Login Expires At */
             login_expires_at: string | null;
+        };
+        /** CopyOut */
+        CopyOut: {
+            /** Id */
+            id: number;
+            /** Form Id */
+            form_id: number | null;
+            /** Page Ids */
+            page_ids: number[];
         };
         /** CourseIn */
         CourseIn: {
@@ -1842,6 +1988,43 @@ export interface components {
              */
             sample_solution: string;
         };
+        /** PageOut */
+        PageOut: {
+            /** Id */
+            id: number;
+            /** Upload Id */
+            upload_id: number;
+            /** Copy Id */
+            copy_id: number | null;
+            /** Source Index */
+            source_index: number;
+            /**
+             * Rotation
+             * @enum {integer}
+             */
+            rotation: 0 | 90 | 180 | 270;
+            /** Rendered */
+            rendered: boolean;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /** Empty */
+            empty: boolean;
+            /** Set Aside */
+            set_aside: boolean;
+            /** Auto Rotated */
+            auto_rotated: boolean;
+            /** Image Url */
+            readonly image_url: string;
+            /** Thumbnail Url */
+            readonly thumbnail_url: string;
+        };
+        /** PagesPerCopyIn */
+        PagesPerCopyIn: {
+            /** Pages Per Copy */
+            pages_per_copy: number;
+        };
         /**
          * PauseReason
          * @enum {string}
@@ -1953,6 +2136,29 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ScanWarningOut */
+        ScanWarningOut: {
+            code: components["schemas"]["WarningCode"];
+            /** Ids */
+            ids: number[];
+            /** Count */
+            count: number;
+        };
+        /** ScansOut */
+        ScansOut: {
+            /** Pages Per Copy */
+            pages_per_copy: number | null;
+            /** Students */
+            students: number;
+            /** Uploads */
+            uploads: components["schemas"]["UploadOut"][];
+            /** Copies */
+            copies: components["schemas"]["CopyOut"][];
+            /** Pages */
+            pages: components["schemas"]["PageOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["ScanWarningOut"][];
+        };
         /** StudentImportIn */
         StudentImportIn: {
             /** Text */
@@ -1992,6 +2198,37 @@ export interface components {
             /** Left At */
             left_at: string | null;
         };
+        /** UploadOut */
+        UploadOut: {
+            /** Id */
+            id: number;
+            /** Form Id */
+            form_id: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stack" | "per_student";
+            /** Original Name */
+            original_name: string;
+            /** Page Count */
+            page_count: number;
+            status: components["schemas"]["UploadStatus"];
+            /** Job Id */
+            job_id: number | null;
+            /** Split Method */
+            split_method: ("first_pages" | "page_count" | "file") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * UploadStatus
+         * @enum {string}
+         */
+        UploadStatus: "processing" | "ready" | "stopped";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2010,6 +2247,11 @@ export interface components {
             /** Copy From */
             copy_from?: number | null;
         };
+        /**
+         * WarningCode
+         * @enum {string}
+         */
+        WarningCode: "copy_page_count" | "fewer_copies" | "more_copies";
     };
     responses: never;
     parameters: never;
@@ -5057,6 +5299,304 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scans_api_exams__exam_id__scans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScansOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_scans_api_exams__exam_id__uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_scans_api_exams__exam_id__uploads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScansOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_pages_per_copy_api_exams__exam_id__pages_per_copy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagesPerCopyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScansOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_uploads_api_uploads_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_image_api_pages__page_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_thumbnail_api_pages__page_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

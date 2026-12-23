@@ -1,0 +1,523 @@
+"""Scans of an exam: uploading PDFs, rendering their pages (in a job), splitting them into
+copies, and the checks shown with them (spec §4.2, manual path).
+
+After an upload a job renders every page (`render_page`, one page per item), then `arrange`
+sets empty pages aside, splits each class stack into copies (at every page 1, or by the page
+count when page 1 can't be told apart) and turns pages that lie upside down. The teacher
+checks the result in the page strip.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from io import SEEK_END
+from pathlib import Path
+from typing import BinaryIO, Literal
+
+from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy.orm import Session, selectinload, sessionmaker
+
+from trace_app.db.models.exam import Exam, ExamForm
+from trace_app.db.models.scan import Page, Submission, Upload
+from trace_app.db.models.school_class import Student
+from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.scans import (
+    MAX_FILE_BYTES,
+    MAX_PAGES,
+    MAX_PAGES_PER_COPY,
+    CopyPages,
+    ScanWarning,
+    UploadStatus,
+    warnings,
+)
+from trace_app.ingestion import arrange, page_images, pdf
+from trace_app.ingestion.arrange import Signature
+from trace_app.services import audit
+from trace_app.services.batch import get_all
+from trace_app.services.errors import ConflictError, NotFoundError
+from trace_app.services.exams import check_content_changeable, get_exam
+from trace_app.services.jobs import create_job
+from trace_app.storage import scan_files
+from trace_app.storage.data_dir import DataDir
+from trace_app.storage.files import FileTooLargeError, copy_atomic, write_atomic
+
+RENDER_JOB = "render_scans"
+"""The job type that renders uploads (jobs/render_scans.py)."""
+
+type UploadKind = Literal["stack", "per_student"]
+
+
+@dataclass(frozen=True)
+class ScanFile:
+    """An uploaded file as it arrives: its name and its content (seekable)."""
+
+    name: str
+    content: BinaryIO
+
+
+@dataclass(frozen=True)
+class Scans:
+    """Everything the Scans step shows."""
+
+    exam: Exam
+    students: int
+    """Active students of the class."""
+    uploads: list[Upload]
+    copies: list[Submission]
+    """In the order of their first page."""
+    pages: list[Page]
+    """In the order of the page strip."""
+    warnings: list[ScanWarning]
+
+
+def get_scans(session: Session, exam_id: int) -> Scans:
+    exam: Exam = get_exam(session, exam_id)
+    pages: list[Page] = list(
+        session.scalars(
+            statement=select(Page).where(Page.exam_id == exam.id).order_by(Page.position, Page.id)
+        )
+    )
+    copies: list[Submission] = list(
+        session.scalars(
+            statement=select(Submission)
+            .where(Submission.exam_id == exam.id)
+            .options(selectinload(Submission.pages))
+        )
+    )
+    first_position: dict[int, int] = {}
+    for page in pages:
+        if page.submission_id is not None:
+            first_position.setdefault(page.submission_id, page.position)
+    copies.sort(key=lambda copy: (first_position.get(copy.id, 0), copy.id))
+    students: int = _active_students(session, exam)
+    return Scans(
+        exam=exam,
+        students=students,
+        uploads=list(
+            session.scalars(
+                statement=select(Upload).where(Upload.exam_id == exam.id).order_by(Upload.id)
+            )
+        ),
+        copies=copies,
+        pages=pages,
+        warnings=warnings(
+            copies=[
+                CopyPages(id=copy.id, pages=sum(not page.set_aside for page in copy.pages))
+                for copy in copies
+            ],
+            pages_per_copy=exam.pages_per_copy,
+            students=students,
+        ),
+    )
+
+
+# ---- Uploading --------------------------------------------------------------------------
+
+
+def upload_scans(
+    session: Session,
+    data_dir: DataDir,
+    exam_id: int,
+    files: Sequence[ScanFile],
+    kind: UploadKind,
+    form_id: int | None,
+    pages_per_copy: int | None,
+) -> list[Upload]:
+    """Store the PDFs (each its own upload) and start one job that renders them. All files or
+    none. `form_id`: their variant; None for a mixed stack (or the only form of a class exam).
+    `pages_per_copy`: required at the exam's first upload."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_scans_open(session, exam)
+    if not files:
+        raise ConflictError(code="upload_no_files", message="Choose at least one PDF")
+    form: ExamForm | None = _upload_form(exam, form_id)
+    if pages_per_copy is not None:
+        _set_pages_per_copy(session, exam, pages_per_copy)
+    elif exam.pages_per_copy is None:
+        raise ConflictError(
+            code="pages_per_copy_missing",
+            message="Say how many pages one copy has before the first upload",
+            ids=[exam.id],
+        )
+    job = create_job(session, type=RENDER_JOB, payload={}, exam_id=exam.id)
+    position: int = _next_position(session, exam)
+    uploads: list[Upload] = []
+    try:
+        for file in files:
+            upload: Upload = _store(session, data_dir, exam, file, kind, form, position)
+            upload.job = job
+            uploads.append(upload)
+            position += upload.page_count
+        for upload in uploads:
+            audit.record(
+                session,
+                entity=upload,
+                action="created",
+                payload={
+                    "kind": kind,
+                    "form": form.label if form else None,
+                    "pages": upload.page_count,
+                },
+            )
+        session.commit()
+    except BaseException:
+        session.rollback()
+        for upload in uploads:
+            data_dir.scan_file(exam.id, upload.id).unlink(missing_ok=True)
+        raise
+    return uploads
+
+
+def _store(
+    session: Session,
+    data_dir: DataDir,
+    exam: Exam,
+    file: ScanFile,
+    kind: UploadKind,
+    form: ExamForm | None,
+    position: int,
+) -> Upload:
+    """Check the file, add its upload and pages, and save it under the upload's id."""
+    name: str = Path(file.name).name.strip()[:200] or "scan.pdf"
+    file.content.seek(0, SEEK_END)
+    if file.content.tell() > MAX_FILE_BYTES:
+        raise _rejected(code="scan_too_large", name=name, reason="larger than 500 MB")
+    file.content.seek(0)
+    try:
+        count: int = pdf.count_pages(file.content)
+    except pdf.PdfUnreadableError as error:
+        raise _rejected(code="scan_unreadable", name=name, reason=str(error)) from error
+    if count == 0 or count > MAX_PAGES:
+        raise _rejected(
+            code="scan_page_count", name=name, reason=f"{count} pages (1-{MAX_PAGES} allowed)"
+        )
+    upload = Upload(
+        exam_id=exam.id,
+        form_id=form.id if form else None,
+        kind=kind,
+        original_name=name,
+        page_count=count,
+    )
+    session.add(instance=upload)
+    session.flush()  # for its id, which names the file
+    file.content.seek(0)
+    try:
+        copy_atomic(data_dir.scan_file(exam.id, upload.id), file.content, MAX_FILE_BYTES)
+    except FileTooLargeError as error:
+        raise _rejected(code="scan_too_large", name=name, reason=str(error)) from error
+    session.add_all(
+        instances=[
+            Page(exam_id=exam.id, upload=upload, source_index=index, position=position + index)
+            for index in range(count)
+        ]
+    )
+    return upload
+
+
+def _rejected(code: str, name: str, reason: str) -> ConflictError:
+    return ConflictError(code=code, message=f"{name}: {reason}")
+
+
+def _upload_form(exam: Exam, form_id: int | None) -> ExamForm | None:
+    if form_id is None:
+        return exam.forms[0] if exam.mode == "class" else None
+    for form in exam.forms:
+        if form.id == form_id:
+            return form
+    raise NotFoundError(what="form", id=form_id)
+
+
+def _next_position(session: Session, exam: Exam) -> int:
+    last: int | None = session.scalar(
+        statement=select(func.max(Page.position)).where(Page.exam_id == exam.id)
+    )
+    return 0 if last is None else last + 1
+
+
+# ---- Rendering (job items) --------------------------------------------------------------
+
+
+def rendering_plan(session: Session, job_id: int) -> tuple[int, list[int]]:
+    """The pages of the job's uploads: (how many, the ids of those not rendered yet)."""
+    rows: Sequence[tuple[int, int | None]] = session.execute(
+        statement=select(Page.id, Page.width)
+        .join(Upload, Upload.id == Page.upload_id)
+        .where(Upload.job_id == job_id)
+        .order_by(Page.position)
+    ).all()
+    return len(rows), [page_id for page_id, width in rows if width is None]
+
+
+def render_page(session_factory: sessionmaker[Session], data_dir: DataDir, page_id: int) -> None:
+    """Render one page and store its image and thumbnail. Nothing happens if it's rendered
+    already or its upload was deleted, so it can run again after a stop."""
+    with session_factory() as session:
+        page: Page | None = session.get(entity=Page, ident=page_id)
+        if page is None or page.rendered:
+            return
+        exam_id, upload_id, index = page.exam_id, page.upload_id, page.source_index
+    # No database session while rendering: it takes a moment, and others may write meanwhile.
+    rendered = page_images.prepare(pdf.render_page(data_dir.scan_file(exam_id, upload_id), index))
+    write_atomic(data_dir.page_image(exam_id, page_id), rendered.image)
+    write_atomic(data_dir.page_thumbnail(exam_id, page_id), rendered.thumbnail)
+    with session_factory() as session:
+        session.execute(
+            statement=update(Page)
+            .where(Page.id == page_id)
+            .values(width=rendered.width, height=rendered.height, empty=rendered.empty)
+        )
+        session.commit()
+
+
+# ---- Splitting into copies (after the last page) ----------------------------------------
+
+
+def split_into_copies(session: Session, data_dir: DataDir, job_id: int) -> None:
+    """Make copies of the job's rendered uploads: empty pages set aside, stacks split, pages
+    that lie upside down turned. Done once per upload (they get their `split_method`)."""
+    uploads: list[Upload] = list(
+        session.scalars(
+            statement=select(Upload)
+            .where(Upload.job_id == job_id, Upload.split_method.is_(None))
+            .order_by(Upload.id)
+        )
+    )
+    if not uploads:
+        return
+    exam: Exam = uploads[0].exam
+    signature: Callable[[Page], Signature] = _signatures(data_dir)
+    old_copies: list[list[Page]] = _copies_of(session, exam)
+    new_copies: list[list[Page]] = []
+    for upload in uploads:
+        live: list[Page] = []
+        for page in upload.pages:
+            page.set_aside = page.empty
+            if not page.empty:
+                live.append(page)
+        groups, upload.split_method = _split(upload, live, exam.pages_per_copy, signature)
+        for group in groups:
+            copy = Submission(exam_id=exam.id, form_id=upload.form_id)
+            session.add(instance=copy)
+            for page in group:
+                page.submission = copy
+        new_copies.extend(groups)
+    _turn_upside_down(new_copies, old_copies, signature)
+    for upload in uploads:
+        audit.record(
+            session,
+            entity=upload,
+            action="split",
+            payload={
+                "method": upload.split_method,
+                "copies": len({page.submission for page in upload.pages if page.submission}),
+                "set_aside": sum(page.set_aside for page in upload.pages),
+                "turned": sum(page.auto_rotated for page in upload.pages),
+            },
+        )
+    session.commit()
+
+
+def _split(
+    upload: Upload,
+    live: list[Page],
+    pages_per_copy: int | None,
+    signature: Callable[[Page], Signature],
+) -> tuple[list[list[Page]], str]:
+    """The copies of an upload's pages (without empty ones), and how they were found."""
+    if upload.kind == "per_student":
+        return ([live] if live else []), "file"
+    firsts: list[bool] | None = arrange.find_first_pages([signature(page) for page in live])
+    if firsts is not None:
+        return [[live[i] for i in copy] for copy in arrange.split_at(firsts)], "first_pages"
+    per_copy: int = pages_per_copy or max(len(live), 1)
+    groups: list[list[int]] = arrange.split_by_count(count=len(live), per_copy=per_copy)
+    return [[live[i] for i in copy] for copy in groups], "page_count"
+
+
+def _turn_upside_down(
+    new_copies: list[list[Page]],
+    old_copies: list[list[Page]],
+    signature: Callable[[Page], Signature],
+) -> None:
+    """Compare the new copies' pages place by place (all pages 1, all pages 2, …) with each
+    other and with the copies already there; turn the ones that lie upside down."""
+    places: int = max((len(copy) for copy in new_copies), default=0)
+    for place in range(places):
+        undecided: list[Page] = [copy[place] for copy in new_copies if len(copy) > place]
+        reference: list[Signature] = [
+            arrange.turned(signature(page)) if page.rotation == 180 else signature(page)
+            for copy in old_copies
+            if len(copy) > place and (page := copy[place]).rotation in {0, 180}
+        ]
+        turn: list[bool] = arrange.pages_to_turn(
+            undecided=[signature(page) for page in undecided], reference=reference
+        )
+        for page, upside_down in zip(undecided, turn, strict=True):
+            if upside_down:
+                page.rotation = 180
+                page.auto_rotated = True
+
+
+def _copies_of(session: Session, exam: Exam) -> list[list[Page]]:
+    """The exam's copies as they are: their pages in order, without those set aside."""
+    copies: Sequence[Submission] = session.scalars(
+        statement=select(Submission)
+        .where(Submission.exam_id == exam.id)
+        .options(selectinload(Submission.pages))
+    ).all()
+    return [[page for page in copy.pages if not page.set_aside] for copy in copies]
+
+
+def _signatures(data_dir: DataDir) -> Callable[[Page], Signature]:
+    """Signatures from the pages' thumbnails, each read once."""
+    known: dict[int, Signature] = {}
+
+    def signature(page: Page) -> Signature:
+        if page.id not in known:
+            path: Path = data_dir.page_thumbnail(page.exam_id, page.id)
+            known[page.id] = page_images.signature(path.read_bytes())
+        return known[page.id]
+
+    return signature
+
+
+# ---- Pages per copy ---------------------------------------------------------------------
+
+
+def set_pages_per_copy(session: Session, exam_id: int, pages_per_copy: int) -> None:
+    """Change how many pages a copy has; stacks that were split by the page count are split
+    again."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_scans_open(session, exam)
+    _set_pages_per_copy(session, exam, pages_per_copy)
+    session.commit()
+
+
+def _set_pages_per_copy(session: Session, exam: Exam, pages_per_copy: int) -> None:
+    if not 1 <= pages_per_copy <= MAX_PAGES_PER_COPY:
+        raise ConflictError(
+            code="pages_per_copy_invalid",
+            message=f"A copy has 1 to {MAX_PAGES_PER_COPY} pages",
+            ids=[exam.id],
+        )
+    if exam.pages_per_copy == pages_per_copy:
+        return
+    audit.record(
+        session,
+        entity=exam,
+        action="edited",
+        payload=audit.changes(
+            old={"pages_per_copy": exam.pages_per_copy}, new={"pages_per_copy": pages_per_copy}
+        ),
+    )
+    exam.pages_per_copy = pages_per_copy
+    for upload in session.scalars(
+        statement=select(Upload).where(
+            Upload.exam_id == exam.id, Upload.split_method == "page_count"
+        )
+    ):
+        _split_again(session, upload, pages_per_copy)
+
+
+def _split_again(session: Session, upload: Upload, pages_per_copy: int) -> None:
+    live: list[Page] = sorted(
+        (page for page in upload.pages if not page.set_aside), key=lambda page: page.position
+    )
+    for old in {page.submission for page in live if page.submission is not None}:
+        session.delete(instance=old)
+    session.flush()
+    for group in arrange.split_by_count(count=len(live), per_copy=pages_per_copy):
+        copy = Submission(exam_id=upload.exam_id, form_id=upload.form_id)
+        session.add(instance=copy)
+        for index in group:
+            live[index].submission = copy
+
+
+# ---- Deleting ---------------------------------------------------------------------------
+
+
+def delete_uploads(session: Session, data_dir: DataDir, upload_ids: Sequence[int]) -> None:
+    """Delete the uploads with their pages and files; copies left without pages go too. All
+    or none; not while one is being rendered (cancel that first)."""
+    uploads: list[Upload] = get_all(session, model=Upload, ids=upload_ids, what="upload")
+    for upload in uploads:
+        _check_scans_open(session, upload.exam)
+    processing: list[int] = [u.id for u in uploads if u.status == UploadStatus.PROCESSING]
+    if processing:
+        raise ConflictError(
+            code="upload_processing",
+            message="These uploads are being processed: cancel that first",
+            ids=processing,
+        )
+    files: list[tuple[int, int, list[int]]] = [
+        (upload.exam_id, upload.id, [page.id for page in upload.pages]) for upload in uploads
+    ]
+    exam_ids: set[int] = {upload.exam_id for upload in uploads}
+    for upload in uploads:
+        audit.record(
+            session,
+            entity=upload,
+            action="deleted",
+            payload={"kind": upload.kind, "pages": upload.page_count},
+        )
+        session.delete(instance=upload)
+    session.flush()
+    session.execute(
+        statement=delete(Submission).where(
+            Submission.exam_id.in_(exam_ids),
+            ~exists().where(Page.submission_id == Submission.id),
+        )
+    )
+    session.commit()
+    # Only now: if TRACE stops in between, the startup clean-up removes the files.
+    for exam_id, upload_id, page_ids in files:
+        scan_files.remove_upload(data_dir, exam_id, upload_id, page_ids)
+
+
+def remove_unused_files(session: Session, data_dir: DataDir) -> int:
+    """At startup: delete scan and page files that belong to no upload or page any more."""
+    return scan_files.remove_unused(
+        data_dir,
+        upload_ids=set(session.scalars(statement=select(Upload.id))),
+        page_ids=set(session.scalars(statement=select(Page.id))),
+    )
+
+
+# ---- Files and checks -------------------------------------------------------------------
+
+
+def page_file(session: Session, data_dir: DataDir, page_id: int, thumbnail: bool) -> Path:
+    """The rendered image of a page (or its thumbnail); 404 until it's rendered."""
+    page: Page | None = session.get(entity=Page, ident=page_id)
+    if page is None or not page.rendered:
+        raise NotFoundError(what="page", id=page_id)
+    path: Path = (
+        data_dir.page_thumbnail(page.exam_id, page.id)
+        if thumbnail
+        else data_dir.page_image(page.exam_id, page.id)
+    )
+    if not path.is_file():
+        raise NotFoundError(what="page", id=page_id)
+    return path
+
+
+def _check_scans_open(session: Session, exam: Exam) -> None:
+    """Scans change only between "Start scans" and grading, while class and module are
+    active."""
+    if exam.status == ExamStatus.SETUP:
+        raise ConflictError(
+            code="scans_not_started",
+            message=f"Start the scans of exam {exam.exam_code} first",
+            ids=[exam.id],
+        )
+    check_content_changeable(session, exam)  # 409 exam_locked, class_archived, module_archived
+
+
+def _active_students(session: Session, exam: Exam) -> int:
+    return (
+        session.scalar(
+            statement=select(func.count(Student.id)).where(
+                Student.class_id == exam.course.class_id, Student.left_at.is_(None)
+            )
+        )
+        or 0
+    )

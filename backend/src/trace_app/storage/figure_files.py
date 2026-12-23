@@ -7,6 +7,7 @@ from pathlib import Path
 
 from trace_app.domain.figures import EXTENSIONS
 from trace_app.storage.data_dir import DataDir
+from trace_app.storage.files import write_atomic
 
 _FILE_NAME: re.Pattern[str] = re.compile(pattern=r"([0-9a-f]{64})\.([a-z]+)")
 
@@ -16,10 +17,7 @@ def store(data_dir: DataDir, data: bytes, extension: str) -> str:
     sha256: str = hashlib.sha256(data).hexdigest()
     path: Path = data_dir.figure_file(sha256, extension)
     if not path.exists():
-        data_dir.figures.mkdir(parents=True, exist_ok=True)
-        partial: Path = path.with_name(name=f"{path.name}.partial")
-        partial.write_bytes(data)
-        partial.replace(target=path)  # all at once: never half a picture under its name
+        write_atomic(path, data)  # never half a picture under its name
     return sha256
 
 

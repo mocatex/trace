@@ -52,6 +52,10 @@ class Exam(UpdatedAtMixin, Base):
     )
     """The exam this one was copied from ("Copy exam to another course"); forgotten (NULL)
     when that exam is deleted."""
+    pages_per_copy: Mapped[int | None]
+    """How many pages one student's copy has, as printed: set at the first upload; a class
+    stack is split by it when its pages 1 can't be told apart, and copies with another count
+    get a warning."""
 
     course: Mapped[Course] = relationship()
     copied_from: Mapped[Exam | None] = relationship(remote_side="Exam.id")

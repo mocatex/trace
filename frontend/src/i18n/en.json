@@ -490,6 +490,7 @@
         "job_finished": "This job has already ended.",
         "job_changed": "The job changed meanwhile: look at its new state and try again.",
         "job_end_before_start": "The end time must be after the start time and in the future.",
+        "exam_has_scans": "This exam has scans: delete them on the Scans step to go back to setup.",
         "exam_structure_locked": "The scans of this exam have started: its code, variants and exercises are locked. Go back to setup first (possible while no scan is uploaded).",
         "exam_locked": "Grading of this exam has started, so it can't change here.",
         "exam_not_deletable": "Only exams in setup can be deleted.",

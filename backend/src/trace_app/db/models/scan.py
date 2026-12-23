@@ -1,0 +1,142 @@
+"""Scans: the uploaded PDFs, their pages, and the copies (one per student) made from them."""
+
+from typing import override
+
+from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from trace_app.db.base import Base
+from trace_app.db.models.exam import Exam, ExamForm
+from trace_app.db.models.job import Job
+from trace_app.domain.jobs import FINISHED, JobStatus
+from trace_app.domain.scans import UploadStatus
+
+
+class Upload(Base):
+    """One uploaded PDF: a class stack, or the copy of one student.
+
+    Its file is kept as uploaded (storage/scan_files.py). A job renders its pages; then they
+    are split into copies (`split_method` is set from then on).
+    """
+
+    __tablename__ = "upload"
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("kind IN ('stack', 'per_student')", name="kind"),
+        CheckConstraint(
+            "split_method IN ('first_pages', 'page_count', 'file')", name="split_method"
+        ),
+        CheckConstraint("page_count > 0", name="page_count"),
+    )
+
+    exam_id: Mapped[int] = mapped_column(
+        ForeignKey(column="exam.id", ondelete="CASCADE"), index=True
+    )
+    form_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exam_form.id", ondelete="SET NULL"), index=True
+    )
+    """The variant its copies are; None: a mixed stack (the variant is chosen per copy)."""
+    kind: Mapped[str]
+    """"stack": a whole class, split into copies; "per_student": one student's copy."""
+    original_name: Mapped[str]
+    """The file's name, only shown to the teacher: never in file paths or sent to the AI."""
+    page_count: Mapped[int]
+    job_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="job.id", ondelete="SET NULL"), index=True
+    )
+    """The job that renders it."""
+    split_method: Mapped[str | None]
+    """How its pages became copies: "first_pages" (a copy starts at every page 1),
+    "page_count" (by the exam's pages per copy), "file" (one copy per file). None while the
+    pages are being rendered."""
+
+    exam: Mapped[Exam] = relationship()
+    form: Mapped[ExamForm | None] = relationship()
+    job: Mapped[Job | None] = relationship()
+    pages: Mapped[list[Page]] = relationship(
+        back_populates="upload",
+        order_by="Page.source_index",
+        cascade="all, delete-orphan",
+        passive_deletes=True,  # the database deletes them (ON DELETE CASCADE)
+    )
+
+    @property
+    def status(self) -> UploadStatus:
+        if self.split_method is not None:
+            return UploadStatus.READY
+        if self.job is not None and JobStatus(self.job.status) not in FINISHED:
+            return UploadStatus.PROCESSING
+        return UploadStatus.STOPPED
+
+    @override
+    def audit_class_id(self) -> int | None:
+        return self.exam.audit_class_id()
+
+    @override
+    def audit_exam_id(self) -> int | None:
+        return self.exam_id
+
+
+class Submission(Base):
+    """One student's copy: the pages they handed in, in order. Its student is assigned in
+    the Students step (M6)."""
+
+    __tablename__ = "submission"
+
+    exam_id: Mapped[int] = mapped_column(
+        ForeignKey(column="exam.id", ondelete="CASCADE"), index=True
+    )
+    form_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exam_form.id", ondelete="SET NULL"), index=True
+    )
+    """Its variant; None while undecided (from a mixed stack)."""
+
+    pages: Mapped[list[Page]] = relationship(
+        back_populates="submission", order_by="[Page.position, Page.id]"
+    )
+
+
+class Page(Base):
+    """One page of an upload. It keeps its place in the exam's page strip (`position`), and
+    belongs to a copy unless it's set aside (e.g. the empty back of a duplex scan).
+
+    The image is stored as scanned; `rotation` is applied when it's shown or cut.
+    """
+
+    __tablename__ = "page"
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("rotation IN (0, 90, 180, 270)", name="rotation"),
+        CheckConstraint("source_index >= 0", name="source_index"),
+    )
+
+    exam_id: Mapped[int] = mapped_column(
+        ForeignKey(column="exam.id", ondelete="CASCADE"), index=True
+    )
+    upload_id: Mapped[int] = mapped_column(
+        ForeignKey(column="upload.id", ondelete="CASCADE"), index=True
+    )
+    submission_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="submission.id", ondelete="SET NULL"), index=True
+    )
+    """None: set aside, or not split into copies yet."""
+    source_index: Mapped[int]
+    """Its page in the uploaded PDF, from 0."""
+    position: Mapped[int]
+    """Its place in the exam's page strip (all uploads, in order)."""
+    rotation: Mapped[int] = mapped_column(default=0)
+    """Degrees clockwise."""
+    width: Mapped[int | None]
+    """Pixels, as rendered; None until the page is rendered."""
+    height: Mapped[int | None]
+    empty: Mapped[bool] = mapped_column(default=False)
+    """Found empty when rendered (no print, no writing)."""
+    set_aside: Mapped[bool] = mapped_column(default=False)
+    """Part of no copy: empty pages; shown greyed in the strip, to bring back if needed."""
+    auto_rotated: Mapped[bool] = mapped_column(default=False)
+    """TRACE turned it (it lay upside down): shown for the teacher to check."""
+
+    upload: Mapped[Upload] = relationship(back_populates="pages")
+    submission: Mapped[Submission | None] = relationship(back_populates="pages")
+
+    @property
+    def rendered(self) -> bool:
+        return self.width is not None

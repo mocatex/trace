@@ -4,6 +4,7 @@ from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
 from trace_app.db.models.job import Job
+from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
 
@@ -16,8 +17,11 @@ __all__: list[str] = [
     "Figure",
     "Job",
     "Module",
+    "Page",
     "RubricVersion",
     "SchoolClass",
     "Setting",
     "Student",
+    "Submission",
+    "Upload",
 ]

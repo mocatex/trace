@@ -28,3 +28,22 @@ class DataDir:
 
     def figure_file(self, sha256: str, extension: str) -> Path:
         return self.figures / f"{sha256}.{extension}"
+
+    @property
+    def scans(self) -> Path:
+        """The uploaded PDFs, as uploaded: one folder per exam."""
+        return self.root / "scans"
+
+    def scan_file(self, exam_id: int, upload_id: int) -> Path:
+        return self.scans / str(exam_id) / f"{upload_id}.pdf"
+
+    @property
+    def pages(self) -> Path:
+        """The rendered pages and their thumbnails: one folder per exam."""
+        return self.root / "pages"
+
+    def page_image(self, exam_id: int, page_id: int) -> Path:
+        return self.pages / str(exam_id) / f"{page_id}.webp"
+
+    def page_thumbnail(self, exam_id: int, page_id: int) -> Path:
+        return self.pages / str(exam_id) / f"{page_id}.thumb.webp"

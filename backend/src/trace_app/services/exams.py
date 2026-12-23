@@ -25,6 +25,7 @@ from sqlalchemy.sql.elements import BinaryExpression
 
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
+from trace_app.db.models.scan import Upload
 from trace_app.db.models.school_class import SchoolClass
 from trace_app.db.models.setting import Setting
 from trace_app.domain.exam_codes import (
@@ -301,10 +302,20 @@ def start_scans(session: Session, exam_id: int) -> Exam:
 
 
 def back_to_setup(session: Session, exam_id: int) -> Exam:
-    """ingest → setup, which unlocks the structure again."""
+    """ingest → setup, which unlocks the structure again; not once scans are uploaded (their
+    pages belong to the exam's forms)."""
     exam: Exam = get_exam(session, exam_id)
     _check_course_active(session, exam)
     _check_status_change(exam, new=ExamStatus.SETUP)
+    if (
+        session.scalar(statement=select(Upload.id).where(Upload.exam_id == exam.id).limit(1))
+        is not None
+    ):
+        raise ConflictError(
+            code="exam_has_scans",
+            message=f"Exam {exam.exam_code} has scans: delete them to go back to setup",
+            ids=[exam.id],
+        )
     return _set_status(session, exam, new=ExamStatus.SETUP)
 
 

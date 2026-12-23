@@ -23,6 +23,7 @@ from trace_app.api import (
     markdown,
     marks,
     modules,
+    scans,
     students,
 )
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
@@ -36,6 +37,7 @@ from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.claude_cli import ClaudeCli
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
+from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirLock
 
@@ -71,8 +73,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             revision: str | None = upgrade_database(data_dir=data_dir)
             with session_factory() as session:
                 removed: int = remove_unused_figure_files(session, data_dir)
+                leftovers: int = remove_unused_scan_files(session, data_dir)
             if removed:
                 logger.info("Removed %d figure pictures no exercise uses any more", removed)
+            if leftovers:
+                logger.info("Removed %d scan files of deleted uploads", leftovers)
             if settings.run_jobs:
                 worker.start()  # first resumes the jobs the last stop interrupted
             logger.info(
@@ -119,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(markdown.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")
     app.include_router(jobs.router, prefix="/api")
+    app.include_router(scans.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:
