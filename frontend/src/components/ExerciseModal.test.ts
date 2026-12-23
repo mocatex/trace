@@ -36,6 +36,7 @@ const existing: Exercise = {
     has_draft: false,
     rubric_versions: [],
     rubric_problems: [],
+    figures: [],
 };
 
 let wrapper: VueWrapper | undefined;

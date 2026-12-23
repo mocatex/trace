@@ -1,17 +1,27 @@
 """Made-up exercises and rubrics for the test data (dev_data.py): Java basics for m319, in
 German, like a real exam. Created through the services, like everything in the test data."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from trace_app import dev_figures
 from trace_app.db.models.exam import Exercise
 from trace_app.domain.rubric import FOLLOW_ON_DEFAULT, Rubric
-from trace_app.services import exercises
+from trace_app.services import exercises, figures
+from trace_app.storage.data_dir import DataDir
 
 FOLLOW_ON: str = FOLLOW_ON_DEFAULT["de"]
+
+
+@dataclass(frozen=True)
+class DevFigure:
+    file_name: str
+    """The figure's name comes from it."""
+    draw: Callable[[], bytes]
 
 
 @dataclass(frozen=True)
@@ -24,9 +34,12 @@ class DevExercise:
     title: str | None = None
     confirmed: bool = True
     """False: the rubric stays a draft (unfinished rubrics show their problems)."""
+    figures: tuple[DevFigure, ...] = ()
 
 
-def add_exercises(session: Session, form_id: int, specs: list[DevExercise]) -> list[Exercise]:
+def add_exercises(
+    session: Session, data_dir: DataDir, form_id: int, specs: list[DevExercise]
+) -> list[Exercise]:
     added: list[Exercise] = []
     for spec in specs:
         exercise: Exercise = exercises.create_exercise(
@@ -43,6 +56,15 @@ def add_exercises(session: Session, form_id: int, specs: list[DevExercise]) -> l
         exercises.save_rubric_draft(session, exercise.id, rubric=rubric)
         if spec.confirmed:
             exercises.confirm_rubric(session, exercise.id)
+        for figure in spec.figures:
+            figures.add_figure(
+                session,
+                data_dir,
+                exercise.id,
+                data=figure.draw(),
+                file_name=figure.file_name,
+                origin="upload",
+            )
         added.append(exercise)
     return added
 
@@ -210,8 +232,12 @@ TEST_2: list[DevExercise] = [
     DevExercise(
         label="2a",
         max_points="3",
-        task="Erstelle ein `int`-Array `werte` mit den Werten 3, 7 und 12.",
+        task=(
+            "Erstelle ein `int`-Array `werte` mit den Werten 3, 7 und 12, wie es die Abbildung "
+            "zeigt:\n\n![Das Array werte mit den Indexen 0 bis 2](figure:array-werte)"
+        ),
         sample_solution="```java\nint[] werte = {3, 7, 12};\n```",
+        figures=(DevFigure(file_name="Array werte.png", draw=dev_figures.array_werte),),
         rubric={  # unfinished: 2 of 3 points distributed
             "criteria": [
                 {"id": "typ", "description": "Typ `int[]`", "max_points": 1},
@@ -235,6 +261,7 @@ TEST_2: list[DevExercise] = [
         ),
         rubric={"follow_on_errors": FOLLOW_ON},  # not started: no criteria yet
         confirmed=False,
+        figures=(DevFigure(file_name="Durchschnitt.png", draw=dev_figures.bar_chart),),  # unplaced
     ),
     DevExercise(
         label="3",

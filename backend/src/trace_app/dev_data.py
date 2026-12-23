@@ -53,7 +53,7 @@ def rebuild(data_dir: DataDir) -> str | None:
         try:
             revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
             with create_session_factory(engine=engine)() as session:
-                add_test_data(session)
+                add_test_data(session, data_dir)
                 session.commit()
         finally:
             engine.dispose()
@@ -62,7 +62,7 @@ def rebuild(data_dir: DataDir) -> str | None:
     return revision
 
 
-def add_test_data(session: Session) -> None:
+def add_test_data(session: Session, data_dir: DataDir) -> None:
     """Made-up test data, created through the services just like real data.
 
     Grows with each milestone. Now: three classes (one empty), students with umlauts and
@@ -70,8 +70,9 @@ def add_test_data(session: Session) -> None:
     without a name, one unused) and courses in school years and semesters; one archived
     class with two old courses, one of them in an archived module. Exams: two class exams,
     one with variants A and B, one in the archived class. Test 1 has three exercises with
-    confirmed rubrics; Test 2 two unfinished rubric drafts; variant B is a copy of A with
-    another number in exercise 1, rubrics confirmed.
+    confirmed rubrics; Test 2 two unfinished rubric drafts and two figures (one placed in
+    2a's task, a Retina screenshot with a transparent background; one not placed, in 2b);
+    variant B is a copy of A with another number in exercise 1, rubrics confirmed.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -112,8 +113,8 @@ def add_test_data(session: Session) -> None:
         exam: Exam = exams.create_exam(
             session, course_id=inf23a_m319.id, title=title, exam_date=held_on, exam_code=None
         )
-        add_exercises(session, form_id=exam.forms[0].id, specs=specs)
-    _add_variant_exam(session, course_id=inf23b_m319.id)
+        add_exercises(session, data_dir, form_id=exam.forms[0].id, specs=specs)
+    _add_variant_exam(session, data_dir, course_id=inf23b_m319.id)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
     students.import_students(session, class_id=inf21a.id, text=INF21A, dry_run=False)
@@ -135,12 +136,12 @@ def add_test_data(session: Session) -> None:
     classes.set_archived(session, class_ids=[inf21a.id], archived=True)
 
 
-def _add_variant_exam(session: Session, course_id: int) -> None:
+def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> None:
     """Test 1 with variants: A as in INF23a, B a copy with another number in exercise 1."""
     exam: Exam = exams.create_exam(
         session, course_id=course_id, title="Test 1", exam_date=date(2026, 10, 22), exam_code=None
     )
-    add_exercises(session, form_id=exam.forms[0].id, specs=TEST_1)
+    add_exercises(session, data_dir, form_id=exam.forms[0].id, specs=TEST_1)
     exam = exams.add_variant(session, exam_id=exam.id, copy_from=None)  # A and B
     copies: list[Exercise] = exam.forms[1].exercises
     first: Exercise = copies[0]

@@ -745,6 +745,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Figure
+         * @description A PNG, JPEG or WebP picture up to 10 MB (409 `figure_format_not_supported`,
+         *     `figure_too_large` or `figure_unreadable` otherwise). Named after the file; a pasted
+         *     picture fig-1, fig-2, … Only in setup.
+         */
+        post: operations["add_figure_api_exercises__exercise_id__figures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/figures/{figure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename Figure
+         * @description Task and sample solution follow the new name. 409 `figure_name_invalid` or
+         *     `figure_name_taken`.
+         */
+        put: operations["rename_figure_api_figures__figure_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/figures/{figure_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Figure Picture
+         * @description A new picture under the same name; the same checks as adding one.
+         */
+        put: operations["replace_figure_picture_api_figures__figure_id__picture_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/figures/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Figures
+         * @description All or none, only in setup. Texts that place them show a "missing figure" note.
+         */
+        post: operations["delete_figures_api_figures_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mark-scale": {
         parameters: {
             query?: never;
@@ -814,6 +897,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_add_figure_api_exercises__exercise_id__figures_post */
+        Body_add_figure_api_exercises__exercise_id__figures_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Origin
+             * @default upload
+             * @enum {string}
+             */
+            origin: "upload" | "pasted";
+        };
+        /** Body_replace_figure_picture_api_figures__figure_id__picture_put */
+        Body_replace_figure_picture_api_figures__figure_id__picture_put: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** ClassIn */
         ClassIn: {
             /** Name */
@@ -1159,9 +1264,11 @@ export interface components {
             rubric_versions: components["schemas"]["RubricVersionOut"][];
             /** Rubric Problems */
             rubric_problems: components["schemas"]["Problem"][];
+            /** Figures */
+            figures: components["schemas"]["FigureOut"][];
             /**
              * Task Html
-             * @description The task as it will look in the reports.
+             * @description The task as it will look in the reports; figures no text places come at its end.
              */
             readonly task_html: string;
             /** Sample Solution Html */
@@ -1190,6 +1297,50 @@ export interface components {
             rubric_ready: boolean;
             /** Has Draft */
             has_draft: boolean;
+        };
+        /** FigureAddedOut */
+        FigureAddedOut: {
+            figure: components["schemas"]["FigureOut"];
+            exercise: components["schemas"]["ExerciseOut"];
+        };
+        /** FigureNameIn */
+        FigureNameIn: {
+            /** Name */
+            name: string;
+        };
+        /** FigureOut */
+        FigureOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** File Name */
+            file_name: string;
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "image/png" | "image/jpeg" | "image/webp";
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Pixel Ratio */
+            pixel_ratio: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "upload" | "pasted" | "imported";
+            /** Placed */
+            placed: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            readonly url: string;
         };
         /** FormOut */
         FormOut: {
@@ -1311,6 +1462,8 @@ export interface components {
         MarkdownIn: {
             /** Text */
             text: string;
+            /** Exercise Id */
+            exercise_id?: number | null;
         };
         /** MarkdownOut */
         MarkdownOut: {
@@ -3826,6 +3979,214 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExerciseOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_figure_api_exercises__exercise_id__figures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_figure_api_exercises__exercise_id__figures_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FigureAddedOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_figure_api_figures__figure_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                figure_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FigureNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_figure_picture_api_figures__figure_id__picture_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                figure_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_replace_figure_picture_api_figures__figure_id__picture_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_figures_api_figures_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

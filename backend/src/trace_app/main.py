@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy.engine.base import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app import __version__
 from trace_app.api import (
@@ -15,6 +16,7 @@ from trace_app.api import (
     courses,
     exams,
     exercises,
+    figures,
     health,
     markdown,
     marks,
@@ -28,6 +30,7 @@ from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
 from trace_app.frontend import serve_frontend
 from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirLock
 
@@ -48,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.getLogger(name="alembic.runtime.migration").setLevel(level=logging.WARNING)
     data_dir = DataDir(root=settings.data_dir)
     engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
+    session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -57,6 +61,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
             revision: str | None = upgrade_database(engine=engine, data_dir=data_dir)
+            with session_factory() as session:
+                removed: int = remove_unused_figure_files(session, data_dir)
+            if removed:
+                logger.info("Removed %d figure pictures no exercise uses any more", removed)
             logger.info(
                 "TRACE %s started (data: %s, database revision %s, grader backend: %s)",
                 __version__,
@@ -80,7 +88,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         swagger_ui_oauth2_redirect_url=None,  # no login -> no OAuth2 needed for docs
     )
     app.state.settings = settings
-    app.state.session_factory = create_session_factory(engine=engine)
+    app.state.data_dir = data_dir
+    app.state.session_factory = session_factory
     app.state.claude_cli = (
         ClaudeCli(expected_version=settings.claude_version)
         if settings.claude_version is not None
@@ -94,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(courses.router, prefix="/api")
     app.include_router(exams.router, prefix="/api")
     app.include_router(exercises.router, prefix="/api")
+    app.include_router(figures.router, prefix="/api")
     app.include_router(marks.router, prefix="/api")
     app.include_router(markdown.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")

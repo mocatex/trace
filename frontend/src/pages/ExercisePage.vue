@@ -7,18 +7,23 @@
  * The rubric (RubricSection) sits beside the texts when the page is wide enough, so criteria
  * are written with the sample solution in view; while a text is edited, it gets the whole
  * width and the rubric moves below.
+ *
+ * Figures (FiguresCard) are pictures the texts show; a picture pasted into a text being
+ * edited becomes one, placed at the cursor.
  */
 import type { BreadcrumbItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 
 import { fetchExam, type Exam, type ExamForm, type ExerciseSummary } from "@/api/exams";
 import { editExercise, fetchExercise, inputOf, type Exercise } from "@/api/exercises";
+import { addFigure, type FigureAdded, type PictureOrigin } from "@/api/figures";
 import AppPage from "@/components/AppPage.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
+import FiguresCard from "@/components/FiguresCard.vue";
 import GroupLabel from "@/components/GroupLabel.vue";
 import MarkdownEditor from "@/components/MarkdownEditor.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
@@ -28,6 +33,7 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { rubricBadge } from "@/examState";
+import { renameReferences } from "@/figures";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -223,11 +229,58 @@ const sections = computed<TextSection[]>(() => {
     ];
 });
 
-/** The backend's answer to a rubric change: badge and problems follow it. */
-function rubricChanged(updated: Exercise): void {
+/** The backend's answer to a rubric or figure change: badge, problems, figures and the texts
+ * as HTML follow it. A text being edited stays as typed. */
+function exerciseChanged(updated: Exercise): void {
     if (page.data.value) {
         page.data.value = { ...page.data.value, exercise: updated };
     }
+}
+
+// ---- Figures ----
+
+/** The editor of the text being edited (a list: it's inside the v-for, one at most). */
+const editors = useTemplateRef<InstanceType<typeof MarkdownEditor>[]>("editor");
+
+/** Adds the picture as a figure; its name, or undefined if that failed (a toast says why). */
+async function addPicture(file: File, origin: PictureOrigin): Promise<string | undefined> {
+    const current: Exercise | undefined = exercise.value;
+    if (!current) {
+        return undefined;
+    }
+    try {
+        const added: FigureAdded = await addFigure(current.id, file, origin);
+        exerciseChanged(added.exercise);
+        return added.figure.name;
+    } catch (caught: unknown) {
+        toast.add({
+            title: t("figures.failed", { file: file.name }),
+            description: errorMessage(caught),
+            color: "error",
+            icon: "i-lucide-circle-alert",
+        });
+        return undefined;
+    }
+}
+
+function insertFigure(name: string): void {
+    editors.value?.[0]?.insertFigure(name);
+}
+
+/** The backend renamed the figure in the saved texts; the text being edited follows, too. */
+function figureRenamed(old: string, name: string): void {
+    if (editing.value !== undefined) {
+        draft.value = renameReferences(draft.value, old, name);
+    }
+}
+
+// A file dropped beside the drop areas would make the browser open it and leave the page.
+for (const type of ["dragover", "drop"] as const) {
+    useEventListener(window, type, (event: DragEvent) => {
+        if (event.dataTransfer?.types.includes("Files")) {
+            event.preventDefault();
+        }
+    });
 }
 
 /** Label, title and points; new points that break a confirmed rubric start a draft. */
@@ -346,9 +399,12 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                 class="flex flex-col gap-3 px-5 pb-5"
                             >
                                 <MarkdownEditor
+                                    ref="editor"
                                     v-model="draft"
                                     :html="section.html"
                                     :placeholder="t('exercises.markdownPlaceholder')"
+                                    :exercise-id="exercise.id"
+                                    :add-picture="addPicture"
                                 />
                                 <UAlert
                                     v-if="saveError"
@@ -375,13 +431,22 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                 <MarkdownView :html="section.html" :empty="section.empty" />
                             </div>
                         </section>
+                        <FiguresCard
+                            :exercise="exercise"
+                            :changeable="changeable"
+                            :can-insert="editing !== undefined"
+                            :add-picture="addPicture"
+                            @changed="exerciseChanged"
+                            @renamed="figureRenamed"
+                            @insert="insertFigure"
+                        />
                     </div>
                     <div class="flex min-w-0 flex-col gap-4">
                         <GroupLabel :label="t('exercises.groupGrading')" />
                         <RubricSection
                             :exercise="exercise"
                             :changeable="changeable"
-                            @changed="rubricChanged"
+                            @changed="exerciseChanged"
                         />
                     </div>
                 </div>

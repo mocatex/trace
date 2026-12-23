@@ -9,9 +9,14 @@ language (```java) are colored by Pygments: classes `tok-…`, their colors from
 the browser: `$...$` as `<span class="math inline">`, `$$...$$` within a line as `<span
 class="math display">` (centered on a line of its own), and on lines of their own as `<div
 class="math block">`.
+
+Pictures come only from the exercise's figures: `![ER diagram](figure:erd)` becomes an
+`<img class="figure">` with the figure's address; any other picture (a web address, an
+unknown name) becomes a visible `figure-missing` note, so nothing is loaded from elsewhere.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from functools import cache
 
 from markdown_it import MarkdownIt
@@ -30,6 +35,23 @@ from pygments.util import ClassNotFound
 CODE_STYLE_LIGHT = "xcode"
 CODE_STYLE_DARK = "github-dark"
 _TOKEN_CLASS_PREFIX = "tok-"
+FIGURE_PREFIX = "figure:"
+
+
+@dataclass(frozen=True)
+class FigureImage:
+    """How a figure is shown: its address and its size on screen (CSS pixels)."""
+
+    src: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class _Figures:
+    """The figures a text may show, by lowercase name; passed to the renderer in `env`."""
+
+    by_name: Mapping[str, FigureImage]
 
 
 def _color_code(code: str, language: str, _attributes: str) -> str:
@@ -54,6 +76,35 @@ def _display_math_in_line(
     return f'<span class="math display">{escapeHtml(tokens[index].content)}</span>'
 
 
+def _picture(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
+    """A figure of the exercise, or a note where a picture can't be shown."""
+    token: Token = tokens[index]
+    src: str = str(token.attrGet(name="src") or "")
+    alt: str = renderer.renderInlineAsText(tokens=token.children or [], options=options, env=env)
+    figures: object = env.get("figures")
+    figure: FigureImage | None = (
+        figures.by_name.get(src[len(FIGURE_PREFIX) :].lower())
+        if isinstance(figures, _Figures) and _is_figure(src)
+        else None
+    )
+    if figure is None:
+        return f'<span class="figure-missing">{escapeHtml(src)}</span>'
+    return (
+        f'<img class="figure" src="{escapeHtml(figure.src)}" alt="{escapeHtml(alt)}" '
+        f'width="{figure.width}" height="{figure.height}" loading="lazy">'
+    )
+
+
+def _is_figure(src: str) -> bool:
+    return src[: len(FIGURE_PREFIX)].lower() == FIGURE_PREFIX
+
+
 @cache
 def _parser() -> MarkdownIt:
     md = MarkdownIt(config="commonmark", options_update={"html": False, "highlight": _color_code})
@@ -65,12 +116,25 @@ def _parser() -> MarkdownIt:
     # Checkboxes come as `<input disabled>` (html_inline tokens): the only HTML, since raw
     # HTML is off.
     md.use(tasklists_plugin)
+    md.add_render_rule(name="image", function=_picture)
     return md
 
 
-def to_html(text: str) -> str:
-    """The Markdown as HTML, for the preview and the reports."""
-    return str(_parser().render(src=text))  # render() is typed as returning Any
+def to_html(text: str, figures: Mapping[str, FigureImage] | None = None) -> str:
+    """The Markdown as HTML, for the preview and the reports. `figures`: by lowercase name."""
+    env: EnvType = {"figures": _Figures(by_name=figures or {})}
+    return str(_parser().render(src=text, env=env))  # render() is typed as returning Any
+
+
+def figure_names(text: str) -> set[str]:
+    """The (lowercase) names of the figures the text places."""
+    names: set[str] = set()
+    for block in _parser().parse(src=text):
+        for token in block.children or []:
+            src: str = str(token.attrGet(name="src") or "") if token.type == "image" else ""
+            if _is_figure(src):
+                names.add(src[len(FIGURE_PREFIX) :].lower())
+    return names
 
 
 _LIST_TEXT: frozenset[str] = frozenset({"paragraph_open", "heading_open"})

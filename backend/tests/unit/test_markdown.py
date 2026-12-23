@@ -1,6 +1,12 @@
 """The Markdown renderer shared by the editor's preview and the reports."""
 
-from trace_app.domain.markdown import code_styles_css, plain_start, to_html
+from trace_app.domain.markdown import (
+    FigureImage,
+    code_styles_css,
+    figure_names,
+    plain_start,
+    to_html,
+)
 
 
 def test_code_blocks_with_a_language_are_colored() -> None:
@@ -79,3 +85,31 @@ def test_the_code_colors_cover_light_and_dark() -> None:
     css: str = code_styles_css()
     assert ".markdown pre .tok-kt {" in css
     assert ".dark .markdown pre .tok-kt {" in css
+
+
+FIGURES: dict[str, FigureImage] = {
+    "erd": FigureImage(src="/api/figure-files/abc.png", width=300, height=200)
+}
+
+
+def test_figures_are_shown_by_name_in_any_case() -> None:
+    html: str = to_html(text='Sieh ![Das *ERD* "1"](figure:ERD) an.', figures=FIGURES)
+    assert html == (
+        '<p>Sieh <img class="figure" src="/api/figure-files/abc.png" '
+        'alt="Das ERD &quot;1&quot;" width="300" height="200" loading="lazy"> an.</p>\n'
+    )
+
+
+def test_unknown_figures_and_other_pictures_become_a_note() -> None:
+    html: str = to_html(
+        text="![](figure:fehlt)\n\n![x](https://example.com/a.png)\n\n![x](data:image/png;base64,AA==)",
+        figures=FIGURES,
+    )
+    assert "<img" not in html
+    assert html.count('class="figure-missing"') == 3
+    assert '<span class="figure-missing">figure:fehlt</span>' in html
+
+
+def test_figure_names_lists_what_a_text_places() -> None:
+    text: str = "![](figure:ERD) und\n\n| a |\n|---|\n| ![](figure:tab) |\n\n- [![x](figure:link)](https://x)\n\n![](https://x/y.png)"
+    assert figure_names(text) == {"erd", "tab", "link"}

@@ -23,8 +23,13 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
+type AddPicture = (file: File, origin: "upload" | "pasted") => Promise<string | undefined>;
+
 /** An editor bound to `text`, as the exercise page uses it. */
-function mountEditor(start: string): { text: Ref<string>; field: HTMLTextAreaElement } {
+function mountEditor(
+    start: string,
+    addPicture?: AddPicture,
+): { text: Ref<string>; field: HTMLTextAreaElement } {
     const text = ref<string>(start);
     wrapper = mount(
         defineComponent(
@@ -33,6 +38,8 @@ function mountEditor(start: string): { text: Ref<string>; field: HTMLTextAreaEle
                     html: `<p>${start}</p>`,
                     modelValue: text.value,
                     "onUpdate:modelValue": (v: string) => (text.value = v),
+                    exerciseId: 7,
+                    addPicture,
                 }),
         ),
         { global: { plugins: [i18n, ui] }, attachTo: document.body },
@@ -49,7 +56,7 @@ describe("MarkdownEditor", () => {
         await vi.waitFor(() => {
             expect(wrapper?.get(".markdown").html()).toContain("Neu");
         });
-        expect(renderMarkdown).toHaveBeenCalledWith("Neu");
+        expect(renderMarkdown).toHaveBeenCalledWith("Neu", 7); // with the exercise's figures
     });
 
     it("indents by four spaces with Tab", async () => {
@@ -60,6 +67,46 @@ describe("MarkdownEditor", () => {
             expect(text.value).toBe("a    b");
         });
         expect(field.selectionStart).toBe(5);
+    });
+});
+
+/** A paste event with a file, as a browser sends it for a screenshot (jsdom has none). */
+function pasteFile(field: HTMLTextAreaElement, file: File): Event {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { files: [file] } });
+    field.dispatchEvent(event);
+    return event;
+}
+
+describe("MarkdownEditor pictures", () => {
+    it("adds a pasted picture as a figure and places it at the cursor", async () => {
+        const addPicture = vi.fn<AddPicture>().mockResolvedValue("fig-1");
+        const { text, field } = mountEditor("Oben\nUnten", addPicture);
+        field.setSelectionRange(5, 5);
+        const screenshot = new File(["png"], "image.png", { type: "image/png" });
+        expect(pasteFile(field, screenshot).defaultPrevented).toBe(true);
+        await vi.waitFor(() => {
+            expect(text.value).toBe("Oben\n\n![](figure:fig-1)\n\nUnten");
+        });
+        expect(addPicture).toHaveBeenCalledWith(screenshot, "pasted");
+    });
+
+    it("leaves the text alone when the picture couldn't be added", async () => {
+        const addPicture = vi.fn<AddPicture>().mockResolvedValue(undefined);
+        const { text, field } = mountEditor("Text", addPicture);
+        pasteFile(field, new File(["gif"], "a.gif", { type: "image/gif" }));
+        await vi.waitFor(() => {
+            expect(addPicture).toHaveBeenCalled();
+        });
+        expect(text.value).toBe("Text");
+    });
+
+    it("pastes text as usual", () => {
+        const addPicture = vi.fn<AddPicture>();
+        const { field } = mountEditor("Text", addPicture);
+        const event = pasteFile(field, new File(["x"], "notes.txt", { type: "text/plain" }));
+        expect(event.defaultPrevented).toBe(false);
+        expect(addPicture).not.toHaveBeenCalled();
     });
 });
 

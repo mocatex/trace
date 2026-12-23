@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql.elements import BinaryExpression
 
 from trace_app.db.models.course import Course
-from trace_app.db.models.exam import Exam, ExamForm, Exercise, RubricVersion
+from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
 from trace_app.db.models.school_class import SchoolClass
 from trace_app.db.models.setting import Setting
 from trace_app.domain.exam_codes import (
@@ -360,7 +360,8 @@ def _source_form(exam: Exam, copy_from: int | None) -> ExamForm:
 
 
 def _copy(exercise: Exercise) -> Exercise:
-    """The exercise for a new variant; its latest rubric (draft or confirmed) as draft 1."""
+    """The exercise for a new variant, with its figures; its latest rubric (draft or
+    confirmed) as draft 1."""
     copy = Exercise(
         position=exercise.position,
         label=exercise.label,
@@ -375,6 +376,18 @@ def _copy(exercise: Exercise) -> Exercise:
         copy.rubric_versions.append(
             RubricVersion(version=1, rubric=latest.rubric, origin=latest.origin)
         )
+    copy.figures = [  # the same pictures: the files are shared
+        Figure(
+            name=figure.name,
+            sha256=figure.sha256,
+            media_type=figure.media_type,
+            width=figure.width,
+            height=figure.height,
+            pixel_ratio=figure.pixel_ratio,
+            origin=figure.origin,
+        )
+        for figure in exercise.figures
+    ]
     return copy
 
 

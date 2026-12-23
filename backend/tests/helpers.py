@@ -1,9 +1,11 @@
 """Small helpers shared by the API tests: create things through the API, return their id."""
 
+from io import BytesIO
 from typing import Any
 
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from PIL import Image
 
 
 def new_id(created: dict[str, object]) -> int:
@@ -68,3 +70,16 @@ def rubric_for(points: float) -> dict[str, object]:
         ],
         "common_mistakes": [{"description": "Sign error", "criterion": "setup", "deduction": 0.5}],
     }
+
+
+def picture(
+    width: int = 40, height: int = 20, image_format: str = "PNG", dpi: int | None = None
+) -> bytes:
+    """A small made-up picture, so no image file has to be in the repository."""
+    image: Image.Image = Image.new(mode="RGB", size=(width, height), color=(30, 120, 200))
+    buffer = BytesIO()
+    if dpi is None:
+        image.save(fp=buffer, format=image_format)
+    else:
+        image.save(fp=buffer, format=image_format, dpi=(dpi, dpi))
+    return buffer.getvalue()

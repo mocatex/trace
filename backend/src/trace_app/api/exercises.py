@@ -1,20 +1,22 @@
-"""/api/forms/{form_id}/exercises and /api/exercises: the exercises of an exam form and their
-rubric versions."""
+"""/api/forms/{form_id}/exercises, /api/exercises and /api/figures: the exercises of an exam
+form, their rubric versions and their figures."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Form, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
 from trace_app.api.common import IdsIn, Markdown
-from trace_app.api.deps import SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
-from trace_app.db.models.exam import Exercise
+from trace_app.api.figures import FigureOut, figure_images
+from trace_app.db.models.exam import Exercise, Figure
 from trace_app.domain import markdown
+from trace_app.domain.figures import MAX_BYTES, NAME_MAX_LENGTH, task_with_unplaced
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Problem, Rubric
-from trace_app.services import exercises
+from trace_app.services import exercises, figures
 
 router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
 
@@ -92,17 +94,37 @@ class ExerciseOut(ExerciseSummaryOut):
     """Oldest first; the last one may be the draft."""
     rubric_problems: list[Problem]
     """What keeps the draft (or else the confirmed rubric) from fitting the exercise."""
+    figures: list[FigureOut]
+    """In the order they were added."""
 
     @computed_field
     @property
     def task_html(self) -> str:
-        """The task as it will look in the reports."""
-        return markdown.to_html(text=self.task)
+        """The task as it will look in the reports; figures no text places come at its end."""
+        unplaced: list[str] = [figure.name for figure in self.figures if not figure.placed]
+        return markdown.to_html(
+            text=task_with_unplaced(task=self.task, unplaced=unplaced),
+            figures=figure_images(figures=self.figures),
+        )
 
     @computed_field
     @property
     def sample_solution_html(self) -> str:
-        return markdown.to_html(text=self.sample_solution)
+        return markdown.to_html(
+            text=self.sample_solution, figures=figure_images(figures=self.figures)
+        )
+
+
+class FigureAddedOut(BaseModel):
+    figure: FigureOut
+    exercise: ExerciseOut
+
+
+class FigureNameIn(BaseModel):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)
+    ]
+    """Lowercase letters, digits, - and _ (uppercase is lowered)."""
 
 
 @router.post(path="/forms/{form_id}/exercises", status_code=status.HTTP_201_CREATED)
@@ -179,3 +201,59 @@ def confirm_rubric(exercise_id: int, session: SessionDep) -> ExerciseOut:
 def discard_rubric_draft(exercise_id: int, session: SessionDep) -> ExerciseOut:
     """Back to the confirmed rubric; 409 `rubric_draft_is_only_version` without one."""
     return ExerciseOut.model_validate(obj=exercises.discard_rubric_draft(session, exercise_id))
+
+
+# ---- Figures ----------------------------------------------------------------------------
+
+
+@router.post(path="/exercises/{exercise_id}/figures", status_code=status.HTTP_201_CREATED)
+def add_figure(
+    exercise_id: int,
+    file: UploadFile,
+    session: SessionDep,
+    data_dir: DataDirDep,
+    origin: Annotated[Literal["upload", "pasted"], Form()] = "upload",
+) -> FigureAddedOut:
+    """A PNG, JPEG or WebP picture up to 10 MB (409 `figure_format_not_supported`,
+    `figure_too_large` or `figure_unreadable` otherwise). Named after the file; a pasted
+    picture fig-1, fig-2, … Only in setup."""
+    figure: Figure = figures.add_figure(
+        session,
+        data_dir,
+        exercise_id,
+        data=_read(file),
+        file_name=file.filename,
+        origin=origin,
+    )
+    exercise: Exercise = exercises.get_exercise(session, exercise_id)
+    return FigureAddedOut(
+        figure=FigureOut.model_validate(obj=figure),
+        exercise=ExerciseOut.model_validate(obj=exercise),
+    )
+
+
+@router.put(path="/figures/{figure_id}")
+def rename_figure(figure_id: int, body: FigureNameIn, session: SessionDep) -> ExerciseOut:
+    """Task and sample solution follow the new name. 409 `figure_name_invalid` or
+    `figure_name_taken`."""
+    return ExerciseOut.model_validate(obj=figures.rename_figure(session, figure_id, body.name))
+
+
+@router.put(path="/figures/{figure_id}/picture")
+def replace_figure_picture(
+    figure_id: int, file: UploadFile, session: SessionDep, data_dir: DataDirDep
+) -> ExerciseOut:
+    """A new picture under the same name; the same checks as adding one."""
+    exercise: Exercise = figures.replace_picture(session, data_dir, figure_id, data=_read(file))
+    return ExerciseOut.model_validate(obj=exercise)
+
+
+@router.post(path="/figures/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_figures(body: IdsIn, session: SessionDep) -> None:
+    """All or none, only in setup. Texts that place them show a "missing figure" note."""
+    figures.delete_figures(session, figure_ids=body.ids)
+
+
+def _read(file: UploadFile) -> bytes:
+    """At most one byte more than allowed: enough to tell that it's too large."""
+    return file.file.read(MAX_BYTES + 1)

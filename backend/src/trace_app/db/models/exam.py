@@ -9,8 +9,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base, UpdatedAtMixin
 from trace_app.db.models.course import Course
+from trace_app.domain.figures import EXTENSION_OF
 from trace_app.domain.json import JSONObject
-from trace_app.domain.markdown import plain_start
+from trace_app.domain.markdown import figure_names, plain_start
 from trace_app.domain.rubric import Problem, Rubric, problems
 
 
@@ -156,10 +157,27 @@ class Exercise(UpdatedAtMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    figures: Mapped[list[Figure]] = relationship(
+        back_populates="exercise",
+        order_by="Figure.id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     @property
     def exam_id(self) -> int:
         return self.form.exam_id
+
+    @property
+    def placed_figure_names(self) -> set[str]:
+        """The figures that task or sample solution show where they want them."""
+        return figure_names(text=self.task) | figure_names(text=self.sample_solution)
+
+    @property
+    def unplaced_figure_names(self) -> list[str]:
+        """Figures no text places: shown at the end of the task."""
+        placed: set[str] = self.placed_figure_names
+        return [figure.name for figure in self.figures if figure.name not in placed]
 
     @property
     def task_start(self) -> str:
@@ -239,6 +257,65 @@ class RubricVersion(UpdatedAtMixin, Base):
     """None while a draft."""
 
     exercise: Mapped[Exercise] = relationship(back_populates="rubric_versions")
+
+    @override
+    def audit_class_id(self) -> int | None:
+        return self.exercise.audit_class_id()
+
+    @override
+    def audit_exam_id(self) -> int | None:
+        return self.exercise.audit_exam_id()
+
+
+class Figure(UpdatedAtMixin, Base):
+    """A picture an exercise's texts show, e.g. an ER diagram (spec §4.1); placed in task or
+    sample solution as `![…](figure:<name>)`.
+
+    The file is named by its content (`sha256`, see storage/figure_files.py): figures with
+    the same picture share it, e.g. after a variant was copied, and replacing one figure's
+    picture never changes another.
+    """
+
+    __tablename__ = "figure"
+    __table_args__: tuple[UniqueConstraint | CheckConstraint, ...] = (
+        UniqueConstraint("exercise_id", "name"),
+        CheckConstraint(
+            "media_type IN ('image/png', 'image/jpeg', 'image/webp')", name="media_type"
+        ),
+        CheckConstraint("origin IN ('upload', 'pasted', 'imported')", name="origin"),
+        CheckConstraint("width > 0 AND height > 0", name="size"),
+        CheckConstraint("pixel_ratio IN (1, 2)", name="pixel_ratio"),
+    )
+
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey(column="exercise.id", ondelete="CASCADE")
+    )  # no own index: the unique constraint starts with exercise_id and serves as one
+    name: Mapped[str]
+    """Lowercase letters, digits, - and _ (domain/figures.py), unique within the exercise."""
+    sha256: Mapped[str] = mapped_column(index=True)
+    """Of the picture; also its file name."""
+    media_type: Mapped[str]
+    width: Mapped[int]
+    """Pixels."""
+    height: Mapped[int]
+    pixel_ratio: Mapped[int] = mapped_column(default=1)
+    """2: a Retina screenshot, shown at half its pixel size."""
+    origin: Mapped[str]
+    """"upload" (chosen or dropped), "pasted" (from the clipboard) or "imported" (by the AI)."""
+
+    exercise: Mapped[Exercise] = relationship(back_populates="figures")
+
+    @property
+    def extension(self) -> str:
+        return EXTENSION_OF[self.media_type]
+
+    @property
+    def file_name(self) -> str:
+        return f"{self.sha256}.{self.extension}"
+
+    @property
+    def placed(self) -> bool:
+        return self.name in self.exercise.placed_figure_names
 
     @override
     def audit_class_id(self) -> int | None:

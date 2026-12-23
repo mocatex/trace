@@ -260,6 +260,35 @@
         "help": "**bold**, *italic*, - lists, - [ ] checkboxes, `code`, ```java for code blocks, {'|'} tables {'|'}, $x^2$ or $$…$$ for formulas. Tab indents.",
         "emptyPreview": "Nothing to show yet."
     },
+    "figures": {
+        "title": "Figures",
+        "caption": "Diagrams and pictures that task and sample solution show",
+        "add": "Add figure",
+        "adding": "Adding picture …",
+        "empty": "No figures yet. Add PNG, JPG or WebP pictures with the button, drop them here, or paste a screenshot into a text while you edit it.",
+        "dropHere": "Drop the pictures to add them",
+        "pasteHelp": "Paste or drop a picture to add it as a figure: ![](figure:name).",
+        "placed": "placed in a text",
+        "notPlaced": "not placed",
+        "notPlacedCount": "{n} not placed",
+        "notPlacedHint": "No text places it: it's shown at the end of the task.",
+        "notPlacedCountHint": "No text places them: they're shown at the end of the task.",
+        "insert": "Insert into the text",
+        "show": "Show larger",
+        "rename": "Rename",
+        "replace": "Replace picture",
+        "remove": "Remove",
+        "renameTitle": "Rename figure {name}",
+        "name": "Name",
+        "nameHelp": "Lowercase letters, digits, - and _. Texts that show the figure follow the new name.",
+        "reference": "Placed in a text with ![](figure:{name})",
+        "size": "{width} × {height} pixels",
+        "retina": "Retina screenshot, shown at half its size",
+        "removeConfirmTitle": "Remove figure {name}?",
+        "removeConfirmText": "Where a text shows it, a red note appears instead.",
+        "removed": "Figure {name} removed",
+        "failed": "{file} wasn't added"
+    },
     "rubric": {
         "title": "Rubric",
         "versions": "Versions",
@@ -380,7 +409,14 @@
         "exercise_order_mismatch": "The exercises changed meanwhile. Reload and try again.",
         "exercise_in_use": "These exercises can't be deleted. Nothing was deleted.",
         "rubric_has_problems": "The rubric isn't finished yet: fix the problems listed, then confirm.",
-        "rubric_draft_is_only_version": "This draft is the exercise's only rubric. Edit it instead of discarding it."
+        "rubric_draft_is_only_version": "This draft is the exercise's only rubric. Edit it instead of discarding it.",
+        "figure_not_found": "This figure doesn't exist (anymore).",
+        "figure_format_not_supported": "Only PNG, JPG and WebP pictures work (the AI reads only these).",
+        "figure_too_large": "The picture is too large: at most 10 MB and 8000 pixels per side.",
+        "figure_unreadable": "This file isn't a readable picture.",
+        "figure_name_invalid": "Use only lowercase letters, digits, - and _, starting with a letter or digit.",
+        "figure_name_taken": "Another figure of this exercise has this name.",
+        "figure_in_use": "These figures can't be removed."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

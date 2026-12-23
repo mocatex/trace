@@ -179,8 +179,31 @@ html {
     padding-inline-start: 1em;
     color: var(--ui-text-muted);
 }
-.markdown img {
+/* Figures: on white in dark mode too, so black lines on a transparent picture stay readable;
+   never wider than the text. A picture that can't be shown becomes a red note. */
+.markdown img.figure,
+.figure-backdrop {
+    background-color: white;
+}
+.markdown img.figure {
+    display: block;
     max-width: 100%;
+    height: auto;
+    padding: 0.5rem;
+    border: 1px solid var(--ui-border);
+    border-radius: 0.5rem;
+}
+.markdown .figure-missing {
+    display: inline-block;
+    padding: 0.1em 0.5em;
+    border: 1px dashed var(--ui-error);
+    border-radius: 0.3em;
+    color: var(--ui-error);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+}
+.markdown .figure-missing::before {
+    content: "⚠ ";
 }
 .markdown hr {
     border-color: var(--ui-border);

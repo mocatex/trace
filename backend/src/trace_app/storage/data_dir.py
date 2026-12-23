@@ -19,3 +19,12 @@ class DataDir:
     @property
     def lock_file(self) -> Path:
         return self.root / "trace.lock"
+
+    @property
+    def figures(self) -> Path:
+        """Figure pictures, named by their content (SHA-256): exercises with the same picture
+        share one file, and replacing a figure never changes another exercise."""
+        return self.root / "figures"
+
+    def figure_file(self, sha256: str, extension: str) -> Path:
+        return self.figures / f"{sha256}.{extension}"

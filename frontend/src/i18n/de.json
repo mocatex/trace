@@ -260,6 +260,35 @@
         "help": "**fett**, *kursiv*, - Listen, - [ ] Kästchen, `Code`, ```java für Codeblöcke, {'|'} Tabellen {'|'}, $x^2$ oder $$…$$ für Formeln. Tab rückt ein.",
         "emptyPreview": "Noch nichts zu zeigen."
     },
+    "figures": {
+        "title": "Abbildungen",
+        "caption": "Diagramme und Bilder, die Aufgabe und Musterlösung zeigen",
+        "add": "Abbildung hinzufügen",
+        "adding": "Bild wird hinzugefügt …",
+        "empty": "Noch keine Abbildungen. Füge PNG-, JPG- oder WebP-Bilder mit dem Knopf hinzu, lege sie hier ab, oder füge beim Bearbeiten eines Textes einen Screenshot ein.",
+        "dropHere": "Lege die Bilder ab, um sie hinzuzufügen",
+        "pasteHelp": "Ein eingefügtes oder abgelegtes Bild wird zur Abbildung: ![](figure:name).",
+        "placed": "in einem Text platziert",
+        "notPlaced": "nicht platziert",
+        "notPlacedCount": "{n} nicht platziert",
+        "notPlacedHint": "Kein Text platziert sie: Sie steht am Ende der Aufgabe.",
+        "notPlacedCountHint": "Kein Text platziert sie: Sie stehen am Ende der Aufgabe.",
+        "insert": "In den Text einfügen",
+        "show": "Gross anzeigen",
+        "rename": "Umbenennen",
+        "replace": "Bild ersetzen",
+        "remove": "Entfernen",
+        "renameTitle": "Abbildung {name} umbenennen",
+        "name": "Name",
+        "nameHelp": "Kleinbuchstaben, Ziffern, - und _. Texte, die die Abbildung zeigen, übernehmen den neuen Namen.",
+        "reference": "In einem Text platziert mit ![](figure:{name})",
+        "size": "{width} × {height} Pixel",
+        "retina": "Retina-Screenshot, in halber Grösse angezeigt",
+        "removeConfirmTitle": "Abbildung {name} entfernen?",
+        "removeConfirmText": "Wo ein Text sie zeigt, erscheint stattdessen ein roter Hinweis.",
+        "removed": "Abbildung {name} entfernt",
+        "failed": "{file} wurde nicht hinzugefügt"
+    },
     "rubric": {
         "title": "Bewertungsraster",
         "versions": "Versionen",
@@ -380,7 +409,14 @@
         "exercise_order_mismatch": "Die Aufgaben haben sich inzwischen geändert. Neu laden und nochmals versuchen.",
         "exercise_in_use": "Diese Aufgaben können nicht gelöscht werden. Es wurde nichts gelöscht.",
         "rubric_has_problems": "Das Bewertungsraster ist noch nicht fertig: Behebe die aufgeführten Probleme und bestätige dann.",
-        "rubric_draft_is_only_version": "Dieser Entwurf ist das einzige Bewertungsraster der Aufgabe. Bearbeite ihn, statt ihn zu verwerfen."
+        "rubric_draft_is_only_version": "Dieser Entwurf ist das einzige Bewertungsraster der Aufgabe. Bearbeite ihn, statt ihn zu verwerfen.",
+        "figure_not_found": "Diese Abbildung gibt es nicht (mehr).",
+        "figure_format_not_supported": "Nur PNG-, JPG- und WebP-Bilder gehen (nur diese liest die KI).",
+        "figure_too_large": "Das Bild ist zu gross: höchstens 10 MB und 8000 Pixel pro Seite.",
+        "figure_unreadable": "Diese Datei ist kein lesbares Bild.",
+        "figure_name_invalid": "Nur Kleinbuchstaben, Ziffern, - und _, am Anfang ein Buchstabe oder eine Ziffer.",
+        "figure_name_taken": "Eine andere Abbildung dieser Aufgabe heisst schon so.",
+        "figure_in_use": "Diese Abbildungen können nicht entfernt werden."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

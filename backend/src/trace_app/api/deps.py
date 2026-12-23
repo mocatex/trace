@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import Settings
 from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.storage.data_dir import DataDir
 
 
 def get_settings(request: Request) -> Settings:
@@ -18,6 +19,16 @@ def get_settings(request: Request) -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_data_dir(request: Request) -> DataDir:
+    """The data directory the app was started with."""
+    data_dir = request.app.state.data_dir
+    assert isinstance(data_dir, DataDir)
+    return data_dir
+
+
+DataDirDep = Annotated[DataDir, Depends(get_data_dir)]
 
 
 def get_claude_cli(request: Request) -> ClaudeCli | None:

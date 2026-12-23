@@ -56,6 +56,7 @@ function exercise(versions: RubricVersion[]): Exercise {
         has_draft: versions.some((v) => v.confirmed_at === null),
         rubric_versions: versions,
         rubric_problems: [],
+        figures: [],
     };
 }
 

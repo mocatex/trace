@@ -33,11 +33,16 @@ TEXT_FIELDS: tuple[str, ...] = ("task", "sample_solution")
 
 
 def get_exercise(session: Session, exercise_id: int) -> Exercise:
-    """The exercise with its rubric versions (oldest first; the last may be the draft)."""
+    """The exercise with its rubric versions (oldest first; the last may be the draft) and
+    its figures."""
     exercise: Exercise | None = session.scalars(
         statement=select(Exercise)
         .where(Exercise.id == exercise_id)
-        .options(joinedload(Exercise.form), selectinload(Exercise.rubric_versions))
+        .options(
+            joinedload(Exercise.form),
+            selectinload(Exercise.rubric_versions),
+            selectinload(Exercise.figures),
+        )
         .execution_options(populate_existing=True)  # fresh, even if loaded before
     ).one_or_none()
     if exercise is None:
