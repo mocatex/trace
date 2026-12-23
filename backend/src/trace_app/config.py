@@ -34,3 +34,16 @@ class Settings(BaseSettings):
 
     frontend_dir: Path | None = None
     """Built frontend to serve (set in compose.yaml). Unset in development, where Vite serves it."""
+
+    run_jobs: bool = True
+    """Run background jobs (worker thread). Tests turn it off and run jobs themselves."""
+
+    dev_tools: bool | None = None
+    """Developer helpers, e.g. a slow demo job to try pausing (`/api/dev/...`). Unset: on with
+    the development data folder (data-dev/), off with any other, e.g. in the Docker image."""
+
+    @property
+    def dev_tools_on(self) -> bool:
+        if self.dev_tools is not None:
+            return self.dev_tools
+        return self.data_dir.resolve() == DEV_DATA_DIR.resolve()

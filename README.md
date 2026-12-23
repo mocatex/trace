@@ -30,7 +30,7 @@ uv run ruff check .      # lint
 uv run ty check          # type check (settings in ../ty.toml)
 ```
 
-Native runs keep their data in `data-dev/` at the project root (change it with `TRACE_DATA_DIR`). Only one TRACE can use a data folder at a time.
+Native runs keep their data in `data-dev/` at the project root (change it with `TRACE_DATA_DIR`). Only one TRACE can use a data folder at a time. With `data-dev/` the developer tools are on (a demo job on the Settings page to try pausing and resuming background jobs); `TRACE_DEV_TOOLS=false` turns them off.
 
 Fresh test data (wipes `data-dev/`; stop the dev backend first):
 

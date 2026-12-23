@@ -19,6 +19,8 @@ class Health(BaseModel):
     grader_backend: GraderBackendName
     claude_cli: ClaudeCliStatus | None
     """None when TRACE runs natively (the CLI exists only in the Docker image)."""
+    dev_tools: bool
+    """Developer helpers are on (`/api/dev/...`), e.g. the demo job on the Settings page."""
 
 
 @router.get(path="/health")
@@ -28,4 +30,5 @@ def get_health(settings: SettingsDep, claude_cli: ClaudeCliDep) -> Health:
         version=__version__,
         grader_backend=settings.grader_backend,
         claude_cli=claude_cli.status() if claude_cli else None,
+        dev_tools=settings.dev_tools_on,
     )

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
     formatDate,
     formatDay,
+    formatMoment,
     formatPoints,
     parseDateText,
     parsePoints,
@@ -32,6 +33,15 @@ describe("format", () => {
     it("shows dates with the month's name in the interface language", () => {
         expect(formatDate("2026-12-15", "monthName", "en")).toBe("15 Dec 2026");
         expect(formatDate("2026-12-15", "monthName", "de")).toBe("15. Dez. 2026");
+    });
+
+    it("shows a moment's time, with its date when it isn't today", () => {
+        const now = new Date(2027, 0, 12, 22, 15);
+        const tonight = new Date(2027, 0, 12, 23, 5).toISOString();
+        const night = new Date(2027, 0, 13, 2, 0).toISOString();
+        expect(formatMoment(tonight, "numeric", "de", now)).toBe("23:05");
+        expect(formatMoment(night, "numeric", "de", now)).toBe("13.01.2027 02:00");
+        expect(formatMoment(night, "monthName", "en", now)).toBe("13 Jan 2027 02:00");
     });
 
     it("shows a moment as its local day", () => {

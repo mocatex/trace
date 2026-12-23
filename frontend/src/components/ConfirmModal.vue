@@ -6,6 +6,8 @@ defineProps<{
     title: string;
     description: string;
     confirmLabel: string;
+    /** The "no" button; "Cancel" unless that would clash, e.g. when cancelling a job. */
+    cancelLabel?: string;
 }>();
 const emit = defineEmits<{ close: [confirmed: boolean] }>();
 
@@ -23,7 +25,7 @@ const { t } = useI18n();
                 <UButton
                     color="neutral"
                     variant="ghost"
-                    :label="t('common.cancel')"
+                    :label="cancelLabel ?? t('common.cancel')"
                     @click="emit('close', false)"
                 />
                 <UButton color="error" :label="confirmLabel" @click="emit('close', true)" />

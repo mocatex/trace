@@ -383,7 +383,13 @@
         "dateFormatHint": "Wie Daten in TRACE erscheinen, unabhängig von der Sprache. Datumsfelder nehmen immer Tag, Monat, Jahr.",
         "examDefaults": "Vorgaben für neue Prüfungen",
         "examDefaultsHint": "Jede neue Prüfung startet damit; du kannst sie pro Prüfung ändern. Änderungen hier ändern nie bestehende Prüfungen.",
-        "savedNote": "Gespeichert"
+        "savedNote": "Gespeichert",
+        "devTools": "Entwicklerwerkzeuge",
+        "devToolsHint": "Nur mit dem Entwicklungs-Datenordner (data-dev/). Probiere aus, wie Hintergrundaufträge pausieren, fortsetzen und abbrechen.",
+        "demoNow": "Demo-Auftrag starten",
+        "demoScheduled": "Demo in 1 Minute",
+        "demoScheduledHint": "Startet in 1 Minute und pausiert 1 Minute später von selbst.",
+        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde"
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -425,7 +431,13 @@
         "figure_unreadable": "Diese Datei ist kein lesbares Bild.",
         "figure_name_invalid": "Nur Kleinbuchstaben, Ziffern, - und _, am Anfang ein Buchstabe oder eine Ziffer.",
         "figure_name_taken": "Eine andere Abbildung dieser Aufgabe heisst schon so.",
-        "figure_in_use": "Diese Abbildungen können nicht entfernt werden."
+        "figure_in_use": "Diese Abbildungen können nicht entfernt werden.",
+        "job_not_found": "Diesen Auftrag gibt es nicht (mehr).",
+        "job_not_pausable": "Dieser Auftrag kann jetzt nicht pausiert werden.",
+        "job_not_resumable": "Nur ein pausierter Auftrag kann fortgesetzt werden.",
+        "job_finished": "Dieser Auftrag ist schon beendet.",
+        "job_changed": "Der Auftrag hat sich inzwischen geändert: schau dir den neuen Stand an und versuche es nochmals.",
+        "job_end_before_start": "Die Endzeit muss nach der Startzeit und in der Zukunft liegen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -478,5 +490,31 @@
         "confirmText": "{names}. Nur möglich, solange keine Prüfungsdaten vorhanden sind; sonst als ausgetreten markieren.",
         "confirmButton": "Person entfernen | {n} Personen entfernen",
         "removed": "Person entfernt | {n} Personen entfernt"
+    },
+    "jobs": {
+        "pause": "Pausieren",
+        "resume": "Fortsetzen",
+        "cancel": "Abbrechen",
+        "cancelTitle": "Auftrag abbrechen?",
+        "cancelText": "Der laufende Schritt wird noch fertig. Erledigte Schritte bleiben erhalten; ein abgebrochener Auftrag kann nicht fortgesetzt werden.",
+        "cancelConfirm": "Auftrag abbrechen",
+        "progress": "{done} / {total}",
+        "endsAt": "pausiert um {time} von selbst",
+        "keepAwake": "Lass den Laptop bis dahin am Strom und wach: ein schlafender Laptop startet den Auftrag nicht.",
+        "state": {
+            "scheduled": "Startet um {time}",
+            "queued": "Wartet auf den Start",
+            "running": "Läuft",
+            "pausing": "Wird pausiert: der laufende Schritt wird noch fertig …",
+            "paused": "Pausiert",
+            "pausedEndTime": "Pausiert: die Endzeit ist erreicht",
+            "pausedUsageLimit": "Pausiert: Nutzungslimit erreicht; geht um {time} weiter",
+            "pausedMissedWindow": "Pausiert: TRACE lief zwischen Start- und Endzeit nicht",
+            "cancelling": "Wird abgebrochen: der laufende Schritt wird noch fertig …",
+            "done": "Fertig",
+            "failed": "Fehlgeschlagen",
+            "cancelled": "Abgebrochen"
+        },
+        "keepRunning": "Auftrag behalten"
     }
 }

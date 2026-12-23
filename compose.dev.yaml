@@ -15,6 +15,8 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      TRACE_DEV_TOOLS: "true" # demo job on the Settings page (data-dev/ only holds test data)
     volumes:
       - ./backend/src:/app/backend/src # your code, so changes apply without a rebuild
       - ./data-dev:/app/data

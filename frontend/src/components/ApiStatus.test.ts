@@ -20,6 +20,7 @@ const nativeHealth: Health = {
     version: "1.2.3",
     grader_backend: "fake",
     claude_cli: null,
+    dev_tools: false,
 };
 
 describe("ApiStatus", () => {

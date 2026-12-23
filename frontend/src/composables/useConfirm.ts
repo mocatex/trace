@@ -7,6 +7,8 @@ export interface ConfirmOptions {
     description: string;
     /** The label of the red button, e.g. "Remove 3 students". */
     confirmLabel: string;
+    /** The label of the "no" button, if "Cancel" would be confusing. */
+    cancelLabel?: string;
 }
 
 /** Ask a yes/no question in a dialog: `if (await confirm({ ... })) { ... }`.

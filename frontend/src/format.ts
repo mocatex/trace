@@ -49,6 +49,20 @@ export function pointsPlural(points: number): number {
     return points === 0 || points === 1 ? points : 2;
 }
 
+/** A moment with its time: "14:30" today, "13.01.2027 02:00" on another day (local time). */
+export function formatMoment(
+    timestamp: string,
+    style: DateStyle,
+    locale: string,
+    now: Date = new Date(),
+): string {
+    const date = new Date(timestamp);
+    const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return date.toDateString() === now.toDateString()
+        ? time
+        : `${showDate(date, style, locale)} ${time}`;
+}
+
 /** Points with at most two decimals: 15, 10.5, 4.25. */
 export function formatPoints(points: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(points);

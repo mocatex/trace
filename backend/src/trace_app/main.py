@@ -14,10 +14,12 @@ from trace_app import __version__
 from trace_app.api import (
     classes,
     courses,
+    dev,
     exams,
     exercises,
     figures,
     health,
+    jobs,
     markdown,
     marks,
     modules,
@@ -29,6 +31,9 @@ from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
 from trace_app.frontend import serve_frontend
+from trace_app.jobs.handler import JobContext
+from trace_app.jobs.registry import HANDLERS
+from trace_app.jobs.worker import JobWorker
 from trace_app.llm.claude_cli import ClaudeCli
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.storage.data_dir import DataDir
@@ -52,6 +57,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     data_dir = DataDir(root=settings.data_dir)
     engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
+    worker = JobWorker(
+        context=JobContext(session_factory=session_factory, data_dir=data_dir), handlers=HANDLERS
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -65,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 removed: int = remove_unused_figure_files(session, data_dir)
             if removed:
                 logger.info("Removed %d figure pictures no exercise uses any more", removed)
+            if settings.run_jobs:
+                worker.start()  # first resumes the jobs the last stop interrupted
             logger.info(
                 "TRACE %s started (data: %s, database revision %s, grader backend: %s)",
                 __version__,
@@ -74,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             yield
         finally:
+            worker.stop()  # running items get a few seconds; the rest runs again next time
             engine.dispose()
             lock.release()
 
@@ -107,6 +118,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(marks.router, prefix="/api")
     app.include_router(markdown.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")
+    app.include_router(jobs.router, prefix="/api")
+    if settings.dev_tools_on:
+        app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 

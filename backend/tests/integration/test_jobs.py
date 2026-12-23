@@ -1,0 +1,359 @@
+"""The job worker and the job API, with the demo job (it counts; each item is stored)."""
+
+import time
+from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta
+from typing import Any, override
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from tests.helpers import create_class, create_course, create_exam, create_module, new_id
+from trace_app.config import Settings
+from trace_app.db.base import utc_now
+from trace_app.db.engine import create_session_factory
+from trace_app.db.models.audit import AuditEvent
+from trace_app.db.models.job import Job
+from trace_app.domain.json import JSONObject
+from trace_app.jobs import demo
+from trace_app.jobs.handler import Item, JobContext
+from trace_app.jobs.worker import JobWorker
+from trace_app.main import create_app
+from trace_app.services import jobs
+from trace_app.storage.data_dir import DataDir
+
+
+class Clock:
+    """A clock the test moves forward by hand."""
+
+    def __init__(self) -> None:
+        self.now: datetime = utc_now()
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+class DemoWithHook(demo.DemoJob):
+    """The demo job, calling `hook(item)` after each stored item (e.g. to pause meanwhile)."""
+
+    def __init__(self, hook: Callable[[Item], None]) -> None:
+        self.hook: Callable[[Item], None] = hook
+
+    @override
+    def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
+        super().run_item(context, job_id, payload, item)
+        self.hook(item)
+
+
+@pytest.fixture
+def sessions(client: TestClient, engine: Engine) -> sessionmaker[Session]:
+    """Sessions on the app's database (created by `client`)."""
+    return create_session_factory(engine=engine)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+def worker(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    clock: Clock,
+    hook: Callable[[Item], None] | None = None,
+) -> JobWorker:
+    handler = DemoWithHook(hook) if hook else demo.DemoJob()
+    return JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=DataDir(root=settings.data_dir)),
+        handlers={demo.TYPE: handler},
+        clock=clock,
+    )
+
+
+def start_demo(
+    sessions: sessionmaker[Session],
+    count: int = 5,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    **extra: Any,  # noqa: ANN401 -- payload values
+) -> int:
+    with sessions() as session:
+        job: Job = jobs.create_job(
+            session,
+            type=demo.TYPE,
+            payload={**demo.payload(count=count, seconds=0), **extra},
+            start_at=start_at,
+            end_at=end_at,
+        )
+        session.commit()
+        return job.id
+
+
+def job_of(sessions: sessionmaker[Session], job_id: int) -> Job:
+    with sessions() as session:
+        return session.get_one(entity=Job, ident=job_id)
+
+
+def test_a_job_runs_its_items_once_and_is_done(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=5)
+    runner: JobWorker = worker(sessions, settings, clock)
+
+    assert runner.run_next()
+    assert not runner.run_next()  # nothing left
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.done, job.total) == ("done", 5, 5)
+    assert job.payload["finished"] == [0, 1, 2, 3, 4]
+    assert job.finished_at is not None
+
+
+def test_after_a_crash_it_continues_without_doing_anything_twice(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=6)
+    # As if TRACE was killed while item 3 ran: 0-2 stored, the job still says running.
+    with sessions() as session:
+        job: Job = session.get_one(entity=Job, ident=job_id)
+        job.status, job.done = "running", 3
+        job.payload = {**job.payload, "finished": [0, 1, 2]}
+        session.commit()
+    runner: JobWorker = worker(sessions, settings, clock)
+
+    assert runner.recover() == 1
+    assert job_of(sessions, job_id).status == "queued"
+    runner.run_next()
+    job = job_of(sessions, job_id)
+    assert (job.status, job.done, job.total) == ("done", 6, 6)
+    assert job.payload["finished"] == [0, 1, 2, 3, 4, 5]
+
+
+def test_a_pause_lets_the_running_item_finish_then_resume_continues(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=5)
+
+    def pause_during_item_1(item: Item) -> None:
+        if item == 1:
+            with sessions() as session:
+                assert jobs.pause_job(session, job_id).status == "pausing"
+
+    worker(sessions, settings, clock, hook=pause_during_item_1).run_next()
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("paused", "manual", 2)
+    assert job.payload["finished"] == [0, 1]
+
+    with sessions() as session:
+        jobs.resume_job(session, job_id)
+    worker(sessions, settings, clock).run_next()
+    job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("done", None, 5)
+    assert job.payload["finished"] == [0, 1, 2, 3, 4]
+
+
+def test_cancel_lets_the_running_item_finish_and_ends_the_job(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=5)
+
+    def cancel_during_item_1(item: Item) -> None:
+        if item == 1:
+            with sessions() as session:
+                assert jobs.cancel_job(session, job_id).status == "cancelling"
+
+    worker(sessions, settings, clock, hook=cancel_during_item_1).run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.done) == ("cancelled", 2)
+    assert job.payload["finished"] == [0, 1]  # what was done stays
+    assert job.finished_at is not None
+
+
+def test_a_failing_item_fails_the_job(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=5, fail_at=2)
+
+    worker(sessions, settings, clock).run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.done, job.error) == ("failed", 2, "Demo item 2 failed")
+
+
+def test_a_usage_limit_pauses_and_it_continues_by_itself_later(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=4, limit_at=1, limit_seconds=600)
+    runner: JobWorker = worker(sessions, settings, clock)
+
+    runner.run_next()
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("paused", "usage_limit", 1)
+    assert job.resume_after is not None
+
+    assert not runner.run_next()  # too early
+    clock.advance(minutes=11)
+    assert runner.run_next()
+    job = job_of(sessions, job_id)
+    assert (job.status, job.done) == ("done", 4)
+    assert job.payload["finished"] == [0, 1, 2, 3]
+
+
+def test_a_scheduled_job_waits_for_its_start_time(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, start_at=clock.now + timedelta(hours=1))
+    runner: JobWorker = worker(sessions, settings, clock)
+
+    assert job_of(sessions, job_id).status == "scheduled"
+    assert not runner.run_next()
+    clock.advance(hours=1)
+    assert runner.run_next()
+    assert job_of(sessions, job_id).status == "done"
+
+
+def test_a_scheduled_job_that_missed_its_window_is_paused(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(
+        sessions,
+        start_at=clock.now + timedelta(hours=1),
+        end_at=clock.now + timedelta(hours=5),
+    )
+    clock.advance(hours=6)  # the laptop slept through the night
+
+    assert not worker(sessions, settings, clock).run_next()
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("paused", "missed_window", 0)
+
+
+def test_the_end_time_pauses_a_running_job_and_resuming_ignores_it(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    job_id: int = start_demo(sessions, count=5, end_at=clock.now + timedelta(hours=5))
+
+    def morning_comes_during_item_1(item: Item) -> None:
+        if item == 1:
+            clock.advance(hours=5)
+
+    worker(sessions, settings, clock, hook=morning_comes_during_item_1).run_next()
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("paused", "end_time", 2)
+
+    with sessions() as session:
+        assert jobs.resume_job(session, job_id).end_at is None
+    worker(sessions, settings, clock).run_next()
+    assert job_of(sessions, job_id).status == "done"
+
+
+def test_stopping_trace_queues_the_running_job_again(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    with sessions() as session:
+        job: Job = jobs.create_job(
+            session, type=demo.TYPE, payload=demo.payload(count=100, seconds=0.05)
+        )
+        session.commit()
+        job_id: int = job.id
+    runner: JobWorker = worker(sessions, settings, clock)
+
+    runner.start()  # the real background thread
+    deadline: float = time.monotonic() + 5
+    while job_of(sessions, job_id).done < 2 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    runner.stop()
+
+    job = job_of(sessions, job_id)
+    assert job.status == "queued"
+    assert 2 <= job.done < 100
+    assert job.payload["finished"] == list(range(job.done))  # each stored item counted once
+    with sessions() as session:  # the rest quickly
+        stopped: Job = session.get_one(entity=Job, ident=job_id)
+        stopped.payload = {**stopped.payload, "seconds": 0}
+        session.commit()
+    worker(sessions, settings, clock).run_next()  # the next start of TRACE
+    assert job_of(sessions, job_id).payload["finished"] == list(range(100))
+
+
+def test_a_job_goes_with_its_exam(client: TestClient, sessions: sessionmaker[Session]) -> None:
+    course_id: int = create_course(
+        client, class_id=create_class(client), module_id=create_module(client), term="HS26"
+    )
+    exam_id: int = create_exam(client, course_id=course_id)
+    with sessions() as session:
+        job: Job = jobs.create_job(session, type=demo.TYPE, payload={}, exam_id=exam_id)
+        session.commit()
+        job_id: int = job.id
+
+    assert client.post(url="/api/exams/delete", json={"ids": [exam_id]}).status_code == 204
+    with sessions() as session:
+        assert session.get(entity=Job, ident=job_id) is None
+
+
+# ---- The API ----
+
+
+@pytest.fixture
+def dev_client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings.model_copy(update={"dev_tools": True}))) as client:
+        yield client
+
+
+def test_pause_resume_and_cancel_through_the_api(
+    dev_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    created: Any = dev_client.post(url="/api/dev/demo-job", json={"count": 3}).json()
+    job_id: int = new_id(created=created)
+    assert (created["status"], created["done"], created["total"]) == ("queued", 0, None)
+
+    paused: Any = dev_client.post(url=f"/api/jobs/{job_id}/pause").json()
+    assert (paused["status"], paused["pause_reason"]) == ("paused", "manual")
+    assert dev_client.post(url=f"/api/jobs/{job_id}/pause").json()["code"] == "job_not_pausable"
+    resumed: Any = dev_client.post(url=f"/api/jobs/{job_id}/resume").json()
+    assert (resumed["status"], resumed["pause_reason"]) == ("queued", None)
+    cancelled: Any = dev_client.post(url=f"/api/jobs/{job_id}/cancel").json()
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["finished_at"] is not None
+
+    again = dev_client.post(url=f"/api/jobs/{job_id}/cancel")
+    assert (again.status_code, again.json()["code"]) == (409, "job_finished")
+    assert dev_client.post(url=f"/api/jobs/{job_id}/resume").json()["code"] == "job_not_resumable"
+    assert dev_client.get(url="/api/jobs", params={"active": True}).json() == []
+    assert dev_client.get(url=f"/api/jobs/{job_id}").json()["status"] == "cancelled"
+    with sessions() as session:
+        actions: list[str] = list(
+            session.scalars(
+                statement=select(AuditEvent.action)
+                .where(AuditEvent.entity_type == "job")
+                .order_by(AuditEvent.id)
+            )
+        )
+    assert actions == ["created", "paused", "resumed", "cancelled"]
+
+
+def test_an_end_time_must_come_after_the_start(dev_client: TestClient) -> None:
+    now: datetime = utc_now()
+    response = dev_client.post(
+        url="/api/dev/demo-job",
+        json={
+            "start_at": (now + timedelta(hours=2)).isoformat(),
+            "end_at": (now + timedelta(hours=1)).isoformat(),
+        },
+    )
+
+    assert (response.status_code, response.json()["code"]) == (409, "job_end_before_start")
+    scheduled: Any = dev_client.post(
+        url="/api/dev/demo-job", json={"start_at": (now + timedelta(hours=1)).isoformat()}
+    ).json()
+    assert scheduled["status"] == "scheduled"
+
+
+def test_an_unknown_job_is_404(client: TestClient) -> None:
+    response = client.get(url="/api/jobs/999")
+
+    assert (response.status_code, response.json()["code"]) == (404, "job_not_found")

@@ -383,7 +383,13 @@
         "dateFormatHint": "How dates appear in TRACE, whatever the language. Date fields always take day, month, year.",
         "examDefaults": "Defaults for new exams",
         "examDefaultsHint": "Every new exam starts with these; you can change them per exam. Changing them here never changes existing exams.",
-        "savedNote": "Saved"
+        "savedNote": "Saved",
+        "devTools": "Developer tools",
+        "devToolsHint": "Only with the development data folder (data-dev/). Try how background jobs pause, resume and cancel.",
+        "demoNow": "Start demo job",
+        "demoScheduled": "Demo in 1 minute",
+        "demoScheduledHint": "Starts in 1 minute and pauses by itself 1 minute later.",
+        "demoTitle": "Demo job: {count} steps of 1 second"
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
@@ -425,7 +431,13 @@
         "figure_unreadable": "This file isn't a readable picture.",
         "figure_name_invalid": "Use only lowercase letters, digits, - and _, starting with a letter or digit.",
         "figure_name_taken": "Another figure of this exercise has this name.",
-        "figure_in_use": "These figures can't be removed."
+        "figure_in_use": "These figures can't be removed.",
+        "job_not_found": "This job doesn't exist (any more).",
+        "job_not_pausable": "This job can't be paused now.",
+        "job_not_resumable": "Only a paused job can be resumed.",
+        "job_finished": "This job has already ended.",
+        "job_changed": "The job changed meanwhile: look at its new state and try again.",
+        "job_end_before_start": "The end time must be after the start time and in the future."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -478,5 +490,31 @@
         "confirmText": "{names}. Possible only while they have no exam data; otherwise mark them as left.",
         "confirmButton": "Remove student | Remove {n} students",
         "removed": "Student removed | {n} students removed"
+    },
+    "jobs": {
+        "pause": "Pause",
+        "resume": "Resume",
+        "cancel": "Cancel",
+        "cancelTitle": "Cancel this job?",
+        "cancelText": "The step that is running finishes first. Steps already done stay done; a cancelled job can't be resumed.",
+        "cancelConfirm": "Cancel job",
+        "progress": "{done} / {total}",
+        "endsAt": "pauses by itself at {time}",
+        "keepAwake": "Keep the laptop plugged in and awake until then: a sleeping laptop doesn't start the job.",
+        "state": {
+            "scheduled": "Starts at {time}",
+            "queued": "Waiting to start",
+            "running": "Running",
+            "pausing": "Pausing: the running step finishes first …",
+            "paused": "Paused",
+            "pausedEndTime": "Paused: the end time was reached",
+            "pausedUsageLimit": "Paused: usage limit reached; continues at {time}",
+            "pausedMissedWindow": "Paused: TRACE wasn't running between start and end time",
+            "cancelling": "Cancelling: the running step finishes first …",
+            "done": "Done",
+            "failed": "Failed",
+            "cancelled": "Cancelled"
+        },
+        "keepRunning": "Keep job"
     }
 }

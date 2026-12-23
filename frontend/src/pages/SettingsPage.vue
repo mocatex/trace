@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import type { RadioGroupItem } from "@nuxt/ui";
+import { useToast } from "@nuxt/ui/composables";
 import { useColorMode, watchDebounced } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { ExamSettings } from "@/api/exams";
+import { fetchHealth } from "@/api/health";
+import { fetchActiveJobs, startDemoJob, type Job } from "@/api/jobs";
 import { fetchExamDefaults, saveExamDefaults } from "@/api/settings";
 import AppPage from "@/components/AppPage.vue";
 import ExamGradingFields from "@/components/ExamGradingFields.vue";
+import JobProgress from "@/components/JobProgress.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { dateStyle } from "@/composables/useFormat";
 import { formatDate, todayIso, type DateStyle } from "@/format";
@@ -71,6 +75,39 @@ watchDebounced(
     },
     { debounce: 400 },
 );
+
+/** Developer tools (only with data-dev/): a demo job, to try pause, resume and cancel. */
+const devTools = ref<boolean>(false);
+const demoJobId = ref<number>();
+const DEMO_COUNT = 30;
+const toast = useToast();
+
+onMounted(async () => {
+    devTools.value = (await fetchHealth())?.dev_tools ?? false;
+    if (devTools.value) {
+        const active: Job[] = await fetchActiveJobs();
+        demoJobId.value = active.find((job) => job.type === "demo")?.id; // after a reload
+    }
+});
+
+function inMinutes(minutes: number): string {
+    return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
+/** Now, or in 1 minute with an end time 1 minute later (to see both happen). */
+async function startDemo(scheduled: boolean): Promise<void> {
+    try {
+        const job: Job = await startDemoJob({
+            count: DEMO_COUNT,
+            seconds: 1,
+            start_at: scheduled ? inMinutes(1) : null,
+            end_at: scheduled ? inMinutes(2) : null,
+        });
+        demoJobId.value = job.id;
+    } catch (caught: unknown) {
+        toast.add({ title: errorMessage(caught), color: "error", icon: "i-lucide-circle-alert" });
+    }
+}
 
 /** Big selectable cards, all the same width. */
 const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
@@ -143,6 +180,40 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                         :title="defaultsError"
                     />
                     <ExamGradingFields v-if="defaults" v-model="defaults" />
+                </div>
+            </section>
+            <section v-if="devTools" class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]">
+                <div>
+                    <h2 class="flex items-center gap-2 font-semibold text-highlighted">
+                        <UIcon name="i-lucide-wrench" class="size-4 text-muted" />
+                        {{ t("settings.devTools") }}
+                    </h2>
+                    <p class="text-sm text-muted">{{ t("settings.devToolsHint") }}</p>
+                </div>
+                <div class="flex max-w-xl flex-col gap-4">
+                    <div class="flex flex-col gap-1">
+                        <div class="flex flex-wrap gap-2">
+                            <UButton
+                                :label="t('settings.demoNow')"
+                                icon="i-lucide-play"
+                                @click="startDemo(false)"
+                            />
+                            <UButton
+                                :label="t('settings.demoScheduled')"
+                                icon="i-lucide-calendar-clock"
+                                color="neutral"
+                                variant="outline"
+                                @click="startDemo(true)"
+                            />
+                        </div>
+                        <p class="text-sm text-muted">{{ t("settings.demoScheduledHint") }}</p>
+                    </div>
+                    <JobProgress
+                        v-if="demoJobId !== undefined"
+                        :key="demoJobId"
+                        :job-id="demoJobId"
+                        :title="t('settings.demoTitle', { count: DEMO_COUNT })"
+                    />
                 </div>
             </section>
         </div>
