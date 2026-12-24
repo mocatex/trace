@@ -79,6 +79,17 @@ describe("stripGroups", () => {
         expect(new Set(groups.map((g) => g.key)).size).toBe(2); // keys stay unique
     });
 
+    it("counts a copy in two runs as one: its pages numbered on, its total in both", () => {
+        // A student's extra sheet, uploaded on its own (upload 2), joined to their copy 11.
+        const pages = [page(1, 10), page(2, 10), page(3, 11), page(4, 11, { upload_id: 2 })];
+        const copies = [copy(10, [1, 2]), copy(11, [3, 4])];
+        expect(runs(pages, copies)).toEqual(["1: 1 2", "2: 1", "2: 2"]);
+        const groups = stripGroups(pages, copies);
+        expect(groups.map((g) => g.counted)).toEqual([2, 2, 2]);
+        expect(joinPreview(groups, 4)).toEqual({ number: 2, pages: 4 }); // copy 2 counted once
+        expect(cutPreview(groups, 4)).toMatchObject({ number: 2, from: 2, to: 2 });
+    });
+
     it("returns nothing for no pages", () => {
         expect(stripGroups([], [])).toEqual([]);
     });

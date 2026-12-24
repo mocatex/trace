@@ -42,6 +42,9 @@ export function useJob(
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    /** The newest request: an older one still on its way (e.g. when Pause was clicked
+     * meanwhile) neither shows its outdated answer nor keeps a second round of polling going. */
+    let latest = 0;
 
     function show(next: Job): void {
         const wasRunning: boolean = job.value !== undefined && !FINISHED.includes(job.value.status);
@@ -53,19 +56,20 @@ export function useJob(
 
     async function poll(): Promise<void> {
         clearTimeout(timer);
+        const mine: number = ++latest;
         const current: number | undefined = toValue(id);
         if (current === undefined) {
             return;
         }
         try {
             const next: Job = await fetchJob(current);
-            if (current === toValue(id)) {
+            if (mine === latest && current === toValue(id)) {
                 show(next);
             }
         } catch {
             // Backend briefly unreachable (e.g. restarting): keep trying.
         }
-        if (!stopped && !finished.value) {
+        if (mine === latest && !stopped && !finished.value) {
             // Again in a second; not after the page is left, nor once the job has ended.
             timer = setTimeout(() => void poll(), POLL_MS);
         }
@@ -91,7 +95,9 @@ export function useJob(
             return;
         }
         try {
-            show(await request(current));
+            const next: Job = await request(current);
+            latest += 1; // what the backend said before this change is outdated now
+            show(next);
         } catch (error: unknown) {
             toast.add({
                 title: errorMessage(error),

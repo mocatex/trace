@@ -1,6 +1,5 @@
 """The exam tables' own rules (models + migration 0008), before exams have services (M2.2)."""
 
-from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -8,23 +7,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_class, create_course, create_module
 from trace_app.db.base import utc_now
-from trace_app.db.engine import create_session_factory
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, RubricVersion
 from trace_app.services import audit
-
-
-@pytest.fixture
-def session(client: TestClient, engine: Engine) -> Iterator[Session]:
-    """A session on the app's (migrated) database; `client` has created it."""
-    with create_session_factory(engine=engine)() as session:
-        yield session
 
 
 @pytest.fixture

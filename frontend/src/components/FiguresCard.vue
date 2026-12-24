@@ -24,6 +24,7 @@ import {
 } from "@/api/figures";
 import FigureModal from "@/components/FigureModal.vue";
 import FigureNameModal from "@/components/FigureNameModal.vue";
+import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 
@@ -80,7 +81,7 @@ function chosen(event: Event): void {
 }
 
 function hasFiles(event: DragEvent): boolean {
-    return props.changeable && (event.dataTransfer?.types.includes("Files") ?? false);
+    return props.changeable && draggingFiles(event);
 }
 
 function dragOver(event: DragEvent): void {

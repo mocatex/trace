@@ -1,12 +1,11 @@
 """Exercises and their rubric drafts through the API (M2.2b)."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from tests.helpers import (
@@ -18,15 +17,8 @@ from tests.helpers import (
     new_id,
     rubric_for,
 )
-from trace_app.db.engine import create_session_factory
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.exam import Exam
-
-
-@pytest.fixture
-def session(client: TestClient, engine: Engine) -> Iterator[Session]:
-    with create_session_factory(engine=engine)() as session:
-        yield session
 
 
 @pytest.fixture

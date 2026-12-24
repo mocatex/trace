@@ -10,8 +10,9 @@ import { useI18n } from "vue-i18n";
 
 import { PDF_TYPE, uploadScans, type Scans, type UploadKind } from "@/api/scans";
 import PointsInput from "@/components/PointsInput.vue";
+import { draggingFiles } from "@/composables/useFileDropGuard";
 import { errorMessage } from "@/i18n";
-import { isPdf, suggestedKind } from "@/scans";
+import { isPdf, MAX_PAGES_PER_COPY, suggestedKind, validPagesPerCopy } from "@/scans";
 
 const props = defineProps<{
     examId: number;
@@ -70,7 +71,7 @@ function chosen(event: Event): void {
 }
 
 function dragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes("Files")) {
+    if (draggingFiles(event)) {
         event.preventDefault();
         dropping.value = true;
     }
@@ -78,9 +79,9 @@ function dragOver(event: DragEvent): void {
 
 function drop(event: DragEvent): void {
     dropping.value = false;
-    if (event.dataTransfer?.types.includes("Files")) {
+    if (draggingFiles(event)) {
         event.preventDefault();
-        add(Array.from(event.dataTransfer.files));
+        add(Array.from(event.dataTransfer?.files ?? []));
     }
 }
 
@@ -113,12 +114,7 @@ function megabytes(bytes: number): string {
 }
 
 const pagesValid = computed<boolean>(
-    () =>
-        !props.askPagesPerCopy ||
-        (pagesPerCopy.value !== null &&
-            Number.isInteger(pagesPerCopy.value) &&
-            pagesPerCopy.value >= 1 &&
-            pagesPerCopy.value <= 50),
+    () => !props.askPagesPerCopy || validPagesPerCopy(pagesPerCopy.value),
 );
 const complete = computed<boolean>(
     () =>
@@ -261,7 +257,7 @@ async function upload(): Promise<void> {
                         v-model="pagesPerCopy"
                         :step="1"
                         :min="1"
-                        :max="50"
+                        :max="MAX_PAGES_PER_COPY"
                         placeholder="3"
                     />
                 </UFormField>

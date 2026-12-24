@@ -32,11 +32,12 @@ import ScanStripEditor from "@/components/ScanStripEditor.vue";
 import ScanUploadModal from "@/components/ScanUploadModal.vue";
 import ScanUploads from "@/components/ScanUploads.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
-import { stripGroups, type StripGroup } from "@/scans";
+import { MAX_PAGES_PER_COPY, stripGroups, validPagesPerCopy, type StripGroup } from "@/scans";
 
 const props = defineProps<{ exam: Exam }>();
 defineSlots<{
@@ -111,20 +112,20 @@ const copyNumbers = computed<Map<number, number>>(
     () => new Map(copies.value.map((copy, index) => [copy.id, index + 1])),
 );
 
-/** Copies without the printed number of pages: their number and page count. */
+/** The copies without the printed number of pages (the backend's warning). */
+const oddCopies = computed<Set<number>>(
+    () => new Set(scans.data.value?.warnings.find((w) => w.code === "copy_page_count")?.ids ?? []),
+);
+
+/** Those of them shown in the strip: their number and page count. */
 const offCopies = computed<{ id: number; number: number; pages: number }[]>(() => {
-    const per: number | null = pagesPerCopy.value;
-    if (per === null) {
-        return [];
-    }
-    const counted = new Map<number, number>();
+    const counted = new Map<number, number>(); // a copy in several runs has the same count in each
     for (const group of groups.value) {
-        if (group.copy) {
-            counted.set(group.copy.id, (counted.get(group.copy.id) ?? 0) + group.counted);
+        if (group.copy && oddCopies.value.has(group.copy.id)) {
+            counted.set(group.copy.id, group.counted);
         }
     }
     return [...counted]
-        .filter(([, n]) => n !== per)
         .map(([id, n]) => ({ id, number: copyNumbers.value.get(id) ?? 0, pages: n }))
         .toSorted((a, b) => a.number - b.number);
 });
@@ -177,7 +178,7 @@ function startChangingPages(open: boolean): void {
 
 async function savePagesPerCopy(): Promise<void> {
     const value: number | null = newPagesPerCopy.value;
-    if (value === null || !Number.isInteger(value) || savingPages.value) {
+    if (!validPagesPerCopy(value) || savingPages.value) {
         return;
     }
     savingPages.value = true;
@@ -221,14 +222,10 @@ async function openUpload(files?: File[]): Promise<void> {
     }
 }
 
-function hasFiles(event: DragEvent): boolean {
-    return event.dataTransfer?.types.includes("Files") ?? false;
-}
-
 // On the window, so a drop anywhere counts; and a drop is never opened by the browser, which
 // would leave TRACE. While the dialog is open, it takes the files itself.
 useEventListener(window, "dragover", (event: DragEvent) => {
-    if (hasFiles(event)) {
+    if (draggingFiles(event)) {
         event.preventDefault();
         dropping.value = changeable.value && !uploading.value;
     }
@@ -239,7 +236,7 @@ useEventListener(window, "dragleave", (event: DragEvent) => {
     }
 });
 useEventListener(window, "drop", (event: DragEvent) => {
-    if (!hasFiles(event)) {
+    if (!draggingFiles(event)) {
         return;
     }
     event.preventDefault();
@@ -346,7 +343,12 @@ function openPage(pageId: number, actions?: ViewerActions): void {
                             :label="t('scans.summary.changeTitle')"
                             :help="t('scans.summary.changeHelp')"
                         >
-                            <PointsInput v-model="newPagesPerCopy" :step="1" :min="1" :max="50" />
+                            <PointsInput
+                                v-model="newPagesPerCopy"
+                                :step="1"
+                                :min="1"
+                                :max="MAX_PAGES_PER_COPY"
+                            />
                         </UFormField>
                         <div class="flex justify-end gap-2">
                             <UButton
@@ -362,8 +364,7 @@ function openPage(pageId: number, actions?: ViewerActions): void {
                                 :label="t('common.save')"
                                 :loading="savingPages"
                                 :disabled="
-                                    newPagesPerCopy === null ||
-                                    !Number.isInteger(newPagesPerCopy) ||
+                                    !validPagesPerCopy(newPagesPerCopy) ||
                                     newPagesPerCopy === pagesPerCopy
                                 "
                             />
@@ -506,6 +507,7 @@ function openPage(pageId: number, actions?: ViewerActions): void {
                 :scans="scans"
                 :groups="groups"
                 :pages-per-copy="pagesPerCopy"
+                :odd-copies="oddCopies"
                 :variants="variants"
                 :upload-names="uploadNames"
                 :size="size"

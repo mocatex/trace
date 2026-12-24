@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import type { Figure, PictureOrigin } from "@/api/figures";
 import { renderMarkdown } from "@/api/markdown";
 import MarkdownView from "@/components/MarkdownView.vue";
+import { draggingFiles } from "@/composables/useFileDropGuard";
 import { pictureIn, placeFigure } from "@/figures";
 import { errorMessage } from "@/i18n";
 
@@ -107,7 +108,7 @@ function takePicture(event: ClipboardEvent | DragEvent, files: FileList | undefi
 }
 
 function allowDrop(event: DragEvent): void {
-    if (props.addPicture && event.dataTransfer?.types.includes("Files")) {
+    if (props.addPicture && draggingFiles(event)) {
         event.preventDefault();
     }
 }

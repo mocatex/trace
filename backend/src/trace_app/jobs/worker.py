@@ -245,12 +245,14 @@ class JobWorker:
                 )
                 session.commit()
         elif isinstance(error, UsageLimitReachedError):
-            run.stop = _Stop.USAGE_LIMIT
-            run.resume_after = error.resume_after
-        elif run.error is None:
+            if run.stop != _Stop.FAILED:  # a failure wins: the job ends
+                run.stop = _Stop.USAGE_LIMIT
+                run.resume_after = error.resume_after
+        else:
             logger.error("Job %d: an item failed", job_id, exc_info=error)
-            run.stop = _Stop.FAILED
-            run.error = str(error) or type(error).__name__
+            if run.error is None:  # the first failure is the job's error
+                run.stop = _Stop.FAILED
+                run.error = str(error) or type(error).__name__
 
     def _stop_requested(self, job_id: int) -> _Stop | None:
         """Whether to stop starting new items: the teacher paused or cancelled, the end time
@@ -270,27 +272,46 @@ class JobWorker:
         return None
 
     def _conclude(self, job_id: int, handler: JobHandler, run: _Run) -> None:
-        """After the last running item: done, paused, cancelled, failed, or queued again."""
+        """After the last running item: done, failed, or settled (paused, cancelled, queued
+        again)."""
         match run.stop:
             case None:
                 self._finish(job_id, handler)
             case _Stop.FAILED:
                 self._end(job_id, JobStatus.FAILED, error=run.error)
-            case _Stop.CANCEL:
-                self._end(job_id, JobStatus.CANCELLED)
-            case _Stop.SHUTDOWN:
-                self._set_status(job_id, JobStatus.QUEUED)
-            case _Stop.PAUSE:
-                self._set_status(job_id, JobStatus.PAUSED)
-            case _Stop.END_TIME:
-                self._set_status(job_id, JobStatus.PAUSED, pause_reason=PauseReason.END_TIME.value)
-            case _Stop.USAGE_LIMIT:
-                self._set_status(
-                    job_id,
-                    JobStatus.PAUSED,
-                    pause_reason=PauseReason.USAGE_LIMIT.value,
-                    resume_after=run.resume_after,
-                )
+            case _:
+                self._settle(job_id, run)
+
+    def _settle(self, job_id: int, run: _Run) -> None:
+        """The job stopped starting items; it ends as its row says now, not as it said when
+        the worker stopped: the teacher may have cancelled a pausing job meanwhile, or paused
+        while TRACE was stopping. Their pause or cancel wins over the worker's own reasons
+        (end time, usage limit, TRACE stopping), which apply to a job still running."""
+        with self._session() as session:  # the write lock at once: nobody changes it between
+            job: Job | None = session.get(entity=Job, ident=job_id)
+            if job is None:
+                return  # deleted with its exam
+            status = JobStatus(job.status)
+            new: JobStatus = after_restart(status)  # pausing → paused, cancelling → cancelled
+            values: dict[str, Any] = {}
+            if status == JobStatus.RUNNING:
+                match run.stop:
+                    case _Stop.END_TIME:
+                        new = JobStatus.PAUSED
+                        values.update(pause_reason=PauseReason.END_TIME.value)
+                    case _Stop.USAGE_LIMIT:
+                        new = JobStatus.PAUSED
+                        values.update(
+                            pause_reason=PauseReason.USAGE_LIMIT.value,
+                            resume_after=run.resume_after,
+                        )
+                    case _:
+                        pass  # TRACE is stopping: queued, it continues at the next start
+            if new == JobStatus.CANCELLED:
+                values["finished_at"] = self._clock()
+            if new != status:
+                self._compare_and_set(session, job_id, status, new, **values)
+            session.commit()
 
     def _finish(self, job_id: int, handler: JobHandler) -> None:
         error: str | None = None

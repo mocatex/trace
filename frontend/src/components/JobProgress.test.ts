@@ -115,6 +115,30 @@ describe("JobProgress", () => {
         expect(finished).toHaveLength(0);
     });
 
+    it("keeps one round of polling when Pause is clicked while a request is on its way", async () => {
+        vi.mocked(fetchJob).mockResolvedValueOnce(job());
+        vi.mocked(pauseJob).mockResolvedValue(job({ status: "pausing" }));
+        const card = mountProgress();
+        await flushPromises();
+
+        // The next request is slow: its answer (still running) comes after the pause.
+        let answer: ((value: Job) => void) | undefined;
+        vi.mocked(fetchJob).mockImplementationOnce(
+            () => new Promise<Job>((resolve) => (answer = resolve)),
+        );
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+        vi.mocked(fetchJob).mockResolvedValue(job({ status: "pausing" }));
+        await card.get("button").trigger("click"); // Pause
+        await flushPromises();
+        answer?.(job());
+        await flushPromises();
+        expect(card.text()).toContain("Pausing"); // the outdated answer isn't shown
+
+        const before: number = vi.mocked(fetchJob).mock.calls.length;
+        await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+        expect(vi.mocked(fetchJob).mock.calls.length - before).toBe(3); // once a second
+    });
+
     it("says why it paused and when it continues", async () => {
         vi.mocked(fetchJob).mockResolvedValue(
             job({

@@ -99,7 +99,10 @@ def get_scans(session: Session, exam_id: int) -> Scans:
         students=students,
         uploads=list(
             session.scalars(
-                statement=select(Upload).where(Upload.exam_id == exam.id).order_by(Upload.id)
+                statement=select(Upload)
+                .where(Upload.exam_id == exam.id)
+                .order_by(Upload.id)
+                .options(selectinload(Upload.job))  # for each upload's status, in one query
             )
         ),
         copies=copies,

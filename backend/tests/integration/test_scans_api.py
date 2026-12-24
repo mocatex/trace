@@ -1,10 +1,9 @@
 """Uploading scans, the job that renders and splits them, and what the Scans step shows."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import select
@@ -29,12 +28,6 @@ from trace_app.services import scans
 from trace_app.storage.data_dir import DataDir
 
 type Json = dict[str, Any]
-
-
-@pytest.fixture
-def session(sessions: sessionmaker[Session]) -> Iterator[Session]:
-    with sessions() as session:
-        yield session
 
 
 def copies_by_source(found: Json) -> list[list[int]]:

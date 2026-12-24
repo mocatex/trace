@@ -30,6 +30,8 @@ export type StripSize = "s" | "m" | "l";
 const props = defineProps<{
     groups: StripGroup[];
     pagesPerCopy: number | null;
+    /** Copies without the printed number of pages (the backend's warning): marked. */
+    oddCopies: ReadonlySet<number>;
     /** The exam's variants by form id; empty for a class exam (no variant badges). */
     variants: Map<number, string>;
     /** Upload names by id, for the tooltip of a page. */
@@ -61,9 +63,7 @@ const width = computed<string>(() => `${String(WIDTH[props.size])}px`);
 const selectedIds = computed<Set<number>>(() => new Set(props.selected ?? []));
 
 function mismatch(group: StripGroup): boolean {
-    return (
-        group.copy !== null && props.pagesPerCopy !== null && group.counted !== props.pagesPerCopy
-    );
+    return group.copy !== null && props.oddCopies.has(group.copy.id);
 }
 
 function variantOf(group: StripGroup): string | null {

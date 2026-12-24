@@ -34,6 +34,13 @@ def sessions(client: TestClient, engine: Engine) -> sessionmaker[Session]:
 
 
 @pytest.fixture
+def session(sessions: sessionmaker[Session]) -> Iterator[Session]:
+    """One session on the app's database, e.g. to look at what the API stored."""
+    with sessions() as session:
+        yield session
+
+
+@pytest.fixture
 def data_dir(settings: Settings) -> DataDir:
     return DataDir(root=settings.data_dir)
 

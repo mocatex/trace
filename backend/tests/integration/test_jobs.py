@@ -1,5 +1,6 @@
 """The job worker and the job API, with the demo job (it counts; each item is stored)."""
 
+import threading
 import time
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -19,7 +20,7 @@ from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.jobs import demo
-from trace_app.jobs.handler import Item, JobContext, Plan
+from trace_app.jobs.handler import Item, JobContext, Plan, UsageLimitReachedError
 from trace_app.jobs.worker import JobWorker
 from trace_app.main import create_app
 from trace_app.services import jobs
@@ -42,8 +43,9 @@ class Clock:
 class DemoWithHook(demo.DemoJob):
     """The demo job, calling `hook(item)` after each stored item (e.g. to pause meanwhile)."""
 
-    def __init__(self, hook: Callable[[Item], None]) -> None:
+    def __init__(self, hook: Callable[[Item], None], concurrency: int = 1) -> None:
         self.hook: Callable[[Item], None] = hook
+        self.concurrency = concurrency
 
     @override
     def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
@@ -61,8 +63,9 @@ def worker(
     settings: Settings,
     clock: Clock,
     hook: Callable[[Item], None] | None = None,
+    concurrency: int = 1,
 ) -> JobWorker:
-    handler = DemoWithHook(hook) if hook else demo.DemoJob()
+    handler = DemoWithHook(hook, concurrency) if hook else demo.DemoJob()
     return JobWorker(
         context=JobContext(session_factory=sessions, data_dir=DataDir(root=settings.data_dir)),
         handlers={demo.TYPE: handler},
@@ -169,6 +172,55 @@ def test_cancel_lets_the_running_item_finish_and_ends_the_job(
     assert job.finished_at is not None
 
 
+def test_a_cancel_while_pausing_ends_the_job_cancelled(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    """Paused, then cancelled while the last running item still finishes: cancelled."""
+    job_id: int = start_demo(sessions, count=5)
+    item_1_running = threading.Event()
+    paused = threading.Event()
+
+    def pause_then_cancel(item: Item) -> None:
+        if item == 0:
+            item_1_running.wait(timeout=5)  # both items run before the pause
+            with sessions() as session:
+                jobs.pause_job(session, job_id)  # the worker stops starting items
+            paused.set()
+        elif item == 1:
+            item_1_running.set()
+            paused.wait(timeout=5)
+            time.sleep(0.2)  # the worker has seen the pause by now
+            with sessions() as session:
+                assert jobs.cancel_job(session, job_id).status == "cancelling"
+
+    # Two items at a time: item 1 cancels while item 0 still finishes the pause.
+    worker(sessions, settings, clock, hook=pause_then_cancel, concurrency=2).run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.done) == ("cancelled", 2)
+    assert job.finished_at is not None
+
+
+def test_a_pause_while_trace_stops_stays_a_pause(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    """Paused just as TRACE stops: paused afterwards, not queued to run at the next start."""
+    job_id: int = start_demo(sessions, count=5)
+    runner: JobWorker | None = None
+
+    def pause_and_stop(item: Item) -> None:
+        if item == 1 and runner is not None:
+            with sessions() as session:
+                jobs.pause_job(session, job_id)
+            runner.stop()  # TRACE stops: no new item starts
+
+    runner = worker(sessions, settings, clock, hook=pause_and_stop)
+    runner.run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.pause_reason, job.done) == ("paused", "manual", 2)
+
+
 def test_a_failing_item_fails_the_job(
     sessions: sessionmaker[Session], settings: Settings, clock: Clock
 ) -> None:
@@ -178,6 +230,59 @@ def test_a_failing_item_fails_the_job(
 
     job: Job = job_of(sessions, job_id)
     assert (job.status, job.done, job.error) == ("failed", 2, "Demo item 2 failed")
+
+
+class TwoAtOnce(demo.DemoJob):
+    """Two items at a time; item 0 fails at once, item 1 a moment later with `second`."""
+
+    concurrency = 2
+
+    def __init__(self, second: Exception) -> None:
+        self.second: Exception = second
+
+    @override
+    def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
+        if item == 0:
+            raise RuntimeError("item 0 broke")
+        if item == 1:
+            time.sleep(0.3)  # after item 0's failure is counted
+            raise self.second
+        super().run_item(context, job_id, payload, item)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        RuntimeError("item 1 broke"),
+        UsageLimitReachedError(resume_after=utc_now() + timedelta(minutes=10)),
+    ],
+    ids=["another failure", "a usage limit"],
+)
+def test_a_failure_wins_and_every_failure_is_logged(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    clock: Clock,
+    caplog: pytest.LogCaptureFixture,
+    second: Exception,
+) -> None:
+    """A usage limit after a failure doesn't turn the failed job into a paused one; a second
+    failure is logged too, while the job keeps the first one's message."""
+    job_id: int = start_demo(sessions, count=4)
+    JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=DataDir(root=settings.data_dir)),
+        handlers={demo.TYPE: TwoAtOnce(second)},
+        clock=clock,
+    ).run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.error, job.done) == ("failed", "item 0 broke", 0)
+    logged: list[str] = [
+        str(r.exc_info[1]) for r in caplog.records if isinstance(r.exc_info, tuple)
+    ]
+    expected: list[str] = ["item 0 broke"]
+    if isinstance(second, RuntimeError):
+        expected.append("item 1 broke")
+    assert logged == expected
 
 
 class FailsAfterWriting(demo.DemoJob):

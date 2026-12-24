@@ -6,6 +6,14 @@ import type { ScanCopy, ScanPage, ScanUpload, UploadKind } from "@/api/scans";
 
 // ---- Uploading ----
 
+/** The most pages one copy may have (the backend's MAX_PAGES_PER_COPY, domain/scans.py). */
+export const MAX_PAGES_PER_COPY = 50;
+
+/** A valid number of pages per copy: a whole number from 1 to MAX_PAGES_PER_COPY. */
+export function validPagesPerCopy(value: number | null): value is number {
+    return value !== null && Number.isInteger(value) && value >= 1 && value <= MAX_PAGES_PER_COPY;
+}
+
 /** PDFs by type, or by name: some systems drop files without a type. */
 export function isPdf(file: File): boolean {
     return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -34,7 +42,8 @@ export function processingJobs(
 
 export interface StripPage {
     page: ScanPage;
-    /** Its place in its copy (1, 2, …); null: set aside, it doesn't count. */
+    /** Its place in its copy (1, 2, …), counted on in a later run of the same copy; null: set
+     * aside, it doesn't count. */
     place: number | null;
 }
 
@@ -47,7 +56,8 @@ export interface StripGroup {
     /** The copy's number in the exam (1, 2, …), by its first page. */
     number: number | null;
     pages: StripPage[];
-    /** Its pages that count, i.e. not set aside. */
+    /** How many pages of the copy count (not set aside), in all its runs: a copy joined
+     * with a page of another upload comes in two runs, with the same count. 0 without a copy. */
     counted: number;
 }
 
@@ -60,6 +70,13 @@ export function stripGroups(pages: readonly ScanPage[], copies: readonly ScanCop
     const numbers = new Map<number, { copy: ScanCopy; number: number }>(
         copies.map((copy, index) => [copy.id, { copy, number: index + 1 }]),
     );
+    const totals = new Map<number, number>();
+    for (const page of pages) {
+        if (page.copy_id !== null && !page.set_aside && numbers.has(page.copy_id)) {
+            totals.set(page.copy_id, (totals.get(page.copy_id) ?? 0) + 1);
+        }
+    }
+    const placed = new Map<number, number>();
     const groups: StripGroup[] = [];
     let current: StripGroup | undefined;
     let currentUpload: number | undefined;
@@ -72,7 +89,7 @@ export function stripGroups(pages: readonly ScanPage[], copies: readonly ScanCop
                 copy: copy.copy,
                 number: copy.number,
                 pages: [],
-                counted: 0,
+                counted: totals.get(copy.copy.id) ?? 0,
             };
             groups.push(current);
         } else if (!copy && (!current || !sameUpload)) {
@@ -89,11 +106,12 @@ export function stripGroups(pages: readonly ScanPage[], copies: readonly ScanCop
             continue; // not reached: every branch above leaves a run
         }
         currentUpload = page.upload_id;
-        const counts: boolean = copy !== undefined && !page.set_aside;
-        if (counts) {
-            current.counted += 1;
+        let place: number | null = null;
+        if (copy !== undefined && !page.set_aside) {
+            place = (placed.get(copy.copy.id) ?? 0) + 1;
+            placed.set(copy.copy.id, place);
         }
-        current.pages.push({ page, place: counts ? current.counted : null });
+        current.pages.push({ page, place });
     }
     return groups;
 }
@@ -136,10 +154,9 @@ export function joinPreview(
     if (number === null || number < 2) {
         return null;
     }
-    const pages: number = groups
-        .filter((g) => g.number === number || g.number === number - 1)
-        .reduce((sum, g) => sum + g.counted, 0);
-    return { number, pages };
+    // Each copy counted once, also if it comes in several runs.
+    const counts = new Map<number | null, number>(groups.map((g) => [g.number, g.counted]));
+    return { number, pages: (counts.get(number) ?? 0) + (counts.get(number - 1) ?? 0) };
 }
 
 // ---- Drawing a page ----

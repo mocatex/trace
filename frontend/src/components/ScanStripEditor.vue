@@ -37,6 +37,8 @@ const props = defineProps<{
     /** What the strip shows (without the uploads being deleted, maybe without set-aside pages). */
     groups: StripGroup[];
     pagesPerCopy: number | null;
+    /** Copies without the printed number of pages (marked in the strip). */
+    oddCopies: ReadonlySet<number>;
     variants: Map<number, string>;
     uploadNames: Map<number, string>;
     size: StripSize;
@@ -496,6 +498,7 @@ const offerUpload = computed<string>(() => {
                 <ScanStrip
                     :groups="groups"
                     :pages-per-copy="pagesPerCopy"
+                    :odd-copies="oddCopies"
                     :variants="variants"
                     :upload-names="uploadNames"
                     :size="size"

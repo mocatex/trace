@@ -211,8 +211,9 @@ def page_thumbnail(
 
 
 def _image(request: Request, path: Path) -> Response:
-    """The picture, or "304 Not Modified" if the browser has it already: it asks every time
-    (`no-cache`), since a page id can come back after its upload was deleted."""
+    """The picture, or "304 Not Modified" if the browser has it already. It asks every time
+    (`no-cache`): the same address can show another picture, e.g. after the dev data was
+    rebuilt (a fresh database counts its ids from 1 again). The ETag changes with the file."""
     stat: os.stat_result = path.stat()
     etag: str = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
     headers: dict[str, str] = {"ETag": etag, "Cache-Control": "no-cache"}
