@@ -12,23 +12,43 @@ class ForeignKeyViolationError(RuntimeError):
     """Rows refer to rows that don't exist (found after a migration, which then rolls back)."""
 
 
+BUSY_TIMEOUT_SECONDS: float = 30.0
+"""How long a transaction waits for another one to finish before it gives up ("database is
+locked"). Longer than any of TRACE's transactions, e.g. storing a large upload."""
+
+
 def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
-    """`foreign_keys=False` only for migrations (db/migrate.py); everything else keeps them on."""
+    """`foreign_keys=False` only for migrations (db/migrate.py); everything else keeps them on.
+
+    Every transaction starts with BEGIN IMMEDIATE: it takes SQLite's write lock at once, and
+    others wait for it (up to BUSY_TIMEOUT_SECONDS). With a plain BEGIN, a transaction that
+    first reads and then writes failed at once with "database is locked" whenever another
+    connection had written in between (e.g. the job rendering scans): SQLite can't let it
+    write on top of what it read before, and doesn't wait in that case. Rails does the same
+    for SQLite by default; Django offers it as `transaction_mode="IMMEDIATE"`.
+
+    Transactions are TRACE's own (begun here, committed by SQLAlchemy), schema changes
+    included: a failed migration rolls back completely.
+    """
 
     def configure(connection: sqlite3.Connection, _record: ConnectionPoolEntry) -> None:
         """Runs for every new connection."""
+        # Python's sqlite3 begins no transactions of its own: `begin` below does.
+        connection.isolation_level = None
         cursor: sqlite3.Cursor = connection.cursor()
-        # SQLite ignores foreign keys unless told otherwise.
+        # SQLite ignores foreign keys unless told otherwise. (Pragmas: outside a transaction.)
         cursor.execute(f"PRAGMA foreign_keys={'ON' if foreign_keys else 'OFF'}")
         cursor.execute("PRAGMA journal_mode=WAL")  # reading works while the grading job writes
         cursor.close()
-        # Proper transactions, also for schema changes: a failed migration rolls back
-        # completely. (Python's default would commit each CREATE/ALTER TABLE on its own.) Must
-        # come after the pragmas, which have no effect inside a transaction.
-        connection.autocommit = False
 
-    engine: Engine = create_engine(url=f"sqlite:///{path}")
+    def begin(connection: Connection) -> None:
+        connection.exec_driver_sql(statement="BEGIN IMMEDIATE")
+
+    engine: Engine = create_engine(
+        url=f"sqlite:///{path}", connect_args={"timeout": BUSY_TIMEOUT_SECONDS}
+    )
     event.listen(target=engine, identifier="connect", fn=configure)
+    event.listen(target=engine, identifier="begin", fn=begin)
     return engine
 
 

@@ -12,13 +12,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from tests.helpers import create_class, create_course, create_exam, create_module, new_id
 from trace_app.config import Settings
+from trace_app.db import engine as db_engine
 from trace_app.db.base import utc_now
 from trace_app.db.engine import create_session_factory
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.jobs import demo
-from trace_app.jobs.handler import Item, JobContext
+from trace_app.jobs.handler import Item, JobContext, Plan
 from trace_app.jobs.worker import JobWorker
 from trace_app.main import create_app
 from trace_app.services import jobs
@@ -183,6 +184,61 @@ def test_a_failing_item_fails_the_job(
 
     job: Job = job_of(sessions, job_id)
     assert (job.status, job.done, job.error) == ("failed", 2, "Demo item 2 failed")
+
+
+class FailsAfterWriting(demo.DemoJob):
+    """Fails in `plan` or `finish` after its session has read and written: the worker must
+    mark the job failed only once that session is closed, which holds the write lock."""
+
+    def __init__(self, fail_in: str) -> None:
+        self.fail_in: str = fail_in
+
+    def _fail(self, session: Session, job: Job, step: str) -> None:
+        if self.fail_in == step:
+            job.payload = {**job.payload, "half_done": True}
+            session.flush()
+            raise RuntimeError(f"{step} failed")
+
+    @override
+    def plan(self, context: JobContext, session: Session, job: Job) -> Plan:
+        self._fail(session, job, step="plan")
+        return super().plan(context, session, job)
+
+    @override
+    def finish(self, context: JobContext, session: Session, job: Job) -> None:
+        self._fail(session, job, step="finish")
+
+
+@pytest.fixture
+def impatient_sessions(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[sessionmaker[Session]]:
+    """Sessions that wait only 1 s for the write lock: a test that would wait for itself
+    fails at once."""
+    monkeypatch.setattr(target=db_engine, name="BUSY_TIMEOUT_SECONDS", value=1.0)
+    engine: Engine = db_engine.create_db_engine(path=DataDir(root=settings.data_dir).database)
+    yield create_session_factory(engine=engine)
+    engine.dispose()
+
+
+@pytest.mark.parametrize("step", ["plan", "finish"])
+def test_a_job_failing_in_plan_or_finish_is_marked_failed(
+    step: str, impatient_sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    """Else the job stayed "running" until TRACE restarted."""
+    sessions: sessionmaker[Session] = impatient_sessions
+    job_id: int = start_demo(sessions, count=2)
+    runner = JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=DataDir(root=settings.data_dir)),
+        handlers={demo.TYPE: FailsAfterWriting(fail_in=step)},
+        clock=clock,
+    )
+
+    runner.run_next()
+
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.error) == ("failed", f"{step} failed")
+    assert "half_done" not in job.payload  # what it wrote was rolled back
 
 
 def test_a_usage_limit_pauses_and_it_continues_by_itself_later(

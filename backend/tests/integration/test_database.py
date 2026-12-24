@@ -1,4 +1,5 @@
 import os
+import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -157,6 +158,74 @@ def test_migrations_match_the_models(engine: Engine, data_dir: DataDir) -> None:
 
     with engine.connect() as connection:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+
+
+def test_no_table_ever_gives_a_deleted_rows_id_to_a_new_row(
+    engine: Engine, data_dir: DataDir
+) -> None:
+    """SQLite AUTOINCREMENT on every table (models: db/base.py; migrations 0014 and 0015):
+    else a new row gets the id of a deleted row that had the highest id, e.g. a new student
+    the id, and so the audit events, of a removed student."""
+    upgrade_database(data_dir=data_dir)
+    assert all(t.dialect_options["sqlite"]["autoincrement"] for t in Base.metadata.tables.values())
+
+    with engine.begin() as connection:
+        tables: dict[str, str] = {
+            str(name): str(sql)
+            for name, sql in connection.execute(
+                statement=text(
+                    text="SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+                    "AND name NOT IN ('alembic_version', 'sqlite_sequence')"
+                )
+            ).all()
+        }
+        assert set(tables) == set(Base.metadata.tables)
+        assert [name for name, sql in tables.items() if "AUTOINCREMENT" not in sql] == []
+
+        insert = text(
+            text="INSERT INTO module (code, created_at, updated_at) "
+            "VALUES (:code, '2026-12-24 08:00:00', '2026-12-24 08:00:00') RETURNING id"
+        )
+        first = int(connection.execute(statement=insert, parameters={"code": "m1"}).scalar_one())
+        connection.execute(
+            statement=text(text="DELETE FROM module WHERE id = :id"), parameters={"id": first}
+        )
+        second = int(connection.execute(statement=insert, parameters={"code": "m2"}).scalar_one())
+    assert second > first
+
+
+def test_a_transaction_that_reads_first_makes_others_wait_instead_of_failing(
+    engine: Engine, data_dir: DataDir
+) -> None:
+    """Every transaction takes the write lock at its start (BEGIN IMMEDIATE, db/engine.py).
+    Before, a request that read and then wrote failed with "database is locked" as soon as
+    another connection (e.g. the job rendering scans) had written in between."""
+    upgrade_database(data_dir=data_dir)
+    insert = text(
+        text="INSERT INTO module (code, name, created_at, updated_at) "
+        "VALUES ('m1', 'start', '2026-12-24 08:00:00', '2026-12-24 08:00:00')"
+    )
+    with engine.begin() as connection:
+        connection.execute(statement=insert)
+    other_done = threading.Event()
+
+    def other_writes() -> None:
+        with engine.begin() as other:
+            other.execute(statement=text(text="UPDATE module SET name = name || ', other'"))
+        other_done.set()
+
+    with engine.begin() as request:
+        request.execute(statement=text(text="SELECT name FROM module")).all()
+        thread = threading.Thread(target=other_writes)
+        thread.start()
+        assert not other_done.wait(timeout=0.3)  # it waits for the request
+        request.execute(statement=text(text="UPDATE module SET name = name || ', request'"))
+    thread.join(timeout=10)
+
+    assert other_done.is_set()
+    with engine.connect() as connection:
+        name = connection.execute(statement=text(text="SELECT name FROM module")).scalar()
+    assert name == "start, request, other"
 
 
 def test_startup_migrates_and_holds_the_lock(settings: Settings) -> None:

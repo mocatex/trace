@@ -286,6 +286,31 @@ def test_deleting_uploads_removes_pages_copies_and_files(
     assert len(list(data_dir.scans.rglob("*.pdf"))) == 1
 
 
+def test_a_new_upload_never_gets_the_ids_of_deleted_ones(
+    client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
+) -> None:
+    """Else its pages would have the picture addresses of the deleted pages, and the page
+    strip would keep showing the old pictures (SQLite AUTOINCREMENT, migration 0014)."""
+    folder, manifest = scan_sets("singles")
+    exam_id: int = make_exam(client)
+    path: Path = folder / manifest.uploads[0].file
+    upload(client, exam_id, [path], kind="per_student")
+    run_jobs()
+    old: Json = scans_of(client, exam_id)
+    ids: list[int] = [u["id"] for u in old["uploads"]]
+    assert client.post(url="/api/uploads/delete", json={"ids": ids}).status_code == 204
+
+    upload(client, exam_id, [path], kind="per_student")
+    run_jobs()
+    new: Json = scans_of(client, exam_id)
+
+    assert new["uploads"][0]["id"] > max(ids)
+    assert min(p["id"] for p in new["pages"]) > max(p["id"] for p in old["pages"])
+    assert min(c["id"] for c in new["copies"]) > max(c["id"] for c in old["copies"])
+    old_urls: set[str] = {p["thumbnail_url"] for p in old["pages"]}
+    assert not old_urls & {p["thumbnail_url"] for p in new["pages"]}
+
+
 def test_back_to_setup_is_refused_while_there_are_scans(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:

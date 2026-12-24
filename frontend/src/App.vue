@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import AppSidebar from "@/components/AppSidebar.vue";
+import { useFileDropGuard } from "@/composables/useFileDropGuard";
 import { useToastFixes } from "@/composables/useToastFixes";
 import { paths } from "@/router/paths";
 
@@ -13,6 +14,7 @@ const route = useRoute();
 // Nuxt UI's own texts (e.g. "Close", "No data") follow the app's language.
 const uiLocale = computed(() => (locale.value === "de" ? de : en));
 useToastFixes();
+useFileDropGuard(); // a file dropped beside a drop area doesn't leave TRACE
 
 /** A fresh page for every address, so another class or module loads its own data; but an
  * exam's steps share one frame (ExamLayout), which isn't loaded again on every step. */

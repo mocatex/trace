@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import ClassVar, override
 
-from sqlalchemy import DateTime, Dialect, Float, MetaData
+from sqlalchemy import DateTime, Dialect, Float, MetaData, Table, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -61,7 +61,8 @@ class PointsType(TypeDecorator[Decimal]):
 
 
 class Base(DeclarativeBase):
-    """Every table gets an integer `id` and `created_at`."""
+    """Every table gets an integer `id`, never used again (see `_never_reuse_ids`), and
+    `created_at`."""
 
     # Fixed names for constraints and indexes, so migrations can refer to them later.
     metadata = MetaData(
@@ -89,6 +90,17 @@ class Base(DeclarativeBase):
     def audit_exam_id(self) -> int | None:
         """The exam this row belongs to, stored on its audit events (deleted with the exam)."""
         return None
+
+
+@event.listens_for(Table, "after_parent_attach")
+def _never_reuse_ids(table: Table, parent: object) -> None:
+    """Every table of TRACE gets SQLite's AUTOINCREMENT: a deleted row's id is never given to a
+    new row (migrations 0014 and 0015). Without it, SQLite gives a new row the id of a deleted
+    row that had the highest id: a new upload's pages got the picture addresses of deleted
+    pages, and audit events (which keep the id of what they're about) seemed to belong to a
+    new student with a removed student's id."""
+    if parent is Base.metadata:
+        table.dialect_kwargs["sqlite_autoincrement"] = True
 
 
 class Archivable(Base):

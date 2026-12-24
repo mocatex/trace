@@ -591,7 +591,8 @@
         "scan_unreadable": "A file isn't a readable PDF (damaged, or protected by a password): nothing was uploaded.",
         "scan_page_count": "A file has no pages or more than 1000: nothing was uploaded.",
         "upload_processing": "This upload is being prepared: cancel that first.",
-        "upload_not_found": "This upload doesn't exist (anymore)."
+        "upload_not_found": "This upload doesn't exist (anymore).",
+        "page_not_found": "This page doesn't exist (anymore)."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

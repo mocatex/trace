@@ -591,7 +591,8 @@
         "scan_unreadable": "Eine Datei ist kein lesbares PDF (beschädigt oder mit Passwort geschützt): Nichts wurde hochgeladen.",
         "scan_page_count": "Eine Datei hat keine Seiten oder mehr als 1000: Nichts wurde hochgeladen.",
         "upload_processing": "Dieser Upload wird vorbereitet: Brich das zuerst ab.",
-        "upload_not_found": "Diesen Upload gibt es nicht (mehr)."
+        "upload_not_found": "Diesen Upload gibt es nicht (mehr).",
+        "page_not_found": "Diese Seite gibt es nicht (mehr)."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

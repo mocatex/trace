@@ -167,35 +167,44 @@ class JobWorker:
     # ---- Running one job ----
 
     def _run(self, job_id: int) -> None:
+        started: tuple[JobHandler, dict[str, Any], Plan] | str | None = self._start(job_id)
+        if isinstance(started, str):
+            # Only now, with the session closed: it would hold the database's write lock.
+            self._end(job_id, JobStatus.FAILED, error=started)
+            return
+        if started is None:
+            return  # paused, cancelled or deleted just now
+        handler, payload, plan = started
+        run: _Run = self._run_items(job_id, handler, payload, iter(plan.pending))
+        self._conclude(job_id, handler, run)
+
+    def _start(self, job_id: int) -> tuple[JobHandler, dict[str, Any], Plan] | str | None:
+        """queued → running, and the plan. The error if that fails; None if the job isn't
+        queued any more."""
         with self._session() as session:
             if not self._compare_and_set(
                 session, job_id, JobStatus.QUEUED, JobStatus.RUNNING, pause_reason=None
             ):
-                return  # paused or cancelled just now
+                return None
             session.commit()
             job: Job | None = session.get(entity=Job, ident=job_id)
             if job is None:
-                return
+                return None
             handler: JobHandler | None = self._handlers.get(job.type)
             if handler is None:
-                self._end(job_id, JobStatus.FAILED, error=f"Unknown job type {job.type!r}")
-                return
+                return f"Unknown job type {job.type!r}"
             try:
                 plan: Plan = handler.plan(self._context, session, job)
             except Exception as error:
                 logger.exception("Job %d (%s): planning failed", job_id, job.type)
-                self._end(job_id, JobStatus.FAILED, error=str(error) or type(error).__name__)
-                return
+                return str(error) or type(error).__name__
             job.total = plan.total
             job.done = plan.total - len(plan.pending)
             session.commit()
-            payload = dict(job.payload)
             logger.info(
                 "Job %d (%s): %d of %d items to do", job_id, job.type, len(plan.pending), plan.total
             )
-
-        run: _Run = self._run_items(job_id, handler, payload, iter(plan.pending))
-        self._conclude(job_id, handler, run)
+            return handler, dict(job.payload), plan
 
     def _run_items(
         self, job_id: int, handler: JobHandler, payload: dict[str, Any], items: Iterator[Item]
@@ -284,16 +293,21 @@ class JobWorker:
                 )
 
     def _finish(self, job_id: int, handler: JobHandler) -> None:
+        error: str | None = None
         with self._session() as session:
             job: Job | None = session.get(entity=Job, ident=job_id)
             if job is None:
                 return
             try:
                 handler.finish(self._context, session, job)
-            except Exception as error:
+            except Exception as caught:
                 logger.exception("Job %d (%s): finishing failed", job_id, job.type)
-                self._end(job_id, JobStatus.FAILED, error=str(error) or type(error).__name__)
-                return
+                error = str(caught) or type(caught).__name__
+        # Only now, with the session closed (what `finish` left undone is rolled back): it
+        # would hold the database's write lock, and the job could never be marked.
+        if error is not None:
+            self._end(job_id, JobStatus.FAILED, error=error)
+            return
         # Every item is done: done, also if a pause or cancel came in after the last item.
         self._end(job_id, JobStatus.DONE)
         logger.info("Job %d done", job_id)

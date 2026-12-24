@@ -273,15 +273,6 @@ function figureRenamed(old: string, name: string): void {
     }
 }
 
-// A file dropped beside the drop areas would make the browser open it and leave the page.
-for (const type of ["dragover", "drop"] as const) {
-    useEventListener(window, type, (event: DragEvent) => {
-        if (event.dataTransfer?.types.includes("Files")) {
-            event.preventDefault();
-        }
-    });
-}
-
 /** Label, title and points; new points that break a confirmed rubric start a draft. */
 async function editDetails(current: Exercise, of: Exam): Promise<void> {
     const dialog = overlay.create(ExerciseModal, { destroyOnClose: true });
