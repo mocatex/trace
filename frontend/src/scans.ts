@@ -162,7 +162,8 @@ export function joinPreview(
 // ---- Drawing a page ----
 
 /** A4 upright, for a page whose size isn't known yet. */
-const A4 = { width: 210, height: 297 };
+/** The shape of a page not rendered yet. */
+export const A4 = { width: 210, height: 297 };
 
 export interface PageLook {
     /** The CSS aspect ratio of the page as it's shown (turned). */

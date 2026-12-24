@@ -23,6 +23,7 @@ from trace_app.api import (
     markdown,
     marks,
     modules,
+    regions,
     scans,
     students,
 )
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(settings_api.router, prefix="/api")
     app.include_router(jobs.router, prefix="/api")
     app.include_router(scans.router, prefix="/api")
+    app.include_router(regions.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:

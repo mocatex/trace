@@ -1216,6 +1216,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Regions */
+        get: operations["get_regions_api_exams__exam_id__regions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forms/{form_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Template
+         * @description The form's template after a change in the editor (draw, move, resize, assign, delete,
+         *     "one page per exercise"); Undo sends the regions from before. Regions with an id keep
+         *     it. 409 `regions_changed` when a region was deleted meanwhile (reload).
+         */
+        put: operations["save_template_api_forms__form_id__regions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1507,6 +1546,7 @@ export interface components {
             /** Forms */
             forms: components["schemas"]["FormOut"][];
             copied_from: components["schemas"]["ExamSourceOut"] | null;
+            progress: components["schemas"]["IngestProgressOut"];
         };
         /** ExamSettings */
         "ExamSettings-Input": {
@@ -1834,6 +1874,18 @@ export interface components {
             /** Ids */
             ids: number[];
         };
+        /**
+         * IngestProgressOut
+         * @description How far the work between "Start scans" and grading is, for the step bar.
+         */
+        IngestProgressOut: {
+            /** Copies */
+            copies: number;
+            /** Uploads Not Ready */
+            uploads_not_ready: number;
+            /** Exercises Without Region */
+            exercises_without_region: number;
+        };
         /** JobOut */
         JobOut: {
             /** Id */
@@ -2104,6 +2156,62 @@ export interface components {
         };
         /** @enum {string} */
         ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
+        /** RegionIn */
+        RegionIn: {
+            /** Id */
+            id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "mask";
+            /** Exercise Id */
+            exercise_id?: number | null;
+            /** Page */
+            page: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+        };
+        /** RegionOut */
+        RegionOut: {
+            /** Id */
+            id: number;
+            /** Form Id */
+            form_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "mask";
+            /** Exercise Id */
+            exercise_id: number | null;
+            /** Page */
+            page: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+        };
+        /** RegionsOut */
+        RegionsOut: {
+            /** Regions */
+            regions: components["schemas"]["RegionOut"][];
+            /**
+             * Margin Pixels
+             * @default 39
+             */
+            margin_pixels: number;
+        };
         /** Rubric */
         "Rubric-Input": {
             /**
@@ -2268,6 +2376,11 @@ export interface components {
             first_name: string;
             /** Left At */
             left_at: string | null;
+        };
+        /** TemplateIn */
+        TemplateIn: {
+            /** Regions */
+            regions: components["schemas"]["RegionIn"][];
         };
         /** UploadOut */
         UploadOut: {
@@ -5772,6 +5885,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_regions_api_exams__exam_id__regions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_template_api_forms__form_id__regions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionsOut"];
+                };
             };
             /** @description Not Found */
             404: {

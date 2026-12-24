@@ -149,7 +149,7 @@ async function change(to: (id: number) => Promise<Exam>, done: string): Promise<
             </div>
         </section>
 
-        <ScansPanel v-else :exam="exam.data.value">
+        <ScansPanel v-else :exam="exam.data.value" @changed="void exam.reload()">
             <template #actions="{ hasScans }">
                 <UTooltip
                     v-if="exam.data.value.status === 'ingest'"

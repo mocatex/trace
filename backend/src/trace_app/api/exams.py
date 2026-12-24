@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy.orm import Session
 
 from trace_app.api.common import IdsIn
 from trace_app.api.courses import CourseOut
@@ -99,12 +100,35 @@ class ExamSourceOut(BaseModel):
     exam_code: str
 
 
-class ExamOut(ExamSummaryOut):
+class _ExamDetails(ExamSummaryOut):
     settings: ExamSettings
     grade_scale: GradeScaleSettings
     forms: list[FormOut]
     copied_from: ExamSourceOut | None
     """None also when the source was deleted since."""
+
+
+class IngestProgressOut(BaseModel):
+    """How far the work between "Start scans" and grading is, for the step bar."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    copies: int
+    uploads_not_ready: int
+    """Still being prepared, or stopped (to delete and upload again)."""
+    exercises_without_region: int
+    """Of all forms: exercises no template region shows."""
+
+
+class ExamOut(_ExamDetails):
+    progress: IngestProgressOut
+
+
+def exam_out(session: Session, exam: Exam) -> ExamOut:
+    """The exam with its progress, which needs a few counts the exam row doesn't hold."""
+    details: _ExamDetails = _ExamDetails.model_validate(obj=exam)
+    progress = IngestProgressOut.model_validate(obj=exams.ingest_progress(session, exam))
+    return ExamOut(**dict(details), progress=progress)
 
 
 class ExamCodeSuggestionOut(BaseModel):
@@ -137,7 +161,7 @@ def create_exam(course_id: int, body: NewExamIn, session: SessionDep) -> ExamOut
     exam: Exam = exams.create_exam(
         session, course_id, title=body.title, exam_date=body.exam_date, exam_code=body.exam_code
     )
-    return ExamOut.model_validate(obj=exam)
+    return exam_out(session, exam)
 
 
 @router.post(path="/exams/{exam_id}/copy", status_code=status.HTTP_201_CREATED)
@@ -153,12 +177,12 @@ def copy_exam(exam_id: int, body: ExamCopyIn, session: SessionDep) -> ExamOut:
         exam_date=body.exam_date,
         exam_code=body.exam_code,
     )
-    return ExamOut.model_validate(obj=exam)
+    return exam_out(session, exam)
 
 
 @router.get(path="/exams/{exam_id}")
 def get_exam(exam_id: int, session: SessionDep) -> ExamOut:
-    return ExamOut.model_validate(obj=exams.get_exam(session, exam_id))
+    return exam_out(session, exams.get_exam(session, exam_id))
 
 
 @router.put(path="/exams/{exam_id}")
@@ -175,7 +199,7 @@ def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
         settings=body.settings,
         grade_scale=body.grade_scale,
     )
-    return ExamOut.model_validate(obj=exam)
+    return exam_out(session, exam)
 
 
 @router.post(path="/exams/delete", status_code=status.HTTP_204_NO_CONTENT)
@@ -188,19 +212,19 @@ def delete_exams(body: IdsIn, session: SessionDep) -> None:
 def start_scans(exam_id: int, session: SessionDep) -> ExamOut:
     """setup → ingest, once every form has an exercise (409 `exam_form_empty`). The exam code,
     variants and the list of exercises are locked from then on."""
-    return ExamOut.model_validate(obj=exams.start_scans(session, exam_id))
+    return exam_out(session, exams.start_scans(session, exam_id))
 
 
 @router.post(path="/exams/{exam_id}/back-to-setup")
 def back_to_setup(exam_id: int, session: SessionDep) -> ExamOut:
     """ingest → setup, which unlocks the code, variants and exercises again."""
-    return ExamOut.model_validate(obj=exams.back_to_setup(session, exam_id))
+    return exam_out(session, exams.back_to_setup(session, exam_id))
 
 
 @router.post(path="/exams/{exam_id}/variants", status_code=status.HTTP_201_CREATED)
 def add_variant(exam_id: int, body: VariantIn, session: SessionDep) -> ExamOut:
     """A copy of a form as the next variant; a class exam's form becomes variant A first."""
-    return ExamOut.model_validate(obj=exams.add_variant(session, exam_id, body.copy_from))
+    return exam_out(session, exams.add_variant(session, exam_id, body.copy_from))
 
 
 @router.post(path="/forms/delete", status_code=status.HTTP_204_NO_CONTENT)

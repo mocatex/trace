@@ -86,15 +86,19 @@ def picture(
     return buffer.getvalue()
 
 
-def exam_with_scans_started(client: TestClient, students: int = 11, variants: bool = False) -> int:
-    """An exam whose scans have started, in a class with `students` active students."""
+def exam_with_scans_started(
+    client: TestClient, students: int = 11, variants: bool = False, exercises: int = 1
+) -> int:
+    """An exam whose scans have started, in a class with `students` active students; its
+    form (each variant) has `exercises` exercises."""
     class_id: int = create_class(client)
     for number in range(students):
         add_student(client, class_id, last=f"Muster{number}", first="Kim")
     course_id: int = create_course(client, class_id, create_module(client), term="2026/27")
     exam_id: int = create_exam(client, course_id)
     exam: Any = client.get(url=f"/api/exams/{exam_id}").json()
-    create_exercise(client, form_id=exam["forms"][0]["id"])
+    for _ in range(exercises):
+        create_exercise(client, form_id=exam["forms"][0]["id"])
     if variants:
         assert client.post(url=f"/api/exams/{exam_id}/variants", json={}).status_code == 201
     assert client.post(url=f"/api/exams/{exam_id}/start-scans").status_code == 200

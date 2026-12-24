@@ -8,6 +8,7 @@ import CoursesPage from "@/pages/CoursesPage.vue";
 import ExamLayout from "@/pages/exam/ExamLayout.vue";
 import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
 import LaterStep from "@/pages/exam/LaterStep.vue";
+import RegionsStep from "@/pages/exam/RegionsStep.vue";
 import ScansStep from "@/pages/exam/ScansStep.vue";
 import ExamsPage from "@/pages/ExamsPage.vue";
 import ExercisePage from "@/pages/ExercisePage.vue";
@@ -26,6 +27,7 @@ declare module "vue-router" {
 const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
     exercises: ExercisesStep,
     scans: ScansStep,
+    regions: RegionsStep,
 };
 
 /** One page per step; steps not built yet share a page that says so. */

@@ -8,7 +8,7 @@
 import type { TabsItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useEventListener, useLocalStorage } from "@vueuse/core";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
@@ -50,6 +50,11 @@ const overlay = useOverlay();
 const undo = useUndo();
 
 const scans = useResource<Scans>(() => fetchScans(props.exam.id));
+/** Copies and uploads may have changed: the step bar shows how far the scans are. */
+const emit = defineEmits<{ changed: [] }>();
+watch(scans.data, () => {
+    emit("changed");
+});
 
 /** Uploading and changing: while the scans come in, unless the class or module is archived. */
 const changeable = computed<boolean>(

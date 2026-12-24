@@ -55,6 +55,7 @@ const exam: Exam = {
     empty_forms: 1,
     open_rubrics: 0,
     totals_differ: false,
+    progress: { copies: 0, uploads_not_ready: 0, exercises_without_region: 1 },
 };
 
 let wrapper: VueWrapper | undefined;

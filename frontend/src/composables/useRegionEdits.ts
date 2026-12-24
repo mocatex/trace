@@ -1,0 +1,161 @@
+import { useToast } from "@nuxt/ui/composables";
+import { computed, ref, type Ref } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { ApiError } from "@/api/errors";
+import { saveTemplate, type Regions } from "@/api/regions";
+import { COUNTDOWN, UNDO_MS } from "@/composables/useUndo";
+import { errorMessage } from "@/i18n";
+import { restorable, sameRegions, toInput, type EditRegion } from "@/regions";
+
+/** A change that can be undone: the form's regions from before, and what the toast said. */
+interface Done {
+    formId: number;
+    before: EditRegion[];
+    label: string;
+}
+
+export interface RegionEdits {
+    /** A form's template regions as shown: a change shows at once, before it's saved. */
+    shown: (formId: number) => EditRegion[];
+    /**
+     * Change a form's regions. `compute` gets them as stored when the change's turn comes
+     * (changes are sent one after another), and gives the new list, or null for no change.
+     * `label` is the toast's text, with an Undo button for 10 seconds. Resolves, once saved,
+     * with the ids of the regions it added.
+     */
+    change: (
+        label: string,
+        formId: number,
+        compute: (regions: EditRegion[]) => EditRegion[] | null,
+    ) => Promise<number[]>;
+    /** Undo the last change (the toast's Undo, or Cmd+Z); back through all changes made
+     * since the Regions step was opened. */
+    undo: () => void;
+    canUndo: Readonly<Ref<boolean>>;
+}
+
+export function useRegionEdits(
+    data: Ref<Regions | undefined>,
+    reload: () => Promise<void>,
+): RegionEdits {
+    const { t } = useI18n();
+    const toast = useToast();
+    const history = ref<Done[]>([]);
+    /** The last change, shown until it's saved. */
+    const preview = ref<{ formId: number; regions: EditRegion[]; serial: number } | null>(null);
+    let serial = 0;
+    /** Changes and undos run one after another, each on the regions the one before left. */
+    let queue: Promise<void> = Promise.resolve();
+    /** One toast at a time: a new change replaces the last one's. */
+    let lastToast: string | number | undefined;
+
+    function stored(formId: number): EditRegion[] {
+        return (data.value?.regions ?? []).filter((r) => r.form_id === formId).map(toInput);
+    }
+
+    function shown(formId: number): EditRegion[] {
+        return preview.value?.formId === formId ? preview.value.regions : stored(formId);
+    }
+
+    function showToast(title: string, undoable: boolean): void {
+        if (lastToast !== undefined) {
+            toast.remove(lastToast);
+        }
+        lastToast = toast.add({
+            title,
+            icon: undoable ? "i-lucide-check" : "i-lucide-undo-2",
+            duration: undoable ? UNDO_MS : 4000,
+            ...(undoable ? COUNTDOWN : {}),
+            actions: undoable
+                ? [
+                      {
+                          label: t("common.undo"),
+                          icon: "i-lucide-undo-2",
+                          color: "neutral",
+                          variant: "outline",
+                          onClick: () => {
+                              undo();
+                          },
+                      },
+                  ]
+                : [],
+        }).id;
+    }
+
+    /** Sends the form's regions; on failure reloads, and returns false. */
+    async function send(formId: number, regions: EditRegion[]): Promise<boolean> {
+        try {
+            data.value = await saveTemplate(formId, regions);
+            return true;
+        } catch (error: unknown) {
+            const outdated: boolean = error instanceof ApiError && error.code === "regions_changed";
+            toast.add({
+                title: outdated ? t("regions.changedMeanwhile") : errorMessage(error),
+                color: outdated ? "warning" : "error",
+                icon: "i-lucide-circle-alert",
+            });
+            if (outdated) {
+                history.value = [];
+            }
+            await reload();
+            return false;
+        }
+    }
+
+    function change(
+        label: string,
+        formId: number,
+        compute: (regions: EditRegion[]) => EditRegion[] | null,
+    ): Promise<number[]> {
+        const now: EditRegion[] = shown(formId);
+        const next: EditRegion[] | null = compute(now);
+        if (next === null || sameRegions(next, now)) {
+            return Promise.resolve([]);
+        }
+        serial += 1;
+        const mine: number = serial;
+        preview.value = { formId, regions: next, serial: mine };
+        return new Promise<number[]>((resolve) => {
+            queue = queue.then(async () => {
+                const before: EditRegion[] = stored(formId);
+                const after: EditRegion[] | null = compute(before);
+                let added: number[] = [];
+                if (after !== null && !sameRegions(after, before)) {
+                    const known = new Set<number | null>(before.map((r) => r.id));
+                    if (await send(formId, after)) {
+                        history.value.push({ formId, before, label });
+                        showToast(label, true);
+                        added = stored(formId)
+                            .map((r) => r.id)
+                            .filter((id): id is number => id !== null && !known.has(id));
+                    }
+                }
+                if (preview.value?.serial === mine) {
+                    preview.value = null; // a later change keeps its own preview
+                }
+                resolve(added);
+            });
+        });
+    }
+
+    function undo(): void {
+        queue = queue.then(async () => {
+            const last: Done | undefined = history.value.pop();
+            if (last === undefined) {
+                return;
+            }
+            const ids = new Set<number>((data.value?.regions ?? []).map((region) => region.id));
+            if (await send(last.formId, restorable(last.before, ids))) {
+                showToast(t("regions.undone", { what: last.label }), false);
+            }
+        });
+    }
+
+    return {
+        shown,
+        change,
+        undo,
+        canUndo: computed<boolean>(() => history.value.length > 0),
+    };
+}

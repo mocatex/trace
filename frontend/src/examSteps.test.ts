@@ -2,30 +2,80 @@ import { describe, expect, it } from "vitest";
 
 import type { ExamStatus } from "@/api/exams";
 
-import { currentStep, STEPS, stepState, type StepState } from "./examSteps";
+import {
+    currentStep,
+    openingStep,
+    STEPS,
+    stepState,
+    type StepsOf,
+    type StepState,
+} from "./examSteps";
 
-function states(status: ExamStatus): StepState[] {
-    return STEPS.map((step) => stepState(step.key, status));
+const NOTHING = { copies: 0, uploads_not_ready: 0, exercises_without_region: 3 };
+const SCANNED = { copies: 11, uploads_not_ready: 0, exercises_without_region: 3 };
+const DRAWN = { copies: 11, uploads_not_ready: 0, exercises_without_region: 0 };
+
+function exam(status: ExamStatus, progress = NOTHING): StepsOf {
+    return { status, progress };
+}
+
+function states(of: StepsOf): StepState[] {
+    return STEPS.map((step) => stepState(step.key, of));
 }
 
 describe("currentStep", () => {
-    it("opens an exam where its work continues", () => {
-        expect(currentStep("setup")).toBe("exercises");
-        expect(currentStep("ingest")).toBe("scans");
-        expect(currentStep("grading")).toBe("grading");
-        expect(currentStep("review")).toBe("review");
-        expect(currentStep("released")).toBe("reports");
+    it("is where the work continues", () => {
+        expect(currentStep(exam("setup"))).toBe("exercises");
+        expect(currentStep(exam("grading"))).toBe("grading");
+        expect(currentStep(exam("review"))).toBe("review");
+        expect(currentStep(exam("released"))).toBe("reports");
+    });
+
+    it("follows the work while the scans come in", () => {
+        expect(currentStep(exam("ingest"))).toBe("scans");
+        expect(currentStep(exam("ingest", { ...SCANNED, uploads_not_ready: 1 }))).toBe("scans");
+        expect(currentStep(exam("ingest", SCANNED))).toBe("regions");
+        expect(currentStep(exam("ingest", DRAWN))).toBe("students");
+    });
+});
+
+describe("openingStep", () => {
+    it("opens at the current step, or the last built step before it", () => {
+        expect(openingStep(exam("setup"))).toBe("exercises");
+        expect(openingStep(exam("ingest", SCANNED))).toBe("regions");
+        expect(openingStep(exam("ingest", DRAWN))).toBe("regions"); // Students comes in M6
     });
 });
 
 describe("stepState", () => {
     it("marks the steps before the current one as done", () => {
-        expect(states("setup")).toEqual(["current", ...Array<string>(6).fill("later")]);
-        expect(states("ingest")).toEqual(["done", "current", ...Array<string>(5).fill("later")]);
-        expect(states("released")).toEqual([...Array<string>(6).fill("done"), "current"]);
+        expect(states(exam("setup"))).toEqual(["current", ...Array<string>(6).fill("later")]);
+        expect(states(exam("released"))).toEqual([...Array<string>(6).fill("done"), "current"]);
+    });
+
+    it("ticks each step of the scans phase once its own work is done", () => {
+        const later = Array<string>(4).fill("later");
+        expect(states(exam("ingest"))).toEqual(["done", "current", "later", ...later]);
+        expect(states(exam("ingest", SCANNED))).toEqual(["done", "done", "current", ...later]);
+        expect(states(exam("ingest", DRAWN))).toEqual([
+            "done",
+            "done",
+            "done",
+            "current",
+            "later",
+            "later",
+            "later",
+        ]);
+        // Every upload deleted after the regions were drawn: Scans is current again.
+        expect(states(exam("ingest", { ...DRAWN, copies: 0 }))).toEqual([
+            "done",
+            "current",
+            "done",
+            ...later,
+        ]);
     });
 
     it("has every step done once the exam is final", () => {
-        expect(states("final")).toEqual(Array<string>(7).fill("done"));
+        expect(states(exam("final"))).toEqual(Array<string>(7).fill("done"));
     });
 });

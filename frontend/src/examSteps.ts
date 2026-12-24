@@ -1,4 +1,4 @@
-import type { ExamStatus } from "@/api/exams";
+import type { Exam } from "@/api/exams";
 
 /** The steps of an exam (spec §5), each its own page under /exams/<id>/<step>. */
 export type StepKey =
@@ -20,21 +20,40 @@ export interface Step {
 export const STEPS: readonly Step[] = [
     { key: "exercises", icon: "i-lucide-list-checks", built: true },
     { key: "scans", icon: "i-lucide-scan-line", built: true },
-    { key: "regions", icon: "i-lucide-crop", built: false }, // M5
+    { key: "regions", icon: "i-lucide-crop", built: true },
     { key: "students", icon: "i-lucide-user-check", built: false }, // M6
     { key: "grading", icon: "i-lucide-sparkles", built: false }, // M7
     { key: "review", icon: "i-lucide-eye", built: false }, // M11
     { key: "reports", icon: "i-lucide-file-text", built: false }, // M12
 ];
 
-/** Where the work on an exam continues; an exam opens there. While the scans come in it's the
- * Scans step; from M5 on, Regions and Students follow within the same status. */
-export function currentStep(status: ExamStatus): StepKey {
-    switch (status) {
+/** What the steps need to know about an exam. */
+export type StepsOf = Pick<Exam, "status" | "progress">;
+
+/** The steps between "Start scans" and grading, all while the exam is in "ingest". */
+const INGEST_STEPS: readonly StepKey[] = ["scans", "regions", "students"];
+
+/** A step of the scans phase is done once its work is: then the next one can start. Each can
+ * be undone (e.g. every upload deleted), and none of them locks anything. */
+function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
+    switch (step) {
+        case "scans":
+            return progress.copies > 0 && progress.uploads_not_ready === 0;
+        case "regions":
+            return progress.exercises_without_region === 0;
+        default:
+            return false; // Students: M6
+    }
+}
+
+/** Where the work on an exam continues. While the scans come in, that's the first of Scans,
+ * Regions and Students not done yet. */
+export function currentStep(exam: StepsOf): StepKey {
+    switch (exam.status) {
         case "setup":
             return "exercises";
         case "ingest":
-            return "scans";
+            return INGEST_STEPS.find((step) => !ingestStepDone(step, exam.progress)) ?? "students";
         case "grading":
             return "grading";
         case "review":
@@ -45,17 +64,29 @@ export function currentStep(status: ExamStatus): StepKey {
     }
 }
 
+/** Where an exam opens: its current step, or, while that isn't built yet, the last built step
+ * before it. */
+export function openingStep(exam: StepsOf): StepKey {
+    const at: number = STEPS.findIndex((s) => s.key === currentStep(exam));
+    return STEPS.slice(0, at + 1).findLast((s) => s.built)?.key ?? "exercises";
+}
+
 export type StepState = "done" | "current" | "later";
 
-/** Steps before the current one are done; a final exam has every step done. */
-export function stepState(step: StepKey, status: ExamStatus): StepState {
-    if (status === "final") {
+/** Steps before the current one are done; a final exam has every step done. While the scans
+ * come in, each of their steps is done as its own work is, so a step after the current one can
+ * be done too (e.g. regions drawn, then every upload deleted). */
+export function stepState(step: StepKey, exam: StepsOf): StepState {
+    if (exam.status === "final") {
         return "done";
     }
-    const at: number = STEPS.findIndex((s) => s.key === currentStep(status));
-    const index: number = STEPS.findIndex((s) => s.key === step);
-    if (index < at) {
-        return "done";
+    const current: StepKey = currentStep(exam);
+    if (step === current) {
+        return "current";
     }
-    return index === at ? "current" : "later";
+    if (exam.status === "ingest" && INGEST_STEPS.includes(step)) {
+        return ingestStepDone(step, exam.progress) ? "done" : "later";
+    }
+    const at: number = STEPS.findIndex((s) => s.key === current);
+    return STEPS.findIndex((s) => s.key === step) < at ? "done" : "later";
 }

@@ -17,6 +17,7 @@ are drafts.
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy import Select, func, select
@@ -25,7 +26,8 @@ from sqlalchemy.sql.elements import BinaryExpression
 
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
-from trace_app.db.models.scan import Upload
+from trace_app.db.models.region import Region
+from trace_app.db.models.scan import Submission, Upload
 from trace_app.db.models.school_class import SchoolClass
 from trace_app.db.models.setting import Setting
 from trace_app.domain.exam_codes import (
@@ -317,6 +319,45 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
             ids=[exam.id],
         )
     return _set_status(session, exam, new=ExamStatus.SETUP)
+
+
+@dataclass(frozen=True)
+class IngestProgress:
+    """How far the work between "Start scans" and grading is, for the step bar: the Scans step
+    is done once there are copies and every upload is ready, the Regions step once every
+    exercise has a region."""
+
+    copies: int
+    uploads_not_ready: int
+    """Still being prepared, or stopped (to delete and upload again)."""
+    exercises_without_region: int
+    """Of all forms: exercises no template region shows."""
+
+
+def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
+    exercise_ids: list[int] = [e.id for form in exam.forms for e in form.exercises]
+    drawn: set[int | None] = set(
+        session.scalars(
+            select(Region.exercise_id).where(
+                Region.exercise_id.in_(exercise_ids),
+                Region.submission_id.is_(None),
+                Region.kind == "answer",
+            )
+        )
+    )
+    return IngestProgress(
+        copies=session.scalar(
+            select(func.count()).select_from(Submission).where(Submission.exam_id == exam.id)
+        )
+        or 0,
+        uploads_not_ready=session.scalar(
+            select(func.count())
+            .select_from(Upload)
+            .where(Upload.exam_id == exam.id, Upload.split_method.is_(None))
+        )
+        or 0,
+        exercises_without_region=sum(i not in drawn for i in exercise_ids),
+    )
 
 
 def _check_status_change(exam: Exam, new: ExamStatus) -> None:

@@ -134,7 +134,7 @@ def upload_scans(
     none. `form_id`: their variant; None for a mixed stack (or the only form of a class exam).
     `pages_per_copy`: required at the exam's first upload."""
     exam: Exam = get_exam(session, exam_id)
-    _check_scans_open(session, exam)
+    check_scans_open(session, exam)
     if not files:
         raise ConflictError(code="upload_no_files", message="Choose at least one PDF")
     form: ExamForm | None = _upload_form(exam, form_id)
@@ -395,7 +395,7 @@ def set_pages_per_copy(session: Session, exam_id: int, pages_per_copy: int) -> N
     """Change how many pages a copy has; stacks that were split by the page count are split
     again, unless the teacher changed their copies by hand."""
     exam: Exam = get_exam(session, exam_id)
-    _check_scans_open(session, exam)
+    check_scans_open(session, exam)
     _set_pages_per_copy(session, exam, pages_per_copy)
     session.commit()
 
@@ -452,7 +452,7 @@ def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
     the copy their first page came from. Stacks whose copies changed are marked as arranged
     by hand."""
     exam: Exam = get_exam(session, exam_id)
-    _check_scans_open(session, exam)
+    check_scans_open(session, exam)
     pages: dict[int, Page] = {page.id: page for page in _strip_pages(session, exam)}
     copies: dict[int, Submission] = {
         copy.id: copy
@@ -521,7 +521,7 @@ def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
 def check_turned_pages(session: Session, exam_id: int) -> None:
     """The teacher looked at the pages TRACE turned: they aren't pointed out any more."""
     exam: Exam = get_exam(session, exam_id)
-    _check_scans_open(session, exam)
+    check_scans_open(session, exam)
     turned: int = rows_changed(
         session,
         statement=update(Page)
@@ -568,7 +568,7 @@ def delete_uploads(session: Session, data_dir: DataDir, upload_ids: Sequence[int
     or none; not while one is being rendered (cancel that first)."""
     uploads: list[Upload] = get_all(session, model=Upload, ids=upload_ids, what="upload")
     for upload in uploads:
-        _check_scans_open(session, upload.exam)
+        check_scans_open(session, upload.exam)
     processing: list[int] = [u.id for u in uploads if u.status == UploadStatus.PROCESSING]
     if processing:
         raise ConflictError(
@@ -628,7 +628,7 @@ def page_file(session: Session, data_dir: DataDir, page_id: int, thumbnail: bool
     return path
 
 
-def _check_scans_open(session: Session, exam: Exam) -> None:
+def check_scans_open(session: Session, exam: Exam) -> None:
     """Scans change only between "Start scans" and grading, while class and module are
     active."""
     if exam.status == ExamStatus.SETUP:

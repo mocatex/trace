@@ -25,7 +25,7 @@ import {
     STATUS_COLOR,
     structureChangeable,
 } from "@/examState";
-import { currentStep, STEPS, stepState, type StepKey } from "@/examSteps";
+import { openingStep, STEPS, stepState, type StepKey } from "@/examSteps";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -44,14 +44,14 @@ const exam = useResource(() => fetchExam(props.id));
 provide(EXAM_KEY, exam);
 const { openCopyModal } = useExamActions(exam.reload);
 
-/** The step whose page is shown; none on the bare address, which then moves on to the
- * exam's current step. */
+/** The step whose page is shown; none on the bare address, which then moves on to where the
+ * exam's work continues. */
 const shown = computed<StepKey | undefined>(() => route.meta.step);
 watch(
     [exam.data, shown],
     ([current, step]) => {
         if (current && step === undefined) {
-            void router.replace(paths.exam(current.id, currentStep(current.status)));
+            void router.replace(paths.exam(current.id, openingStep(current)));
         }
     },
     { immediate: true },
@@ -76,7 +76,7 @@ const steps = computed<StepItem[]>(() => {
         key: step.key,
         label: t(`steps.${step.key}`),
         icon: step.icon,
-        state: stepState(step.key, current.status),
+        state: stepState(step.key, current),
         to: paths.exam(current.id, step.key),
     }));
 });
