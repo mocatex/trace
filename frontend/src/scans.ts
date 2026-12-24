@@ -98,6 +98,50 @@ export function stripGroups(pages: readonly ScanPage[], copies: readonly ScanCop
     return groups;
 }
 
+/** A cut or a join about to happen, to show in the strip: the page the action is for. */
+export interface StripPreview {
+    kind: "cut" | "join";
+    pageId: number;
+}
+
+/** What "New copy from this page" would do: pages `from`–`to` of copy `number` become a copy
+ * of their own. Null where it can't cut (set aside, or the copy's first page). */
+export function cutPreview(
+    groups: readonly StripGroup[],
+    pageId: number,
+): { key: string; number: number; from: number; to: number } | null {
+    for (const group of groups) {
+        const place: number | null | undefined = group.pages.find(
+            (i) => i.page.id === pageId,
+        )?.place;
+        if (place !== undefined) {
+            return group.number !== null && place !== null && place > 1
+                ? { key: group.key, number: group.number, from: place, to: group.counted }
+                : null;
+        }
+    }
+    return null;
+}
+
+/** What "Join with the copy before" would do: copy `number` becomes part of copy `number - 1`,
+ * `pages` pages together. Null for the first copy or a set-aside page. */
+export function joinPreview(
+    groups: readonly StripGroup[],
+    pageId: number,
+): { number: number; pages: number } | null {
+    const group: StripGroup | undefined = groups.find((g) =>
+        g.pages.some((item) => item.page.id === pageId && item.place !== null),
+    );
+    const number: number | null = group?.number ?? null;
+    if (number === null || number < 2) {
+        return null;
+    }
+    const pages: number = groups
+        .filter((g) => g.number === number || g.number === number - 1)
+        .reduce((sum, g) => sum + g.counted, 0);
+    return { number, pages };
+}
+
 // ---- Drawing a page ----
 
 /** A4 upright, for a page whose size isn't known yet. */

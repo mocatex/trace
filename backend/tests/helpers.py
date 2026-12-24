@@ -1,6 +1,7 @@
 """Small helpers shared by the API tests: create things through the API, return their id."""
 
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -83,3 +84,40 @@ def picture(
     else:
         image.save(fp=buffer, format=image_format, dpi=(dpi, dpi))
     return buffer.getvalue()
+
+
+def exam_with_scans_started(client: TestClient, students: int = 11, variants: bool = False) -> int:
+    """An exam whose scans have started, in a class with `students` active students."""
+    class_id: int = create_class(client)
+    for number in range(students):
+        add_student(client, class_id, last=f"Muster{number}", first="Kim")
+    course_id: int = create_course(client, class_id, create_module(client), term="2026/27")
+    exam_id: int = create_exam(client, course_id)
+    exam: Any = client.get(url=f"/api/exams/{exam_id}").json()
+    create_exercise(client, form_id=exam["forms"][0]["id"])
+    if variants:
+        assert client.post(url=f"/api/exams/{exam_id}/variants", json={}).status_code == 201
+    assert client.post(url=f"/api/exams/{exam_id}/start-scans").status_code == 200
+    return exam_id
+
+
+def upload_scans(
+    client: TestClient,
+    exam_id: int,
+    paths: list[Path],
+    kind: str = "stack",
+    **fields: object,
+) -> Response:
+    """Uploads the PDFs (3 pages per copy unless given); the job still has to run."""
+    data: dict[str, object] = {"kind": kind, "pages_per_copy": 3} | fields
+    return client.post(
+        url=f"/api/exams/{exam_id}/uploads",
+        data={key: value for key, value in data.items() if value is not None},
+        files=[("files", (path.name, path.read_bytes(), "application/pdf")) for path in paths],
+    )
+
+
+def scans_of(client: TestClient, exam_id: int) -> Any:  # noqa: ANN401 -- JSON
+    response: Response = client.get(url=f"/api/exams/{exam_id}/scans")
+    assert response.status_code == 200
+    return response.json()

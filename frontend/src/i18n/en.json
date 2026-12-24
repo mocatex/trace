@@ -282,7 +282,8 @@
             "fewerCopies": "{n} copy fewer than students in the class ({students}): absent, or not scanned yet? | {n} copies fewer than students in the class ({students}): absent, or not scanned yet?",
             "moreCopies": "{n} copy more than students in the class ({students}): split in two, or uploaded twice? | {n} copies more than students in the class ({students}): split in two, or uploaded twice?",
             "turned": "TRACE turned {n} page that lay upside down: have a look at it in the strip. | TRACE turned {n} pages that lay upside down: have a look at them in the strip.",
-            "show": "Show"
+            "show": "Show",
+            "looksRight": "Looks right"
         },
         "uploadList": {
             "title": "Uploads",
@@ -311,7 +312,7 @@
             "small": "Small",
             "medium": "Medium",
             "large": "Large",
-            "setAside": "Set aside: empty",
+            "setAside": "Set aside",
             "turned": "Turned by TRACE: it lay upside down",
             "waiting": "Being prepared …",
             "notSplit": "Not split into copies yet",
@@ -320,12 +321,45 @@
             "openHint": "Double-click a page to see it large.",
             "variantOpen": "Variant open",
             "otherPageCount": "{n} page | {n} pages",
-            "empty": "empty"
+            "empty": "empty",
+            "setAsideEmpty": "Set aside: empty page",
+            "aside": "set aside",
+            "showSetAside": "Show set-aside pages ({n})"
         },
         "viewer": {
             "previous": "Previous page",
-            "next": "Next page",
-            "setAside": "Set aside: empty page"
+            "next": "Next page"
+        },
+        "edit": {
+            "hint": "Click a page to select it (Shift or Cmd for several); drag pages to move them.",
+            "pageHint": "Click to select, double-click to see it large; drag to move it.",
+            "selected": "{n} page selected | {n} pages selected",
+            "selectAll": "Select all",
+            "clear": "Clear the selection",
+            "open": "See it large",
+            "turnLeft": "Turn left",
+            "turnRight": "Turn right",
+            "turnAround": "Turn upside down",
+            "setAsideAction": "Set aside",
+            "bringBack": "Bring back",
+            "cutHere": "New copy from this page",
+            "cutPreview": "Pages {from}–{to} of copy {n} become a new copy",
+            "cutPreviewOne": "Page {from} of copy {n} becomes a new copy",
+            "joinPrevious": "Join with the copy before",
+            "joinPreview": "Copy {n} becomes part of copy {before} ({pages} pages together)",
+            "turned": "{n} page turned | {n} pages turned",
+            "setAside": "{n} page set aside | {n} pages set aside",
+            "broughtBack": "{n} page brought back | {n} pages brought back",
+            "cut": "Copy split in two",
+            "joined": "Copies joined",
+            "moved": "{n} page moved | {n} pages moved",
+            "splitAgain": "Copies split again by the page count",
+            "undone": "Undone: {what}",
+            "changedMeanwhile": "The scans changed meanwhile (an upload came or went): the strip shows them now, and Undo starts afresh.",
+            "offerTitle": "Copy {n} changed. The copies after it in {name} were split by counting pages.",
+            "offerText": "If a page was missing or extra, they're shifted too: split them again by {per} pages from here?",
+            "splitAgainButton": "Split again by {per} pages",
+            "offerDismiss": "Leave them"
         }
     },
     "examSettings": {

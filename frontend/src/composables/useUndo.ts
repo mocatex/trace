@@ -10,7 +10,7 @@ export const UNDO_MS = 10_000;
 
 /** The countdown bar: our own CSS animation (`trace-countdown` in main.css), instead of
  * Nuxt UI's bar, which is moved from JavaScript in steps and stuttered. */
-const COUNTDOWN = { progress: false, ui: { root: "trace-countdown" } } as const;
+export const COUNTDOWN = { progress: false, ui: { root: "trace-countdown" } } as const;
 
 /** Rows waiting to be deleted, e.g. "module:3"; lists hide them. Shared by all pages, so a
  * row stays hidden when you leave a page and come back within the 10 seconds. */

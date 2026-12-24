@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The Scans step once the scans have started: a summary with the warnings, the uploaded PDFs
- * (with the progress while TRACE prepares their pages), and the page strip with the copies.
+ * (with the progress while TRACE prepares their pages), and the page strip with the copies,
+ * which the teacher can change by hand (ScanStripEditor).
  * PDFs dropped anywhere on the page open the upload dialog with them.
  */
 import type { TabsItem } from "@nuxt/ui";
@@ -12,6 +13,7 @@ import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import {
+    checkTurnedPages,
     fetchScans,
     setPagesPerCopy,
     type ScanCopy,
@@ -21,8 +23,12 @@ import {
 } from "@/api/scans";
 import EmptyState from "@/components/EmptyState.vue";
 import PointsInput from "@/components/PointsInput.vue";
-import ScanPageViewer, { type ViewerPage } from "@/components/ScanPageViewer.vue";
-import ScanStrip, { type StripSize } from "@/components/ScanStrip.vue";
+import ScanPageViewer, {
+    type ViewerActions,
+    type ViewerPage,
+} from "@/components/ScanPageViewer.vue";
+import type { StripSize } from "@/components/ScanStrip.vue";
+import ScanStripEditor from "@/components/ScanStripEditor.vue";
 import ScanUploadModal from "@/components/ScanUploadModal.vue";
 import ScanUploads from "@/components/ScanUploads.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
@@ -72,7 +78,14 @@ const copies = computed<ScanCopy[]>(() => {
     const shown = new Set<number | null>(pages.value.map((page) => page.copy_id));
     return (scans.data.value?.copies ?? []).filter((copy) => shown.has(copy.id));
 });
-const groups = computed<StripGroup[]>(() => stripGroups(pages.value, copies.value));
+/** Set-aside pages can be hidden in the strip (remembered in the browser). */
+const showSetAside = useLocalStorage<boolean>("trace-strip-set-aside", true);
+const groups = computed<StripGroup[]>(() =>
+    stripGroups(
+        showSetAside.value ? pages.value : pages.value.filter((page) => !page.set_aside),
+        copies.value,
+    ),
+);
 const uploadNames = computed<Map<number, string>>(
     () => new Map(uploads.value.map((u) => [u.id, u.original_name])),
 );
@@ -128,6 +141,15 @@ const countWarning = computed<string | null>(() => {
             : "scans.warnings.moreCopies";
     return t(key, { n: warning.count, students: data.students }, warning.count);
 });
+
+/** The teacher looked at the pages TRACE turned: their hint goes. */
+async function turnedChecked(): Promise<void> {
+    try {
+        scans.data.value = await checkTurnedPages(props.exam.id);
+    } catch (error: unknown) {
+        toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+    }
+}
 
 /** Scroll to a copy or page in the strip and let it blink once. */
 async function show(elementId: string): Promise<void> {
@@ -249,7 +271,9 @@ const viewerPages = computed<ViewerPage[]>(() =>
             title:
                 group.number !== null && item.place !== null
                     ? `${t("scans.strip.copy", { n: group.number })} · ${t("scans.strip.pageOf", { n: item.place, total: group.counted })}`
-                    : t("scans.strip.setAside"),
+                    : item.page.empty
+                      ? t("scans.strip.setAsideEmpty")
+                      : t("scans.strip.setAside"),
             description: t("scans.strip.pdfPage", {
                 name: uploadNames.value.get(item.page.upload_id) ?? "",
                 n: item.page.source_index + 1,
@@ -258,11 +282,11 @@ const viewerPages = computed<ViewerPage[]>(() =>
     ),
 );
 
-function openPage(pageId: number): void {
-    const start: number = viewerPages.value.findIndex((item) => item.page.id === pageId);
+/** The large view reads the pages again after every change (a page turned there turns). */
+function openPage(pageId: number, actions?: ViewerActions): void {
     void overlay
         .create(ScanPageViewer, { destroyOnClose: true })
-        .open({ pages: viewerPages.value, start: Math.max(start, 0) }).result;
+        .open({ pages: () => viewerPages.value, startId: pageId, actions }).result;
 }
 </script>
 
@@ -400,6 +424,16 @@ function openPage(pageId: number): void {
                         size="xs"
                         @click="show(`scan-page-${String(turned[0]?.id ?? 0)}`)"
                     />
+                    <UButton
+                        v-if="changeable"
+                        :label="t('scans.warnings.looksRight')"
+                        icon="i-lucide-check"
+                        color="info"
+                        variant="ghost"
+                        size="xs"
+                        data-turned-checked
+                        @click="turnedChecked"
+                    />
                 </p>
             </div>
         </div>
@@ -447,23 +481,35 @@ function openPage(pageId: number): void {
                     <SectionTitle :count="copies.length">{{ t("scans.strip.title") }}</SectionTitle>
                     <p class="text-sm text-muted">{{ t("scans.strip.openHint") }}</p>
                 </div>
-                <UTabs
-                    v-model="size"
-                    :items="sizes"
-                    :content="false"
-                    variant="pill"
-                    color="neutral"
-                    size="sm"
-                    :ui="SWITCH_UI"
-                    :aria-label="t('scans.strip.size')"
-                />
+                <div class="flex flex-wrap items-center gap-4">
+                    <USwitch
+                        v-if="setAside > 0"
+                        v-model="showSetAside"
+                        :label="t('scans.strip.showSetAside', { n: setAside })"
+                        size="sm"
+                        data-show-set-aside
+                    />
+                    <UTabs
+                        v-model="size"
+                        :items="sizes"
+                        :content="false"
+                        variant="pill"
+                        color="neutral"
+                        size="sm"
+                        :ui="SWITCH_UI"
+                        :aria-label="t('scans.strip.size')"
+                    />
+                </div>
             </div>
-            <ScanStrip
+            <ScanStripEditor
+                :exam-id="exam.id"
+                :scans="scans"
                 :groups="groups"
                 :pages-per-copy="pagesPerCopy"
                 :variants="variants"
                 :upload-names="uploadNames"
                 :size="size"
+                :editable="changeable"
                 @open="openPage"
             />
         </section>

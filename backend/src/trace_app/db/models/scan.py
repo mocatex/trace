@@ -48,6 +48,9 @@ class Upload(Base):
     """How its pages became copies: "first_pages" (a copy starts at every page 1),
     "page_count" (by the exam's pages per copy), "file" (one copy per file). None while the
     pages are being rendered."""
+    arranged_by_hand: Mapped[bool] = mapped_column(default=False)
+    """The teacher changed its copies in the page strip: a new number of pages per copy
+    doesn't split it again."""
 
     exam: Mapped[Exam] = relationship()
     form: Mapped[ExamForm | None] = relationship()

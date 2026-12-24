@@ -10,6 +10,8 @@ export type ScanPage = components["schemas"]["PageOut"];
 /** One student's copy: its pages in order. */
 export type ScanCopy = components["schemas"]["CopyOut"];
 export type ScanWarning = components["schemas"]["ScanWarningOut"];
+/** The whole page strip as arranged by hand (see stripEdits.ts). */
+export type StripIn = components["schemas"]["StripIn"];
 export type UploadKind = ScanUpload["kind"];
 
 /** What the file chooser offers. */
@@ -49,7 +51,7 @@ export function uploadScans(examId: number, input: UploadInput): Promise<Scans> 
     );
 }
 
-/** Stacks that were split by the page count are split again. */
+/** Stacks that were split by the page count are split again, unless changed by hand. */
 export function setPagesPerCopy(examId: number, pagesPerCopy: number): Promise<Scans> {
     return send(
         api.PUT("/api/exams/{exam_id}/pages-per-copy", {
@@ -62,4 +64,24 @@ export function setPagesPerCopy(examId: number, pagesPerCopy: number): Promise<S
 /** With their pages and files; copies left without pages go too. */
 export function deleteUploads(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/uploads/delete", { body: { ids } }));
+}
+
+/** The strip after a change by hand (turn, cut, join, move, set aside, bring back); Undo
+ * sends the strip from before. 409 `strip_changed`: an upload came or went meanwhile. */
+export function arrangeStrip(examId: number, strip: StripIn): Promise<Scans> {
+    return send(
+        api.PUT("/api/exams/{exam_id}/strip", {
+            params: { path: { exam_id: examId } },
+            body: strip,
+        }),
+    );
+}
+
+/** The teacher looked at the pages TRACE turned: they aren't pointed out any more. */
+export function checkTurnedPages(examId: number): Promise<Scans> {
+    return send(
+        api.POST("/api/exams/{exam_id}/turned-pages-checked", {
+            params: { path: { exam_id: examId } },
+        }),
+    );
 }

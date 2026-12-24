@@ -52,12 +52,6 @@ class DemoWithHook(demo.DemoJob):
 
 
 @pytest.fixture
-def sessions(client: TestClient, engine: Engine) -> sessionmaker[Session]:
-    """Sessions on the app's database (created by `client`)."""
-    return create_session_factory(engine=engine)
-
-
-@pytest.fixture
 def clock() -> Clock:
     return Clock()
 

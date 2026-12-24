@@ -282,7 +282,8 @@
             "fewerCopies": "{n} Arbeit weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt? | {n} Arbeiten weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt?",
             "moreCopies": "{n} Arbeit mehr als Lernende in der Klasse ({students}): in zwei geteilt oder doppelt hochgeladen? | {n} Arbeiten mehr als Lernende in der Klasse ({students}): in zwei geteilt oder doppelt hochgeladen?",
             "turned": "TRACE hat {n} Seite gedreht, die verkehrt herum lag: Schau sie dir im Streifen an. | TRACE hat {n} Seiten gedreht, die verkehrt herum lagen: Schau sie dir im Streifen an.",
-            "show": "Zeigen"
+            "show": "Zeigen",
+            "looksRight": "Stimmt so"
         },
         "uploadList": {
             "title": "Hochgeladen",
@@ -311,7 +312,7 @@
             "small": "Klein",
             "medium": "Mittel",
             "large": "Gross",
-            "setAside": "Beiseitegelegt: leer",
+            "setAside": "Beiseitegelegt",
             "turned": "Von TRACE gedreht: lag verkehrt herum",
             "waiting": "Wird vorbereitet …",
             "notSplit": "Noch nicht in Arbeiten aufgeteilt",
@@ -320,12 +321,45 @@
             "openHint": "Doppelklick auf eine Seite zeigt sie gross.",
             "variantOpen": "Variante offen",
             "otherPageCount": "{n} Seite | {n} Seiten",
-            "empty": "leer"
+            "empty": "leer",
+            "setAsideEmpty": "Beiseitegelegt: leere Seite",
+            "aside": "beiseite",
+            "showSetAside": "Beiseitegelegte Seiten zeigen ({n})"
         },
         "viewer": {
             "previous": "Vorherige Seite",
-            "next": "Nächste Seite",
-            "setAside": "Beiseitegelegt: leere Seite"
+            "next": "Nächste Seite"
+        },
+        "edit": {
+            "hint": "Klick wählt eine Seite aus (Shift oder Cmd für mehrere); ziehe Seiten, um sie zu verschieben.",
+            "pageHint": "Klick wählt aus, Doppelklick zeigt sie gross; ziehen verschiebt sie.",
+            "selected": "{n} Seite ausgewählt | {n} Seiten ausgewählt",
+            "selectAll": "Alle auswählen",
+            "clear": "Auswahl aufheben",
+            "open": "Gross anzeigen",
+            "turnLeft": "Nach links drehen",
+            "turnRight": "Nach rechts drehen",
+            "turnAround": "Auf den Kopf drehen",
+            "setAsideAction": "Beiseitelegen",
+            "bringBack": "Zurückholen",
+            "cutHere": "Neue Kopie ab dieser Seite",
+            "cutPreview": "Seiten {from}–{to} von Kopie {n} werden eine neue Kopie",
+            "cutPreviewOne": "Seite {from} von Kopie {n} wird eine neue Kopie",
+            "joinPrevious": "Mit der Kopie davor verbinden",
+            "joinPreview": "Kopie {n} wird Teil von Kopie {before} (zusammen {pages} Seiten)",
+            "turned": "{n} Seite gedreht | {n} Seiten gedreht",
+            "setAside": "{n} Seite beiseitegelegt | {n} Seiten beiseitegelegt",
+            "broughtBack": "{n} Seite zurückgeholt | {n} Seiten zurückgeholt",
+            "cut": "Kopie geteilt",
+            "joined": "Kopien verbunden",
+            "moved": "{n} Seite verschoben | {n} Seiten verschoben",
+            "splitAgain": "Kopien neu nach Seitenzahl geteilt",
+            "undone": "Rückgängig: {what}",
+            "changedMeanwhile": "Die Scans haben sich inzwischen geändert (ein Upload kam dazu oder fiel weg): Der Streifen zeigt sie jetzt, und Rückgängig beginnt neu.",
+            "offerTitle": "Kopie {n} geändert. Die Kopien danach in {name} wurden nach Seitenzahl geteilt.",
+            "offerText": "Fehlte eine Seite oder war eine zu viel, sind sie auch verschoben: ab hier neu nach {per} Seiten teilen?",
+            "splitAgainButton": "Neu nach {per} Seiten teilen",
+            "offerDismiss": "So lassen"
         }
     },
     "examSettings": {

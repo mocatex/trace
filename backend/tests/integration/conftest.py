@@ -1,12 +1,17 @@
 """Fixtures for the integration tests."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import Settings
-from trace_app.db.engine import create_db_engine
+from trace_app.db.engine import create_db_engine, create_session_factory
+from trace_app.jobs import render_scans
+from trace_app.jobs.handler import JobContext
+from trace_app.jobs.worker import JobWorker
 from trace_app.storage.data_dir import DataDir
 
 
@@ -20,3 +25,29 @@ def engine(settings: Settings) -> Iterator[Engine]:
     engine: Engine = create_db_engine(path=DataDir(root=settings.data_dir).database)
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def sessions(client: TestClient, engine: Engine) -> sessionmaker[Session]:
+    """Sessions on the app's database (created by `client`)."""
+    return create_session_factory(engine=engine)
+
+
+@pytest.fixture
+def data_dir(settings: Settings) -> DataDir:
+    return DataDir(root=settings.data_dir)
+
+
+@pytest.fixture
+def run_jobs(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[], None]:
+    """Runs every waiting scan job to its end, in this thread (as TRACE's worker would)."""
+    worker = JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=data_dir),
+        handlers={render_scans.TYPE: render_scans.RenderScans()},
+    )
+
+    def run() -> None:
+        while worker.run_next():
+            pass
+
+    return run

@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import type { ScanCopy, ScanPage, ScanUpload } from "@/api/scans";
 
-import { isPdf, pageLook, processingJobs, shownRatio, stripGroups, suggestedKind } from "./scans";
+import {
+    cutPreview,
+    isPdf,
+    joinPreview,
+    pageLook,
+    processingJobs,
+    shownRatio,
+    stripGroups,
+    suggestedKind,
+} from "./scans";
 
 function page(id: number, copyId: number | null, extra: Partial<ScanPage> = {}): ScanPage {
     return {
@@ -72,6 +81,24 @@ describe("stripGroups", () => {
 
     it("returns nothing for no pages", () => {
         expect(stripGroups([], [])).toEqual([]);
+    });
+});
+
+describe("what a cut or a join would do", () => {
+    // Copy 1: pages 1–3 (and an empty back), copy 2: pages 5–6.
+    const pages = [page(1, 10), page(2, 10), page(3, 10), aside(4), page(5, 11), page(6, 11)];
+    const groups = stripGroups(pages, [copy(10, [1, 2, 3]), copy(11, [5, 6])]);
+
+    it("cuts from a page to the end of its copy", () => {
+        expect(cutPreview(groups, 2)).toMatchObject({ number: 1, from: 2, to: 3 });
+        expect(cutPreview(groups, 1)).toBeNull(); // the copy's first page
+        expect(cutPreview(groups, 4)).toBeNull(); // set aside
+    });
+
+    it("joins a copy with the one before, counting both copies' pages", () => {
+        expect(joinPreview(groups, 6)).toEqual({ number: 2, pages: 5 });
+        expect(joinPreview(groups, 2)).toBeNull(); // the first copy
+        expect(joinPreview(groups, 4)).toBeNull(); // set aside
     });
 });
 

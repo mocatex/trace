@@ -1117,6 +1117,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Arrange Strip
+         * @description The strip after a change by hand (turn, cut, join, move, set aside, bring back); Undo
+         *     sends the strip from before. 409 `strip_changed` when an upload was added or deleted
+         *     meanwhile (reload), `strip_invalid` for a strip that breaks the rules.
+         */
+        put: operations["arrange_strip_api_exams__exam_id__strip_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/turned-pages-checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Turned Pages
+         * @description The teacher looked at the pages TRACE turned: they aren't pointed out any more.
+         */
+        post: operations["check_turned_pages_api_exams__exam_id__turned_pages_checked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/uploads/delete": {
         parameters: {
             query?: never;
@@ -2159,6 +2201,35 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["ScanWarningOut"][];
         };
+        /** StripCopyIn */
+        StripCopyIn: {
+            /** Id */
+            id: number | null;
+        };
+        /**
+         * StripIn
+         * @description The whole page strip: the copies in order, and every page of a prepared upload in order
+         *     (set-aside pages at their place). A copy is one piece: only set-aside pages may lie
+         *     between its pages.
+         */
+        StripIn: {
+            /** Copies */
+            copies: components["schemas"]["StripCopyIn"][];
+            /** Pages */
+            pages: components["schemas"]["StripPageIn"][];
+        };
+        /** StripPageIn */
+        StripPageIn: {
+            /** Id */
+            id: number;
+            /**
+             * Rotation
+             * @enum {integer}
+             */
+            rotation: 0 | 90 | 180 | 270;
+            /** Copy Index */
+            copy_index: number | null;
+        };
         /** StudentImportIn */
         StudentImportIn: {
             /** Text */
@@ -2218,6 +2289,8 @@ export interface components {
             job_id: number | null;
             /** Split Method */
             split_method: ("first_pages" | "page_count" | "file") | null;
+            /** Arranged By Hand */
+            arranged_by_hand: boolean;
             /**
              * Created At
              * Format: date-time
@@ -5445,6 +5518,108 @@ export interface operations {
                 "application/json": components["schemas"]["PagesPerCopyIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScansOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrange_strip_api_exams__exam_id__strip_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScansOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_turned_pages_api_exams__exam_id__turned_pages_checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

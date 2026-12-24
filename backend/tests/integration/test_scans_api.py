@@ -7,26 +7,23 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.conftest import ScanSets
 from tests.helpers import (
-    add_student,
     create_class,
     create_course,
     create_exam,
-    create_exercise,
     create_module,
+    exam_with_scans_started,
+    scans_of,
+    upload_scans,
 )
 from trace_app.config import Settings
-from trace_app.db.engine import create_session_factory
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.scan import Page
 from trace_app.dev_scans import Manifest, Upload
-from trace_app.jobs import render_scans
-from trace_app.jobs.handler import JobContext
-from trace_app.jobs.worker import JobWorker
 from trace_app.main import create_app
 from trace_app.services import scans
 from trace_app.storage.data_dir import DataDir
@@ -35,70 +32,9 @@ type Json = dict[str, Any]
 
 
 @pytest.fixture
-def sessions(client: TestClient, engine: Engine) -> sessionmaker[Session]:
-    return create_session_factory(engine=engine)
-
-
-@pytest.fixture
 def session(sessions: sessionmaker[Session]) -> Iterator[Session]:
     with sessions() as session:
         yield session
-
-
-@pytest.fixture
-def data_dir(settings: Settings) -> DataDir:
-    return DataDir(root=settings.data_dir)
-
-
-@pytest.fixture
-def run_jobs(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[], None]:
-    """Runs every waiting job to its end, in this thread (as TRACE's worker would)."""
-    worker = JobWorker(
-        context=JobContext(session_factory=sessions, data_dir=data_dir),
-        handlers={render_scans.TYPE: render_scans.RenderScans()},
-    )
-
-    def run() -> None:
-        while worker.run_next():
-            pass
-
-    return run
-
-
-def make_exam(client: TestClient, students: int = 11, variants: bool = False) -> int:
-    """An exam whose scans have started, in a class with `students` active students."""
-    class_id: int = create_class(client)
-    for number in range(students):
-        add_student(client, class_id, last=f"Muster{number}", first="Kim")
-    course_id: int = create_course(client, class_id, create_module(client), term="2026/27")
-    exam_id: int = create_exam(client, course_id)
-    exam: Json = client.get(url=f"/api/exams/{exam_id}").json()
-    create_exercise(client, form_id=exam["forms"][0]["id"])
-    if variants:
-        assert client.post(url=f"/api/exams/{exam_id}/variants", json={}).status_code == 201
-    assert client.post(url=f"/api/exams/{exam_id}/start-scans").status_code == 200
-    return exam_id
-
-
-def upload(
-    client: TestClient,
-    exam_id: int,
-    paths: list[Path],
-    kind: str = "stack",
-    **fields: object,
-) -> Response:
-    data: dict[str, object] = {"kind": kind, "pages_per_copy": 3} | fields
-    return client.post(
-        url=f"/api/exams/{exam_id}/uploads",
-        data={key: value for key, value in data.items() if value is not None},
-        files=[("files", (path.name, path.read_bytes(), "application/pdf")) for path in paths],
-    )
-
-
-def scans_of(client: TestClient, exam_id: int) -> Json:
-    response: Response = client.get(url=f"/api/exams/{exam_id}/scans")
-    assert response.status_code == 200
-    return response.json()
 
 
 def copies_by_source(found: Json) -> list[list[int]]:
@@ -115,9 +51,9 @@ def test_a_messy_stack_is_split_at_every_page_1_and_turned(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None], session: Session
 ) -> None:
     folder, manifest = scan_sets("messy")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
 
-    response: Response = upload(client, exam_id, [folder / "messy.pdf"])
+    response: Response = upload_scans(client, exam_id, [folder / "messy.pdf"])
 
     assert response.status_code == 201, response.json()
     (waiting,) = response.json()["uploads"]
@@ -156,9 +92,9 @@ def test_the_empty_backs_of_a_duplex_scan_are_set_aside(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:
     folder, manifest = scan_sets("duplex")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
 
-    assert upload(client, exam_id, [folder / "duplex.pdf"]).status_code == 201
+    assert upload_scans(client, exam_id, [folder / "duplex.pdf"]).status_code == 201
     run_jobs()
 
     found: Json = scans_of(client, exam_id)
@@ -173,10 +109,10 @@ def test_one_pdf_per_student_is_one_copy_each(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client, students=3)
+    exam_id: int = exam_with_scans_started(client, students=3)
     files: list[Path] = [folder / single.file for single in manifest.uploads]
 
-    assert upload(client, exam_id, files, kind="per_student").status_code == 201
+    assert upload_scans(client, exam_id, files, kind="per_student").status_code == 201
     run_jobs()
 
     found: Json = scans_of(client, exam_id)
@@ -192,11 +128,13 @@ def test_variant_stacks_belong_to_their_variant_and_a_mixed_stack_to_none(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:
     folder, _ = scan_sets("variants")
-    exam_id: int = make_exam(client, students=8, variants=True)
+    exam_id: int = exam_with_scans_started(client, students=8, variants=True)
     form_b = int(client.get(url=f"/api/exams/{exam_id}").json()["forms"][1]["id"])
 
-    assert upload(client, exam_id, [folder / "variant-B.pdf"], form_id=form_b).status_code == 201
-    assert upload(client, exam_id, [folder / "variant-A.pdf"]).status_code == 201  # mixed
+    assert (
+        upload_scans(client, exam_id, [folder / "variant-B.pdf"], form_id=form_b).status_code == 201
+    )
+    assert upload_scans(client, exam_id, [folder / "variant-A.pdf"]).status_code == 201  # mixed
     run_jobs()
 
     found: Json = scans_of(client, exam_id)
@@ -207,8 +145,8 @@ def test_a_stack_without_clear_pages_1_is_split_by_count_and_again_when_it_chang
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None], session: Session
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client, students=1)
-    assert upload(client, exam_id, [folder / manifest.uploads[0].file]).status_code == 201
+    exam_id: int = exam_with_scans_started(client, students=1)
+    assert upload_scans(client, exam_id, [folder / manifest.uploads[0].file]).status_code == 201
     run_jobs()
     assert scans_of(client, exam_id)["uploads"][0]["split_method"] == "page_count"
 
@@ -246,14 +184,14 @@ def test_uploads_need_started_scans_pages_per_copy_and_a_readable_pdf(
         client, other_class, create_module(client, code="m320"), "2026/27"
     )
     in_setup: int = create_exam(client, course_id, code="M319-INF23B-01")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
     not_a_pdf: Path = tmp_path / "notes.pdf"
     not_a_pdf.write_bytes(b"just some text")
 
-    assert upload(client, in_setup, [single]).json()["code"] == "scans_not_started"
-    missing: Response = upload(client, exam_id, [single], pages_per_copy=None)
+    assert upload_scans(client, in_setup, [single]).json()["code"] == "scans_not_started"
+    missing: Response = upload_scans(client, exam_id, [single], pages_per_copy=None)
     assert missing.json()["code"] == "pages_per_copy_missing"
-    broken: Response = upload(client, exam_id, [single, not_a_pdf])
+    broken: Response = upload_scans(client, exam_id, [single, not_a_pdf])
     assert (broken.status_code, broken.json()["code"]) == (409, "scan_unreadable")
     assert "notes.pdf" in broken.json()["detail"]
     found: Json = scans_of(client, exam_id)
@@ -265,9 +203,9 @@ def test_deleting_uploads_removes_pages_copies_and_files(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None], data_dir: DataDir
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
     files: list[Path] = [folder / single.file for single in manifest.uploads]
-    first, second, _ = upload(client, exam_id, files, kind="per_student").json()["uploads"]
+    first, second, _ = upload_scans(client, exam_id, files, kind="per_student").json()["uploads"]
 
     refused: Response = client.post(url="/api/uploads/delete", json={"ids": [first["id"]]})
     assert (refused.json()["code"], refused.json()["ids"]) == ("upload_processing", [first["id"]])
@@ -292,15 +230,15 @@ def test_a_new_upload_never_gets_the_ids_of_deleted_ones(
     """Else its pages would have the picture addresses of the deleted pages, and the page
     strip would keep showing the old pictures (SQLite AUTOINCREMENT, migration 0014)."""
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
     path: Path = folder / manifest.uploads[0].file
-    upload(client, exam_id, [path], kind="per_student")
+    upload_scans(client, exam_id, [path], kind="per_student")
     run_jobs()
     old: Json = scans_of(client, exam_id)
     ids: list[int] = [u["id"] for u in old["uploads"]]
     assert client.post(url="/api/uploads/delete", json={"ids": ids}).status_code == 204
 
-    upload(client, exam_id, [path], kind="per_student")
+    upload_scans(client, exam_id, [path], kind="per_student")
     run_jobs()
     new: Json = scans_of(client, exam_id)
 
@@ -315,8 +253,8 @@ def test_back_to_setup_is_refused_while_there_are_scans(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
-    (single,) = upload(client, exam_id, [folder / manifest.uploads[0].file]).json()["uploads"]
+    exam_id: int = exam_with_scans_started(client)
+    (single,) = upload_scans(client, exam_id, [folder / manifest.uploads[0].file]).json()["uploads"]
     run_jobs()
 
     refused: Response = client.post(url=f"/api/exams/{exam_id}/back-to-setup")
@@ -331,8 +269,8 @@ def test_page_images_are_served_by_their_page_id(
     client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
-    upload(client, exam_id, [folder / manifest.uploads[0].file])
+    exam_id: int = exam_with_scans_started(client)
+    upload_scans(client, exam_id, [folder / manifest.uploads[0].file])
     waiting: Json = scans_of(client, exam_id)["pages"][0]
     assert client.get(url=waiting["thumbnail_url"]).status_code == 404  # not rendered yet
     run_jobs()
@@ -360,8 +298,8 @@ def test_rendering_continues_after_a_stop_without_doing_pages_twice(
     data_dir: DataDir,
 ) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
-    response: Response = upload(client, exam_id, [folder / manifest.uploads[0].file])
+    exam_id: int = exam_with_scans_started(client)
+    response: Response = upload_scans(client, exam_id, [folder / manifest.uploads[0].file])
     job_id = int(response.json()["uploads"][0]["job_id"])
     with sessions() as session:
         _, pending = scans.rendering_plan(session, job_id)
@@ -393,10 +331,10 @@ def test_startup_removes_scan_files_without_an_upload(
 
 def test_no_uploads_while_the_class_is_archived(client: TestClient, scan_sets: ScanSets) -> None:
     folder, manifest = scan_sets("singles")
-    exam_id: int = make_exam(client)
+    exam_id: int = exam_with_scans_started(client)
     class_id = int(client.get(url=f"/api/exams/{exam_id}").json()["course"]["school_class"]["id"])
     client.post(url="/api/classes/archive", json={"ids": [class_id]})
 
-    response: Response = upload(client, exam_id, [folder / manifest.uploads[0].file])
+    response: Response = upload_scans(client, exam_id, [folder / manifest.uploads[0].file])
 
     assert (response.status_code, response.json()["code"]) == (409, "class_archived")

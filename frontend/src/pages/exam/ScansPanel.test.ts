@@ -6,7 +6,14 @@ import { defineComponent, h } from "vue";
 
 import type { Exam } from "@/api/exams";
 import { fetchJob, type Job } from "@/api/jobs";
-import { fetchScans, type ScanPage, type Scans, type ScanUpload } from "@/api/scans";
+import {
+    arrangeStrip,
+    fetchScans,
+    type ScanPage,
+    type Scans,
+    type ScanUpload,
+    type StripIn,
+} from "@/api/scans";
 import { i18n } from "@/i18n";
 
 import ScansPanel from "./ScansPanel.vue";
@@ -15,6 +22,7 @@ vi.mock("@/api/scans", async (original) => ({
     ...(await original<typeof import("@/api/scans")>()),
     fetchScans: vi.fn(),
     uploadScans: vi.fn(),
+    arrangeStrip: vi.fn(),
 }));
 vi.mock("@/api/jobs", async (original) => ({
     ...(await original<typeof import("@/api/jobs")>()),
@@ -62,6 +70,7 @@ function upload(id: number, extra: Partial<ScanUpload> = {}): ScanUpload {
         status: "ready",
         job_id: 3,
         split_method: "first_pages",
+        arranged_by_hand: false,
         created_at: "2026-12-24T08:00:00Z",
         ...extra,
     };
@@ -92,6 +101,49 @@ const MESSY: Scans = {
         { code: "fewer_copies", ids: [], count: 1 },
     ],
 };
+
+/** The strips sent, in order. */
+function sent(): StripIn[] {
+    return vi.mocked(arrangeStrip).mock.calls.map(([, strip]) => strip);
+}
+
+/** The backend answers with the strip as sent (new copies get ids from 100 on). */
+function answerAsSent(base: Scans = MESSY): void {
+    let nextId = 100;
+    vi.mocked(arrangeStrip).mockImplementation((_exam: number, strip: StripIn) => {
+        const ids: number[] = strip.copies.map((copy) => copy.id ?? nextId++);
+        const pages: ScanPage[] = strip.pages.map((item) => {
+            const before = base.pages.find((p) => p.id === item.id);
+            const copyId: number | null =
+                item.copy_index === null ? null : (ids[item.copy_index] ?? null);
+            return page(item.id, copyId, {
+                ...before,
+                rotation: item.rotation,
+                copy_id: copyId,
+                set_aside: copyId === null,
+                auto_rotated: (before?.auto_rotated ?? false) && before?.rotation === item.rotation,
+            });
+        });
+        return Promise.resolve({
+            ...base,
+            copies: ids.map((id) => ({
+                id,
+                form_id: null,
+                page_ids: pages.filter((p) => p.copy_id === id).map((p) => p.id),
+            })),
+            pages,
+        });
+    });
+}
+
+function pageButton(panel: VueWrapper, id: number): ReturnType<VueWrapper["get"]> {
+    return panel.get(`[data-page="${String(id)}"]`);
+}
+
+/** The open dialog (dialogs render outside the panel). */
+function dialog(): Element | null {
+    return document.querySelector("[role='dialog']");
+}
 
 let wrapper: VueWrapper | undefined;
 
@@ -212,7 +264,7 @@ describe("ScansPanel", () => {
         await panel.get("[data-upload-zone]").trigger("click");
         await flushPromises();
 
-        expect(document.querySelector("[role='dialog']")?.textContent).toContain("Pages per copy");
+        expect(dialog()?.textContent).toContain("Pages per copy");
         const field = document.querySelector<HTMLInputElement>(
             "[role='dialog'] input[inputmode='decimal']",
         );
@@ -227,9 +279,7 @@ describe("ScansPanel", () => {
             ?.trigger("click");
         await flushPromises();
 
-        expect(document.querySelector("[role='dialog']")?.textContent).not.toContain(
-            "Pages per copy",
-        );
+        expect(dialog()?.textContent).not.toContain("Pages per copy");
     });
 
     it("opens the upload dialog with PDFs dropped anywhere on the page", async () => {
@@ -245,5 +295,189 @@ describe("ScansPanel", () => {
         expect(drop.defaultPrevented).toBe(true); // the browser doesn't open the PDF
         expect(document.body.textContent).toContain("Upload scans");
         expect(document.body.textContent).toContain("stack.pdf");
+    });
+
+    describe("changing the strip by hand", () => {
+        it("turns the selected pages from the toolbar, and Cmd+Z undoes it", async () => {
+            answerAsSent();
+            const panel = await mountPanel(MESSY);
+
+            await pageButton(panel, 3).trigger("click");
+            await pageButton(panel, 4).trigger("click", { shiftKey: true });
+            expect(panel.get("[data-strip-toolbar]").text()).toContain("2 pages selected");
+            await panel.get("[aria-label='Turn right']").trigger("click");
+            await flushPromises();
+
+            const turned: StripIn | undefined = sent()[0];
+            expect(turned?.pages.map((p) => p.rotation)).toEqual([0, 180, 90, 90, 0, 0, 0]);
+            expect(turned?.copies).toEqual([{ id: 10 }, { id: 11 }, { id: 12 }]);
+            expect(pageButton(panel, 3).find("img").attributes("style")).toContain("rotate(90deg)");
+
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
+            await flushPromises();
+
+            expect(sent()[1]?.pages.map((p) => p.rotation)).toEqual([0, 180, 0, 0, 0, 0, 0]);
+            expect(panel.get("[data-strip-undo]").attributes("disabled")).toBeDefined();
+        });
+
+        it("cuts a copy with the scissors, keeping set-aside pages in their place", async () => {
+            answerAsSent();
+            const panel = await mountPanel(MESSY);
+
+            const scissors = panel.get(`#scan-copy-11 [data-cut]`); // before page 4
+            await scissors.trigger("click");
+            await flushPromises();
+
+            expect(sent()[0]).toEqual({
+                copies: [{ id: 10 }, { id: 11 }, { id: null }, { id: 12 }],
+                pages: [
+                    { id: 1, rotation: 0, copy_index: 0 },
+                    { id: 2, rotation: 180, copy_index: 0 },
+                    { id: 3, rotation: 0, copy_index: 1 },
+                    { id: 4, rotation: 0, copy_index: 2 },
+                    { id: 5, rotation: 0, copy_index: 2 },
+                    { id: 6, rotation: 0, copy_index: null },
+                    { id: 7, rotation: 0, copy_index: 3 },
+                ],
+            });
+            expect(panel.findAll("[data-copy]")).toHaveLength(4);
+        });
+
+        it("takes its keys anywhere on the page: Backspace sets aside, R turns", async () => {
+            answerAsSent();
+            const panel = await mountPanel(MESSY);
+
+            await pageButton(panel, 5).trigger("click");
+            (document.activeElement as HTMLElement | null)?.blur(); // e.g. after a toolbar click
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace" }));
+            await flushPromises();
+            expect(sent()[0]?.pages.find((p) => p.id === 5)?.copy_index).toBeNull();
+
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
+            await flushPromises();
+            expect(sent()[1]?.pages.find((p) => p.id === 5)?.rotation).toBe(90);
+        });
+
+        it("says what a cut or a join would do, and shows it from the toolbar", async () => {
+            const panel = await mountPanel(MESSY);
+
+            expect(panel.get("#scan-copy-11 [data-cut]").attributes("title")).toBe(
+                "Pages 2–3 of copy 2 become a new copy",
+            );
+            expect(panel.get("#scan-copy-12 [data-join]").attributes("title")).toBe(
+                "Copy 3 becomes part of copy 2 (4 pages together)",
+            );
+
+            await pageButton(panel, 4).trigger("click");
+            const scissors = panel.get("#scan-copy-11 [data-cut] span");
+            expect(scissors.classes()).toContain("opacity-0");
+            await panel.get("[data-strip-action='cut']").trigger("mouseenter");
+            expect(scissors.classes()).toContain("opacity-100");
+            await panel.get("[data-strip-action='cut']").trigger("mouseleave");
+            expect(scissors.classes()).toContain("opacity-0");
+
+            // The button goes with the selection, without the mouse leaving it: so does its preview.
+            await panel.get("[data-strip-action='cut']").trigger("mouseenter");
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+            await flushPromises();
+            expect(panel.find("[data-strip-action='cut']").exists()).toBe(false);
+            expect(scissors.classes()).toContain("opacity-0");
+        });
+
+        it("turns a page and sets it aside in the large view too", async () => {
+            answerAsSent();
+            const panel = await mountPanel(MESSY);
+
+            await pageButton(panel, 3).trigger("dblclick");
+            await flushPromises();
+            expect(dialog()?.textContent).toContain("Copy 2 · Page 1 of 3");
+
+            dialog()?.querySelector<HTMLElement>("[data-viewer-turn='90']")?.click();
+            await flushPromises();
+            expect(sent()[0]?.pages.find((p) => p.id === 3)?.rotation).toBe(90);
+
+            dialog()?.querySelector<HTMLElement>("[data-viewer-aside]")?.click();
+            await flushPromises();
+            expect(sent()[1]?.pages.find((p) => p.id === 3)?.copy_index).toBeNull();
+            expect(dialog()?.textContent).toContain("Bring back"); // the same page, now set aside
+
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
+            await flushPromises();
+            expect(sent()[2]?.pages.find((p) => p.id === 3)?.copy_index).toBe(1);
+            expect(sent()).toHaveLength(3); // undone once, not by the strip as well
+        });
+
+        it("sets a page aside with the Delete key and joins copies with the link button", async () => {
+            answerAsSent();
+            const panel = await mountPanel(MESSY);
+
+            await pageButton(panel, 5).trigger("click");
+            await pageButton(panel, 5).trigger("keydown", { key: "Delete" });
+            await flushPromises();
+            expect(sent()[0]?.pages.find((p) => p.id === 5)?.copy_index).toBeNull();
+
+            await panel.get("#scan-copy-12 [data-join]").trigger("click");
+            await flushPromises();
+            expect(sent()[1]?.copies).toEqual([{ id: 10 }, { id: 11 }]);
+            expect(sent()[1]?.pages.find((p) => p.id === 7)?.copy_index).toBe(1);
+        });
+
+        it("offers to split the rest again after a change in a stack split by count", async () => {
+            // 7 pages split by 2: copies 10 [1, 2], 11 [3, 4], 12 [5, 6], 13 [7].
+            const byCount: Scans = {
+                ...MESSY,
+                uploads: [upload(1, { split_method: "page_count" })],
+                copies: [
+                    { id: 10, form_id: null, page_ids: [1, 2] },
+                    { id: 11, form_id: null, page_ids: [3, 4] },
+                    { id: 12, form_id: null, page_ids: [5, 6] },
+                    { id: 13, form_id: null, page_ids: [7] },
+                ],
+                pages: [1, 2, 3, 4, 5, 6, 7].map((id) => page(id, 10 + Math.floor((id - 1) / 2))),
+                warnings: [],
+            };
+            answerAsSent(byCount);
+            const panel = await mountPanel(byCount);
+
+            // Page 3 is a copy of its own (say, a student's single page): cut before page 4.
+            await panel.get("#scan-copy-11 [data-cut]").trigger("click");
+            await flushPromises();
+
+            const offer = panel.get("[data-split-offer]");
+            expect(offer.text()).toContain("Copy 2 changed");
+            expect(offer.text()).toContain("stack.pdf");
+            await offer.get("button").trigger("click"); // "Split again by 2 pages"
+            await flushPromises();
+
+            expect(sent()[1]).toEqual({
+                copies: [{ id: 10 }, { id: 11 }, { id: 100 }, { id: 12 }],
+                pages: [1, 2, 3, 4, 5, 6, 7].map((id) => ({
+                    id,
+                    rotation: 0,
+                    copy_index: [0, 0, 1, 2, 2, 3, 3][id - 1],
+                })),
+            });
+            expect(panel.find("[data-split-offer]").exists()).toBe(false);
+        });
+
+        it("can't be changed while the class or module is archived", async () => {
+            const archived = {
+                ...EXAM,
+                course: {
+                    ...EXAM.course,
+                    module: { ...EXAM.course.module, archived_at: "2026-12-01T00:00:00Z" },
+                },
+            } as Exam;
+            vi.mocked(fetchScans).mockResolvedValue(MESSY);
+            wrapper = mount(
+                defineComponent(() => () => h(UApp, () => h(ScansPanel, { exam: archived }))),
+                { global: { plugins: [i18n, ui] }, attachTo: document.body },
+            );
+            await flushPromises();
+
+            expect(wrapper.find("[data-strip-toolbar]").exists()).toBe(false);
+            expect(wrapper.find("[data-cut]").exists()).toBe(false);
+            expect(wrapper.get("[data-page='1']").attributes("draggable")).toBe("false");
+        });
     });
 });

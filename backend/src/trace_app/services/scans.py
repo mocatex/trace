@@ -8,7 +8,7 @@ checks the result in the page strip.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import SEEK_END
 from pathlib import Path
 from typing import BinaryIO, Literal
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import Student
+from trace_app.db.queries import rows_changed
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.scans import (
     MAX_FILE_BYTES,
@@ -29,6 +30,7 @@ from trace_app.domain.scans import (
     UploadStatus,
     warnings,
 )
+from trace_app.domain.strip import Strip, StripError, changed_pages, check_strip, copies_of
 from trace_app.ingestion import arrange, page_images, pdf
 from trace_app.ingestion.arrange import Signature
 from trace_app.services import audit
@@ -81,6 +83,9 @@ def get_scans(session: Session, exam_id: int) -> Scans:
             statement=select(Submission)
             .where(Submission.exam_id == exam.id)
             .options(selectinload(Submission.pages))
+            # Loaded copies keep their pages in the order they were loaded in (sessions don't
+            # expire on commit): after the strip was arranged, read them again.
+            .execution_options(populate_existing=True)
         )
     )
     first_position: dict[int, int] = {}
@@ -385,7 +390,7 @@ def _signatures(data_dir: DataDir) -> Callable[[Page], Signature]:
 
 def set_pages_per_copy(session: Session, exam_id: int, pages_per_copy: int) -> None:
     """Change how many pages a copy has; stacks that were split by the page count are split
-    again."""
+    again, unless the teacher changed their copies by hand."""
     exam: Exam = get_exam(session, exam_id)
     _check_scans_open(session, exam)
     _set_pages_per_copy(session, exam, pages_per_copy)
@@ -412,7 +417,9 @@ def _set_pages_per_copy(session: Session, exam: Exam, pages_per_copy: int) -> No
     exam.pages_per_copy = pages_per_copy
     for upload in session.scalars(
         statement=select(Upload).where(
-            Upload.exam_id == exam.id, Upload.split_method == "page_count"
+            Upload.exam_id == exam.id,
+            Upload.split_method == "page_count",
+            Upload.arranged_by_hand.is_(False),
         )
     ):
         _split_again(session, upload, pages_per_copy)
@@ -430,6 +437,124 @@ def _split_again(session: Session, upload: Upload, pages_per_copy: int) -> None:
         session.add(instance=copy)
         for index in group:
             live[index].submission = copy
+
+
+# ---- Arranging by hand (the page strip) ------------------------------------------------
+
+
+def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
+    """Store the page strip as the teacher arranged it: the order of the pages, their copies,
+    turns and which are set aside (domain/strip.py has the rules). Copies left without pages
+    are deleted; new copies (also those named by an id deleted meanwhile) get the variant of
+    the copy their first page came from. Stacks whose copies changed are marked as arranged
+    by hand."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_scans_open(session, exam)
+    pages: dict[int, Page] = {page.id: page for page in _strip_pages(session, exam)}
+    copies: dict[int, Submission] = {
+        copy.id: copy
+        for copy in session.scalars(
+            statement=select(Submission)
+            .where(Submission.exam_id == exam.id)
+            .options(selectinload(Submission.pages))
+        )
+    }
+    try:
+        check_strip(strip, page_ids=set(pages))
+    except StripError as error:
+        raise ConflictError(code=error.code, message=str(error), ids=[exam.id]) from error
+    strip = replace(strip, copies=tuple(c if c in copies else None for c in strip.copies))
+
+    before: dict[int | None, tuple[int, ...]] = {
+        copy.id: tuple(page.id for page in copy.pages if not page.set_aside)
+        for copy in copies.values()
+    }
+    set_aside_before: set[int] = {page.id for page in pages.values() if page.set_aside}
+    moved: set[int] = changed_pages(before, strip, set_aside_before)
+    turned: list[Page] = [
+        pages[item.id] for item in strip.pages if pages[item.id].rotation != item.rotation
+    ]
+    if not moved and not turned and _same_order(strip, pages):
+        return
+
+    targets: list[Submission] = [
+        copies[copy_id] if copy_id is not None else _new_copy(session, exam, pages[first[0]])
+        for copy_id, first in zip(strip.copies, copies_of(strip), strict=True)
+    ]
+    slots: list[int] = sorted(page.position for page in pages.values())
+    for slot, item in zip(slots, strip.pages, strict=True):
+        page: Page = pages[item.id]
+        page.position = slot
+        if page.rotation != item.rotation:
+            page.rotation, page.auto_rotated = item.rotation, False  # the teacher decided
+        page.set_aside = item.copy is None
+        page.submission = targets[item.copy] if item.copy is not None else None
+    for upload in {pages[page_id].upload for page_id in moved}:
+        upload.arranged_by_hand = True
+    session.flush()
+    kept: set[int] = {copy_id for copy_id in strip.copies if copy_id is not None}
+    for copy_id, copy in copies.items():
+        if copy_id not in kept:
+            session.delete(instance=copy)  # no pages left
+    audit.record(
+        session,
+        entity=exam,
+        action="strip_arranged",
+        payload={
+            "copies": {"from": len(copies), "to": len(strip.copies)},
+            "pages_changed": len(moved),
+            "turned": len(turned),
+            "set_aside": sum(
+                page.id not in set_aside_before for page in pages.values() if page.set_aside
+            ),
+            "brought_back": sum(
+                page_id in set_aside_before and not pages[page_id].set_aside for page_id in pages
+            ),
+        },
+    )
+    session.commit()
+
+
+def check_turned_pages(session: Session, exam_id: int) -> None:
+    """The teacher looked at the pages TRACE turned: they aren't pointed out any more."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_scans_open(session, exam)
+    turned: int = rows_changed(
+        session,
+        statement=update(Page)
+        .where(Page.exam_id == exam.id, Page.auto_rotated.is_(True))
+        .values(auto_rotated=False),
+    )
+    if turned:
+        audit.record(session, entity=exam, action="turned_pages_checked", payload={"pages": turned})
+    session.commit()
+
+
+def _strip_pages(session: Session, exam: Exam) -> list[Page]:
+    """The pages the strip shows: those of prepared uploads, in strip order."""
+    return list(
+        session.scalars(
+            statement=select(Page)
+            .join(Upload, Upload.id == Page.upload_id)
+            .where(Page.exam_id == exam.id, Upload.split_method.is_not(None))
+            .order_by(Page.position, Page.id)
+        )
+    )
+
+
+def _same_order(strip: Strip, pages: dict[int, Page]) -> bool:
+    """Whether the strip keeps the pages in their stored order (`pages` is in that order)."""
+    return [item.id for item in strip.pages] == list(pages)
+
+
+def _new_copy(session: Session, exam: Exam, first: Page) -> Submission:
+    """A copy cut off another keeps its variant; else its first page's stack gives it."""
+    form_id: int | None = (
+        first.submission.form_id if first.submission is not None else first.upload.form_id
+    )
+    copy = Submission(exam_id=exam.id, form_id=form_id)
+    session.add(instance=copy)
+    return copy
 
 
 # ---- Deleting ---------------------------------------------------------------------------

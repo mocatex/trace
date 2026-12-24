@@ -14,6 +14,7 @@ from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.db.models.scan import Page, Submission
 from trace_app.domain.scans import MAX_PAGES_PER_COPY, UploadStatus, WarningCode
+from trace_app.domain.strip import Strip, StripPage
 from trace_app.services import scans
 from trace_app.services.scans import ScanFile, Scans
 
@@ -33,6 +34,9 @@ class UploadOut(BaseModel):
     job_id: int | None
     """The job rendering it: its progress, pause and cancel."""
     split_method: Literal["first_pages", "page_count", "file"] | None
+    arranged_by_hand: bool
+    """Its copies were changed in the page strip: a new number of pages per copy doesn't
+    split it again."""
     created_at: datetime
 
 
@@ -99,6 +103,28 @@ class PagesPerCopyIn(BaseModel):
     pages_per_copy: int = Field(ge=1, le=MAX_PAGES_PER_COPY)
 
 
+class StripCopyIn(BaseModel):
+    id: int | None
+    """An existing copy, or None for a new one."""
+
+
+class StripPageIn(BaseModel):
+    id: int
+    rotation: Literal[0, 90, 180, 270]
+    """Degrees clockwise."""
+    copy_index: int | None = Field(ge=0)
+    """Its copy: an index into `copies`; None: set aside."""
+
+
+class StripIn(BaseModel):
+    """The whole page strip: the copies in order, and every page of a prepared upload in order
+    (set-aside pages at their place). A copy is one piece: only set-aside pages may lie
+    between its pages."""
+
+    copies: list[StripCopyIn]
+    pages: list[StripPageIn]
+
+
 @router.get(path="/exams/{exam_id}/scans")
 def get_scans(exam_id: int, session: SessionDep) -> ScansOut:
     return _out(scans.get_scans(session, exam_id))
@@ -133,6 +159,32 @@ def upload_scans(
 def set_pages_per_copy(exam_id: int, body: PagesPerCopyIn, session: SessionDep) -> ScansOut:
     """Stacks that were split by the page count are split again."""
     scans.set_pages_per_copy(session, exam_id, pages_per_copy=body.pages_per_copy)
+    return _out(scans.get_scans(session, exam_id))
+
+
+@router.put(path="/exams/{exam_id}/strip")
+def arrange_strip(exam_id: int, body: StripIn, session: SessionDep) -> ScansOut:
+    """The strip after a change by hand (turn, cut, join, move, set aside, bring back); Undo
+    sends the strip from before. 409 `strip_changed` when an upload was added or deleted
+    meanwhile (reload), `strip_invalid` for a strip that breaks the rules."""
+    scans.arrange_strip(
+        session,
+        exam_id,
+        strip=Strip(
+            copies=tuple(copy.id for copy in body.copies),
+            pages=tuple(
+                StripPage(id=page.id, rotation=page.rotation, copy=page.copy_index)
+                for page in body.pages
+            ),
+        ),
+    )
+    return _out(scans.get_scans(session, exam_id))
+
+
+@router.post(path="/exams/{exam_id}/turned-pages-checked")
+def check_turned_pages(exam_id: int, session: SessionDep) -> ScansOut:
+    """The teacher looked at the pages TRACE turned: they aren't pointed out any more."""
+    scans.check_turned_pages(session, exam_id)
     return _out(scans.get_scans(session, exam_id))
 
 
