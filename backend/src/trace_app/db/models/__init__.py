@@ -1,5 +1,6 @@
 """All ORM models. Each model module is imported here, so Alembic sees every table."""
 
+from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
@@ -10,6 +11,7 @@ from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
 
 __all__: list[str] = [
+    "AnswerSheet",
     "AuditEvent",
     "Course",
     "Exam",

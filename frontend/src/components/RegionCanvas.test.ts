@@ -112,6 +112,23 @@ describe("RegionCanvas", () => {
         expect(canvas.emitted("change")).toBeUndefined();
     });
 
+    it("draws over a region while something is picked, and still selects it on a click", () => {
+        const canvas = mountCanvas({ drawOver: true });
+        const region = canvas.get("[data-region='r5']").element;
+        dragFrom(region, [300, 300], [500, 350]); // e.g. a mask over a whole-page answer
+        expect(canvas.emitted("draw")).toEqual([[{ x: 0.3, y: 0.3, width: 0.2, height: 0.05 }]]);
+        expect(canvas.emitted("change")).toBeUndefined();
+        dragFrom(region, [300, 300], [301, 300]); // a click
+        expect(canvas.emitted("select")).toEqual([["r5"]]);
+    });
+
+    it("moves the selected region even while something is picked", () => {
+        const canvas = mountCanvas({ drawOver: true, selected: "r5" });
+        dragFrom(canvas.get("[data-region='r5']").element, [300, 300], [350, 400]);
+        expect(canvas.emitted("draw")).toBeUndefined();
+        expect(canvas.emitted("change")?.[0]?.[0]).toBe("r5");
+    });
+
     it("shows the handles of the selected region only, and resizes by them", async () => {
         const canvas = mountCanvas();
         expect(canvas.findAll("[data-handle]")).toHaveLength(0);

@@ -119,6 +119,21 @@ describe("useRegionEdits", () => {
         expect(edits.canUndo.value).toBe(true);
     });
 
+    it("shows a short note without Undo for a move; Cmd+Z still undoes it", async () => {
+        save.mockImplementation((_form, regions) => Promise.resolve(answer(regions)));
+        const { edits } = await setUp([stored(1)]);
+        await edits.change("Region changed", FORM, (list) => list.map((r) => ({ ...r, y: 0.3 })), {
+            note: true,
+        });
+        await flushPromises();
+        expect(document.body.textContent).toContain("Region changed");
+        const undoButton = [...document.querySelectorAll("button")].find((b) =>
+            b.textContent.includes("Undo"),
+        );
+        expect(undoButton).toBeUndefined();
+        expect(edits.canUndo.value).toBe(true);
+    });
+
     it("sends nothing for a change that changes nothing", async () => {
         const { edits } = await setUp([stored(1)]);
         expect(await edits.change("nothing", FORM, (list) => list)).toEqual([]);

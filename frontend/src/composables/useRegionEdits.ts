@@ -21,13 +21,15 @@ export interface RegionEdits {
     /**
      * Change a form's regions. `compute` gets them as stored when the change's turn comes
      * (changes are sent one after another), and gives the new list, or null for no change.
-     * `label` is the toast's text, with an Undo button for 10 seconds. Resolves, once saved,
+     * `label` is the toast's text, with an Undo button for 10 seconds; `note` makes it a short
+     * note without one (moving and resizing: Cmd+Z still undoes it). Resolves, once saved,
      * with the ids of the regions it added.
      */
     change: (
         label: string,
         formId: number,
         compute: (regions: EditRegion[]) => EditRegion[] | null,
+        options?: { note?: boolean },
     ) => Promise<number[]>;
     /** Undo the last change (the toast's Undo, or Cmd+Z); back through all changes made
      * since the Regions step was opened. */
@@ -58,14 +60,17 @@ export function useRegionEdits(
         return preview.value?.formId === formId ? preview.value.regions : stored(formId);
     }
 
-    function showToast(title: string, undoable: boolean): void {
+    /** "undoable": with an Undo button for 10 seconds; "note": a short note (the change is
+     * saved, Cmd+Z undoes it); "undone": after Undo. */
+    function showToast(title: string, kind: "undoable" | "note" | "undone"): void {
         if (lastToast !== undefined) {
             toast.remove(lastToast);
         }
+        const undoable: boolean = kind === "undoable";
         lastToast = toast.add({
             title,
-            icon: undoable ? "i-lucide-check" : "i-lucide-undo-2",
-            duration: undoable ? UNDO_MS : 4000,
+            icon: kind === "undone" ? "i-lucide-undo-2" : "i-lucide-check",
+            duration: undoable ? UNDO_MS : kind === "note" ? 2500 : 4000,
             ...(undoable ? COUNTDOWN : {}),
             actions: undoable
                 ? [
@@ -107,6 +112,7 @@ export function useRegionEdits(
         label: string,
         formId: number,
         compute: (regions: EditRegion[]) => EditRegion[] | null,
+        options: { note?: boolean } = {},
     ): Promise<number[]> {
         const now: EditRegion[] = shown(formId);
         const next: EditRegion[] | null = compute(now);
@@ -125,7 +131,7 @@ export function useRegionEdits(
                     const known = new Set<number | null>(before.map((r) => r.id));
                     if (await send(formId, after)) {
                         history.value.push({ formId, before, label });
-                        showToast(label, true);
+                        showToast(label, options.note ? "note" : "undoable");
                         added = stored(formId)
                             .map((r) => r.id)
                             .filter((id): id is number => id !== null && !known.has(id));
@@ -147,7 +153,7 @@ export function useRegionEdits(
             }
             const ids = new Set<number>((data.value?.regions ?? []).map((region) => region.id));
             if (await send(last.formId, restorable(last.before, ids))) {
-                showToast(t("regions.undone", { what: last.label }), false);
+                showToast(t("regions.undone", { what: last.label }), "undone");
             }
         });
     }

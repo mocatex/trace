@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app import __version__
 from trace_app.api import (
+    answer_sheets,
     classes,
     courses,
     dev,
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(jobs.router, prefix="/api")
     app.include_router(scans.router, prefix="/api")
     app.include_router(regions.router, prefix="/api")
+    app.include_router(answer_sheets.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:

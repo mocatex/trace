@@ -1255,6 +1255,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copies/{copy_id}/answer-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Sheets Of Copy
+         * @description In the order of the form's exercises; none while the copy's variant isn't known.
+         */
+        get: operations["answer_sheets_of_copy_api_copies__copy_id__answer_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/answer-sheets/{sheet_id}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Part
+         * @description Part `part` (from 1) as a PNG, exactly what the AI gets: cut afresh each time, so it
+         *     always matches the current regions (and is never cached).
+         */
+        get: operations["answer_part_api_answer_sheets__sheet_id__parts__part__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1279,6 +1320,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerPartOut */
+        AnswerPartOut: {
+            /** Page */
+            page: number;
+            /** On Copy */
+            on_copy: boolean;
+            /** Picture Url */
+            picture_url: string | null;
+        };
+        /** AnswerSheetOut */
+        AnswerSheetOut: {
+            /** Id */
+            id: number;
+            /** Exercise Id */
+            exercise_id: number;
+            /** Pseudonym */
+            pseudonym: string;
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image" | "text";
+            /** Is Blank */
+            is_blank: boolean;
+            /** Parts */
+            parts: components["schemas"]["AnswerPartOut"][];
+        };
         /** Body_add_figure_api_exercises__exercise_id__figures_post */
         Body_add_figure_api_exercises__exercise_id__figures_post: {
             /**
@@ -5986,6 +6054,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_sheets_of_copy_api_copies__copy_id__answer_sheets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerSheetOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_part_api_answer_sheets__sheet_id__parts__part__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
                 };
             };
             /** @description Not Found */

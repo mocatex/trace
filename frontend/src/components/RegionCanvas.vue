@@ -50,6 +50,9 @@ const props = defineProps<{
     editable: boolean;
     /** A region just drawn, waiting to be told what it's for. */
     draft: Rect | null;
+    /** Something is picked to draw: a drag that starts on a region (other than the selected
+     * one) draws over it instead of moving it; a click still selects it. */
+    drawOver?: boolean;
     alt: string;
     /** As tall as the page may be shown (a CSS length); it's never wider than its column. */
     height: string;
@@ -65,7 +68,8 @@ defineSlots<{ default(): unknown }>();
 const { t } = useI18n();
 
 type Drag =
-    | { mode: "draw"; start: Point; now: Point }
+    /** `on`: the region the drag started on; a click there (no drag) selects it. */
+    | { mode: "draw"; start: Point; now: Point; on: string | null }
     | { mode: "move"; key: string; rect: Rect; start: Point; now: Point }
     | { mode: "resize"; key: string; rect: Rect; handle: Handle; now: Point };
 
@@ -125,13 +129,17 @@ function start(event: PointerEvent, next: Drag): void {
     drag.value = next;
 }
 
-function onPagePointerdown(event: PointerEvent): void {
+function onPagePointerdown(event: PointerEvent, on: string | null = null): void {
     const point: Point = pointOf(event);
-    start(event, { mode: "draw", start: point, now: point });
+    start(event, { mode: "draw", start: point, now: point, on });
 }
 
 function onRegionPointerdown(event: PointerEvent, region: CanvasRegion): void {
     event.stopPropagation();
+    if (props.drawOver && region.key !== props.selected) {
+        onPagePointerdown(event, region.saved ? region.key : null);
+        return;
+    }
     if (!region.saved || event.button !== 0) {
         return;
     }
@@ -172,7 +180,7 @@ function onPointerup(event: PointerEvent): void {
         if (bigEnough(rect)) {
             emit("draw", rect);
         } else {
-            emit("select", null); // a click on the page
+            emit("select", current.on); // a click: on a region selects it, on the page none
         }
     } else if (!sameRect(rect, current.rect)) {
         emit("change", current.key, rect);

@@ -4,10 +4,11 @@
  * (masks), drawn once per form (variant) on a scanned copy. Any copy can be shown, to check
  * that the regions fit; one page at a time.
  *
- * Drawing: drag on the page; a small menu suggests the exercise picked in the list (or the
- * next one without a region), Enter takes it. Regions are moved and resized with the mouse,
- * changed with Enter or a right-click, deleted with Backspace. Every change is saved at once,
- * with Undo (toast and Cmd/Ctrl+Z).
+ * Drawing: drag on the page; a small menu suggests the next exercise without a region, Enter
+ * takes it. With an exercise or Mask picked in the list, every drag draws one for it right
+ * away, also over other regions. Regions are moved and resized with the mouse, changed with
+ * Enter or a right-click, deleted with Backspace. Every change is saved at once; Cmd/Ctrl+Z
+ * undoes it (and the toast's Undo, except after a move or resize).
  */
 import type { ContextMenuItem, SelectItem, TabsItem } from "@nuxt/ui";
 import { useEventListener } from "@vueuse/core";
@@ -17,6 +18,7 @@ import { useI18n } from "vue-i18n";
 import type { Exam, ExamForm, ExerciseSummary } from "@/api/exams";
 import { fetchRegions, type Regions } from "@/api/regions";
 import { fetchScans, type ScanPage, type Scans } from "@/api/scans";
+import AnswerPreview from "@/components/AnswerPreview.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RegionAssignMenu, { type AssignOption } from "@/components/RegionAssignMenu.vue";
 import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
@@ -147,6 +149,9 @@ interface Shown {
 
 const formRegions = computed<EditRegion[]>(() => (form.value ? edits.shown(form.value.id) : []));
 
+/** "What the AI sees" for the shown copy. */
+const aiViewOpen = ref<boolean>(false);
+
 const colors = computed<Map<number, string>>(
     () => new Map(exercises.value.map((e, index) => [e.id, exerciseColor(index)])),
 );
@@ -251,7 +256,8 @@ const margin = computed<{ x: number; y: number }>(() =>
 
 // ---- Picking, drawing and choosing what a region is for ----
 
-/** Picked in the list: what the next region is suggested for. */
+/** Picked in the list: every drag draws a region for it, without the menu (also over other
+ * regions), until it's unpicked (click it again, or Esc). */
 const picked = ref<Target | null>(null);
 const selectedKey = ref<string | null>(null);
 /** A region just drawn, waiting for the menu. */
@@ -277,6 +283,8 @@ watch(
 
 function pick(target: Target): void {
     picked.value = picked.value && sameTarget(picked.value, target) ? null : target;
+    cancelDraft();
+    selectedKey.value = null; // the next drag draws, wherever it starts
 }
 
 function cancelDraft(): void {
@@ -321,8 +329,30 @@ function onSelect(key: string | null): void {
 
 function onDraw(rect: Rect): void {
     selectedKey.value = null;
+    if (picked.value !== null) {
+        void addRegion(picked.value, { rect, page: pageNumber.value });
+        return;
+    }
     draft.value = { rect, page: pageNumber.value };
     assigning.value = { key: null };
+}
+
+/** Saves a drawn region for `target` and selects it. */
+async function addRegion(target: Target, drawn: { rect: Rect; page: number }): Promise<void> {
+    const formId: number | undefined = form.value?.id;
+    if (formId === undefined) {
+        return;
+    }
+    const added: number[] = await edits.change(
+        target.kind === "mask"
+            ? t("regions.maskDrawn")
+            : t("regions.drawn", { what: whatFor(target) }),
+        formId,
+        (list) => [...list, { id: null, ...fieldsOf(target), page: drawn.page, ...drawn.rect }],
+    );
+    if (added[0] !== undefined) {
+        selectedKey.value = `r${String(added[0])}`;
+    }
 }
 
 /** Whatever's open in the menu gets the target. */
@@ -335,18 +365,8 @@ async function choose(target: Target): Promise<void> {
     if (open.key === null) {
         const drawn = draft.value;
         cancelDraft();
-        if (drawn === null) {
-            return;
-        }
-        const added: number[] = await edits.change(
-            target.kind === "mask"
-                ? t("regions.maskDrawn")
-                : t("regions.drawn", { what: whatFor(target) }),
-            formId,
-            (list) => [...list, { id: null, ...fieldsOf(target), page: drawn.page, ...drawn.rect }],
-        );
-        if (added[0] !== undefined) {
-            selectedKey.value = `r${String(added[0])}`;
+        if (drawn !== null) {
+            await addRegion(target, drawn);
         }
         return;
     }
@@ -382,10 +402,14 @@ function onChange(key: string, rect: Rect): void {
     if (id === null || form.value === undefined) {
         return;
     }
-    void edits.change(t("regions.changed"), form.value.id, (list) =>
-        list.some((r) => r.id === id)
-            ? list.map((r) => (r.id === id ? { ...r, ...rect } : r))
-            : null,
+    void edits.change(
+        t("regions.changed"),
+        form.value.id,
+        (list) =>
+            list.some((r) => r.id === id)
+                ? list.map((r) => (r.id === id ? { ...r, ...rect } : r))
+                : null,
+        { note: true }, // saved at once: no Undo button needed (Cmd+Z still undoes it)
     );
 }
 
@@ -550,6 +574,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
         goPage(event.key === "ArrowLeft" ? -1 : 1);
     } else if (event.key === "Escape" && selectedKey.value !== null) {
         selectedKey.value = null;
+    } else if (event.key === "Escape" && picked.value !== null) {
+        picked.value = null;
     } else if (
         (event.key === "Backspace" || event.key === "Delete") &&
         selected.value &&
@@ -631,6 +657,7 @@ const ratio = computed<number>(() => {
                                         :margin="margin"
                                         :editable="changeable"
                                         :draft="draft?.page === pageNumber ? draft.rect : null"
+                                        :draw-over="picked !== null"
                                         :alt="
                                             t('regions.pageAlt', {
                                                 copy: choice?.number ?? 0,
@@ -694,6 +721,33 @@ const ratio = computed<number>(() => {
                                 })
                             }}
                         </p>
+                        <UTooltip :text="t('regions.aiView.openHelp')">
+                            <UButton
+                                icon="i-lucide-scan-eye"
+                                color="neutral"
+                                variant="outline"
+                                :label="t('regions.aiView.open')"
+                                class="self-start"
+                                :disabled="!choice"
+                                @click="aiViewOpen = true"
+                            />
+                        </UTooltip>
+                        <USlideover
+                            v-model:open="aiViewOpen"
+                            :title="t('regions.aiView.title')"
+                            :description="
+                                t('regions.aiView.description', { copy: choice?.number ?? 0 })
+                            "
+                            :ui="{ content: 'max-w-2xl' }"
+                        >
+                            <template #body>
+                                <AnswerPreview
+                                    :copy-id="choice?.known ? choice.copy.id : null"
+                                    :exercises="exercises"
+                                    :colors="colors"
+                                />
+                            </template>
+                        </USlideover>
 
                         <section class="flex flex-col gap-2">
                             <div class="flex items-baseline justify-between gap-2">

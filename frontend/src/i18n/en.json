@@ -379,7 +379,7 @@
         "exercises": "Exercises",
         "missing": "{n} without a region | {n} without a region",
         "allDrawn": "All have a region",
-        "pickHelp": "Drag on the page to draw a region. Pick an exercise here first, or choose it after drawing.",
+        "pickHelp": "Drag on the page to draw a region, then choose what it's for. Or pick an exercise or Mask here: every drag then draws one for it, also over other regions. Click it again or press Esc to unpick.",
         "listHelp": "Each exercise's answer is cut from its regions.",
         "noRegion": "none yet",
         "mask": "Mask",
@@ -413,6 +413,19 @@
             "sw": "Drag to move the bottom left corner",
             "w": "Drag to move the left edge",
             "nw": "Drag to move the top left corner"
+        },
+        "aiView": {
+            "open": "What the AI sees",
+            "openHelp": "This copy's answers, cut exactly as they're sent",
+            "title": "What the AI sees",
+            "description": "Copy {copy}: each answer as it's sent, upright, with the 5 mm margin and the masks blacked out.",
+            "pseudonym": "Pseudonym {pseudonym}",
+            "pseudonymHelp": "The answer's only name in an AI request. Which student it belongs to stays in TRACE.",
+            "part": "Part {n} · page {page}",
+            "pageMissing": "This copy has no page {page}, so this part can't be cut.",
+            "noRegion": "No region yet: draw one on the page.",
+            "unknownVariant": "This copy's variant isn't known yet. It gets its answers once the Students step sets it.",
+            "pictureAlt": "Exercise {label}, part {n}, as the AI gets it"
         }
     },
     "examSettings": {

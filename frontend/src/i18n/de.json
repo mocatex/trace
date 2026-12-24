@@ -379,7 +379,7 @@
         "exercises": "Aufgaben",
         "missing": "{n} ohne Bereich | {n} ohne Bereich",
         "allDrawn": "Alle haben einen Bereich",
-        "pickHelp": "Ziehe auf der Seite, um einen Bereich zu zeichnen. Wähle die Aufgabe hier vorher aus oder erst nach dem Zeichnen.",
+        "pickHelp": "Ziehe auf der Seite, um einen Bereich zu zeichnen, und wähle dann, wofür er ist. Oder wähle hier eine Aufgabe oder Maske: Jedes Ziehen zeichnet dann einen Bereich dafür, auch über anderen Bereichen. Klicke erneut darauf oder drücke Esc, um sie abzuwählen.",
         "listHelp": "Die Antwort jeder Aufgabe wird aus ihren Bereichen ausgeschnitten.",
         "noRegion": "noch keiner",
         "mask": "Maske",
@@ -413,6 +413,19 @@
             "sw": "Ziehen, um die Ecke unten links zu verschieben",
             "w": "Ziehen, um den linken Rand zu verschieben",
             "nw": "Ziehen, um die Ecke oben links zu verschieben"
+        },
+        "aiView": {
+            "open": "Was die KI sieht",
+            "openHelp": "Die Antworten dieser Kopie, genau so ausgeschnitten, wie sie gesendet werden",
+            "title": "Was die KI sieht",
+            "description": "Kopie {copy}: jede Antwort, wie sie gesendet wird: aufrecht, mit 5 mm Rand, Masken geschwärzt.",
+            "pseudonym": "Pseudonym {pseudonym}",
+            "pseudonymHelp": "Der einzige Name der Antwort in einer KI-Anfrage. Zu welcher Person sie gehört, bleibt in TRACE.",
+            "part": "Teil {n} · Seite {page}",
+            "pageMissing": "Diese Kopie hat keine Seite {page}, darum kann dieser Teil nicht ausgeschnitten werden.",
+            "noRegion": "Noch kein Bereich: Zeichne einen auf der Seite.",
+            "unknownVariant": "Die Variante dieser Kopie ist noch nicht bekannt. Ihre Antworten bekommt sie, sobald der Schritt Lernende sie festlegt.",
+            "pictureAlt": "Aufgabe {label}, Teil {n}, wie die KI sie erhält"
         }
     },
     "examSettings": {

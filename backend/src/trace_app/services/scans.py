@@ -33,7 +33,7 @@ from trace_app.domain.scans import (
 from trace_app.domain.strip import Strip, StripError, changed_pages, check_strip, copies_of
 from trace_app.ingestion import arrange, page_images, pdf
 from trace_app.ingestion.arrange import Signature
-from trace_app.services import audit
+from trace_app.services import answer_sheets, audit
 from trace_app.services.batch import get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_content_changeable, get_exam
@@ -321,6 +321,7 @@ def split_into_copies(session: Session, data_dir: DataDir, job_id: int) -> None:
                 "turned": sum(page.auto_rotated for page in upload.pages),
             },
         )
+    answer_sheets.sync(session, exam)
     session.commit()
 
 
@@ -426,6 +427,7 @@ def _set_pages_per_copy(session: Session, exam: Exam, pages_per_copy: int) -> No
         )
     ):
         _split_again(session, upload, pages_per_copy)
+    answer_sheets.sync(session, exam)
 
 
 def _split_again(session: Session, upload: Upload, pages_per_copy: int) -> None:
@@ -515,6 +517,7 @@ def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
             ),
         },
     )
+    answer_sheets.sync(session, exam)
     session.commit()
 
 
