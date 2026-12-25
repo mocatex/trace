@@ -2,13 +2,16 @@
 /**
  * What the AI sees of one copy: each exercise's answer with its pseudonym, cut exactly as it's
  * sent (upright, with the margin, masks black). The pictures are cut afresh whenever this
- * opens, so they always match the current regions.
+ * opens, so they always match the current regions. A blank answer isn't sent: its badge says
+ * so, and switches it (`editable`).
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchAnswerSheets, type AnswerSheet } from "@/api/answerSheets";
 import type { ExerciseSummary } from "@/api/exams";
+import BlankBadge from "@/components/BlankBadge.vue";
+import { useBlankChoice } from "@/composables/useBlankChoice";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 
@@ -17,6 +20,8 @@ const props = defineProps<{
     copyId: number | null;
     exercises: readonly ExerciseSummary[];
     colors: ReadonlyMap<number, string>;
+    /** Whether answers may be marked blank or not: while the scans are open. */
+    editable: boolean;
 }>();
 const { t } = useI18n();
 
@@ -35,6 +40,15 @@ const rows = computed<Row[]>(() => {
     );
     return props.exercises.map((exercise) => ({ exercise, sheet: byExercise.get(exercise.id) }));
 });
+
+const { saving, choose } = useBlankChoice();
+
+async function setBlank(sheet: AnswerSheet, blank: boolean): Promise<void> {
+    const saved = await choose(sheet.id, blank);
+    if (saved && sheets.data.value) {
+        sheets.data.value = sheets.data.value.map((s) => (s.id === saved.id ? saved : s));
+    }
+}
 </script>
 
 <template>
@@ -65,15 +79,23 @@ const rows = computed<Row[]>(() => {
                     :style="{ backgroundColor: colors.get(exercise.id) }"
                 />
                 <span class="font-semibold">{{ exercise.label }}</span>
-                <span class="min-w-0 truncate text-muted">{{
+                <span class="me-auto min-w-0 truncate text-muted">{{
                     exercise.title ?? exercise.task_start
                 }}</span>
+                <BlankBadge
+                    v-if="sheet"
+                    :blank="sheet"
+                    :editable="editable"
+                    :saving="saving === sheet.id"
+                    class="shrink-0"
+                    @change="(blank) => void setBlank(sheet, blank)"
+                />
                 <UTooltip v-if="sheet" :text="t('regions.aiView.pseudonymHelp')">
                     <UBadge
                         color="neutral"
                         variant="subtle"
                         icon="i-lucide-fingerprint"
-                        class="ms-auto shrink-0 font-mono"
+                        class="shrink-0 font-mono"
                         :label="sheet.pseudonym"
                         :aria-label="t('regions.aiView.pseudonym', { pseudonym: sheet.pseudonym })"
                     />
@@ -99,6 +121,7 @@ const rows = computed<Row[]>(() => {
                         "
                         loading="lazy"
                         class="w-full rounded-sm bg-white ring-1 ring-default"
+                        :class="{ 'opacity-50': sheet.is_blank }"
                     />
                     <p
                         v-else

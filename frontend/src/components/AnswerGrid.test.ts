@@ -4,7 +4,13 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 
-import { fetchCheck, type CopyAnswer, type ExerciseCheck } from "@/api/answerSheets";
+import {
+    fetchCheck,
+    setBlank,
+    type AnswerSheet,
+    type CopyAnswer,
+    type ExerciseCheck,
+} from "@/api/answerSheets";
 import type { ExerciseSummary } from "@/api/exams";
 import { i18n } from "@/i18n";
 
@@ -12,6 +18,7 @@ import AnswerGrid from "./AnswerGrid.vue";
 
 vi.mock("@/api/answerSheets");
 const fetched = vi.mocked(fetchCheck);
+const saved = vi.mocked(setBlank);
 
 function exercise(id: number, label: string): ExerciseSummary {
     return {
@@ -56,6 +63,9 @@ function answer(copyId: number, fields: Partial<CopyAnswer> = {}): CopyAnswer {
         ],
         own_regions: false,
         page_missing: false,
+        is_blank: false,
+        blank_by_teacher: false,
+        ink: 24.5,
         ...fields,
     };
 }
@@ -66,13 +76,14 @@ afterEach(() => {
     wrapper?.unmount();
     wrapper = undefined;
     fetched.mockReset();
+    saved.mockReset();
     opened.mockReset();
     localStorage.clear();
 });
 
 const opened = vi.fn();
 
-async function open(unknown = 0): Promise<VueWrapper> {
+async function open(unknown = 0, editable = true): Promise<VueWrapper> {
     const exerciseId = ref<number>();
     wrapper = mount(
         defineComponent(
@@ -83,6 +94,7 @@ async function open(unknown = 0): Promise<VueWrapper> {
                         colors: COLORS,
                         numbers: NUMBERS,
                         unknown,
+                        editable,
                         exerciseId: exerciseId.value,
                         "onUpdate:exerciseId": (id: number | undefined) => {
                             exerciseId.value = id;
@@ -141,7 +153,7 @@ describe("AnswerGrid", () => {
 
         await extra.find("button").trigger("click");
         expect(opened).toHaveBeenLastCalledWith(8, 4);
-        await view.find('[data-copy="7"]').trigger("click");
+        await view.find('[data-copy="7"] [data-open]').trigger("click");
         expect(opened).toHaveBeenLastCalledWith(7, 1);
     });
 
@@ -155,4 +167,58 @@ describe("AnswerGrid", () => {
         expect(fetched).toHaveBeenLastCalledWith(11);
         expect(view.text()).toContain("Exercise 2");
     });
+
+    it("marks blank answers and switches them with their badge", async () => {
+        fetched.mockResolvedValue(
+            check([answer(7), answer(8, { is_blank: true, ink: 0 }), answer(9)]),
+        );
+        const view: VueWrapper = await open();
+
+        expect(view.find("[data-blank-count]").text()).toBe(
+            "1 blank answer: not sent to the AI, 0 points.",
+        );
+        expect(view.find('[data-copy="7"] [data-blank]').exists()).toBe(false);
+        const badge = view.find('[data-copy="8"] [data-blank]');
+        expect(badge.text()).toBe("Blank");
+        expect(badge.attributes("aria-label")).toBe(
+            "Almost nothing is written in the region (0.0 mm² of ink; printed lines don't " +
+                "count): not sent to the AI, 0 points. Click: not blank.",
+        );
+
+        saved.mockResolvedValue({
+            ...sheetOf(answer(8)),
+            is_blank: false,
+            blank_by_teacher: true,
+            ink: 0,
+        });
+        await badge.trigger("click");
+        await flushPromises();
+
+        expect(saved).toHaveBeenCalledWith(80, false);
+        expect(opened).not.toHaveBeenCalled(); // the badge doesn't open the copy
+        expect(view.find('[data-copy="8"] [data-blank]').text()).toBe("Not blank (you)");
+        expect(view.find("[data-blank-count]").text()).toBe("No blank answers.");
+    });
+
+    it("shows blank answers without a switch while the scans are closed", async () => {
+        fetched.mockResolvedValue(check([answer(8, { is_blank: true, blank_by_teacher: true })]));
+        const view: VueWrapper = await open(0, false);
+
+        const badge = view.find('[data-copy="8"] [data-blank]');
+        expect(badge.element.tagName).toBe("SPAN");
+        expect(badge.text()).toBe("Blank (you)");
+    });
 });
+
+function sheetOf(copy: CopyAnswer): AnswerSheet {
+    return {
+        id: copy.sheet_id,
+        exercise_id: 10,
+        pseudonym: "K7M2-Q9XD",
+        content_type: "image",
+        parts: copy.parts,
+        is_blank: copy.is_blank,
+        blank_by_teacher: copy.blank_by_teacher,
+        ink: copy.ink,
+    };
+}

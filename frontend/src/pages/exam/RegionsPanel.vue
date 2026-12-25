@@ -877,6 +877,7 @@ const ratio = computed<number>(() => {
                     :colors="colors"
                     :numbers="numbers"
                     :unknown="unknownVariant"
+                    :editable="changeable"
                     @open="openCopy"
                 />
                 <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -1018,6 +1019,7 @@ const ratio = computed<number>(() => {
                                     :copy-id="choice?.known ? choice.copy.id : null"
                                     :exercises="exercises"
                                     :colors="colors"
+                                    :editable="changeable"
                                 />
                             </template>
                         </USlideover>

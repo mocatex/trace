@@ -2,7 +2,7 @@
 
 from typing import override
 
-from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, Float, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base
@@ -15,7 +15,8 @@ class AnswerSheet(Base):
 
     Created as soon as the copy exists and its variant is known (services/answer_sheets.py);
     goes with its copy. An image answer is cut from the copy's pages by its regions whenever
-    it's shown or sent: nothing of it is stored here.
+    it's shown or sent: nothing of it is stored here, only how much is written in it
+    (services/blanks.py).
     """
 
     __tablename__ = "answer_sheet"
@@ -23,6 +24,7 @@ class AnswerSheet(Base):
         CheckConstraint("content_type IN ('image', 'text')", name="content_type"),
         CheckConstraint("content_type = 'text' OR text IS NULL", name="text_for_text_only"),
         UniqueConstraint("submission_id", "exercise_id"),  # one per copy and exercise
+        CheckConstraint("(ink IS NULL) = (ink_version IS NULL)", name="ink_measured"),
     )
 
     submission_id: Mapped[int] = mapped_column(
@@ -39,7 +41,18 @@ class AnswerSheet(Base):
     text: Mapped[str | None]
     """The typed answer of a digital exam."""
     is_blank: Mapped[bool] = mapped_column(default=False)
-    """Almost no ink (step 5): not sent to the AI; 0 points and a `blank` flag."""
+    """Not sent to the AI; 0 points and a `blank` flag. The teacher's `blank_choice` if made,
+    else whether its `ink` is below ingestion/blank.py's BLANK_INK. As current as `ink`:
+    services/blanks.py measures again before it's used."""
+    ink: Mapped[float | None] = mapped_column(Float)
+    """mm² of ink written inside the answer's regions (ingestion/blank.py), or None while it
+    can't be measured: no region yet, a page the copy lacks, a typed answer."""
+    ink_version: Mapped[str | None]
+    """What `ink` was measured on (pages, their turns, regions, masks, method): measured again
+    when that changes."""
+    blank_choice: Mapped[bool | None]
+    """The teacher's choice, kept whatever TRACE measures: True blank, False not blank;
+    None while TRACE decides."""
 
     submission: Mapped[Submission] = relationship()
     exercise: Mapped[Exercise] = relationship()

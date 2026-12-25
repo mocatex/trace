@@ -1,7 +1,14 @@
 import { useLocalStorage } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 
-import { formatDate, formatDay, formatMoment, formatPoints, type DateStyle } from "@/format";
+import {
+    formatDate,
+    formatDay,
+    formatInk,
+    formatMoment,
+    formatPoints,
+    type DateStyle,
+} from "@/format";
 
 /** The date style chosen in Settings, remembered in this browser like the language.
  * Independent of the language: "15.12.2026" in English is fine too. */
@@ -16,6 +23,8 @@ export interface Format {
     moment: (timestamp: string) => string;
     /** 15, 10.5, 4.25. */
     points: (points: number) => string;
+    /** mm² of ink in an answer: 0.0, 1.3. */
+    ink: (mm2: number) => string;
 }
 
 /** Dates and points the way this browser is set up (Settings). Used in templates, they
@@ -27,5 +36,6 @@ export function useFormat(): Format {
         day: (timestamp) => formatDay(timestamp, dateStyle.value, locale.value),
         moment: (timestamp) => formatMoment(timestamp, dateStyle.value, locale.value),
         points: (points) => formatPoints(points, locale.value),
+        ink: (mm2) => formatInk(mm2, locale.value),
     };
 }

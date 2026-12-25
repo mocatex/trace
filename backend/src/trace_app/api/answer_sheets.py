@@ -9,7 +9,8 @@ from pydantic import BaseModel
 
 from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
-from trace_app.services import answer_sheets
+from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.services import answer_sheets, blanks
 from trace_app.services.answer_sheets import Answer, ExerciseCheck, Part, Picture
 
 router = APIRouter(tags=["answer sheets"], responses=ERROR_RESPONSES)
@@ -39,36 +40,53 @@ class AnswerPartOut(BaseModel):
     """Where the region lies inside the picture; the rest is the margin TRACE adds."""
 
 
-class AnswerSheetOut(BaseModel):
+class BlankOut(BaseModel):
+    is_blank: bool
+    """Not sent to the AI; 0 points and a `blank` flag."""
+    blank_by_teacher: bool
+    """`is_blank` is the teacher's choice, not what TRACE measured."""
+    ink: float | None
+    """mm² written inside the answer's regions (printed straight lines left out); below 1 it's
+    blank. None while it can't be measured: no region yet, a page the copy lacks."""
+
+
+class AnswerSheetOut(BlankOut):
     id: int
     exercise_id: int
     pseudonym: str
     """The answer's only name in an AI request, e.g. "K7M2-Q9XD"."""
     content_type: Literal["image", "text"]
-    is_blank: bool
     parts: list[AnswerPartOut]
     """The pictures the answer is cut into, one per region, in reading order; none while its
     exercise has no region."""
 
 
 @router.get(path="/copies/{copy_id}/answer-sheets")
-def answer_sheets_of_copy(copy_id: int, session: SessionDep) -> list[AnswerSheetOut]:
-    """In the order of the form's exercises; none while the copy's variant isn't known."""
+def answer_sheets_of_copy(
+    copy_id: int, session: SessionDep, data_dir: DataDirDep
+) -> list[AnswerSheetOut]:
+    """In the order of the form's exercises; none while the copy's variant isn't known.
+    Answers not measured since their pictures changed are measured first (about 65 ms each)."""
     answers: list[Answer] = answer_sheets.answers_of_copy(session, copy_id)
-    return [
-        AnswerSheetOut(
-            id=answer.sheet.id,
-            exercise_id=answer.sheet.exercise_id,
-            pseudonym=answer.sheet.pseudonym,
-            content_type="text" if answer.sheet.content_type == "text" else "image",
-            is_blank=answer.sheet.is_blank,
-            parts=_parts(answer),
-        )
-        for answer in answers
-    ]
+    blanks.measure(session, data_dir, answers)
+    return [_sheet_out(answer) for answer in answers]
 
 
-class CopyAnswerOut(BaseModel):
+class BlankIn(BaseModel):
+    blank: bool
+
+
+@router.put(path="/answer-sheets/{sheet_id}/blank")
+def set_blank(
+    sheet_id: int, body: BlankIn, session: SessionDep, data_dir: DataDirDep
+) -> AnswerSheetOut:
+    """The teacher's choice, kept whatever TRACE measures later; choosing what TRACE measured
+    lets TRACE decide again. Only while the scans are open: 409 scans_not_started,
+    exam_locked, class_archived, module_archived."""
+    return _sheet_out(blanks.set_blank(session, data_dir, sheet_id, body.blank))
+
+
+class CopyAnswerOut(BlankOut):
     copy_id: int
     sheet_id: int
     parts: list[AnswerPartOut]
@@ -93,8 +111,10 @@ class ExerciseCheckOut(BaseModel):
 @router.get(path="/exercises/{exercise_id}/check")
 def check_exercise(exercise_id: int, session: SessionDep, data_dir: DataDirDep) -> ExerciseCheckOut:
     """The outlier check: every copy's answer to the exercise, with what is sure to be wrong
-    (a page the copy lacks, an extra page no answer covers)."""
+    (a page the copy lacks, an extra page no answer covers) and which are blank. Answers not
+    measured since their pictures changed are measured first (about 65 ms each)."""
     check: ExerciseCheck = answer_sheets.check_exercise(session, data_dir, exercise_id)
+    blanks.measure(session, data_dir, [copy.answer for copy in check.copies])
     return ExerciseCheckOut(
         answers=[
             CopyAnswerOut(
@@ -103,6 +123,9 @@ def check_exercise(exercise_id: int, session: SessionDep, data_dir: DataDirDep) 
                 parts=_parts(copy.answer),
                 own_regions=copy.own_regions,
                 page_missing=copy.page_missing,
+                is_blank=copy.answer.sheet.is_blank,
+                blank_by_teacher=copy.answer.sheet.blank_choice is not None,
+                ink=copy.answer.sheet.ink,
             )
             for copy in check.copies
         ],
@@ -147,6 +170,20 @@ def answer_part(
         content=out.getvalue(),
         media_type="image/webp" if size == "grid" else "image/png",
         headers={"Cache-Control": cache},
+    )
+
+
+def _sheet_out(answer: Answer) -> AnswerSheetOut:
+    sheet: AnswerSheet = answer.sheet
+    return AnswerSheetOut(
+        id=sheet.id,
+        exercise_id=sheet.exercise_id,
+        pseudonym=sheet.pseudonym,
+        content_type="text" if sheet.content_type == "text" else "image",
+        parts=_parts(answer),
+        is_blank=sheet.is_blank,
+        blank_by_teacher=sheet.blank_choice is not None,
+        ink=sheet.ink,
     )
 
 

@@ -8,6 +8,9 @@ sent (ingestion/crops.py): exactly what the AI gets.
 
 The outlier check (`check_exercise`) shows one exercise's answer of every copy, with what
 is sure to be wrong: a page the copy lacks, an extra page no answer covers.
+
+Whether an answer is blank is measured by services/blanks.py: whoever shows or uses it calls
+`blanks.measure` on the answers first.
 """
 
 import hashlib
@@ -91,10 +94,14 @@ class Part:
     """One picture of an answer: one region."""
 
     area: Area
+    page: Page | None
+    """The copy's page it's cut from; None if the copy has no such page (an extra sheet
+    missing, a copy cut short): the part can't be cut."""
+    masks: tuple[Rect, ...]
+    """The masks on its page: blacked out."""
     version: str | None
     """Changes whenever the picture would (its page, the page's rotation, the region, the
-    masks on the page), so a browser never shows an outdated one. None if the copy has no
-    such page (an extra sheet missing, a copy cut short): the part can't be cut."""
+    masks on the page), so a browser never shows an outdated one. None if it can't be cut."""
     frame: Rect | None = None
     """Where the region lies inside the picture (fractions of it): the rest is the margin.
     None if it can't be cut, or the page's size isn't known."""
@@ -125,29 +132,50 @@ def answers_of_copy(session: Session, copy_id: int) -> list[Answer]:
         select(AnswerSheet).where(AnswerSheet.submission_id == copy.id)
     ).all()
     areas: list[Area] = _areas(session, copy)
-    pages: list[Page] = [page for page in copy.pages if not page.set_aside]
     return [
-        Answer(
-            sheet=sheet,
-            parts=[_part(area, areas, pages) for area in answer_areas(areas, sheet.exercise_id)],
-        )
+        _answer(sheet, areas, copy)
         for sheet in sorted(sheets, key=lambda s: order.get(s.exercise_id, len(order)))
     ]
 
 
+def answer_of(session: Session, sheet_id: int) -> Answer:
+    """One answer sheet with its parts. 404 if there's no such sheet."""
+    sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
+    if sheet is None:
+        raise NotFoundError(what="answer_sheet", id=sheet_id)
+    copy: Submission = session.scalars(
+        select(Submission)
+        .where(Submission.id == sheet.submission_id)
+        .options(selectinload(Submission.pages))
+    ).one()
+    return _answer(sheet, _areas(session, copy), copy)
+
+
+def _answer(sheet: AnswerSheet, areas: Sequence[Area], copy: Submission) -> Answer:
+    """`areas`: the regions that apply to the copy."""
+    pages: list[Page] = [page for page in copy.pages if not page.set_aside]
+    return Answer(
+        sheet=sheet,
+        parts=[_part(area, areas, pages) for area in answer_areas(areas, sheet.exercise_id)],
+    )
+
+
 def _part(area: Area, areas: Sequence[Area], pages: Sequence[Page]) -> Part:
+    masks: tuple[Rect, ...] = tuple(masks_on(areas, area.page))
     if area.page > len(pages):
-        return Part(area=area, version=None)
+        return Part(area=area, page=None, masks=masks, version=None)
     page: Page = pages[area.page - 1]
     inputs: list[object] = [
         page.id,
         page.rotation,
         astuple(area.rect),
-        sorted(astuple(mask) for mask in masks_on(areas, area.page)),
+        sorted(astuple(mask) for mask in masks),
         MARGIN,
     ]
     digest: str = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
-    return Part(area=area, version=digest[:12], frame=_frame(area.rect, page))
+    return Part(
+        area=area, page=page, masks=masks, version=digest[:12], frame=_frame(area.rect, page)
+    )
 
 
 def _frame(rect: Rect, page: Page) -> Rect | None:
@@ -177,28 +205,16 @@ def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int
     """Part `part` (from 1) of an image answer, exactly as the AI gets it: cut from the page
     turned upright, with the margin, the page's masks blacked out. 404 if there's no such
     part, or its page isn't there (a copy with fewer pages than the region's)."""
-    sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
-    if sheet is None:
-        raise NotFoundError(what="answer_sheet", id=sheet_id)
-    copy: Submission = session.scalars(
-        select(Submission)
-        .where(Submission.id == sheet.submission_id)
-        .options(selectinload(Submission.pages))
-    ).one()
-    areas: list[Area] = _areas(session, copy)
-    parts: list[Area] = answer_areas(areas, sheet.exercise_id)
-    pages: list[Page] = [page for page in copy.pages if not page.set_aside]
-    if not 1 <= part <= len(parts) or parts[part - 1].page > len(pages):
+    parts: list[Part] = answer_of(session, sheet_id).parts
+    if not 1 <= part <= len(parts):
         raise NotFoundError(what="answer_part", id=part)
-    area: Area = parts[part - 1]
-    page: Page = pages[area.page - 1]
-    version: str | None = _part(area, areas, pages).version
-    assert version is not None  # its page is there
+    found: Part = parts[part - 1]
+    if found.page is None or found.version is None:
+        raise NotFoundError(what="answer_part", id=part)
+    page: Page = found.page
     with Image.open(fp=data_dir.page_image(page.exam_id, page.id)) as scanned:
-        image: Image.Image = cut(
-            upright(scanned, page.rotation), area.rect, masks=masks_on(areas, area.page)
-        )
-    return Picture(image=image, version=version)
+        image: Image.Image = cut(upright(scanned, page.rotation), found.area.rect, found.masks)
+    return Picture(image=image, version=found.version)
 
 
 # ---- The outlier check ----
@@ -263,8 +279,7 @@ def check_exercise(session: Session, data_dir: DataDir, exercise_id: int) -> Exe
             extra_pages[copy.id] = uncovered
         if sheet is None:
             continue  # created by `sync` with the copy; none only for a moment
-        parts: list[Part] = [_part(a, areas, pages) for a in answer_areas(areas, exercise.id)]
-        found.append((copy, Answer(sheet=sheet, parts=parts)))
+        found.append((copy, _answer(sheet, areas, copy)))
 
     checks: list[CopyCheck] = []
     for copy, answer in found:

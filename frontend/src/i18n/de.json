@@ -460,6 +460,22 @@
             "pageMissing": "Seite {page} fehlt",
             "open": "Kopie {copy}: Bereiche anpassen",
             "alt": "Kopie {copy}, Aufgabe {label}, Teil {n}, wie die KI ihn bekommt"
+        },
+        "blank": {
+            "blank": "Leer",
+            "blankByYou": "Leer (du)",
+            "notBlankByYou": "Nicht leer (du)",
+            "helpMeasured": "Im Bereich steht fast nichts ({ink} mm² Tinte; gedruckte Linien zählen nicht): wird nicht an die KI gesendet, 0 Punkte.",
+            "helpBlankByYou": "Du hast sie als leer markiert: wird nicht an die KI gesendet, 0 Punkte.",
+            "helpNotBlankByYou": "Du hast sie als nicht leer markiert: Sie wird an die KI gesendet.",
+            "clickBlank": "Klick: leer.",
+            "clickNotBlank": "Klick: nicht leer.",
+            "markBlank": "Als leer markieren",
+            "markNotBlank": "Nicht leer: an die KI senden",
+            "count": "{n} leere Antwort: wird nicht an die KI gesendet, 0 Punkte. | {n} leere Antworten: werden nicht an die KI gesendet, 0 Punkte.",
+            "none": "Keine leeren Antworten.",
+            "how": "Eine Antwort ist leer, wenn in ihrem Bereich weniger als etwa ein geschriebener Buchstabe steht; gedruckte Linien (Rahmen, Schreiblinien) zählen nicht. Wo im Bereich Text gedruckt ist, kann TRACE es nicht erkennen, und die KI entscheidet. Klicke auf ein Abzeichen oder klicke eine Antwort mit der rechten Maustaste an, um es zu ändern.",
+            "failed": "Konnte nicht ändern, ob die Antwort leer ist"
         }
     },
     "examSettings": {

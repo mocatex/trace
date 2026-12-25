@@ -68,6 +68,14 @@ export function formatPoints(points: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(points);
 }
 
+/** mm² of ink written in an answer, with one decimal: 0.0, 1.3, 14.2. */
+export function formatInk(mm2: number, locale: string): string {
+    return new Intl.NumberFormat(intlLocale(locale), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    }).format(mm2);
+}
+
 /** Typed points as a number, or null when the text is empty: "47.5" and "47,5" both give
  * 47.5. Undefined if it isn't one: letters, a minus sign, more than two decimals. */
 export function parsePoints(text: string): number | null | undefined {

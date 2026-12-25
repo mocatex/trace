@@ -1288,9 +1288,32 @@ export interface paths {
         /**
          * Answer Sheets Of Copy
          * @description In the order of the form's exercises; none while the copy's variant isn't known.
+         *     Answers not measured since their pictures changed are measured first (about 65 ms each).
          */
         get: operations["answer_sheets_of_copy_api_copies__copy_id__answer_sheets_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/answer-sheets/{sheet_id}/blank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Blank
+         * @description The teacher's choice, kept whatever TRACE measures later; choosing what TRACE measured
+         *     lets TRACE decide again. Only while the scans are open: 409 scans_not_started,
+         *     exam_locked, class_archived, module_archived.
+         */
+        put: operations["set_blank_api_answer_sheets__sheet_id__blank_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1308,7 +1331,8 @@ export interface paths {
         /**
          * Check Exercise
          * @description The outlier check: every copy's answer to the exercise, with what is sure to be wrong
-         *     (a page the copy lacks, an extra page no answer covers).
+         *     (a page the copy lacks, an extra page no answer covers) and which are blank. Answers not
+         *     measured since their pictures changed are measured first (about 65 ms each).
          */
         get: operations["check_exercise_api_exercises__exercise_id__check_get"];
         put?: never;
@@ -1379,6 +1403,12 @@ export interface components {
         };
         /** AnswerSheetOut */
         AnswerSheetOut: {
+            /** Is Blank */
+            is_blank: boolean;
+            /** Blank By Teacher */
+            blank_by_teacher: boolean;
+            /** Ink */
+            ink: number | null;
             /** Id */
             id: number;
             /** Exercise Id */
@@ -1390,10 +1420,13 @@ export interface components {
              * @enum {string}
              */
             content_type: "image" | "text";
-            /** Is Blank */
-            is_blank: boolean;
             /** Parts */
             parts: components["schemas"]["AnswerPartOut"][];
+        };
+        /** BlankIn */
+        BlankIn: {
+            /** Blank */
+            blank: boolean;
         };
         /** Body_add_figure_api_exercises__exercise_id__figures_post */
         Body_add_figure_api_exercises__exercise_id__figures_post: {
@@ -1501,6 +1534,12 @@ export interface components {
         };
         /** CopyAnswerOut */
         CopyAnswerOut: {
+            /** Is Blank */
+            is_blank: boolean;
+            /** Blank By Teacher */
+            blank_by_teacher: boolean;
+            /** Ink */
+            ink: number | null;
             /** Copy Id */
             copy_id: number;
             /** Sheet Id */
@@ -6278,6 +6317,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerSheetOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_blank_api_answer_sheets__sheet_id__blank_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlankIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerSheetOut"];
                 };
             };
             /** @description Not Found */

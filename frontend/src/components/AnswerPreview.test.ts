@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
-import { fetchAnswerSheets, type AnswerSheet } from "@/api/answerSheets";
+import { fetchAnswerSheets, setBlank, type AnswerSheet } from "@/api/answerSheets";
 import type { ExerciseSummary } from "@/api/exams";
 import { i18n } from "@/i18n";
 
@@ -12,6 +12,7 @@ import AnswerPreview from "./AnswerPreview.vue";
 
 vi.mock("@/api/answerSheets");
 const fetched = vi.mocked(fetchAnswerSheets);
+const saved = vi.mocked(setBlank);
 
 function exercise(id: number, label: string, title: string): ExerciseSummary {
     return {
@@ -55,6 +56,8 @@ function sheet(id: number, exerciseId: number, parts: AnswerSheet["parts"]): Ans
         pseudonym: `K7M${String(id)}-Q9XD`,
         content_type: "image",
         is_blank: false,
+        blank_by_teacher: false,
+        ink: 31.2,
         parts,
     };
 }
@@ -65,13 +68,21 @@ afterEach(() => {
     wrapper?.unmount();
     wrapper = undefined;
     fetched.mockReset();
+    saved.mockReset();
 });
 
 async function open(copyId: number | null): Promise<VueWrapper> {
     wrapper = mount(
         defineComponent(
             () => () =>
-                h(UApp, () => h(AnswerPreview, { copyId, exercises: EXERCISES, colors: COLORS })),
+                h(UApp, () =>
+                    h(AnswerPreview, {
+                        copyId,
+                        exercises: EXERCISES,
+                        colors: COLORS,
+                        editable: true,
+                    }),
+                ),
         ),
         { global: { plugins: [i18n, ui] }, attachTo: document.body },
     );
@@ -113,5 +124,24 @@ describe("AnswerPreview", () => {
         expect(fetched).not.toHaveBeenCalled();
         expect(view.text()).toContain("This copy's variant isn't known yet");
         expect(view.findAll("[data-answer]")).toHaveLength(0);
+    });
+
+    it("shows a blank answer dimmed, and marks an answer blank with its badge", async () => {
+        const blank: AnswerSheet = { ...sheet(2, 10, [part(1, "/p/2")]), is_blank: true, ink: 0.2 };
+        fetched.mockResolvedValue([blank, sheet(3, 11, [part(2, "/p/3")])]);
+        const view: VueWrapper = await open(5);
+
+        const [first, second] = view.findAll("[data-answer]");
+        expect(first?.find("[data-blank]").text()).toBe("Blank");
+        expect(first?.find("img").classes()).toContain("opacity-50");
+        expect(second?.find("[data-blank]").exists()).toBe(false);
+
+        saved.mockResolvedValue({ ...blank, is_blank: false, blank_by_teacher: true });
+        await first?.find("[data-blank]").trigger("click");
+        await flushPromises();
+
+        expect(saved).toHaveBeenCalledWith(2, false);
+        expect(first?.find("[data-blank]").text()).toBe("Not blank (you)");
+        expect(first?.find("img").classes()).not.toContain("opacity-50");
     });
 });

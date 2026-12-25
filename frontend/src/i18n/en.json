@@ -460,6 +460,22 @@
             "pageMissing": "Page {page} missing",
             "open": "Copy {copy}: fix its regions",
             "alt": "Copy {copy}, exercise {label}, part {n}, as the AI gets it"
+        },
+        "blank": {
+            "blank": "Blank",
+            "blankByYou": "Blank (you)",
+            "notBlankByYou": "Not blank (you)",
+            "helpMeasured": "Almost nothing is written in the region ({ink} mm² of ink; printed lines don't count): not sent to the AI, 0 points.",
+            "helpBlankByYou": "You marked it blank: not sent to the AI, 0 points.",
+            "helpNotBlankByYou": "You marked it not blank: it's sent to the AI.",
+            "clickBlank": "Click: blank.",
+            "clickNotBlank": "Click: not blank.",
+            "markBlank": "Mark as blank",
+            "markNotBlank": "Not blank: send to the AI",
+            "count": "{n} blank answer: not sent to the AI, 0 points. | {n} blank answers: not sent to the AI, 0 points.",
+            "none": "No blank answers.",
+            "how": "An answer is blank when less than about one written letter is inside its region; printed lines (box borders, ruled lines) don't count. Where text is printed inside the region, TRACE can't tell, and the AI decides. Click a badge or right-click an answer to change it.",
+            "failed": "Couldn't change whether the answer is blank"
         }
     },
     "examSettings": {

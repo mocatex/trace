@@ -4,16 +4,19 @@
  * gets it, so a bad cut is easy to spot. A dashed frame shows where the region ends inside
  * the picture (drawn by the page, not in the picture). What is sure to be wrong comes first:
  * a page the copy lacks. Copies with an extra page no answer covers are listed above.
- * Clicking a copy opens it in the region editor, "only this copy".
+ * Clicking a copy opens it in the region editor, "only this copy". Blank answers carry a badge;
+ * the badge and the right-click menu switch them (`editable`).
  */
-import type { TabsItem } from "@nuxt/ui";
+import type { DropdownMenuItem, TabsItem } from "@nuxt/ui";
 import { useLocalStorage } from "@vueuse/core";
 import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchCheck, type CopyAnswer, type ExerciseCheck } from "@/api/answerSheets";
 import type { ExerciseSummary } from "@/api/exams";
+import BlankBadge from "@/components/BlankBadge.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import { useBlankChoice } from "@/composables/useBlankChoice";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { MASK_COLOR, type Rect } from "@/regions";
@@ -26,6 +29,8 @@ const props = defineProps<{
     numbers: ReadonlyMap<number, number>;
     /** Copies whose variant isn't known yet: they are in no form's check. */
     unknown: number;
+    /** Whether answers may be marked blank or not: while the scans are open. */
+    editable: boolean;
 }>();
 /** The exercise shown; kept by the page while a copy is fixed. */
 const exerciseId = defineModel<number | undefined>("exerciseId");
@@ -106,6 +111,60 @@ function open(answer: CopyAnswer): void {
     const first = answer.parts.find((p) => !p.on_copy) ?? answer.parts[0];
     emit("open", answer.copy_id, first?.page ?? 1);
 }
+
+const blanks = computed<number>(() => answers.value.filter((a) => a.is_blank).length);
+const { saving, choose } = useBlankChoice();
+
+async function setBlank(answer: CopyAnswer, blank: boolean): Promise<void> {
+    const saved = await choose(answer.sheet_id, blank);
+    const shown: ExerciseCheck | null | undefined = check.data.value;
+    if (!saved || !shown) {
+        return;
+    }
+    check.data.value = {
+        ...shown,
+        answers: shown.answers.map((a) =>
+            a.sheet_id === saved.id
+                ? {
+                      ...a,
+                      is_blank: saved.is_blank,
+                      blank_by_teacher: saved.blank_by_teacher,
+                      ink: saved.ink,
+                  }
+                : a,
+        ),
+    };
+}
+
+function menu(answer: CopyAnswer): DropdownMenuItem[][] {
+    const items: DropdownMenuItem[][] = [
+        [
+            {
+                label: t("regions.check.openCopy", { copy: numberOf(answer.copy_id) }),
+                icon: "i-lucide-square-dashed-mouse-pointer",
+                onSelect: () => {
+                    open(answer);
+                },
+            },
+        ],
+    ];
+    if (props.editable) {
+        items.push([
+            answer.is_blank
+                ? {
+                      label: t("regions.blank.markNotBlank"),
+                      icon: "i-lucide-circle-check",
+                      onSelect: () => void setBlank(answer, false),
+                  }
+                : {
+                      label: t("regions.blank.markBlank"),
+                      icon: "i-lucide-circle-slash",
+                      onSelect: () => void setBlank(answer, true),
+                  },
+        ]);
+    }
+    return items;
+}
 </script>
 
 <template>
@@ -138,6 +197,26 @@ function open(answer: CopyAnswer): void {
             >
             <br />
             {{ t("regions.check.intro") }}
+        </p>
+        <p v-if="check.data.value && answers.length > 0" class="flex items-center gap-1.5 text-sm">
+            <UIcon
+                name="i-lucide-circle-slash"
+                class="size-4 shrink-0"
+                :class="blanks > 0 ? 'text-warning' : 'text-muted'"
+            />
+            <span :class="blanks > 0 ? 'text-highlighted' : 'text-muted'" data-blank-count>{{
+                blanks > 0
+                    ? t("regions.blank.count", { n: blanks }, blanks)
+                    : t("regions.blank.none")
+            }}</span>
+            <UTooltip :text="t('regions.blank.how')">
+                <UIcon
+                    name="i-lucide-info"
+                    class="size-4 shrink-0 text-muted"
+                    tabindex="0"
+                    :aria-label="t('regions.blank.how')"
+                />
+            </UTooltip>
         </p>
 
         <UAlert
@@ -191,65 +270,82 @@ function open(answer: CopyAnswer): void {
                     <li v-for="n in 6" :key="n"><USkeleton class="aspect-[4/3] w-full" /></li>
                 </template>
                 <li v-for="answer in answers" v-else :key="answer.copy_id">
-                    <button
-                        type="button"
-                        class="flex w-full flex-col gap-2 rounded-lg p-2 text-start ring-1 ring-default transition hover:bg-elevated/60 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                        :aria-label="t('regions.check.open', { copy: numberOf(answer.copy_id) })"
-                        :data-copy="answer.copy_id"
-                        @click="open(answer)"
-                    >
-                        <span class="flex flex-wrap items-center gap-1.5 text-sm">
-                            <span class="me-auto font-semibold text-highlighted">{{
-                                t("regions.copy", { n: numberOf(answer.copy_id) })
-                            }}</span>
-                            <UBadge
-                                v-if="answer.own_regions"
-                                color="neutral"
-                                variant="subtle"
-                                size="sm"
-                                icon="i-lucide-pin"
-                                :label="t('regions.check.own')"
-                            />
-                        </span>
-                        <span
-                            v-for="(part, index) in answer.parts"
-                            :key="index"
-                            class="flex flex-col gap-1"
+                    <UContextMenu :items="menu(answer)">
+                        <article
+                            class="relative flex flex-col gap-2 rounded-lg p-2 ring-1 transition hover:bg-elevated/60 hover:ring-primary"
+                            :class="answer.is_blank ? 'ring-warning/50' : 'ring-default'"
+                            :data-copy="answer.copy_id"
                         >
-                            <span v-if="answer.parts.length > 1" class="text-xs text-muted">{{
-                                t("regions.aiView.part", { n: index + 1, page: part.page })
-                            }}</span>
-                            <span v-if="part.grid_url" class="relative block">
-                                <img
-                                    :src="part.grid_url"
-                                    loading="lazy"
-                                    class="block w-full rounded-sm bg-white ring-1 ring-default"
-                                    :alt="
-                                        t('regions.check.alt', {
-                                            copy: numberOf(answer.copy_id),
-                                            label: exercise?.label ?? '',
-                                            n: index + 1,
-                                        })
+                            <div class="flex flex-wrap items-center gap-1.5 text-sm">
+                                <!-- Covers the whole card (after:inset-0); the badge sits above it. -->
+                                <button
+                                    type="button"
+                                    class="me-auto font-semibold text-highlighted after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+                                    :aria-label="
+                                        t('regions.check.open', { copy: numberOf(answer.copy_id) })
                                     "
+                                    data-open
+                                    @click="open(answer)"
+                                >
+                                    {{ t("regions.copy", { n: numberOf(answer.copy_id) }) }}
+                                </button>
+                                <UBadge
+                                    v-if="answer.own_regions"
+                                    color="neutral"
+                                    variant="subtle"
+                                    size="sm"
+                                    icon="i-lucide-pin"
+                                    :label="t('regions.check.own')"
                                 />
-                                <span
-                                    v-if="part.frame"
-                                    class="pointer-events-none absolute border border-dashed opacity-70"
-                                    :style="frameStyle(part.frame)"
-                                    data-frame
+                                <BlankBadge
+                                    :blank="answer"
+                                    :editable="editable"
+                                    :saving="saving === answer.sheet_id"
+                                    class="relative z-10"
+                                    @change="(blank) => void setBlank(answer, blank)"
                                 />
-                            </span>
-                            <UBadge
-                                v-else
-                                color="error"
-                                variant="subtle"
-                                icon="i-lucide-file-x"
-                                class="self-start"
-                                :label="t('regions.check.pageMissing', { page: part.page })"
-                                data-page-missing
-                            />
-                        </span>
-                    </button>
+                            </div>
+                            <!-- pointer-events-none: a click on a picture opens the copy too. -->
+                            <div
+                                v-for="(part, index) in answer.parts"
+                                :key="index"
+                                class="pointer-events-none flex flex-col gap-1"
+                            >
+                                <span v-if="answer.parts.length > 1" class="text-xs text-muted">{{
+                                    t("regions.aiView.part", { n: index + 1, page: part.page })
+                                }}</span>
+                                <span v-if="part.grid_url" class="relative block">
+                                    <img
+                                        :src="part.grid_url"
+                                        loading="lazy"
+                                        class="block w-full rounded-sm bg-white ring-1 ring-default"
+                                        :alt="
+                                            t('regions.check.alt', {
+                                                copy: numberOf(answer.copy_id),
+                                                label: exercise?.label ?? '',
+                                                n: index + 1,
+                                            })
+                                        "
+                                    />
+                                    <span
+                                        v-if="part.frame"
+                                        class="absolute border border-dashed opacity-70"
+                                        :style="frameStyle(part.frame)"
+                                        data-frame
+                                    />
+                                </span>
+                                <UBadge
+                                    v-else
+                                    color="error"
+                                    variant="subtle"
+                                    icon="i-lucide-file-x"
+                                    class="self-start"
+                                    :label="t('regions.check.pageMissing', { page: part.page })"
+                                    data-page-missing
+                                />
+                            </div>
+                        </article>
+                    </UContextMenu>
                 </li>
             </ul>
         </template>
