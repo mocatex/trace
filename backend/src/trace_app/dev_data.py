@@ -19,7 +19,7 @@ from trace_app.config import DEV_DATA_DIR
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
 from trace_app.db.models.course import Course, Module
-from trace_app.db.models.exam import Exam, Exercise
+from trace_app.db.models.exam import Exam, ExamForm, Exercise
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.dev_classes import INF21A, INF23A, INF23A_LEFT, INF23B
 from trace_app.dev_exams import (
@@ -29,11 +29,13 @@ from trace_app.dev_exams import (
     VARIANT_B_TASK_1,
     add_exercises,
 )
-from trace_app.dev_scans import GENERATED_DIR, make_sets
+from trace_app.dev_scans import CLASS_EXAM, GENERATED_DIR, Field, layout, make_sets
+from trace_app.domain.regions import Rect
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
-from trace_app.services import classes, courses, exams, exercises, modules, scans, students
+from trace_app.services import classes, courses, exams, exercises, modules, regions, scans, students
+from trace_app.services.regions import TemplateRegion
 from trace_app.services.scans import ScanFile
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
@@ -92,7 +94,9 @@ def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
     rubrics confirmed. The old final exam has Test 1's exercises; its copy, this year's final
     exam, has them with rubrics as drafts again. Scans: Test 1 has the messy test stack (a
     missing student, an extra sheet, upside-down pages); a copy of it, "Test 1: Grundlagen
-    (sauberer Scan)", the clean one. Their rendering jobs run in `rebuild`.
+    (sauberer Scan)", the clean one. Their rendering jobs run in `rebuild`. Both have regions
+    drawn around the printed answer boxes and masks over name and class; the messy stack's
+    extra sheet has none, to try fixing one copy.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -151,6 +155,7 @@ def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
     for exam, stack in [(test_exams[0], "messy"), (clean, "clean")]:
         exams.start_scans(session, exam_id=exam.id)
         _upload_stack(session, data_dir, exam_id=exam.id, path=_scan_set(scan_sets, stack))
+        _draw_regions(session, form=exam.forms[0])
     _add_variant_exam(session, data_dir, course_id=inf23b_m319.id)
 
     inf21a: SchoolClass = classes.create_class(session, name="INF21a")  # finished: archived
@@ -201,6 +206,42 @@ def _upload_stack(session: Session, data_dir: DataDir, exam_id: int, path: Path)
             form_id=None,
             pages_per_copy=3,
         )
+
+
+AROUND_ANSWER: float = 3.0
+"""mm drawn around a printed answer box, as a teacher would: the box's border is inside."""
+AROUND_NAME: float = 1.0
+
+
+def _draw_regions(session: Session, form: ExamForm) -> None:
+    """The template a teacher draws on the test exam: each answer box and a mask over name
+    and class (the boxes' places from the layout LaTeX wrote with the exam)."""
+    exercise_ids: dict[str, int] = {e.label: e.id for e in form.exercises}
+    drawn: list[TemplateRegion] = [
+        TemplateRegion(
+            id=None, kind="mask", exercise_id=None, page=box.page, rect=_rect(box, AROUND_NAME)
+        )
+        if box.kind in {"name", "class"}
+        else TemplateRegion(
+            id=None,
+            kind="answer",
+            exercise_id=exercise_ids[box.label],
+            page=box.page,
+            rect=_rect(box, AROUND_ANSWER),
+        )
+        for box in layout(CLASS_EXAM)
+    ]
+    regions.save_template(session, form_id=form.id, regions=drawn)
+
+
+def _rect(box: Field, around: float) -> Rect:
+    """A box of the A4 page (210 x 297 mm) as fractions of it, `around` mm larger."""
+    return Rect(
+        x=(box.x - around) / 210,
+        y=(box.y - around) / 297,
+        width=(box.w + 2 * around) / 210,
+        height=(box.h + 2 * around) / 297,
+    )
 
 
 def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> None:

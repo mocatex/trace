@@ -1,13 +1,17 @@
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.engine.base import Engine
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
 from trace_app.db.engine import create_db_engine
+from trace_app.db.models.exam import Exercise
+from trace_app.db.models.region import Region
 from trace_app.dev_data import rebuild
-from trace_app.services import classes, courses, exams, modules, scans
+from trace_app.services import answer_sheets, blanks, classes, courses, exams, modules, scans
+from trace_app.services.answer_sheets import Answer
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
@@ -33,17 +37,40 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
         assert len(modules.list_modules(session)) == 4
         assert len(courses.list_courses_of_class(session, class_id=1)) == 3
         listed: dict[str, int] = {e.title: e.id for e in exams.list_exams(session)}
-        for title, copies, warnings in [
-            ("Test 1: Grundlagen", 10, ["copy_page_count", "fewer_copies"]),  # messy stack
-            ("Test 1: Grundlagen (sauberer Scan)", 11, []),
+        for title, copies, warnings, blank in [
+            # The messy stack leaves exercise 2 blank once and exercise 3 twice.
+            ("Test 1: Grundlagen", 10, ["copy_page_count", "fewer_copies"], [0, 1, 2]),
+            ("Test 1: Grundlagen (sauberer Scan)", 11, [], [0, 0, 0]),
         ]:
             found: scans.Scans = scans.get_scans(session, exam_id=listed[title])
             assert found.exam.status == "ingest"
             assert [upload.status for upload in found.uploads] == ["ready"]  # jobs have run
             assert len(found.copies) == copies
             assert [warning.code for warning in found.warnings] == warnings
+            drawn: list[tuple[str, int]] = sorted(
+                (region.kind, region.page)
+                for region in session.scalars(
+                    statement=select(Region).where(Region.form_id == found.exam.forms[0].id)
+                )
+            )
+            # Each exercise's answer box and the masks over name and class.
+            assert drawn == [("answer", 1), ("answer", 2), ("answer", 3), ("mask", 1), ("mask", 1)]
+            assert _blank_answers(session, data_dir, found.exam.forms[0].exercises) == blank
     engine.dispose()
     assert not data_dir.lock_file.exists()  # released again
+
+
+def _blank_answers(session: Session, data_dir: DataDir, of: list[Exercise]) -> list[int]:
+    """How many answers to each exercise are blank, as the check grid shows them."""
+    counts: list[int] = []
+    for exercise in of:
+        answers: list[Answer] = [
+            copy.answer
+            for copy in answer_sheets.check_exercise(session, data_dir, exercise.id).copies
+        ]
+        blanks.measure(session, data_dir, answers)
+        counts.append(sum(answer.sheet.is_blank for answer in answers))
+    return counts
 
 
 def test_rebuild_refuses_and_deletes_nothing_while_trace_runs(tmp_path: Path) -> None:
