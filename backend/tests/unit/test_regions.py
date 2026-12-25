@@ -1,6 +1,8 @@
 """The rules of regions (domain/regions.py): rectangles on a page, pixels, margins, and which
 regions apply to a copy."""
 
+from typing import Literal
+
 import pytest
 
 from trace_app.domain.regions import (
@@ -14,6 +16,7 @@ from trace_app.domain.regions import (
     masks_on,
     pixel_box,
     shown_size,
+    uncovered_pages,
 )
 
 
@@ -133,3 +136,17 @@ def test_masks_on_a_page() -> None:
     ]
     assert masks_on(areas, page=1) == [areas[0].rect]
     assert masks_on(areas, page=3) == []
+
+
+def test_only_pages_after_the_printed_ones_without_an_answer_are_uncovered() -> None:
+    rect = Rect(x=0.1, y=0.1, width=0.5, height=0.5)
+
+    def on(page: int, kind: Literal["answer", "mask"] = "answer") -> Area:
+        return Area(
+            id=page, kind=kind, exercise_id=1 if kind == "answer" else None, page=page, rect=rect
+        )
+
+    assert uncovered_pages([on(1), on(2), on(3)], pages=4, printed=3) == [4]  # an extra sheet
+    assert uncovered_pages([on(1), on(3), on(4)], pages=4, printed=3) == []  # page 2: a cover
+    assert uncovered_pages([on(1), on(4, "mask")], pages=5, printed=3) == [4, 5]  # a mask: no
+    assert uncovered_pages([on(1)], pages=2, printed=None) == []

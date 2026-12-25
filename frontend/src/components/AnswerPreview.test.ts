@@ -38,6 +38,16 @@ const COLORS = new Map([
     [12, "#d97706"],
 ]);
 
+function part(page: number, url: string | null): AnswerSheet["parts"][number] {
+    return {
+        page,
+        on_copy: url !== null,
+        picture_url: url,
+        grid_url: url === null ? null : `${url}&size=grid`,
+        frame: null,
+    };
+}
+
 function sheet(id: number, exerciseId: number, parts: AnswerSheet["parts"]): AnswerSheet {
     return {
         id,
@@ -73,11 +83,8 @@ describe("AnswerPreview", () => {
     it("shows each answer with its pseudonym, cut as the AI gets it", async () => {
         fetched.mockResolvedValue([
             // The backend lists them in the form's order; a missing one shows as "no region".
-            sheet(2, 10, [
-                { page: 1, on_copy: true, picture_url: "/api/answer-sheets/2/parts/1" },
-                { page: 4, on_copy: false, picture_url: null },
-            ]),
-            sheet(3, 11, [{ page: 2, on_copy: true, picture_url: "/api/answer-sheets/3/parts/1" }]),
+            sheet(2, 10, [part(1, "/api/answer-sheets/2/parts/1"), part(4, null)]),
+            sheet(3, 11, [part(2, "/api/answer-sheets/3/parts/1")]),
             sheet(4, 12, []),
         ]);
         const view: VueWrapper = await open(5);

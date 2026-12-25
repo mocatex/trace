@@ -204,6 +204,7 @@ export function onePagePerExercise(
         ...regions.filter((region) => region.kind === "mask"),
         ...exercises.map((exercise, index) => ({
             id: null,
+            replaces_id: null,
             kind: "answer" as const,
             exercise_id: exercise.id,
             page: start + index,
@@ -223,6 +224,7 @@ export type EditRegion = Required<RegionInput>;
 export function toInput(region: Region | RegionInput): EditRegion {
     return {
         id: region.id ?? null,
+        replaces_id: region.replaces_id ?? null,
         kind: region.kind,
         exercise_id: region.exercise_id ?? null,
         page: region.page,
@@ -246,6 +248,42 @@ export function restorable(
     return regions.map((region) =>
         region.id !== null && stored.has(region.id) ? region : { ...region, id: null },
     );
+}
+
+// ---- One copy's own regions ----
+
+export interface Applying {
+    region: EditRegion;
+    /** A copy's own region ("only this copy"). */
+    own: boolean;
+}
+
+/** The regions that apply to one copy: the template's, except those its own regions replace,
+ * then its own (replacements and extra regions). */
+export function applyingRegions(
+    template: readonly EditRegion[],
+    own: readonly EditRegion[],
+): Applying[] {
+    const replaced = new Set<number | null>(own.map((region) => region.replaces_id));
+    return [
+        ...template
+            .filter((region) => region.id === null || !replaced.has(region.id))
+            .map((region) => ({ region, own: false })),
+        ...own.map((region) => ({ region, own: true })),
+    ];
+}
+
+/** A copy's own regions after a template region was moved or resized for it alone: a
+ * replacement with the same exercise; null if one already exists (it is changed instead). */
+export function withReplacement(
+    own: readonly EditRegion[],
+    template: EditRegion,
+    rect: Rect,
+): EditRegion[] | null {
+    if (template.id === null || own.some((region) => region.replaces_id === template.id)) {
+        return null;
+    }
+    return [...own, { ...template, id: null, replaces_id: template.id, ...rect }];
 }
 
 // ---- Which copy is shown ----

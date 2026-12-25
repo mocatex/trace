@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ScanCopy } from "@/api/scans";
 
 import {
+    applyingRegions,
     bigEnough,
     copiesOfForm,
     exerciseColor,
@@ -20,12 +21,14 @@ import {
     sameRegions,
     suggestedTarget,
     toInput,
+    withReplacement,
     type EditRegion,
 } from "./regions";
 
 function region(fields: Partial<EditRegion> = {}): EditRegion {
     return {
         id: 1,
+        replaces_id: null,
         kind: "answer",
         exercise_id: 10,
         page: 1,
@@ -148,8 +151,8 @@ describe("one page per exercise", () => {
         const result = onePagePerExercise(exercises, 3, [mask, region({ id: 6 })]);
         expect(result).toEqual([
             mask,
-            { id: null, kind: "answer", exercise_id: 10, page: 2, x: 0, y: 0, width: 1, height: 1 },
-            { id: null, kind: "answer", exercise_id: 11, page: 3, x: 0, y: 0, width: 1, height: 1 },
+            { ...region({ id: null, exercise_id: 10, page: 2 }), x: 0, y: 0, width: 1, height: 1 },
+            { ...region({ id: null, exercise_id: 11, page: 3 }), x: 0, y: 0, width: 1, height: 1 },
         ]);
         expect(onePagePerExercise(exercises, 5, [mask])).toBeNull();
     });
@@ -161,6 +164,7 @@ describe("saving and Undo", () => {
         expect(sameRegions([region()], [region({ x: 0.2 })])).toBe(false);
         expect(toInput({ kind: "mask", page: 1, x: 0, y: 0, width: 1, height: 1 })).toEqual({
             id: null,
+            replaces_id: null,
             kind: "mask",
             exercise_id: null,
             page: 1,
@@ -177,6 +181,33 @@ describe("saving and Undo", () => {
             region({ id: 1 }),
             region({ id: null, y: 0.6 }),
         ]);
+    });
+});
+
+describe("one copy's own regions", () => {
+    const template = [region({ id: 1 }), region({ id: 2, kind: "mask", exercise_id: null })];
+
+    it("replaces the template's regions it has its own for, and adds the others", () => {
+        const replacement = region({ id: 7, replaces_id: 1, y: 0.25 });
+        const extra = region({ id: 8, page: 4 });
+        expect(applyingRegions(template, [replacement, extra])).toEqual([
+            { region: template[1], own: false },
+            { region: replacement, own: true },
+            { region: extra, own: true },
+        ]);
+        expect(applyingRegions(template, []).every((a) => !a.own)).toBe(true);
+    });
+
+    it("moves a template region for one copy as a replacement with the same exercise", () => {
+        const rect = { x: 0.1, y: 0.3, width: 0.5, height: 0.3 };
+        expect(withReplacement([], region({ id: 1 }), rect)).toEqual([
+            region({ id: null, replaces_id: 1, ...rect }),
+        ]);
+        // Replaced already (its replacement is changed instead), or not saved yet.
+        expect(
+            withReplacement([region({ id: 7, replaces_id: 1 })], region({ id: 1 }), rect),
+        ).toBeNull();
+        expect(withReplacement([], region({ id: null }), rect)).toBeNull();
     });
 });
 

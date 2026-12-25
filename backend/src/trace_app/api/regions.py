@@ -12,7 +12,7 @@ from trace_app.domain.regions import Rect, RegionOutsideError
 from trace_app.domain.scans import MAX_PAGES_PER_COPY
 from trace_app.ingestion.crops import MARGIN
 from trace_app.services import regions
-from trace_app.services.regions import TemplateRegion
+from trace_app.services.regions import CopyRegion, TemplateRegion
 
 router = APIRouter(tags=["regions"], responses=ERROR_RESPONSES)
 
@@ -22,6 +22,11 @@ class RegionOut(BaseModel):
 
     id: int
     form_id: int
+    submission_id: int | None
+    """None: the form's template, for every copy. Else the copy whose own region it is."""
+    replaces_id: int | None
+    """A copy's region that replaces this template region for the copy; None for the
+    template's and a copy's extra regions."""
     kind: Literal["answer", "mask"]
     exercise_id: int | None
     """The answer's exercise; None for a mask."""
@@ -36,7 +41,8 @@ class RegionOut(BaseModel):
 
 class RegionsOut(BaseModel):
     regions: list[RegionOut]
-    """The template regions of every form, by form, page and id."""
+    """The regions of every form: each form's template, then the copies' own; by form, copy,
+    page and id."""
     margin_pixels: int = MARGIN
     """Added on every side when a region is cut, in pixels of a rendered page (5 mm)."""
 
@@ -72,6 +78,17 @@ class TemplateIn(BaseModel):
     """All template regions of the form, as the editor has them now."""
 
 
+class CopyRegionIn(RegionIn):
+    replaces_id: int | None = None
+    """The template region it replaces for this copy (same exercise, or a mask for a mask);
+    None for an extra region."""
+
+
+class CopyRegionsIn(BaseModel):
+    regions: list[CopyRegionIn] = Field(max_length=500)
+    """All of the copy's own regions, as the editor has them now."""
+
+
 @router.get(path="/exams/{exam_id}/regions")
 def get_regions(exam_id: int, session: SessionDep) -> RegionsOut:
     return _out(session, exam_id)
@@ -92,6 +109,30 @@ def save_template(form_id: int, body: TemplateIn, session: SessionDep) -> Region
                 exercise_id=region.exercise_id,
                 page=region.page,
                 rect=region.rect(),
+            )
+            for region in body.regions
+        ],
+    )
+    return _out(session, exam_id)
+
+
+@router.put(path="/copies/{copy_id}/regions")
+def save_copy_regions(copy_id: int, body: CopyRegionsIn, session: SessionDep) -> RegionsOut:
+    """A copy's own regions after a change in the editor ("only this copy"): a template
+    region moved for this copy, or an extra region (an answer on an extra sheet, a name in
+    the margin). 409 `copy_variant_unknown`, `region_page_outside`,
+    `region_replacement_differs`, `regions_changed`."""
+    exam_id: int = regions.save_copy_regions(
+        session,
+        copy_id=copy_id,
+        regions=[
+            CopyRegion(
+                id=region.id,
+                kind=region.kind,
+                exercise_id=region.exercise_id,
+                page=region.page,
+                rect=region.rect(),
+                replaces_id=region.replaces_id,
             )
             for region in body.regions
         ],

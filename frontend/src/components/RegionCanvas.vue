@@ -38,6 +38,8 @@ export interface CanvasRegion {
     /** Read aloud, e.g. "Exercise 2a, part 1 of 2". */
     description: string;
     mask: boolean;
+    /** A copy's own region (only this copy): a double border and a pin in its label. */
+    own?: boolean;
 }
 
 const props = defineProps<{
@@ -267,8 +269,9 @@ const HANDLE_PLACE: Record<Handle, string> = {
             :tabindex="region.saved ? 0 : -1"
             :aria-label="region.description"
             :aria-pressed="selected === region.key"
-            class="absolute border-2 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            class="absolute outline-none focus-visible:ring-2 focus-visible:ring-primary"
             :class="[
+                region.own ? 'border-4 border-double' : 'border-2',
                 region.saved && editable ? 'cursor-move' : '',
                 region.saved ? '' : 'opacity-60',
                 selected === region.key ? 'z-10 shadow-lg' : '',
@@ -283,6 +286,7 @@ const HANDLE_PLACE: Record<Handle, string> = {
                 :style="{ background: region.color }"
             >
                 <UIcon v-if="region.mask" name="i-lucide-eye-off" class="size-3 shrink-0" />
+                <UIcon v-if="region.own" name="i-lucide-pin" class="size-3 shrink-0" data-own />
                 {{ region.label }}
             </span>
             <template v-if="editable && selected === region.key && region.saved">

@@ -1,15 +1,16 @@
-"""Use cases for regions: the template of each form, drawn on a scanned copy (M5 step 2).
+"""Use cases for regions: the template of each form, drawn on a scanned copy (M5 step 2),
+and a copy's own regions (step 4).
 
-The editor saves a form's template as a whole after every change, as the page strip does;
-Undo sends the template from before. Regions that stay keep their id, so the copies' own
-replacements of them stay too (step 4).
+The editor saves a form's template, or one copy's own regions, as a whole after every
+change, as the page strip does; Undo sends the regions from before. Regions that stay keep
+their id, so the copies' own replacements of template regions stay too.
 
 Regions change while the scans are open: after "Start scans", until grading, while class
 and module are active (`check_scans_open`).
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.region import Region
+from trace_app.db.models.scan import Submission
 from trace_app.domain.regions import Rect, RegionKind
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -36,18 +38,24 @@ class TemplateRegion:
     rect: Rect
 
 
+@dataclass(frozen=True)
+class CopyRegion(TemplateRegion):
+    """A copy's own region as the editor sends it."""
+
+    replaces_id: int | None
+    """The template region it replaces for this copy; None for an extra one."""
+
+
 def get_regions(session: Session, exam_id: int) -> list[Region]:
-    """The template regions of every form of the exam, by form, page and id."""
+    """The regions of every form of the exam: each form's template, then the copies' own;
+    by form, copy, page and id."""
     exam: Exam = get_exam(session, exam_id)  # 404
     return list(
         session.scalars(
             statement=select(Region)
-            .where(
-                Region.form_id.in_([form.id for form in exam.forms]),
-                Region.submission_id.is_(None),
-            )
-            .order_by(Region.form_id, Region.page, Region.id)
-        )
+            .where(Region.form_id.in_([form.id for form in exam.forms]))
+            .order_by(Region.form_id, Region.submission_id, Region.page, Region.id)
+        )  # SQLite sorts NULL first: the template before the copies' own
     )
 
 
@@ -85,25 +93,110 @@ def save_template(session: Session, form_id: int, regions: Sequence[TemplateRegi
             ids=unknown or repeated,
         )
 
-    added = changed = 0
-    for wanted in regions:
-        row: Region | None = stored.pop(wanted.id) if wanted.id is not None else None
-        if row is None:
-            session.add(instance=_new_row(form, wanted))
-            added += 1
-        elif _assign(row, wanted):
-            changed += 1
-    for gone in stored.values():
-        session.delete(instance=gone)  # the copies' replacements go with it (database)
-    if added or changed or stored:
+    # A deleted template region takes the copies' replacements of it along (database).
+    counts: dict[str, int] = _apply(
+        session, stored, regions, lambda: Region(form=form, submission_id=None)
+    )
+    if any(counts.values()):
+        audit.record(session, entity=form, action="regions_saved", payload={**counts})
+    session.commit()
+    return exam.id
+
+
+def save_copy_regions(session: Session, copy_id: int, regions: Sequence[CopyRegion]) -> int:
+    """A copy's own regions as the editor has them now: a template region moved for this
+    copy (it replaces it, with the same exercise or as a mask), or an extra one (an answer on
+    an extra sheet, a name in the margin). Same rules as `save_template`; returns the exam's
+    id.
+
+    409 `copy_variant_unknown` while the copy's variant isn't known, `region_page_outside`
+    for a page the copy doesn't have, `region_replacement_differs` for a replacement with
+    another exercise (or kind) than its template region, `regions_changed` when a region
+    was deleted meanwhile.
+    """
+    copy: Submission | None = session.get(entity=Submission, ident=copy_id)
+    if copy is None:
+        raise NotFoundError(what="copy", id=copy_id)
+    exam: Exam = get_exam(session, copy.exam_id)
+    check_scans_open(session, exam)
+    if copy.form_id is None:
+        raise ConflictError(
+            code="copy_variant_unknown",
+            message="Choose the copy's variant first: its regions come from its form",
+            ids=[copy.id],
+        )
+    form: ExamForm = session.get_one(entity=ExamForm, ident=copy.form_id)
+    template: dict[int, Region] = {
+        region.id: region
+        for region in session.scalars(
+            statement=select(Region).where(
+                Region.form_id == form.id, Region.submission_id.is_(None)
+            )
+        )
+    }
+    stored: dict[int, Region] = {
+        region.id: region
+        for region in session.scalars(
+            statement=select(Region).where(Region.submission_id == copy.id)
+        )
+    }
+    _check_copy(copy, form, template, stored, regions)
+    counts: dict[str, int] = _apply(
+        session, stored, regions, lambda: Region(form=form, submission_id=copy.id)
+    )
+    if any(counts.values()):
         audit.record(
             session,
             entity=form,
-            action="regions_saved",
-            payload={"added": added, "changed": changed, "deleted": len(stored)},
+            action="copy_regions_saved",
+            payload={"copy_id": copy.id, **counts},
         )
     session.commit()
     return exam.id
+
+
+def _check_copy(
+    copy: Submission,
+    form: ExamForm,
+    template: dict[int, Region],
+    stored: dict[int, Region],
+    regions: Sequence[CopyRegion],
+) -> None:
+    _check_exercises(form, regions)
+    pages: int = sum(not page.set_aside for page in copy.pages)
+    outside: list[int] = sorted({r.page for r in regions if r.page > pages})
+    if outside:
+        raise ConflictError(
+            code="region_page_outside",
+            message=f"The copy has {pages} pages: no region on page {outside[0]}",
+            ids=outside,
+        )
+    replaced: Counter[int] = Counter(r.replaces_id for r in regions if r.replaces_id is not None)
+    given: Counter[int] = Counter(r.id for r in regions if r.id is not None)
+    stale: list[int] = sorted(
+        [r.id for r in regions if r.id is not None and r.id not in stored]
+        + [i for i in replaced if i not in template]
+        + [i for i, n in [*replaced.items(), *given.items()] if n > 1]
+    )
+    if stale:
+        raise ConflictError(
+            code="regions_changed",
+            message="The regions were changed meanwhile: reload them",
+            ids=stale,
+        )
+    differing: list[int] = [
+        r.replaces_id
+        for r in regions
+        if r.replaces_id is not None
+        and (template[r.replaces_id].kind, template[r.replaces_id].exercise_id)
+        != (r.kind, r.exercise_id)
+    ]
+    if differing:
+        raise ConflictError(
+            code="region_replacement_differs",
+            message="A copy's region that replaces a template region keeps its exercise",
+            ids=differing,
+        )
 
 
 def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> None:
@@ -121,6 +214,10 @@ def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> Non
             message=f"A copy has {per_copy} pages: no template region on page {outside[0]}",
             ids=outside,
         )
+    _check_exercises(form, regions)
+
+
+def _check_exercises(form: ExamForm, regions: Sequence[TemplateRegion]) -> None:
     exercises: set[int] = {exercise.id for exercise in form.exercises}
     foreign: list[int] = sorted(
         {r.exercise_id for r in regions if r.exercise_id is not None} - exercises
@@ -133,15 +230,33 @@ def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> Non
         )
 
 
-def _new_row(form: ExamForm, wanted: TemplateRegion) -> Region:
-    row = Region(form=form, submission_id=None, replaces_id=None)
-    _assign(row, wanted)
-    return row
+def _apply(
+    session: Session,
+    stored: dict[int, Region],
+    regions: Sequence[TemplateRegion],
+    new_row: Callable[[], Region],
+) -> dict[str, int]:
+    """Regions with an id are changed (they keep it), new ones added, the stored ones not
+    sent deleted. How many of each."""
+    added = changed = 0
+    for wanted in regions:
+        row: Region | None = stored.pop(wanted.id) if wanted.id is not None else None
+        if row is None:
+            row = new_row()
+            _assign(row, wanted)
+            session.add(instance=row)
+            added += 1
+        elif _assign(row, wanted):
+            changed += 1
+    for gone in stored.values():
+        session.delete(instance=gone)
+    return {"added": added, "changed": changed, "deleted": len(stored)}
 
 
 def _assign(row: Region, wanted: TemplateRegion) -> bool:
     """Puts the wanted values into the row; whether anything changed."""
     values: dict[str, object] = {
+        "replaces_id": wanted.replaces_id if isinstance(wanted, CopyRegion) else None,
         "kind": wanted.kind,
         "exercise_id": wanted.exercise_id,
         "page": wanted.page,

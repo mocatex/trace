@@ -4,6 +4,11 @@
  * (masks), drawn once per form (variant) on a scanned copy. Any copy can be shown, to check
  * that the regions fit; one page at a time.
  *
+ * Two views: "Draw regions" (this editor) and "Check all copies" (AnswerGrid: one exercise's
+ * answer from every copy). The editor changes the form's template ("All copies") or only the
+ * shown copy's own regions ("Only copy N"): moving a template region there replaces it for
+ * that copy, a drag adds an extra region (an extra sheet, a name in the margin).
+ *
  * Drawing: drag on the page; a small menu suggests the next exercise without a region, Enter
  * takes it. With an exercise or Mask picked in the list, every drag draws one for it right
  * away, also over other regions. Regions are moved and resized with the mouse, changed with
@@ -11,23 +16,26 @@
  * undoes it (and the toast's Undo, except after a move or resize).
  */
 import type { ContextMenuItem, SelectItem, TabsItem } from "@nuxt/ui";
+import { useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam, ExamForm, ExerciseSummary } from "@/api/exams";
 import { fetchRegions, type Regions } from "@/api/regions";
 import { fetchScans, type ScanPage, type Scans } from "@/api/scans";
+import AnswerGrid from "@/components/AnswerGrid.vue";
 import AnswerPreview from "@/components/AnswerPreview.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RegionAssignMenu, { type AssignOption } from "@/components/RegionAssignMenu.vue";
 import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
-import { useRegionEdits } from "@/composables/useRegionEdits";
+import { useRegionEdits, type Scope } from "@/composables/useRegionEdits";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
+    applyingRegions,
     copiesOfForm,
     exerciseColor,
     fieldsOf,
@@ -40,6 +48,8 @@ import {
     sameTarget,
     suggestedTarget,
     targetOf,
+    withReplacement,
+    type Applying,
     type CopyChoice,
     type EditRegion,
     type Rect,
@@ -47,6 +57,7 @@ import {
 } from "@/regions";
 import { paths } from "@/router/paths";
 import { A4, shownRatio } from "@/scans";
+import { SWITCH_UI } from "@/switches";
 
 /** As tall as the window allows, so a large answer box can be drawn without scrolling; never
  * less than 30rem. */
@@ -68,6 +79,14 @@ const edits = useRegionEdits(regions.data, regions.reload);
 const changeable = computed<boolean>(
     () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
 );
+const toast = useToast();
+
+/** "draw": the region editor; "check": one exercise's answer from every copy. */
+const view = ref<"draw" | "check">("draw");
+/** The grid's exercise, kept while a copy is fixed. */
+const checkedExerciseId = ref<number>();
+/** "template": changes apply to every copy of the form; "copy": only to the shown copy. */
+const scope = ref<"template" | "copy">("template");
 
 // ---- The form (variant), the copy and the page shown ----
 
@@ -94,7 +113,47 @@ const copyId = computed<number | undefined>({
     },
 });
 
+/** Only the shown copy's regions change (its variant must be known). */
+const copyScope = computed<boolean>(() => scope.value === "copy" && choice.value?.known === true);
+/** Whose regions a change is about. */
+const editScope = computed<Scope | undefined>(() => {
+    if (form.value === undefined) {
+        return undefined;
+    }
+    return copyScope.value && choice.value
+        ? { kind: "copy", id: choice.value.copy.id }
+        : { kind: "form", id: form.value.id };
+});
+
+/** Each copy's number in the exam, as on the Scans step. */
+const numbers = computed<Map<number, number>>(
+    () => new Map((scans.data.value?.copies ?? []).map((copy, index) => [copy.id, index + 1])),
+);
+const unknownVariant = computed<number>(
+    () => (scans.data.value?.copies ?? []).filter((copy) => copy.form_id === null).length,
+);
+/** How many regions of their own the copies have. */
+const ownCounts = computed<Map<number, number>>(() => {
+    const found = new Map<number, number>();
+    for (const region of regions.data.value?.regions ?? []) {
+        if (region.submission_id !== null) {
+            found.set(region.submission_id, (found.get(region.submission_id) ?? 0) + 1);
+        }
+    }
+    return found;
+});
+
 const pageNumber = ref<number>(1);
+/** The pages to draw on: a copy's own regions may also go on its extra sheet. */
+const pageCount = computed<number>(() => {
+    const printed: number = pagesPerCopy.value ?? 1;
+    return copyScope.value && choice.value
+        ? Math.max(printed, choice.value.copy.page_ids.length)
+        : printed;
+});
+watch(pageCount, (count) => {
+    pageNumber.value = Math.min(pageNumber.value, count);
+});
 const pagesById = computed<Map<number, ScanPage>>(
     () => new Map((scans.data.value?.pages ?? []).map((page) => [page.id, page])),
 );
@@ -106,7 +165,7 @@ const page = computed<ScanPage | undefined>(() => {
 
 function goPage(by: -1 | 1): void {
     const next: number = pageNumber.value + by;
-    if (next >= 1 && next <= (pagesPerCopy.value ?? 1)) {
+    if (next >= 1 && next <= pageCount.value) {
         pageNumber.value = next;
     }
 }
@@ -124,6 +183,32 @@ const formTab = computed<string | undefined>({
     },
 });
 
+const viewTabs = computed<TabsItem[]>(() => [
+    { label: t("regions.view.draw"), value: "draw", icon: "i-lucide-square-dashed-mouse-pointer" },
+    { label: t("regions.view.check"), value: "check", icon: "i-lucide-layout-grid" },
+]);
+const viewTab = computed<string>({
+    get: () => view.value,
+    set: (value) => {
+        view.value = value === "check" ? "check" : "draw";
+    },
+});
+const scopeTabs = computed<TabsItem[]>(() => [
+    { label: t("regions.scope.all"), value: "template", icon: "i-lucide-files" },
+    {
+        label: t("regions.scope.copy", { copy: choice.value?.number ?? 0 }),
+        value: "copy",
+        icon: "i-lucide-pin",
+        disabled: choice.value?.known !== true,
+    },
+]);
+const scopeTab = computed<string>({
+    get: () => (copyScope.value ? "copy" : "template"),
+    set: (value) => {
+        scope.value = value === "copy" ? "copy" : "template";
+    },
+});
+
 const copyItems = computed<SelectItem[]>(() =>
     choices.value.map((c) => ({
         label: c.known
@@ -131,9 +216,14 @@ const copyItems = computed<SelectItem[]>(() =>
             : t("regions.copyUnknownVariant", { n: c.number }),
         value: c.copy.id,
         description:
-            c.copy.page_ids.length === pagesPerCopy.value
-                ? undefined
-                : t("regions.copyPages", { n: c.copy.page_ids.length }, c.copy.page_ids.length),
+            [
+                c.copy.page_ids.length === pagesPerCopy.value
+                    ? null
+                    : t("regions.copyPages", { n: c.copy.page_ids.length }, c.copy.page_ids.length),
+                ownCounts.value.has(c.copy.id) ? t("regions.scope.hasOwn") : null,
+            ]
+                .filter((part) => part !== null)
+                .join(" · ") || undefined,
     })),
 );
 
@@ -141,13 +231,26 @@ const copyItems = computed<SelectItem[]>(() =>
 
 interface Shown {
     region: EditRegion;
+    /** A copy's own region ("only this copy"). */
+    own: boolean;
     key: string;
     label: string;
     description: string;
     color: string;
 }
 
-const formRegions = computed<EditRegion[]>(() => (form.value ? edits.shown(form.value.id) : []));
+const templateRegions = computed<EditRegion[]>(() =>
+    form.value ? edits.shown({ kind: "form", id: form.value.id }) : [],
+);
+const ownRegions = computed<EditRegion[]>(() =>
+    editScope.value?.kind === "copy" ? edits.shown(editScope.value) : [],
+);
+/** The regions that apply: the template's, and in "only this copy" the copy's own, which
+ * replace template regions or add to them. */
+const applying = computed<Applying[]>(() =>
+    applyingRegions(templateRegions.value, ownRegions.value),
+);
+const formRegions = computed<EditRegion[]>(() => applying.value.map((a) => a.region));
 
 /** "What the AI sees" for the shown copy. */
 const aiViewOpen = ref<boolean>(false);
@@ -171,11 +274,12 @@ const shownRegions = computed<Shown[]>(() => {
     for (const list of parts.values()) {
         list.sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x);
     }
-    return formRegions.value.map((region, index) => {
+    return applying.value.map(({ region, own }, index) => {
         const key: string = region.id === null ? `new-${String(index)}` : `r${String(region.id)}`;
         if (region.exercise_id === null) {
             return {
                 region,
+                own,
                 key,
                 label: t("regions.mask"),
                 description: t("regions.mask"),
@@ -187,6 +291,7 @@ const shownRegions = computed<Shown[]>(() => {
         const part: number = all.indexOf(region) + 1;
         return {
             region,
+            own,
             key,
             label: all.length > 1 ? `${label} · ${String(part)}/${String(all.length)}` : label,
             description:
@@ -209,6 +314,7 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
             label: s.label,
             description: s.description,
             mask: s.region.kind === "mask",
+            own: s.own,
         })),
 );
 
@@ -220,7 +326,7 @@ const onPage = computed<Map<number, number>>(() => {
     return counts;
 });
 const pageTabs = computed<TabsItem[]>(() =>
-    Array.from({ length: pagesPerCopy.value ?? 0 }, (_, index) => {
+    Array.from({ length: pageCount.value }, (_, index) => {
         const n: number = onPage.value.get(index + 1) ?? 0;
         return {
             label: t("regions.page", { n: index + 1 }),
@@ -269,7 +375,7 @@ const selected = computed<Shown | undefined>(() =>
     shownRegions.value.find((s) => s.key === selectedKey.value),
 );
 
-watch([() => form.value?.id, pageNumber, () => choice.value?.copy.id], () => {
+watch([() => form.value?.id, pageNumber, () => choice.value?.copy.id, scope, view], () => {
     cancelDraft();
     selectedKey.value = null;
 });
@@ -337,18 +443,22 @@ function onDraw(rect: Rect): void {
     assigning.value = { key: null };
 }
 
-/** Saves a drawn region for `target` and selects it. */
+/** Saves a drawn region for `target` (in "only this copy" an extra one of the copy) and
+ * selects it. */
 async function addRegion(target: Target, drawn: { rect: Rect; page: number }): Promise<void> {
-    const formId: number | undefined = form.value?.id;
-    if (formId === undefined) {
+    const where: Scope | undefined = editScope.value;
+    if (where === undefined) {
         return;
     }
     const added: number[] = await edits.change(
         target.kind === "mask"
             ? t("regions.maskDrawn")
             : t("regions.drawn", { what: whatFor(target) }),
-        formId,
-        (list) => [...list, { id: null, ...fieldsOf(target), page: drawn.page, ...drawn.rect }],
+        where,
+        (list) => [
+            ...list,
+            { id: null, replaces_id: null, ...fieldsOf(target), page: drawn.page, ...drawn.rect },
+        ],
     );
     if (added[0] !== undefined) {
         selectedKey.value = `r${String(added[0])}`;
@@ -357,9 +467,8 @@ async function addRegion(target: Target, drawn: { rect: Rect; page: number }): P
 
 /** Whatever's open in the menu gets the target. */
 async function choose(target: Target): Promise<void> {
-    const formId: number | undefined = form.value?.id;
     const open = assigning.value;
-    if (formId === undefined || open === null) {
+    if (open === null) {
         return;
     }
     if (open.key === null) {
@@ -378,16 +487,24 @@ function regionId(key: string): number | null {
     return shownRegions.value.find((s) => s.key === key)?.region.id ?? null;
 }
 
+/** Whether a region's exercise may change here: not a template region in "only this copy",
+ * and not a copy's replacement of one (it keeps its exercise). */
+function reassignable(region: Shown): boolean {
+    return !copyScope.value || (region.own && region.region.replaces_id === null);
+}
+
 function reassign(key: string, target: Target): void {
-    const id: number | null = regionId(key);
-    if (id === null || form.value === undefined) {
+    const region: Shown | undefined = shownRegions.value.find((s) => s.key === key);
+    const id: number | null = region?.region.id ?? null;
+    const where: Scope | undefined = editScope.value;
+    if (region === undefined || id === null || where === undefined || !reassignable(region)) {
         return;
     }
     void edits.change(
         target.kind === "mask"
             ? t("regions.nowMask")
             : t("regions.nowFor", { what: whatFor(target) }),
-        form.value.id,
+        where,
         (list) => {
             const found: boolean = list.some((r) => r.id === id);
             return found
@@ -398,13 +515,19 @@ function reassign(key: string, target: Target): void {
 }
 
 function onChange(key: string, rect: Rect): void {
-    const id: number | null = regionId(key);
-    if (id === null || form.value === undefined) {
+    const region: Shown | undefined = shownRegions.value.find((s) => s.key === key);
+    const id: number | null = region?.region.id ?? null;
+    const where: Scope | undefined = editScope.value;
+    if (region === undefined || id === null || where === undefined) {
+        return;
+    }
+    if (where.kind === "copy" && !region.own) {
+        replaceForCopy(where, region.region, rect);
         return;
     }
     void edits.change(
         t("regions.changed"),
-        form.value.id,
+        where,
         (list) =>
             list.some((r) => r.id === id)
                 ? list.map((r) => (r.id === id ? { ...r, ...rect } : r))
@@ -413,16 +536,73 @@ function onChange(key: string, rect: Rect): void {
     );
 }
 
+/** A template region moved or resized in "only this copy": the copy's own region replaces
+ * it, with the same exercise; the template stays as it is for the other copies. */
+function replaceForCopy(where: Scope, template: EditRegion, rect: Rect): void {
+    void edits
+        .change(
+            t("regions.scope.changedForCopy", { copy: choice.value?.number ?? 0 }),
+            where,
+            (list) => withReplacement(list, template, rect),
+            { note: true },
+        )
+        .then((added) => {
+            if (added[0] !== undefined) {
+                selectedKey.value = `r${String(added[0])}`;
+            }
+        });
+}
+
 function deleteSelected(): void {
-    const key: string | null = selectedKey.value;
-    const id: number | null = key === null ? null : regionId(key);
-    if (id === null || form.value === undefined) {
+    const region: Shown | undefined = selected.value;
+    const id: number | null = region?.region.id ?? null;
+    const where: Scope | undefined = editScope.value;
+    if (region === undefined || id === null || where === undefined) {
+        return;
+    }
+    if (where.kind === "copy" && !region.own) {
+        toast.add({
+            title: t("regions.scope.fromTemplate"),
+            icon: "i-lucide-info",
+            duration: 4000,
+        });
         return;
     }
     selectedKey.value = null;
-    void edits.change(t("regions.deleted"), form.value.id, (list) =>
-        list.some((r) => r.id === id) ? list.filter((r) => r.id !== id) : null,
+    void edits.change(
+        region.region.replaces_id === null ? t("regions.deleted") : t("regions.scope.backOne"),
+        where,
+        (list) => (list.some((r) => r.id === id) ? list.filter((r) => r.id !== id) : null),
     );
+}
+
+/** "Back to the template": the copy's own regions all go. */
+function resetCopy(): void {
+    const where: Scope | undefined = editScope.value;
+    if (where?.kind !== "copy") {
+        return;
+    }
+    selectedKey.value = null;
+    void edits.change(
+        t("regions.scope.resetDone", { copy: choice.value?.number ?? 0 }),
+        where,
+        (list) => (list.length > 0 ? [] : null),
+    );
+}
+
+/** From the grid: fix one copy's regions, its answer to the checked exercise selected. */
+async function openCopy(copy: number, startPage: number): Promise<void> {
+    view.value = "draw";
+    scope.value = "copy";
+    chosenCopyId.value = copy;
+    pageNumber.value = startPage;
+    picked.value = null;
+    await nextTick(); // after the watch that clears the selection when the copy changes
+    const exerciseId: number | undefined = checkedExerciseId.value ?? exercises.value[0]?.id;
+    selectedKey.value =
+        shownRegions.value.find(
+            (s) => s.region.exercise_id === exerciseId && s.region.page === startPage,
+        )?.key ?? null;
 }
 
 // ---- "One page per exercise" ----
@@ -433,14 +613,14 @@ const onePageFrom = computed<number | null>(() =>
 
 function onePage(): void {
     const formId: number | undefined = form.value?.id;
-    if (formId === undefined || onePageFrom.value === null) {
+    if (formId === undefined || onePageFrom.value === null || copyScope.value) {
         return;
     }
     cancelDraft();
     selectedKey.value = null;
     void edits.change(
         t("regions.onePageDone", { n: exercises.value.length }, exercises.value.length),
-        formId,
+        { kind: "form", id: formId },
         (list) => onePagePerExercise(exercises.value, pagesPerCopy.value, list),
     );
 }
@@ -485,12 +665,19 @@ const menu = computed<ContextMenuItem[][]>(() => {
     if (region === undefined) {
         return [
             [
-                {
-                    label: t("regions.onePage"),
-                    icon: "i-lucide-file-stack",
-                    disabled: onePageFrom.value === null,
-                    onSelect: onePage,
-                },
+                copyScope.value
+                    ? {
+                          label: t("regions.scope.reset"),
+                          icon: "i-lucide-rotate-ccw",
+                          disabled: ownRegions.value.length === 0,
+                          onSelect: resetCopy,
+                      }
+                    : {
+                          label: t("regions.onePage"),
+                          icon: "i-lucide-file-stack",
+                          disabled: onePageFrom.value === null,
+                          onSelect: onePage,
+                      },
             ],
             [
                 {
@@ -499,6 +686,32 @@ const menu = computed<ContextMenuItem[][]>(() => {
                     kbds: ["meta", "z"],
                     disabled: !edits.canUndo.value,
                     onSelect: edits.undo,
+                },
+            ],
+        ];
+    }
+    if (copyScope.value && !region.own) {
+        return [
+            [{ label: t("regions.scope.fromTemplate"), icon: "i-lucide-info", disabled: true }],
+            [
+                {
+                    label: t("regions.scope.editAll"),
+                    icon: "i-lucide-files",
+                    onSelect: () => {
+                        scope.value = "template";
+                    },
+                },
+            ],
+        ];
+    }
+    if (copyScope.value && region.region.replaces_id !== null) {
+        return [
+            [
+                {
+                    label: t("regions.scope.backOne"),
+                    icon: "i-lucide-rotate-ccw",
+                    kbds: ["backspace"],
+                    onSelect: deleteSelected,
                 },
             ],
         ];
@@ -560,6 +773,9 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     if (event.defaultPrevented || notOurs(event)) {
         return;
     }
+    if (view.value !== "draw") {
+        return;
+    }
     const withCmd: boolean = event.metaKey || event.ctrlKey;
     const onButton: boolean =
         event.target instanceof HTMLElement && event.target.closest("button, a") !== null;
@@ -582,7 +798,13 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
         changeable.value
     ) {
         deleteSelected();
-    } else if (event.key === "Enter" && selected.value && changeable.value && !onButton) {
+    } else if (
+        event.key === "Enter" &&
+        selected.value &&
+        reassignable(selected.value) &&
+        changeable.value &&
+        !onButton
+    ) {
         assigning.value = { key: selected.value.key };
     } else {
         return;
@@ -620,13 +842,25 @@ const ratio = computed<number>(() => {
                 />
             </div>
             <template v-else>
-                <UTabs
-                    v-if="exam.forms.length > 1"
-                    v-model="formTab"
-                    :items="formTabs"
-                    :content="false"
-                    variant="link"
-                />
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <UTabs
+                        v-model="viewTab"
+                        :items="viewTabs"
+                        :content="false"
+                        variant="pill"
+                        color="neutral"
+                        :ui="SWITCH_UI"
+                        :aria-label="t('regions.view.label')"
+                        data-view
+                    />
+                    <UTabs
+                        v-if="exam.forms.length > 1"
+                        v-model="formTab"
+                        :items="formTabs"
+                        :content="false"
+                        variant="link"
+                    />
+                </div>
                 <UAlert
                     v-if="!changeable"
                     color="neutral"
@@ -635,7 +869,17 @@ const ratio = computed<number>(() => {
                     :title="t('regions.readOnly')"
                 />
 
-                <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+                <AnswerGrid
+                    v-if="view === 'check'"
+                    :key="form?.id"
+                    v-model:exercise-id="checkedExerciseId"
+                    :exercises="exercises"
+                    :colors="colors"
+                    :numbers="numbers"
+                    :unknown="unknownVariant"
+                    @open="openCopy"
+                />
+                <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
                     <div class="flex min-w-0 flex-col items-center gap-3">
                         <UTabs
                             v-model="pageTab"
@@ -721,6 +965,35 @@ const ratio = computed<number>(() => {
                                 })
                             }}
                         </p>
+                        <section class="flex flex-col gap-2" data-scope>
+                            <UTabs
+                                v-model="scopeTab"
+                                :items="scopeTabs"
+                                :content="false"
+                                variant="pill"
+                                color="neutral"
+                                size="sm"
+                                :ui="SWITCH_UI"
+                                :aria-label="t('regions.scope.label')"
+                            />
+                            <p class="text-sm text-muted">
+                                {{
+                                    copyScope
+                                        ? t("regions.scope.copyHelp", { copy: choice?.number ?? 0 })
+                                        : t("regions.scope.templateHelp")
+                                }}
+                            </p>
+                            <UButton
+                                v-if="copyScope && changeable && ownRegions.length > 0"
+                                icon="i-lucide-rotate-ccw"
+                                color="neutral"
+                                variant="outline"
+                                size="sm"
+                                class="self-start"
+                                :label="t('regions.scope.reset')"
+                                @click="resetCopy"
+                            />
+                        </section>
                         <UTooltip :text="t('regions.aiView.openHelp')">
                             <UButton
                                 icon="i-lucide-scan-eye"
@@ -817,6 +1090,7 @@ const ratio = computed<number>(() => {
 
                         <div v-if="changeable" class="flex flex-wrap gap-2">
                             <UTooltip
+                                v-if="!copyScope"
                                 :text="
                                     onePageFrom === null
                                         ? t('regions.onePageNotPossible', {

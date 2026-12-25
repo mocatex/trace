@@ -38,6 +38,7 @@ import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { MAX_PAGES_PER_COPY, stripGroups, validPagesPerCopy, type StripGroup } from "@/scans";
+import { SWITCH_UI } from "@/switches";
 
 const props = defineProps<{ exam: Exam }>();
 defineSlots<{
@@ -259,12 +260,6 @@ const sizes = computed<TabsItem[]>(() => [
     { label: "M", value: "m", "aria-label": t("scans.strip.medium") },
     { label: "L", value: "l", "aria-label": t("scans.strip.large") },
 ]);
-const SWITCH_UI = {
-    root: "w-fit",
-    list: "w-fit",
-    indicator: "bg-default shadow-xs dark:bg-accented",
-    trigger: "grow-0 px-3 data-[state=active]:text-highlighted",
-} as const;
 
 const viewerPages = computed<ViewerPage[]>(() =>
     groups.value.flatMap((group) =>

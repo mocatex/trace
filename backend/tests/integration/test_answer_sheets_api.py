@@ -211,7 +211,9 @@ def test_a_part_on_a_page_the_copy_lacks_is_marked_and_not_cut(
 
     sheet: Json = sheets(client, first["id"])[0]
 
-    assert sheet["parts"] == [{"page": 3, "on_copy": False, "picture_url": None}]
+    assert sheet["parts"] == [
+        {"page": 3, "on_copy": False, "picture_url": None, "grid_url": None, "frame": None}
+    ]
     assert client.get(url=f"/api/answer-sheets/{sheet['id']}/parts/1").status_code == 404
 
 

@@ -151,3 +151,14 @@ def answer_areas(areas: Iterable[Area], exercise_id: int) -> list[Area]:
 def masks_on(areas: Sequence[Area], page: int) -> list[Rect]:
     """What must be hidden on one page of a copy."""
     return [a.rect for a in areas if a.kind == "mask" and a.page == page]
+
+
+# ---- The outlier check ------------------------------------------------------------------
+
+
+def uncovered_pages(areas: Iterable[Area], pages: int, printed: int | None) -> list[int]:
+    """The copy's pages after the printed ones (an extra sheet) that no answer region covers:
+    what's written there doesn't reach the AI."""
+    covered: set[int] = {a.page for a in areas if a.kind == "answer"}
+    first: int = (printed or pages) + 1
+    return [page for page in range(first, pages + 1) if page not in covered]

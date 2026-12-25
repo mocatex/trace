@@ -139,7 +139,7 @@ def test_a_copys_replacement_stays_when_its_template_region_moves_and_goes_with_
     )
     session.rollback()  # ends the read, which holds the write lock (BEGIN IMMEDIATE)
     assert replaced_by_copy == template["id"]
-    assert regions_of(client, exam.id)[0]["height"] == 0.45  # only template regions are listed
+    assert regions_of(client, exam.id)[0]["height"] == 0.45  # the template comes first
 
     save(client, exam.forms[0], [])
     assert list(session.scalars(statement=select(Region))) == []  # the replacement went too

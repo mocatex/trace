@@ -14,3 +14,15 @@ export function fetchAnswerSheets(copyId: number): Promise<AnswerSheet[]> {
         api.GET("/api/copies/{copy_id}/answer-sheets", { params: { path: { copy_id: copyId } } }),
     );
 }
+
+/** The outlier check of one exercise: every copy's answer, with what is sure to be wrong. */
+export type ExerciseCheck = components["schemas"]["ExerciseCheckOut"];
+export type CopyAnswer = components["schemas"]["CopyAnswerOut"];
+
+export function fetchCheck(exerciseId: number): Promise<ExerciseCheck> {
+    return send(
+        api.GET("/api/exercises/{exercise_id}/check", {
+            params: { path: { exercise_id: exerciseId } },
+        }),
+    );
+}

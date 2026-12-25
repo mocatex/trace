@@ -372,7 +372,7 @@
         "copy": "Copy {n}",
         "copyUnknownVariant": "Copy {n} · variant not known yet",
         "copyPages": "{n} page | {n} pages",
-        "extraPages": "This copy has {n} pages. Regions are drawn on pages 1–{per}; an extra sheet gets regions of its own when each copy is checked (a later step).",
+        "extraPages": "This copy has {n} pages: an extra sheet after page {per}. Its regions go under \"Only copy\" below.",
         "page": "Page {n}",
         "pageAlt": "Copy {copy}, page {n}",
         "noPage": "Copy {copy} has no page {n}. Choose another copy to draw on this page.",
@@ -426,6 +426,40 @@
             "noRegion": "No region yet: draw one on the page.",
             "unknownVariant": "This copy's variant isn't known yet. It gets its answers once the Students step sets it.",
             "pictureAlt": "Exercise {label}, part {n}, as the AI gets it"
+        },
+        "view": {
+            "label": "View",
+            "draw": "Draw regions",
+            "check": "Check all copies"
+        },
+        "scope": {
+            "label": "Changes apply to",
+            "all": "All copies",
+            "copy": "Only copy {copy}",
+            "templateHelp": "Changes apply to every copy.",
+            "copyHelp": "Changes apply to copy {copy} only: move a region to fix it for this copy, or drag to add one (an extra sheet, a name in the margin). Its own regions have a pin.",
+            "hasOwn": "own regions",
+            "changedForCopy": "Region changed for copy {copy}",
+            "fromTemplate": "This region is for all copies: move it to change it for this copy, or switch to \"All copies\".",
+            "editAll": "Change it for all copies",
+            "backOne": "Back to the template",
+            "reset": "All back to the template",
+            "resetDone": "Copy {copy} is back to the template"
+        },
+        "check": {
+            "exercises": "Exercises",
+            "size": "Picture size",
+            "exercise": "Exercise {label}",
+            "intro": "Every copy's answer, cut as the AI gets it. The dashed frame is your region; around it is the 5 mm margin TRACE adds. Click a copy to fix its regions.",
+            "extraPages": "Copy {copy}: page {pages} has no answer region, so what's written there doesn't reach the AI. | Copy {copy}: pages {pages} have no answer region, so what's written there doesn't reach the AI.",
+            "openCopy": "Open copy {copy}",
+            "unknown": "{n} copy isn't shown: its variant isn't known yet (chosen in the Students step). | {n} copies aren't shown: their variant isn't known yet (chosen in the Students step).",
+            "noCopies": "No copies of this variant yet.",
+            "noRegion": "This exercise has no region yet: draw one under \"Draw regions\".",
+            "own": "Own regions",
+            "pageMissing": "Page {page} missing",
+            "open": "Copy {copy}: fix its regions",
+            "alt": "Copy {copy}, exercise {label}, part {n}, as the AI gets it"
         }
     },
     "examSettings": {

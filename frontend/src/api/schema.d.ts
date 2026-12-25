@@ -1255,6 +1255,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copies/{copy_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Copy Regions
+         * @description A copy's own regions after a change in the editor ("only this copy"): a template
+         *     region moved for this copy, or an extra region (an answer on an extra sheet, a name in
+         *     the margin). 409 `copy_variant_unknown`, `region_page_outside`,
+         *     `region_replacement_differs`, `regions_changed`.
+         */
+        put: operations["save_copy_regions_api_copies__copy_id__regions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/copies/{copy_id}/answer-sheets": {
         parameters: {
             query?: never;
@@ -1275,6 +1298,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Exercise
+         * @description The outlier check: every copy's answer to the exercise, with what is sure to be wrong
+         *     (a page the copy lacks, an extra page no answer covers).
+         */
+        get: operations["check_exercise_api_exercises__exercise_id__check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/answer-sheets/{sheet_id}/parts/{part}": {
         parameters: {
             query?: never;
@@ -1284,8 +1328,9 @@ export interface paths {
         };
         /**
          * Answer Part
-         * @description Part `part` (from 1) as a PNG, exactly what the AI gets: cut afresh each time, so it
-         *     always matches the current regions (and is never cached).
+         * @description Part `part` (from 1), exactly what the AI gets: cut afresh from the page. `full` is the
+         *     PNG the AI gets; `grid` a small WebP for the outlier check. With the current `v` (from
+         *     `picture_url`) the browser may keep it: the address changes whenever the picture does.
          */
         get: operations["answer_part_api_answer_sheets__sheet_id__parts__part__get"];
         put?: never;
@@ -1328,6 +1373,9 @@ export interface components {
             on_copy: boolean;
             /** Picture Url */
             picture_url: string | null;
+            /** Grid Url */
+            grid_url: string | null;
+            frame: components["schemas"]["FrameOut"] | null;
         };
         /** AnswerSheetOut */
         AnswerSheetOut: {
@@ -1451,6 +1499,19 @@ export interface components {
             /** Login Expires At */
             login_expires_at: string | null;
         };
+        /** CopyAnswerOut */
+        CopyAnswerOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Sheet Id */
+            sheet_id: number;
+            /** Parts */
+            parts: components["schemas"]["AnswerPartOut"][];
+            /** Own Regions */
+            own_regions: boolean;
+            /** Page Missing */
+            page_missing: boolean;
+        };
         /** CopyOut */
         CopyOut: {
             /** Id */
@@ -1459,6 +1520,35 @@ export interface components {
             form_id: number | null;
             /** Page Ids */
             page_ids: number[];
+        };
+        /** CopyRegionIn */
+        CopyRegionIn: {
+            /** Id */
+            id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "mask";
+            /** Exercise Id */
+            exercise_id?: number | null;
+            /** Page */
+            page: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Replaces Id */
+            replaces_id?: number | null;
+        };
+        /** CopyRegionsIn */
+        CopyRegionsIn: {
+            /** Regions */
+            regions: components["schemas"]["CopyRegionIn"][];
         };
         /** CourseIn */
         CourseIn: {
@@ -1743,6 +1833,13 @@ export interface components {
             /** Totals Differ */
             totals_differ: boolean;
         };
+        /** ExerciseCheckOut */
+        ExerciseCheckOut: {
+            /** Answers */
+            answers: components["schemas"]["CopyAnswerOut"][];
+            /** Extra Pages */
+            extra_pages: components["schemas"]["ExtraPagesOut"][];
+        };
         /** ExerciseIn */
         ExerciseIn: {
             /** Label */
@@ -1829,6 +1926,13 @@ export interface components {
             /** Has Draft */
             has_draft: boolean;
         };
+        /** ExtraPagesOut */
+        ExtraPagesOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Pages */
+            pages: number[];
+        };
         /** FigureAddedOut */
         FigureAddedOut: {
             figure: components["schemas"]["FigureOut"];
@@ -1890,6 +1994,20 @@ export interface components {
             total: number;
             /** Exercises */
             exercises: components["schemas"]["ExerciseSummaryOut"][];
+        };
+        /**
+         * FrameOut
+         * @description Fractions of the picture, from its top left.
+         */
+        FrameOut: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
         };
         /** GradeScaleSettings */
         "GradeScaleSettings-Input": {
@@ -2252,6 +2370,10 @@ export interface components {
             id: number;
             /** Form Id */
             form_id: number;
+            /** Submission Id */
+            submission_id: number | null;
+            /** Replaces Id */
+            replaces_id: number | null;
             /**
              * Kind
              * @enum {string}
@@ -6085,6 +6207,59 @@ export interface operations {
             };
         };
     };
+    save_copy_regions_api_copies__copy_id__regions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRegionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     answer_sheets_of_copy_api_copies__copy_id__answer_sheets_get: {
         parameters: {
             query?: never;
@@ -6134,9 +6309,61 @@ export interface operations {
             };
         };
     };
-    answer_part_api_answer_sheets__sheet_id__parts__part__get: {
+    check_exercise_api_exercises__exercise_id__check_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseCheckOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_part_api_answer_sheets__sheet_id__parts__part__get: {
+        parameters: {
+            query?: {
+                size?: "full" | "grid";
+                v?: string | null;
+            };
             header?: never;
             path: {
                 sheet_id: number;

@@ -372,7 +372,7 @@
         "copy": "Kopie {n}",
         "copyUnknownVariant": "Kopie {n} · Variante noch unbekannt",
         "copyPages": "{n} Seite | {n} Seiten",
-        "extraPages": "Diese Kopie hat {n} Seiten. Bereiche werden auf den Seiten 1–{per} gezeichnet; ein Zusatzblatt bekommt eigene Bereiche, wenn jede Kopie geprüft wird (späterer Schritt).",
+        "extraPages": "Diese Kopie hat {n} Seiten: ein Zusatzblatt nach Seite {per}. Seine Bereiche gehören unter «Nur Kopie» weiter unten.",
         "page": "Seite {n}",
         "pageAlt": "Kopie {copy}, Seite {n}",
         "noPage": "Kopie {copy} hat keine Seite {n}. Wähle eine andere Kopie, um auf dieser Seite zu zeichnen.",
@@ -426,6 +426,40 @@
             "noRegion": "Noch kein Bereich: Zeichne einen auf der Seite.",
             "unknownVariant": "Die Variante dieser Kopie ist noch nicht bekannt. Ihre Antworten bekommt sie, sobald der Schritt Lernende sie festlegt.",
             "pictureAlt": "Aufgabe {label}, Teil {n}, wie die KI sie erhält"
+        },
+        "view": {
+            "label": "Ansicht",
+            "draw": "Bereiche zeichnen",
+            "check": "Alle Kopien prüfen"
+        },
+        "scope": {
+            "label": "Änderungen gelten für",
+            "all": "Alle Kopien",
+            "copy": "Nur Kopie {copy}",
+            "templateHelp": "Änderungen gelten für jede Kopie.",
+            "copyHelp": "Änderungen gelten nur für Kopie {copy}: Verschiebe einen Bereich, um ihn für diese Kopie anzupassen, oder ziehe, um einen hinzuzufügen (ein Zusatzblatt, ein Name am Rand). Ihre eigenen Bereiche haben eine Stecknadel.",
+            "hasOwn": "eigene Bereiche",
+            "changedForCopy": "Bereich für Kopie {copy} geändert",
+            "fromTemplate": "Dieser Bereich gilt für alle Kopien: Verschiebe ihn, um ihn für diese Kopie zu ändern, oder wechsle zu «Alle Kopien».",
+            "editAll": "Für alle Kopien ändern",
+            "backOne": "Zurück zur Vorlage",
+            "reset": "Alles zurück zur Vorlage",
+            "resetDone": "Kopie {copy} folgt wieder der Vorlage"
+        },
+        "check": {
+            "exercises": "Aufgaben",
+            "size": "Bildgrösse",
+            "exercise": "Aufgabe {label}",
+            "intro": "Die Antwort jeder Kopie, so ausgeschnitten, wie die KI sie bekommt. Der gestrichelte Rahmen ist dein Bereich; darum herum liegt der Rand von 5 mm, den TRACE dazugibt. Klicke eine Kopie an, um ihre Bereiche anzupassen.",
+            "extraPages": "Kopie {copy}: Seite {pages} hat keinen Antwortbereich, was dort steht, erreicht die KI also nicht. | Kopie {copy}: Die Seiten {pages} haben keinen Antwortbereich, was dort steht, erreicht die KI also nicht.",
+            "openCopy": "Kopie {copy} öffnen",
+            "unknown": "{n} Kopie fehlt hier: Ihre Variante ist noch nicht bekannt (wird im Schritt Lernende gewählt). | {n} Kopien fehlen hier: Ihre Variante ist noch nicht bekannt (wird im Schritt Lernende gewählt).",
+            "noCopies": "Noch keine Kopien dieser Variante.",
+            "noRegion": "Diese Aufgabe hat noch keinen Bereich: Zeichne einen unter «Bereiche zeichnen».",
+            "own": "Eigene Bereiche",
+            "pageMissing": "Seite {page} fehlt",
+            "open": "Kopie {copy}: Bereiche anpassen",
+            "alt": "Kopie {copy}, Aufgabe {label}, Teil {n}, wie die KI ihn bekommt"
         }
     },
     "examSettings": {

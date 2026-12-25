@@ -5,10 +5,14 @@ wherever copies come into being (a rendered upload, a new split, a cut in the pa
 A copy that goes (joined, its upload deleted) takes its answer sheets along: nothing refers
 to them before grading. An image answer is cut from the copy's pages whenever it's shown or
 sent (ingestion/crops.py): exactly what the AI gets.
+
+The outlier check (`check_exercise`) shows one exercise's answer of every copy, with what
+is sure to be wrong: a page the copy lacks, an extra page no answer covers.
 """
 
 import hashlib
 import json
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass
 
@@ -17,11 +21,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from trace_app.db.models.answer_sheet import AnswerSheet
-from trace_app.db.models.exam import Exam, ExamForm
+from trace_app.db.models.exam import Exam, ExamForm, Exercise
 from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Page, Submission
 from trace_app.domain.pseudonyms import new_pseudonyms
-from trace_app.domain.regions import Area, answer_areas, areas_of_copy, masks_on
+from trace_app.domain.regions import (
+    Area,
+    Box,
+    Rect,
+    answer_areas,
+    areas_of_copy,
+    masks_on,
+    pixel_box,
+    shown_size,
+    uncovered_pages,
+)
 from trace_app.ingestion.crops import MARGIN, cut, upright
 from trace_app.services import audit
 from trace_app.services.errors import NotFoundError
@@ -81,6 +95,9 @@ class Part:
     """Changes whenever the picture would (its page, the page's rotation, the region, the
     masks on the page), so a browser never shows an outdated one. None if the copy has no
     such page (an extra sheet missing, a copy cut short): the part can't be cut."""
+    frame: Rect | None = None
+    """Where the region lies inside the picture (fractions of it): the rest is the margin.
+    None if it can't be cut, or the page's size isn't known."""
 
 
 @dataclass(frozen=True)
@@ -130,10 +147,33 @@ def _part(area: Area, areas: Sequence[Area], pages: Sequence[Page]) -> Part:
         MARGIN,
     ]
     digest: str = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
-    return Part(area=area, version=digest[:12])
+    return Part(area=area, version=digest[:12], frame=_frame(area.rect, page))
 
 
-def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int) -> Image.Image:
+def _frame(rect: Rect, page: Page) -> Rect | None:
+    """The region inside its picture, which is the region grown by the margin and kept on
+    the page (as `cut` does)."""
+    if page.width is None or page.height is None:
+        return None
+    width, height = shown_size(page.width, page.height, page.rotation)
+    outer: Box = pixel_box(rect, width, height, MARGIN)
+    inner: Box = pixel_box(rect, width, height)
+    return Rect(
+        x=(inner.left - outer.left) / outer.width,
+        y=(inner.top - outer.top) / outer.height,
+        width=inner.width / outer.width,
+        height=inner.height / outer.height,
+    )
+
+
+@dataclass(frozen=True)
+class Picture:
+    image: Image.Image
+    version: str
+    """As in `Part`: the same while the picture is."""
+
+
+def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int) -> Picture:
     """Part `part` (from 1) of an image answer, exactly as the AI gets it: cut from the page
     turned upright, with the margin, the page's masks blacked out. 404 if there's no such
     part, or its page isn't there (a copy with fewer pages than the region's)."""
@@ -152,8 +192,95 @@ def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int
         raise NotFoundError(what="answer_part", id=part)
     area: Area = parts[part - 1]
     page: Page = pages[area.page - 1]
+    version: str | None = _part(area, areas, pages).version
+    assert version is not None  # its page is there
     with Image.open(fp=data_dir.page_image(page.exam_id, page.id)) as scanned:
-        return cut(upright(scanned, page.rotation), area.rect, masks=masks_on(areas, area.page))
+        image: Image.Image = cut(
+            upright(scanned, page.rotation), area.rect, masks=masks_on(areas, area.page)
+        )
+    return Picture(image=image, version=version)
+
+
+# ---- The outlier check ----
+
+
+@dataclass(frozen=True)
+class CopyCheck:
+    """One copy's answer to the checked exercise."""
+
+    copy_id: int
+    answer: Answer
+    own_regions: bool
+    """The copy has its own regions for this answer (or masks on its pages)."""
+    page_missing: bool
+    """A region is on a page the copy doesn't have: that part can't be cut."""
+
+
+@dataclass(frozen=True)
+class ExerciseCheck:
+    copies: list[CopyCheck]
+    """The copies of the exercise's form, by id."""
+    extra_pages: dict[int, list[int]]
+    """Copy id → its pages after the printed ones that no answer region covers."""
+
+
+def check_exercise(session: Session, data_dir: DataDir, exercise_id: int) -> ExerciseCheck:
+    """Every copy's answer to one exercise, with what may be wrong with it."""
+    exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
+    if exercise is None:
+        raise NotFoundError(what="exercise", id=exercise_id)
+    form: ExamForm = session.get_one(entity=ExamForm, ident=exercise.form_id)
+    exam: Exam = session.get_one(entity=Exam, ident=form.exam_id)
+    copies: Sequence[Submission] = session.scalars(
+        select(Submission)
+        .where(Submission.form_id == form.id)
+        .options(selectinload(Submission.pages))
+        .order_by(Submission.id)
+    ).all()
+    regions: Sequence[Region] = session.scalars(
+        select(Region).where(Region.form_id == form.id)
+    ).all()
+    template: list[Area] = [r.area() for r in regions if r.submission_id is None]
+    own: defaultdict[int, list[Area]] = defaultdict(list)
+    for region in regions:
+        if region.submission_id is not None:
+            own[region.submission_id].append(region.area())
+    sheets: dict[int, AnswerSheet] = {
+        sheet.submission_id: sheet
+        for sheet in session.scalars(
+            select(AnswerSheet).where(AnswerSheet.exercise_id == exercise.id)
+        )
+    }
+
+    found: list[tuple[Submission, Answer]] = []
+    extra_pages: dict[int, list[int]] = {}
+    for copy in copies:
+        sheet: AnswerSheet | None = sheets.get(copy.id)
+        areas: list[Area] = areas_of_copy(template, own[copy.id])
+        pages: list[Page] = [page for page in copy.pages if not page.set_aside]
+        uncovered: list[int] = uncovered_pages(areas, len(pages), exam.pages_per_copy)
+        if uncovered:
+            extra_pages[copy.id] = uncovered
+        if sheet is None:
+            continue  # created by `sync` with the copy; none only for a moment
+        parts: list[Part] = [_part(a, areas, pages) for a in answer_areas(areas, exercise.id)]
+        found.append((copy, Answer(sheet=sheet, parts=parts)))
+
+    checks: list[CopyCheck] = []
+    for copy, answer in found:
+        answer_pages: set[int] = {part.area.page for part in answer.parts}
+        checks.append(
+            CopyCheck(
+                copy_id=copy.id,
+                answer=answer,
+                own_regions=any(
+                    a.exercise_id == exercise.id or (a.kind == "mask" and a.page in answer_pages)
+                    for a in own[copy.id]
+                ),
+                page_missing=any(part.version is None for part in answer.parts),
+            )
+        )
+    return ExerciseCheck(copies=checks, extra_pages=extra_pages)
 
 
 def _areas(session: Session, copy: Submission) -> list[Area]:
