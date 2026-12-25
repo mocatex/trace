@@ -29,19 +29,22 @@ import AnswerPreview from "@/components/AnswerPreview.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RegionAssignMenu, { type AssignOption } from "@/components/RegionAssignMenu.vue";
 import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
-import SectionTitle from "@/components/SectionTitle.vue";
+import RegionTargetList from "@/components/RegionTargetList.vue";
 import { useRegionEdits, type Scope } from "@/composables/useRegionEdits";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
+    answerParts,
     applyingRegions,
     copiesOfForm,
+    countBy,
     exerciseColor,
     fieldsOf,
     firstCopy,
     marginOf,
     MASK_COLOR,
+    menuPlacement,
     onePagePerExercise,
     onePageStart,
     pageFit,
@@ -133,15 +136,9 @@ const unknownVariant = computed<number>(
     () => (scans.data.value?.copies ?? []).filter((copy) => copy.form_id === null).length,
 );
 /** How many regions of their own the copies have. */
-const ownCounts = computed<Map<number, number>>(() => {
-    const found = new Map<number, number>();
-    for (const region of regions.data.value?.regions ?? []) {
-        if (region.submission_id !== null) {
-            found.set(region.submission_id, (found.get(region.submission_id) ?? 0) + 1);
-        }
-    }
-    return found;
-});
+const ownCounts = computed<Map<number, number>>(() =>
+    countBy(regions.data.value?.regions ?? [], (region) => region.submission_id),
+);
 
 const pageNumber = ref<number>(1);
 /** The pages to draw on: a copy's own regions may also go on its extra sheet. */
@@ -265,15 +262,7 @@ const labels = computed<Map<number, string>>(
 /** Each region with its look; an answer in several regions gets its part number, in the
  * order the AI reads them (page by page, top to bottom). */
 const shownRegions = computed<Shown[]>(() => {
-    const parts = new Map<number, EditRegion[]>();
-    for (const region of formRegions.value) {
-        if (region.exercise_id !== null) {
-            parts.set(region.exercise_id, [...(parts.get(region.exercise_id) ?? []), region]);
-        }
-    }
-    for (const list of parts.values()) {
-        list.sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x);
-    }
+    const parts = answerParts(formRegions.value);
     return applying.value.map(({ region, own }, index) => {
         const key: string = region.id === null ? `new-${String(index)}` : `r${String(region.id)}`;
         if (region.exercise_id === null) {
@@ -287,16 +276,15 @@ const shownRegions = computed<Shown[]>(() => {
             };
         }
         const label: string = labels.value.get(region.exercise_id) ?? "?";
-        const all: EditRegion[] = parts.get(region.exercise_id) ?? [];
-        const part: number = all.indexOf(region) + 1;
+        const { part, total } = parts.get(region) ?? { part: 1, total: 1 };
         return {
             region,
             own,
             key,
-            label: all.length > 1 ? `${label} · ${String(part)}/${String(all.length)}` : label,
+            label: total > 1 ? `${label} · ${String(part)}/${String(total)}` : label,
             description:
-                all.length > 1
-                    ? t("regions.describePart", { label, part, total: all.length })
+                total > 1
+                    ? t("regions.describePart", { label, part, total })
                     : t("regions.describe", { label }),
             color: colors.value.get(region.exercise_id) ?? MASK_COLOR,
         };
@@ -318,13 +306,9 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
         })),
 );
 
-const onPage = computed<Map<number, number>>(() => {
-    const counts = new Map<number, number>();
-    for (const region of formRegions.value) {
-        counts.set(region.page, (counts.get(region.page) ?? 0) + 1);
-    }
-    return counts;
-});
+const onPage = computed<Map<number, number>>(() =>
+    countBy(formRegions.value, (region) => region.page),
+);
 const pageTabs = computed<TabsItem[]>(() =>
     Array.from({ length: pageCount.value }, (_, index) => {
         const n: number = onPage.value.get(index + 1) ?? 0;
@@ -342,15 +326,9 @@ const pageTab = computed<string>({
     },
 });
 
-const counts = computed<Map<number, number>>(() => {
-    const found = new Map<number, number>();
-    for (const region of formRegions.value) {
-        if (region.exercise_id !== null) {
-            found.set(region.exercise_id, (found.get(region.exercise_id) ?? 0) + 1);
-        }
-    }
-    return found;
-});
+const counts = computed<Map<number, number>>(() =>
+    countBy(formRegions.value, (region) => region.exercise_id),
+);
 const masks = computed<number>(() => formRegions.value.filter((r) => r.kind === "mask").length);
 const missing = computed<number>(
     () => exercises.value.filter((e) => !counts.value.has(e.id)).length,
@@ -636,24 +614,9 @@ const menuRect = computed<Rect | null>(() => {
         : (selected.value?.region ?? null);
 });
 
-const menuStyle = computed<Record<string, string>>(() => {
-    const rect: Rect | null = menuRect.value;
-    if (rect === null) {
-        return {};
-    }
-    const style: Record<string, string> = {
-        left: `clamp(0px, ${String(rect.x * 100)}%, calc(100% - 16rem))`,
-    };
-    const bottom: number = rect.y + rect.height;
-    if (bottom <= 0.65) {
-        style.top = `calc(${String(bottom * 100)}% + 0.5rem)`;
-    } else if (rect.y >= 0.35) {
-        style.bottom = `calc(${String((1 - rect.y) * 100)}% + 0.5rem)`;
-    } else {
-        style.top = `calc(${String(rect.y * 100)}% + 1.75rem)`; // a region over most of the page
-    }
-    return style;
-});
+const menuStyle = computed<Record<string, string>>(() =>
+    menuRect.value === null ? {} : menuPlacement(menuRect.value),
+);
 
 // ---- Right-click and keys ----
 
@@ -1024,71 +987,15 @@ const ratio = computed<number>(() => {
                             </template>
                         </USlideover>
 
-                        <section class="flex flex-col gap-2">
-                            <div class="flex items-baseline justify-between gap-2">
-                                <SectionTitle>{{ t("regions.exercises") }}</SectionTitle>
-                                <span
-                                    class="text-sm"
-                                    :class="missing > 0 ? 'text-warning' : 'text-success'"
-                                    data-missing
-                                >
-                                    {{
-                                        missing > 0
-                                            ? t("regions.missing", { n: missing }, missing)
-                                            : t("regions.allDrawn")
-                                    }}
-                                </span>
-                            </div>
-                            <p class="text-sm text-muted">
-                                {{ changeable ? t("regions.pickHelp") : t("regions.listHelp") }}
-                            </p>
-                            <ul class="flex flex-col gap-1">
-                                <li
-                                    v-for="option in options"
-                                    :key="
-                                        option.target.kind === 'answer'
-                                            ? option.target.exerciseId
-                                            : 'mask'
-                                    "
-                                >
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-sm ring-inset transition-colors hover:bg-elevated"
-                                        :class="
-                                            picked && sameTarget(picked, option.target)
-                                                ? 'bg-elevated ring-2 ring-primary'
-                                                : ''
-                                        "
-                                        :aria-pressed="
-                                            picked !== null && sameTarget(picked, option.target)
-                                        "
-                                        :disabled="!changeable"
-                                        @click="pick(option.target)"
-                                    >
-                                        <span
-                                            class="size-3.5 shrink-0 rounded-sm ring-1 ring-accented"
-                                            :style="{ background: option.color }"
-                                        />
-                                        <span class="shrink-0 font-semibold text-highlighted">{{
-                                            option.label
-                                        }}</span>
-                                        <span class="min-w-0 truncate text-muted">{{
-                                            option.detail
-                                        }}</span>
-                                        <span class="ms-auto shrink-0 text-xs tabular-nums">
-                                            <span v-if="option.missing" class="text-warning">{{
-                                                t("regions.noRegion")
-                                            }}</span>
-                                            <span v-else class="text-dimmed">{{
-                                                option.target.kind === "answer"
-                                                    ? (counts.get(option.target.exerciseId) ?? 0)
-                                                    : masks
-                                            }}</span>
-                                        </span>
-                                    </button>
-                                </li>
-                            </ul>
-                        </section>
+                        <RegionTargetList
+                            :options="options"
+                            :picked="picked"
+                            :counts="counts"
+                            :masks="masks"
+                            :missing="missing"
+                            :changeable="changeable"
+                            @pick="pick"
+                        />
 
                         <div v-if="changeable" class="flex flex-wrap gap-2">
                             <UTooltip

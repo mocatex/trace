@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, scans_of, upload_scans
+from tests.helpers import answer, exam_with_scans_started, mask, scans_of, upload_scans
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.region import Region
 
@@ -38,24 +38,6 @@ class Exam:
 @pytest.fixture
 def exam(client: TestClient, scan_sets: ScanSets) -> Exam:
     return Exam(client, scan_sets)
-
-
-def answer(exercise_id: int, page: int = 1, y: float = 0.3, **fields: Any) -> Json:  # noqa: ANN401
-    return {
-        "kind": "answer",
-        "exercise_id": exercise_id,
-        "page": page,
-        "x": 0.1,
-        "y": y,
-        "width": 0.8,
-        "height": 0.4,
-    } | fields
-
-
-def mask(page: int = 1, **fields: Any) -> Json:  # noqa: ANN401
-    return {"kind": "mask", "page": page, "x": 0.1, "y": 0.12, "width": 0.5, "height": 0.05} | (
-        fields
-    )
 
 
 def save(client: TestClient, form_id: int, regions: list[Json]) -> Response:
@@ -159,6 +141,70 @@ def test_a_template_region_lies_on_a_page_of_a_copy(client: TestClient, exam: Ex
     response: Response = save(client, exam.forms[0], [answer(exam.exercises[0][0], page=4)])
     assert response.status_code == 409
     assert response.json()["code"] == "region_page_outside"
+
+
+def test_fewer_pages_per_copy_must_not_leave_template_regions_on_a_page_no_copy_has(
+    client: TestClient, exam: Exam, run_jobs: Callable[[], None]
+) -> None:
+    run_jobs()  # the copy exists once its pages are prepared
+    first, second, third = exam.exercises[0]
+    drawn: list[Json] = [answer(first), answer(second, page=2), answer(third, page=3)]
+    assert save(client, exam.forms[0], drawn).status_code == 200
+
+    on_page_3: list[int] = [r["id"] for r in regions_of(client, exam.id) if r["page"] == 3]
+    copy_id = int(scans_of(client, exam.id)["copies"][0]["id"])
+    own: Response = client.put(  # the copy's own replacement of the region on page 3
+        url=f"/api/copies/{copy_id}/regions",
+        json={"regions": [answer(third, page=3, y=0.35, replaces_id=on_page_3[0])]},
+    )
+    assert own.status_code == 200, own.json()
+
+    refused: Response = client.put(
+        url=f"/api/exams/{exam.id}/pages-per-copy", json={"pages_per_copy": 2}
+    )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "pages_per_copy_regions"
+    assert refused.json()["ids"] == on_page_3  # what would be deleted
+    assert save(client, exam.forms[0], regions_of(client, exam.id)[:3]).status_code == 200
+
+    changed: Response = client.put(
+        url=f"/api/exams/{exam.id}/pages-per-copy",
+        json={"pages_per_copy": 2, "drop_regions": True},
+    )
+    assert changed.status_code == 200, changed.json()
+    assert [r["page"] for r in regions_of(client, exam.id)] == [1, 2]  # replacement gone too
+    assert save(client, exam.forms[0], regions_of(client, exam.id)).status_code == 200
+
+
+def test_an_upload_with_fewer_pages_per_copy_asks_before_deleting_regions(
+    client: TestClient, exam: Exam, scan_sets: ScanSets, run_jobs: Callable[[], None]
+) -> None:
+    run_jobs()
+    first, second, third = exam.exercises[0]
+    drawn: list[Json] = [answer(first), answer(second, page=2), answer(third, page=3)]
+    assert save(client, exam.forms[0], drawn).status_code == 200
+    uploads: list[int] = [upload["id"] for upload in scans_of(client, exam.id)["uploads"]]
+    deleted: Response = client.post(url="/api/uploads/delete", json={"ids": uploads})
+    assert deleted.status_code == 204, deleted.json()
+    folder, _ = scan_sets("singles")
+
+    def upload(**form: Any) -> Response:  # noqa: ANN401
+        return upload_scans(
+            client,
+            exam.id,
+            [folder / "Keller_Ben.pdf"],
+            kind="per_student",
+            form_id=None,
+            pages_per_copy=2,
+            **form,
+        )
+
+    refused: Response = upload()
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "pages_per_copy_regions"
+    assert scans_of(client, exam.id)["uploads"] == []  # nothing stored
+    assert upload(drop_regions=True).status_code == 201
+    assert [r["page"] for r in regions_of(client, exam.id)] == [1, 2]
 
 
 @pytest.mark.parametrize(

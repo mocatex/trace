@@ -11,32 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, scans_of, upload_scans
+from tests.helpers import arrange, exam_with_scans_started, scans_of, strip_of, upload_scans
 from trace_app.db.models.audit import AuditEvent
 from trace_app.domain.strip import Strip, StripPage
 from trace_app.services import scans
 
 type Json = dict[str, Any]
-
-
-def strip_of(scans: Json) -> Json:
-    """The strip as the Scans step would send it unchanged."""
-    index: dict[int, int] = {
-        page_id: number
-        for number, copy in enumerate(scans["copies"])
-        for page_id in copy["page_ids"]
-    }
-    return {
-        "copies": [{"id": copy["id"]} for copy in scans["copies"]],
-        "pages": [
-            {"id": page["id"], "rotation": page["rotation"], "copy_index": index.get(page["id"])}
-            for page in scans["pages"]
-        ],
-    }
-
-
-def arrange(client: TestClient, exam_id: int, strip: Json) -> Response:
-    return client.put(url=f"/api/exams/{exam_id}/strip", json=strip)
 
 
 @pytest.fixture

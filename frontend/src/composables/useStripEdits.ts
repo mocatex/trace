@@ -1,11 +1,8 @@
-import { useToast } from "@nuxt/ui/composables";
-import { computed, ref, watch, type Ref } from "vue";
+import { ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { ApiError } from "@/api/errors";
 import { arrangeStrip, type Scans, type StripIn } from "@/api/scans";
-import { COUNTDOWN, UNDO_MS } from "@/composables/useUndo";
-import { errorMessage } from "@/i18n";
+import { useEditQueue } from "@/composables/useEditQueue";
 import {
     sameStrip,
     splitRest,
@@ -56,42 +53,10 @@ export function useStripEdits(
     reload: () => Promise<void>,
 ): StripEdits {
     const { t } = useI18n();
-    const toast = useToast();
-    const history = ref<Done[]>([]);
+    const { enqueue, history, canUndo, notify, failed } = useEditQueue<Done>(() => {
+        undo();
+    });
     const offer = ref<number | null>(null);
-    /** Changes and undos run one after another, each on the strip the one before left. */
-    let queue: Promise<void> = Promise.resolve();
-    /** One toast at a time: a new change replaces the last one's. */
-    let lastToast: string | number | undefined;
-
-    function enqueue(step: () => Promise<void>): void {
-        queue = queue.then(step);
-    }
-
-    function showToast(title: string, undoable: boolean): void {
-        if (lastToast !== undefined) {
-            toast.remove(lastToast);
-        }
-        lastToast = toast.add({
-            title,
-            icon: undoable ? "i-lucide-check" : "i-lucide-undo-2",
-            duration: undoable ? UNDO_MS : 4000,
-            ...(undoable ? COUNTDOWN : {}),
-            actions: undoable
-                ? [
-                      {
-                          label: t("common.undo"),
-                          icon: "i-lucide-undo-2",
-                          color: "neutral",
-                          variant: "outline",
-                          onClick: () => {
-                              undo();
-                          },
-                      },
-                  ]
-                : [],
-        }).id;
-    }
 
     /** Sends the strip; on failure reloads, and returns false. */
     async function send(strip: StripIn): Promise<boolean> {
@@ -99,15 +64,7 @@ export function useStripEdits(
             data.value = await arrangeStrip(examId(), strip);
             return true;
         } catch (error: unknown) {
-            const outdated: boolean = error instanceof ApiError && error.code === "strip_changed";
-            toast.add({
-                title: outdated ? t("scans.edit.changedMeanwhile") : errorMessage(error),
-                color: outdated ? "warning" : "error",
-                icon: "i-lucide-circle-alert",
-            });
-            if (outdated) {
-                history.value = [];
-            }
+            failed(error, { code: "strip_changed", title: t("scans.edit.changedMeanwhile") });
             offer.value = null;
             await reload();
             return false;
@@ -146,7 +103,7 @@ export function useStripEdits(
                 offer.value = worthOffering(result?.anchor ?? null)
                     ? (result?.anchor ?? null)
                     : null;
-                showToast(label, true);
+                notify(label, "undoable");
             }
         });
     }
@@ -159,7 +116,7 @@ export function useStripEdits(
             }
             offer.value = null;
             if (await send(last.before)) {
-                showToast(t("scans.edit.undone", { what: last.label }), false);
+                notify(t("scans.edit.undone", { what: last.label }), "undone");
             }
         });
     }
@@ -187,7 +144,7 @@ export function useStripEdits(
     return {
         change,
         undo,
-        canUndo: computed<boolean>(() => history.value.length > 0),
+        canUndo,
         offer,
         splitAgain,
         dismissOffer: () => {

@@ -8,8 +8,9 @@
 import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { PDF_TYPE, uploadScans, type Scans, type UploadKind } from "@/api/scans";
+import { PDF_TYPE, uploadScans, type Scans, type UploadInput, type UploadKind } from "@/api/scans";
 import PointsInput from "@/components/PointsInput.vue";
+import { useFewerPages } from "@/composables/useFewerPages";
 import { draggingFiles } from "@/composables/useFileDropGuard";
 import { errorMessage } from "@/i18n";
 import { isPdf, MAX_PAGES_PER_COPY, suggestedKind, validPagesPerCopy } from "@/scans";
@@ -27,6 +28,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [scans?: Scans] }>();
 const { t } = useI18n();
+const fewerPages = useFewerPages();
 
 /** Each PDF once, also when it's dropped twice. */
 function withoutDoubles(list: File[]): File[] {
@@ -130,16 +132,25 @@ async function upload(): Promise<void> {
     saving.value = true;
     error.value = undefined;
     try {
-        const scans: Scans = await uploadScans(props.examId, {
+        const perCopy: number | null = props.askPagesPerCopy ? pagesPerCopy.value : null;
+        const input: UploadInput = {
             files: files.value,
             kind: kind.value,
             formId:
                 variant.value === undefined || variant.value === "mixed"
                     ? null
                     : Number(variant.value),
-            pagesPerCopy: props.askPagesPerCopy ? pagesPerCopy.value : null,
-        });
-        emit("close", scans);
+            pagesPerCopy: perCopy,
+        };
+        const scans: Scans | undefined =
+            perCopy === null
+                ? await uploadScans(props.examId, input)
+                : await fewerPages(perCopy, (dropRegions) =>
+                      uploadScans(props.examId, { ...input, dropRegions }),
+                  );
+        if (scans !== undefined) {
+            emit("close", scans);
+        }
     } catch (caught: unknown) {
         error.value = errorMessage(caught); // e.g. "A file isn't a readable PDF …"
     } finally {

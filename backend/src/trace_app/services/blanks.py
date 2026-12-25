@@ -11,6 +11,7 @@ import hashlib
 import json
 from collections import defaultdict
 from collections.abc import Sequence
+from pathlib import Path
 
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -29,8 +30,9 @@ from trace_app.storage.data_dir import DataDir
 
 def measure(session: Session, data_dir: DataDir, answers: Sequence[Answer]) -> None:
     """Measures every image answer whose pictures changed since it was last measured (about
-    65 ms each) and updates `is_blank` where the teacher hasn't chosen. Commits if anything
-    changed."""
+    65 ms each) and updates `is_blank` where the teacher hasn't chosen. An answer on a page
+    whose picture is missing (deleted by hand) stays as it is, to be measured once it's back.
+    Commits if anything changed."""
     todo: list[tuple[Answer, str | None]] = [
         (answer, version)
         for answer in answers
@@ -39,12 +41,14 @@ def measure(session: Session, data_dir: DataDir, answers: Sequence[Answer]) -> N
     ]
     if not todo:
         return
-    ink: dict[int, float] = _ink(
+    ink, unreadable = _ink(
         data_dir,
         [(a.sheet.id, part) for a, version in todo if version is not None for part in a.parts],
     )
     for answer, version in todo:
         sheet: AnswerSheet = answer.sheet
+        if sheet.id in unreadable:
+            continue
         sheet.ink = None if version is None else ink.get(sheet.id, 0.0)
         sheet.ink_version = version
         if sheet.blank_choice is None:
@@ -89,8 +93,9 @@ def set_blank(session: Session, data_dir: DataDir, sheet_id: int, blank: bool) -
     return answer
 
 
-def _ink(data_dir: DataDir, parts: Sequence[tuple[int, Part]]) -> dict[int, float]:
-    """Sheet id → mm² written in its parts; each page opened once."""
+def _ink(data_dir: DataDir, parts: Sequence[tuple[int, Part]]) -> tuple[dict[int, float], set[int]]:
+    """Sheet id → mm² written in its parts, each page opened once; and the sheets with a part
+    on a page whose picture is missing."""
     by_page: defaultdict[int, list[tuple[int, Part]]] = defaultdict(list)
     pages: dict[int, Page] = {}
     for sheet_id, part in parts:
@@ -98,12 +103,17 @@ def _ink(data_dir: DataDir, parts: Sequence[tuple[int, Part]]) -> dict[int, floa
         by_page[part.page.id].append((sheet_id, part))
         pages[part.page.id] = part.page
     ink: defaultdict[int, float] = defaultdict(float)
+    unreadable: set[int] = set()
     for page_id, on_page in by_page.items():
         page: Page = pages[page_id]
-        with Image.open(fp=data_dir.page_image(page.exam_id, page.id)) as scanned:
+        path: Path = data_dir.page_image(page.exam_id, page.id)
+        if not path.is_file():
+            unreadable.update(sheet_id for sheet_id, _ in on_page)
+            continue
+        with Image.open(fp=path) as scanned:
             shown: Image.Image = upright(scanned, page.rotation)
             for sheet_id, part in on_page:
                 ink[sheet_id] += written_ink(
                     shown, part.area.rect, part.masks, margin=MARGIN, dpi=RENDER_DPI
                 )
-    return ink
+    return ink, unreadable

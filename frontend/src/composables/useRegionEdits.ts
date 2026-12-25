@@ -1,11 +1,8 @@
-import { useToast } from "@nuxt/ui/composables";
-import { computed, ref, type Ref } from "vue";
+import { ref, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { ApiError } from "@/api/errors";
 import { saveCopyRegions, saveTemplate, type Regions } from "@/api/regions";
-import { COUNTDOWN, UNDO_MS } from "@/composables/useUndo";
-import { errorMessage } from "@/i18n";
+import { useEditQueue } from "@/composables/useEditQueue";
 import { restorable, sameRegions, toInput, type EditRegion } from "@/regions";
 
 /** Whose regions a change is about: a form's template (every copy), or one copy's own. */
@@ -51,15 +48,12 @@ export function useRegionEdits(
     reload: () => Promise<void>,
 ): RegionEdits {
     const { t } = useI18n();
-    const toast = useToast();
-    const history = ref<Done[]>([]);
+    const { enqueue, history, canUndo, notify, failed } = useEditQueue<Done>(() => {
+        undo();
+    });
     /** The last change, shown until it's saved. */
     const preview = ref<{ scope: Scope; regions: EditRegion[]; serial: number } | null>(null);
     let serial = 0;
-    /** Changes and undos run one after another, each on the regions the one before left. */
-    let queue: Promise<void> = Promise.resolve();
-    /** One toast at a time: a new change replaces the last one's. */
-    let lastToast: string | number | undefined;
 
     function stored(scope: Scope): EditRegion[] {
         return (data.value?.regions ?? [])
@@ -77,34 +71,6 @@ export function useRegionEdits(
             : stored(scope);
     }
 
-    /** "undoable": with an Undo button for 10 seconds; "note": a short note (the change is
-     * saved, Cmd+Z undoes it); "undone": after Undo. */
-    function showToast(title: string, kind: "undoable" | "note" | "undone"): void {
-        if (lastToast !== undefined) {
-            toast.remove(lastToast);
-        }
-        const undoable: boolean = kind === "undoable";
-        lastToast = toast.add({
-            title,
-            icon: kind === "undone" ? "i-lucide-undo-2" : "i-lucide-check",
-            duration: undoable ? UNDO_MS : kind === "note" ? 2500 : 4000,
-            ...(undoable ? COUNTDOWN : {}),
-            actions: undoable
-                ? [
-                      {
-                          label: t("common.undo"),
-                          icon: "i-lucide-undo-2",
-                          color: "neutral",
-                          variant: "outline",
-                          onClick: () => {
-                              undo();
-                          },
-                      },
-                  ]
-                : [],
-        }).id;
-    }
-
     /** Sends the regions; on failure reloads, and returns false. */
     async function send(scope: Scope, regions: EditRegion[]): Promise<boolean> {
         try {
@@ -114,15 +80,7 @@ export function useRegionEdits(
                     : await saveCopyRegions(scope.id, regions);
             return true;
         } catch (error: unknown) {
-            const outdated: boolean = error instanceof ApiError && error.code === "regions_changed";
-            toast.add({
-                title: outdated ? t("regions.changedMeanwhile") : errorMessage(error),
-                color: outdated ? "warning" : "error",
-                icon: "i-lucide-circle-alert",
-            });
-            if (outdated) {
-                history.value = [];
-            }
+            failed(error, { code: "regions_changed", title: t("regions.changedMeanwhile") });
             await reload();
             return false;
         }
@@ -143,7 +101,7 @@ export function useRegionEdits(
         const mine: number = serial;
         preview.value = { scope, regions: next, serial: mine };
         return new Promise<number[]>((resolve) => {
-            queue = queue.then(async () => {
+            enqueue(async () => {
                 const before: EditRegion[] = stored(scope);
                 const after: EditRegion[] | null = compute(before);
                 let added: number[] = [];
@@ -151,7 +109,7 @@ export function useRegionEdits(
                     const known = new Set<number | null>(before.map((r) => r.id));
                     if (await send(scope, after)) {
                         history.value.push({ scope, before, label });
-                        showToast(label, options.note ? "note" : "undoable");
+                        notify(label, options.note ? "note" : "undoable");
                         added = stored(scope)
                             .map((r) => r.id)
                             .filter((id): id is number => id !== null && !known.has(id));
@@ -166,14 +124,14 @@ export function useRegionEdits(
     }
 
     function undo(): void {
-        queue = queue.then(async () => {
+        enqueue(async () => {
             const last: Done | undefined = history.value.pop();
             if (last === undefined) {
                 return;
             }
             const ids = new Set<number>((data.value?.regions ?? []).map((region) => region.id));
             if (await send(last.scope, restorable(last.before, ids))) {
-                showToast(t("regions.undone", { what: last.label }), "undone");
+                notify(t("regions.undone", { what: last.label }), "undone");
             }
         });
     }
@@ -182,6 +140,6 @@ export function useRegionEdits(
         shown,
         change,
         undo,
-        canUndo: computed<boolean>(() => history.value.length > 0),
+        canUndo,
     };
 }

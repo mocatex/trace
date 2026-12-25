@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
 
+from trace_app.domain.regions import Rect
+
 
 def new_id(created: dict[str, object]) -> int:
     id_: object = created["id"]
@@ -125,3 +127,74 @@ def scans_of(client: TestClient, exam_id: int) -> Any:  # noqa: ANN401 -- JSON
     response: Response = client.get(url=f"/api/exams/{exam_id}/scans")
     assert response.status_code == 200
     return response.json()
+
+
+# ---- The page strip, answer sheets and regions (M3, M5) ----
+
+type Json = Any
+
+
+def strip_of(scans: Json) -> Json:
+    """The strip as the Scans step would send it unchanged."""
+    index: dict[int, int] = {
+        page_id: number
+        for number, copy in enumerate(scans["copies"])
+        for page_id in copy["page_ids"]
+    }
+    return {
+        "copies": [{"id": copy["id"]} for copy in scans["copies"]],
+        "pages": [
+            {"id": page["id"], "rotation": page["rotation"], "copy_index": index.get(page["id"])}
+            for page in scans["pages"]
+        ],
+    }
+
+
+def arrange(client: TestClient, exam_id: int, strip: Json) -> Response:
+    return client.put(url=f"/api/exams/{exam_id}/strip", json=strip)
+
+
+def sheets(client: TestClient, copy_id: int) -> list[Json]:
+    response: Response = client.get(url=f"/api/copies/{copy_id}/answer-sheets")
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def exercises_of(client: TestClient, exam_id: int, form: int = 0) -> list[int]:
+    exam: Json = client.get(url=f"/api/exams/{exam_id}").json()
+    return [exercise["id"] for exercise in exam["forms"][form]["exercises"]]
+
+
+def save_regions(client: TestClient, form_id: int, regions: list[Json]) -> None:
+    response: Response = client.put(url=f"/api/forms/{form_id}/regions", json={"regions": regions})
+    assert response.status_code == 200, response.json()
+
+
+def region(kind: str, exercise_id: int | None, page: int, rect: Rect) -> Json:
+    return {
+        "kind": kind,
+        "exercise_id": exercise_id,
+        "page": page,
+        "x": rect.x,
+        "y": rect.y,
+        "width": rect.width,
+        "height": rect.height,
+    }
+
+
+def answer(exercise_id: int, page: int = 1, y: float = 0.3, **fields: Any) -> Json:  # noqa: ANN401
+    return {
+        "kind": "answer",
+        "exercise_id": exercise_id,
+        "page": page,
+        "x": 0.1,
+        "y": y,
+        "width": 0.8,
+        "height": 0.4,
+    } | fields
+
+
+def mask(page: int = 1, **fields: Any) -> Json:  # noqa: ANN401
+    return {"kind": "mask", "page": page, "x": 0.1, "y": 0.12, "width": 0.5, "height": 0.05} | (
+        fields
+    )

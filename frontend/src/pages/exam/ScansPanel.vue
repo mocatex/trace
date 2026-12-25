@@ -32,6 +32,7 @@ import ScanStripEditor from "@/components/ScanStripEditor.vue";
 import ScanUploadModal from "@/components/ScanUploadModal.vue";
 import ScanUploads from "@/components/ScanUploads.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import { useFewerPages } from "@/composables/useFewerPages";
 import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
@@ -171,6 +172,7 @@ async function show(elementId: string): Promise<void> {
 
 // ---- Pages per copy ----
 
+const fewerPages = useFewerPages();
 const changingPages = ref<boolean>(false);
 const newPagesPerCopy = ref<number | null>(null);
 const savingPages = ref<boolean>(false);
@@ -189,7 +191,13 @@ async function savePagesPerCopy(): Promise<void> {
     }
     savingPages.value = true;
     try {
-        scans.data.value = await setPagesPerCopy(props.exam.id, value);
+        const changed: Scans | undefined = await fewerPages(value, (dropRegions) =>
+            setPagesPerCopy(props.exam.id, value, dropRegions),
+        );
+        if (changed === undefined) {
+            return; // the teacher kept the regions
+        }
+        scans.data.value = changed;
         changingPages.value = false;
         toast.add({ title: t("scans.summary.changed"), icon: "i-lucide-check" });
     } catch (error: unknown) {

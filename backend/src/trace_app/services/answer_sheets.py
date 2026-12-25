@@ -18,6 +18,7 @@ import json
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass
+from pathlib import Path
 
 from PIL import Image
 from sqlalchemy import select
@@ -204,7 +205,8 @@ class Picture:
 def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int) -> Picture:
     """Part `part` (from 1) of an image answer, exactly as the AI gets it: cut from the page
     turned upright, with the margin, the page's masks blacked out. 404 if there's no such
-    part, or its page isn't there (a copy with fewer pages than the region's)."""
+    part, or its page isn't there (a copy with fewer pages than the region's, or a picture
+    deleted by hand)."""
     parts: list[Part] = answer_of(session, sheet_id).parts
     if not 1 <= part <= len(parts):
         raise NotFoundError(what="answer_part", id=part)
@@ -212,7 +214,10 @@ def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int
     if found.page is None or found.version is None:
         raise NotFoundError(what="answer_part", id=part)
     page: Page = found.page
-    with Image.open(fp=data_dir.page_image(page.exam_id, page.id)) as scanned:
+    path: Path = data_dir.page_image(page.exam_id, page.id)
+    if not path.is_file():
+        raise NotFoundError(what="page", id=page.id)
+    with Image.open(fp=path) as scanned:
         image: Image.Image = cut(upright(scanned, page.rotation), found.area.rect, found.masks)
     return Picture(image=image, version=found.version)
 
@@ -268,21 +273,18 @@ def check_exercise(session: Session, data_dir: DataDir, exercise_id: int) -> Exe
         )
     }
 
-    found: list[tuple[Submission, Answer]] = []
+    checks: list[CopyCheck] = []
     extra_pages: dict[int, list[int]] = {}
     for copy in copies:
-        sheet: AnswerSheet | None = sheets.get(copy.id)
         areas: list[Area] = areas_of_copy(template, own[copy.id])
-        pages: list[Page] = [page for page in copy.pages if not page.set_aside]
-        uncovered: list[int] = uncovered_pages(areas, len(pages), exam.pages_per_copy)
+        pages: int = sum(not page.set_aside for page in copy.pages)
+        uncovered: list[int] = uncovered_pages(areas, pages, exam.pages_per_copy)
         if uncovered:
             extra_pages[copy.id] = uncovered
+        sheet: AnswerSheet | None = sheets.get(copy.id)
         if sheet is None:
             continue  # created by `sync` with the copy; none only for a moment
-        found.append((copy, _answer(sheet, areas, copy)))
-
-    checks: list[CopyCheck] = []
-    for copy, answer in found:
+        answer: Answer = _answer(sheet, areas, copy)
         answer_pages: set[int] = {part.area.page for part in answer.parts}
         checks.append(
             CopyCheck(

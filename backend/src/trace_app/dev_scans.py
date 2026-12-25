@@ -35,6 +35,7 @@ import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from trace_app.dev_classes import INF23A, INF23A_LEFT, INF23B
+from trace_app.domain.regions import Rect
 from trace_app.domain.student_list import parse_student_list
 
 FIXTURES_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
@@ -95,6 +96,16 @@ class Field:
     y: float
     w: float
     h: float
+
+    def rect(self, around: float = 0.0) -> Rect:
+        """The box as fractions of its A4 page (210 x 297 mm), `around` mm larger on every
+        side: a region as a teacher draws it."""
+        return Rect(
+            x=(self.x - around) / 210,
+            y=(self.y - around) / 297,
+            width=(self.w + 2 * around) / 210,
+            height=(self.h + 2 * around) / 297,
+        )
 
     def pixels(self) -> tuple[int, int, int, int]:
         """Left, top, right and bottom in pixels."""

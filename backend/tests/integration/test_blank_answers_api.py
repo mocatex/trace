@@ -11,29 +11,29 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, scans_of, upload_scans
-from tests.integration.test_answer_sheets_api import exercises_of, region, save_regions, sheets
-from tests.integration.test_strip_api import arrange, strip_of
+from tests.helpers import (
+    arrange,
+    exam_with_scans_started,
+    exercises_of,
+    region,
+    save_regions,
+    scans_of,
+    sheets,
+    strip_of,
+    upload_scans,
+)
+from trace_app.config import Settings
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.exam import Exam
-from trace_app.dev_scans import BLANK, CLASS_EXAM, CopyEntry, Field, layout
-from trace_app.domain.regions import Rect
+from trace_app.dev_scans import BLANK, CLASS_EXAM, CopyEntry, layout
 from trace_app.ingestion.blank import BLANK_INK
 from trace_app.services import blanks
+from trace_app.storage.data_dir import DataDir
 
 type Json = Any
 
 GENEROUS: float = 3.0
 """mm drawn around each printed box, as a teacher would: the box's border is inside."""
-
-
-def rect(field: Field, grow: float = GENEROUS) -> Rect:
-    return Rect(
-        x=(field.x - grow) / 210,
-        y=(field.y - grow) / 297,
-        width=(field.w + 2 * grow) / 210,
-        height=(field.h + 2 * grow) / 297,
-    )
 
 
 @pytest.fixture
@@ -55,9 +55,9 @@ def form_of(client: TestClient, exam_id: int) -> int:
 def template(client: TestClient, exam_id: int, grow: float = GENEROUS) -> list[Json]:
     exercises: list[int] = exercises_of(client, exam_id)
     return [
-        region("mask", None, f.page, rect(f, grow=1))
+        region("mask", None, f.page, f.rect(around=1))
         if f.kind in {"name", "class"}
-        else region("answer", exercises[int(f.label) - 1], f.page, rect(f, grow))
+        else region("answer", exercises[int(f.label) - 1], f.page, f.rect(around=grow))
         for f in layout(CLASS_EXAM)
     ]
 
@@ -209,3 +209,21 @@ def test_an_answer_without_a_region_or_on_a_missing_page_isnt_measured(
     assert {(a["ink"], a["is_blank"]) for a in first} == {(None, False)}
     assert (third[0]["page_missing"], third[0]["ink"], third[0]["is_blank"]) == (True, None, False)
     assert all(answer["ink"] is not None for answer in third[1:])
+
+
+def test_a_missing_page_picture_leaves_its_answers_unmeasured_and_the_rest_works(
+    client: TestClient, messy: int, settings: Settings
+) -> None:
+    """Spec §5: a file deleted by hand shows as missing; TRACE keeps working."""
+    copy: Json = scans_of(client, messy)["copies"][0]
+    page_id = int(copy["page_ids"][2])  # exercise 3's page
+    DataDir(root=settings.data_dir).page_image(messy, page_id).unlink()
+
+    third: list[Json] = check(client, messy, "3")
+
+    assert third[0]["ink"] is None
+    assert third[0]["is_blank"] is False  # not measured: the AI decides
+    assert all(answer["ink"] is not None for answer in third[1:])
+    picture: Response = client.get(url=third[0]["parts"][0]["picture_url"])
+    assert picture.status_code == 404
+    assert check(client, messy, "1")[0]["ink"] is not None  # its other pages still work

@@ -115,6 +115,7 @@ describe("ScanUploadModal", () => {
             kind: "stack",
             formId: null,
             pagesPerCopy: 3,
+            dropRegions: false, // no regions in the way (see useFewerPages)
         });
         expect(dialog.findComponent(ScanUploadModal).emitted("close")).toEqual([[SCANS]]);
     });

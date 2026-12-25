@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import type { ScanCopy } from "@/api/scans";
 
 import {
+    answerParts,
     applyingRegions,
     bigEnough,
     copiesOfForm,
+    countBy,
     exerciseColor,
     EXERCISE_COLORS,
     firstCopy,
     marginOf,
+    menuPlacement,
     MIN_SIZE,
     moved,
     onePagePerExercise,
@@ -226,5 +229,53 @@ describe("which copy is shown", () => {
         expect(firstCopy(choices, 3)?.copy.id).toBe(2);
         expect(firstCopy(choices, 5)?.copy.id).toBe(1);
         expect(firstCopy([], 3)).toBeUndefined();
+    });
+});
+
+describe("counting and numbering regions", () => {
+    it("counts by a key, leaving out items without one", () => {
+        const regions: EditRegion[] = [
+            region({ page: 1 }),
+            region({ page: 2, kind: "mask", exercise_id: null }),
+            region({ page: 1 }),
+        ];
+
+        expect(countBy(regions, (r) => r.page)).toEqual(
+            new Map([
+                [1, 2],
+                [2, 1],
+            ]),
+        );
+        expect(countBy(regions, (r) => r.exercise_id)).toEqual(new Map([[10, 2]]));
+    });
+
+    it("numbers an answer's parts in reading order: page, then top to bottom, left to right", () => {
+        const lower: EditRegion = region({ id: 1, y: 0.6 });
+        const nextPage: EditRegion = region({ id: 2, page: 2, y: 0.1 });
+        const right: EditRegion = region({ id: 3, x: 0.6, y: 0.2 });
+        const left: EditRegion = region({ id: 4, x: 0.1, y: 0.2 });
+        const alone: EditRegion = region({ id: 5, exercise_id: 11 });
+        const mask: EditRegion = region({ id: 6, kind: "mask", exercise_id: null });
+
+        const parts = answerParts([lower, nextPage, right, left, alone, mask]);
+
+        expect([left, right, lower, nextPage].map((r) => parts.get(r))).toEqual(
+            [1, 2, 3, 4].map((part) => ({ part, total: 4 })),
+        );
+        expect(parts.get(alone)).toEqual({ part: 1, total: 1 });
+        expect(parts.has(mask)).toBe(false);
+    });
+});
+
+describe("menuPlacement", () => {
+    it("puts the menu below a region, above one low on the page, inside one filling it", () => {
+        expect(menuPlacement({ x: 0.25, y: 0.25, width: 0.5, height: 0.25 })).toEqual({
+            left: "clamp(0px, 25%, calc(100% - 16rem))",
+            top: "calc(50% + 0.5rem)",
+        });
+        expect(menuPlacement({ x: 0, y: 0.75, width: 0.5, height: 0.125 }).bottom).toBe(
+            "calc(25% + 0.5rem)",
+        );
+        expect(menuPlacement({ x: 0, y: 0, width: 1, height: 1 }).top).toBe("calc(0% + 1.75rem)");
     });
 });

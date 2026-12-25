@@ -28,6 +28,9 @@ export interface UploadInput {
     formId: number | null;
     /** Required at the exam's first upload; null afterwards. */
     pagesPerCopy: number | null;
+    /** With fewer pages than before: delete the regions on the pages after them (the teacher
+     * agreed; see useFewerPages). */
+    dropRegions?: boolean;
 }
 
 /** Each file becomes an upload; one job renders them and splits them into copies. */
@@ -43,6 +46,9 @@ export function uploadScans(examId: number, input: UploadInput): Promise<Scans> 
     if (input.pagesPerCopy !== null) {
         data.append("pages_per_copy", String(input.pagesPerCopy));
     }
+    if (input.dropRegions === true) {
+        data.append("drop_regions", "true");
+    }
     return send(
         api.POST("/api/exams/{exam_id}/uploads", {
             params: { path: { exam_id: examId } },
@@ -51,12 +57,18 @@ export function uploadScans(examId: number, input: UploadInput): Promise<Scans> 
     );
 }
 
-/** Stacks that were split by the page count are split again, unless changed by hand. */
-export function setPagesPerCopy(examId: number, pagesPerCopy: number): Promise<Scans> {
+/** Stacks that were split by the page count are split again, unless changed by hand. 409
+ * `pages_per_copy_regions` when template regions lie after the new count, unless
+ * `dropRegions` (see useFewerPages). */
+export function setPagesPerCopy(
+    examId: number,
+    pagesPerCopy: number,
+    dropRegions = false,
+): Promise<Scans> {
     return send(
         api.PUT("/api/exams/{exam_id}/pages-per-copy", {
             params: { path: { exam_id: examId } },
-            body: { pages_per_copy: pagesPerCopy },
+            body: { pages_per_copy: pagesPerCopy, drop_regions: dropRegions },
         }),
     );
 }

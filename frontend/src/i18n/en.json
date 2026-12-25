@@ -277,6 +277,11 @@
             "changeHelp": "Stacks split by the page count are split again.",
             "changed": "Pages per copy changed"
         },
+        "fewerPages": {
+            "title": "Delete the regions after page {per}?",
+            "description": "{n} region lies on a page after page {per}. With {per} pages per copy it would show on no page, so it is deleted. | {n} regions lie on pages after page {per}. With {per} pages per copy they would show on no page, so they are deleted.",
+            "confirm": "Delete and change"
+        },
         "warnings": {
             "copyPageCount": "Not {expected} pages, as printed:",
             "fewerCopies": "{n} copy fewer than students in the class ({students}): absent, or not scanned yet? | {n} copies fewer than students in the class ({students}): absent, or not scanned yet?",
@@ -736,6 +741,7 @@
         "scans_not_started": "Start the scans of this exam first.",
         "pages_per_copy_missing": "Say how many pages one copy has before the first upload.",
         "pages_per_copy_invalid": "A copy has 1 to 50 pages.",
+        "pages_per_copy_regions": "Regions lie on the pages after the new number of pages.",
         "upload_no_files": "Choose at least one PDF file.",
         "scan_too_large": "A file is larger than 500 MB: nothing was uploaded.",
         "scan_unreadable": "A file isn't a readable PDF (damaged, or protected by a password): nothing was uploaded.",

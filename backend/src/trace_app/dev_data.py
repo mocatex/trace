@@ -29,8 +29,7 @@ from trace_app.dev_exams import (
     VARIANT_B_TASK_1,
     add_exercises,
 )
-from trace_app.dev_scans import CLASS_EXAM, GENERATED_DIR, Field, layout, make_sets
-from trace_app.domain.regions import Rect
+from trace_app.dev_scans import CLASS_EXAM, GENERATED_DIR, layout, make_sets
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
@@ -219,7 +218,7 @@ def _draw_regions(session: Session, form: ExamForm) -> None:
     exercise_ids: dict[str, int] = {e.label: e.id for e in form.exercises}
     drawn: list[TemplateRegion] = [
         TemplateRegion(
-            id=None, kind="mask", exercise_id=None, page=box.page, rect=_rect(box, AROUND_NAME)
+            id=None, kind="mask", exercise_id=None, page=box.page, rect=box.rect(AROUND_NAME)
         )
         if box.kind in {"name", "class"}
         else TemplateRegion(
@@ -227,21 +226,11 @@ def _draw_regions(session: Session, form: ExamForm) -> None:
             kind="answer",
             exercise_id=exercise_ids[box.label],
             page=box.page,
-            rect=_rect(box, AROUND_ANSWER),
+            rect=box.rect(AROUND_ANSWER),
         )
         for box in layout(CLASS_EXAM)
     ]
     regions.save_template(session, form_id=form.id, regions=drawn)
-
-
-def _rect(box: Field, around: float) -> Rect:
-    """A box of the A4 page (210 x 297 mm) as fractions of it, `around` mm larger."""
-    return Rect(
-        x=(box.x - around) / 210,
-        y=(box.y - around) / 297,
-        width=(box.w + 2 * around) / 210,
-        height=(box.h + 2 * around) / 297,
-    )
 
 
 def _add_variant_exam(session: Session, data_dir: DataDir, course_id: int) -> None:

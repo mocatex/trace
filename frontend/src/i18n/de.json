@@ -277,6 +277,11 @@
             "changeHelp": "Stapel, die nach Seitenzahl aufgeteilt wurden, werden neu aufgeteilt.",
             "changed": "Seiten pro Arbeit geändert"
         },
+        "fewerPages": {
+            "title": "Bereiche nach Seite {per} löschen?",
+            "description": "{n} Bereich liegt auf einer Seite nach Seite {per}. Mit {per} Seiten pro Arbeit läge er auf keiner Seite mehr, darum wird er gelöscht. | {n} Bereiche liegen auf Seiten nach Seite {per}. Mit {per} Seiten pro Arbeit lägen sie auf keiner Seite mehr, darum werden sie gelöscht.",
+            "confirm": "Löschen und ändern"
+        },
         "warnings": {
             "copyPageCount": "Nicht {expected} Seiten wie gedruckt:",
             "fewerCopies": "{n} Arbeit weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt? | {n} Arbeiten weniger als Lernende in der Klasse ({students}): abwesend oder noch nicht gescannt?",
@@ -736,6 +741,7 @@
         "scans_not_started": "Starte zuerst die Scans dieser Prüfung.",
         "pages_per_copy_missing": "Gib vor dem ersten Upload an, wie viele Seiten eine Arbeit hat.",
         "pages_per_copy_invalid": "Eine Arbeit hat 1 bis 50 Seiten.",
+        "pages_per_copy_regions": "Auf den Seiten nach der neuen Seitenzahl liegen Bereiche.",
         "upload_no_files": "Wähle mindestens eine PDF-Datei.",
         "scan_too_large": "Eine Datei ist grösser als 500 MB: Nichts wurde hochgeladen.",
         "scan_unreadable": "Eine Datei ist kein lesbares PDF (beschädigt oder mit Passwort geschützt): Nichts wurde hochgeladen.",

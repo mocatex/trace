@@ -17,6 +17,7 @@ from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from trace_app.db.models.exam import Exam, ExamForm
+from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import Student
 from trace_app.db.queries import rows_changed
@@ -129,17 +130,19 @@ def upload_scans(
     kind: UploadKind,
     form_id: int | None,
     pages_per_copy: int | None,
+    drop_regions: bool = False,
 ) -> list[Upload]:
     """Store the PDFs (each its own upload) and start one job that renders them. All files or
     none. `form_id`: their variant; None for a mixed stack (or the only form of a class exam).
-    `pages_per_copy`: required at the exam's first upload."""
+    `pages_per_copy`: required at the exam's first upload; `drop_regions` as in
+    `set_pages_per_copy`."""
     exam: Exam = get_exam(session, exam_id)
     check_scans_open(session, exam)
     if not files:
         raise ConflictError(code="upload_no_files", message="Choose at least one PDF")
     form: ExamForm | None = _upload_form(exam, form_id)
     if pages_per_copy is not None:
-        _set_pages_per_copy(session, exam, pages_per_copy)
+        _set_pages_per_copy(session, exam, pages_per_copy, drop_regions)
     elif exam.pages_per_copy is None:
         raise ConflictError(
             code="pages_per_copy_missing",
@@ -392,16 +395,24 @@ def _signatures(data_dir: DataDir) -> Callable[[Page], Signature]:
 # ---- Pages per copy ---------------------------------------------------------------------
 
 
-def set_pages_per_copy(session: Session, exam_id: int, pages_per_copy: int) -> None:
+def set_pages_per_copy(
+    session: Session, exam_id: int, pages_per_copy: int, drop_regions: bool = False
+) -> None:
     """Change how many pages a copy has; stacks that were split by the page count are split
-    again, unless the teacher changed their copies by hand."""
+    again, unless the teacher changed their copies by hand.
+
+    Template regions on the pages after the new count would show on no page: 409
+    `pages_per_copy_regions` (their ids) unless `drop_regions`, which deletes them (and the
+    copies' replacements of them)."""
     exam: Exam = get_exam(session, exam_id)
     check_scans_open(session, exam)
-    _set_pages_per_copy(session, exam, pages_per_copy)
+    _set_pages_per_copy(session, exam, pages_per_copy, drop_regions)
     session.commit()
 
 
-def _set_pages_per_copy(session: Session, exam: Exam, pages_per_copy: int) -> None:
+def _set_pages_per_copy(
+    session: Session, exam: Exam, pages_per_copy: int, drop_regions: bool
+) -> None:
     if not 1 <= pages_per_copy <= MAX_PAGES_PER_COPY:
         raise ConflictError(
             code="pages_per_copy_invalid",
@@ -410,14 +421,37 @@ def _set_pages_per_copy(session: Session, exam: Exam, pages_per_copy: int) -> No
         )
     if exam.pages_per_copy == pages_per_copy:
         return
+    beyond: list[Region] = list(
+        session.scalars(
+            statement=select(Region)
+            .where(
+                Region.form_id.in_([form.id for form in exam.forms]),
+                Region.submission_id.is_(None),
+                Region.page > pages_per_copy,
+            )
+            .order_by(Region.id)
+        )
+    )
+    if beyond and not drop_regions:
+        raise ConflictError(
+            code="pages_per_copy_regions",
+            message=f"{len(beyond)} regions lie after page {pages_per_copy}: they'd be deleted",
+            ids=[region.id for region in beyond],
+        )
     audit.record(
         session,
         entity=exam,
         action="edited",
-        payload=audit.changes(
-            old={"pages_per_copy": exam.pages_per_copy}, new={"pages_per_copy": pages_per_copy}
-        ),
+        payload={
+            **audit.changes(
+                old={"pages_per_copy": exam.pages_per_copy},
+                new={"pages_per_copy": pages_per_copy},
+            ),
+            **({"regions_deleted": len(beyond)} if beyond else {}),
+        },
     )
+    for region in beyond:  # the copies' replacements of them go too (database)
+        session.delete(instance=region)
     exam.pages_per_copy = pages_per_copy
     for upload in session.scalars(
         statement=select(Upload).where(

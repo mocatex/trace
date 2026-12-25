@@ -1107,7 +1107,9 @@ export interface paths {
         get?: never;
         /**
          * Set Pages Per Copy
-         * @description Stacks that were split by the page count are split again.
+         * @description Stacks that were split by the page count are split again. 409
+         *     `pages_per_copy_regions` (the regions' ids) when template regions lie after the new count,
+         *     unless `drop_regions`.
          */
         put: operations["set_pages_per_copy_api_exams__exam_id__pages_per_copy_put"];
         post?: never;
@@ -1472,6 +1474,12 @@ export interface components {
              * @description Required at the first upload
              */
             pages_per_copy?: number | null;
+            /**
+             * Drop Regions
+             * @description With fewer pages: delete the regions on the pages after them
+             * @default false
+             */
+            drop_regions: boolean;
         };
         /** ClassIn */
         ClassIn: {
@@ -2343,6 +2351,11 @@ export interface components {
         PagesPerCopyIn: {
             /** Pages Per Copy */
             pages_per_copy: number;
+            /**
+             * Drop Regions
+             * @default false
+             */
+            drop_regions: boolean;
         };
         /**
          * PauseReason

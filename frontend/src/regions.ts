@@ -117,6 +117,60 @@ export function marginOf(page: Pick<ScanPage, "width" | "height" | "rotation">, 
     };
 }
 
+/** How many items each key has (items whose key is null don't count), e.g. regions per page. */
+export function countBy<T, K>(items: Iterable<T>, key: (item: T) => K | null): Map<K, number> {
+    const counts = new Map<K, number>();
+    for (const item of items) {
+        const k: K | null = key(item);
+        if (k !== null) {
+            counts.set(k, (counts.get(k) ?? 0) + 1);
+        }
+    }
+    return counts;
+}
+
+/** Each answer region's part number and how many parts its answer has, in the order the AI
+ * reads them (page by page, top to bottom, left to right), as the backend numbers them. */
+export function answerParts(
+    regions: readonly EditRegion[],
+): Map<EditRegion, { part: number; total: number }> {
+    const byExercise = new Map<number, EditRegion[]>();
+    for (const region of regions) {
+        if (region.exercise_id !== null) {
+            byExercise.set(region.exercise_id, [
+                ...(byExercise.get(region.exercise_id) ?? []),
+                region,
+            ]);
+        }
+    }
+    const parts = new Map<EditRegion, { part: number; total: number }>();
+    for (const list of byExercise.values()) {
+        list.sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x);
+        list.forEach((region, index) => {
+            parts.set(region, { part: index + 1, total: list.length });
+        });
+    }
+    return parts;
+}
+
+/** Where the menu after drawing goes (CSS for a box inside the page, 16rem wide): below the
+ * region if there's room, else above it; over a region that fills most of the page, inside
+ * its top. Never past the page's sides. */
+export function menuPlacement(rect: Rect): Record<string, string> {
+    const style: Record<string, string> = {
+        left: `clamp(0px, ${String(rect.x * 100)}%, calc(100% - 16rem))`,
+    };
+    const bottom: number = rect.y + rect.height;
+    if (bottom <= 0.65) {
+        style.top = `calc(${String(bottom * 100)}% + 0.5rem)`;
+    } else if (rect.y >= 0.35) {
+        style.bottom = `calc(${String((1 - rect.y) * 100)}% + 0.5rem)`;
+    } else {
+        style.top = `calc(${String(rect.y * 100)}% + 1.75rem)`;
+    }
+    return style;
+}
+
 // ---- Exercises and their colors ----
 
 /** One color per exercise, by its place in the form; strong enough on white paper. */

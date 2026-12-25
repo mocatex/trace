@@ -101,6 +101,9 @@ class ScansOut(BaseModel):
 
 class PagesPerCopyIn(BaseModel):
     pages_per_copy: int = Field(ge=1, le=MAX_PAGES_PER_COPY)
+    drop_regions: bool = False
+    """Delete the template regions on the pages after the new count (the teacher confirmed);
+    without it, 409 `pages_per_copy_regions` names them."""
 
 
 class StripCopyIn(BaseModel):
@@ -141,6 +144,9 @@ def upload_scans(
     pages_per_copy: Annotated[
         int | None, Form(ge=1, le=MAX_PAGES_PER_COPY, description="Required at the first upload")
     ] = None,
+    drop_regions: Annotated[
+        bool, Form(description="With fewer pages: delete the regions on the pages after them")
+    ] = False,
 ) -> ScansOut:
     """Each file becomes an upload; one job renders them all and splits them into copies."""
     scans.upload_scans(
@@ -151,14 +157,19 @@ def upload_scans(
         kind=kind,
         form_id=form_id,
         pages_per_copy=pages_per_copy,
+        drop_regions=drop_regions,
     )
     return _out(scans.get_scans(session, exam_id))
 
 
 @router.put(path="/exams/{exam_id}/pages-per-copy")
 def set_pages_per_copy(exam_id: int, body: PagesPerCopyIn, session: SessionDep) -> ScansOut:
-    """Stacks that were split by the page count are split again."""
-    scans.set_pages_per_copy(session, exam_id, pages_per_copy=body.pages_per_copy)
+    """Stacks that were split by the page count are split again. 409
+    `pages_per_copy_regions` (the regions' ids) when template regions lie after the new count,
+    unless `drop_regions`."""
+    scans.set_pages_per_copy(
+        session, exam_id, pages_per_copy=body.pages_per_copy, drop_regions=body.drop_regions
+    )
     return _out(scans.get_scans(session, exam_id))
 
 

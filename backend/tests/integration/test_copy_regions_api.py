@@ -14,9 +14,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, scans_of, upload_scans
-from tests.integration.test_regions_api import Exam, answer, mask
-from tests.integration.test_strip_api import arrange, strip_of
+from tests.helpers import (
+    answer,
+    arrange,
+    exam_with_scans_started,
+    mask,
+    scans_of,
+    strip_of,
+    upload_scans,
+)
+from tests.integration.test_regions_api import Exam
 from trace_app.db.models.audit import AuditEvent
 from trace_app.ingestion.crops import MARGIN
 

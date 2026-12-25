@@ -13,8 +13,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, scans_of, upload_scans
-from tests.integration.test_strip_api import arrange, strip_of
+from tests.helpers import (
+    arrange,
+    exam_with_scans_started,
+    exercises_of,
+    region,
+    save_regions,
+    scans_of,
+    sheets,
+    strip_of,
+    upload_scans,
+)
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.domain.pseudonyms import is_pseudonym
@@ -33,17 +42,6 @@ def clean(client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None])
     assert upload_scans(client, exam_id, [folder / "clean.pdf"]).status_code == 201
     run_jobs()
     return exam_id
-
-
-def sheets(client: TestClient, copy_id: int) -> list[Json]:
-    response: Response = client.get(url=f"/api/copies/{copy_id}/answer-sheets")
-    assert response.status_code == 200, response.json()
-    return response.json()
-
-
-def exercises_of(client: TestClient, exam_id: int, form: int = 0) -> list[int]:
-    exam: Json = client.get(url=f"/api/exams/{exam_id}").json()
-    return [exercise["id"] for exercise in exam["forms"][form]["exercises"]]
 
 
 def test_every_copy_gets_one_answer_sheet_per_exercise_with_its_own_pseudonym(
@@ -125,23 +123,6 @@ def test_deleting_an_upload_takes_its_answer_sheets_along(
     assert client.post(url="/api/uploads/delete", json={"ids": [upload_id]}).status_code == 204
     session.rollback()  # read afresh
     assert session.scalar(select(func.count()).select_from(AnswerSheet)) == 0
-
-
-def save_regions(client: TestClient, form_id: int, regions: list[Json]) -> None:
-    response: Response = client.put(url=f"/api/forms/{form_id}/regions", json={"regions": regions})
-    assert response.status_code == 200, response.json()
-
-
-def region(kind: str, exercise_id: int | None, page: int, rect: Rect) -> Json:
-    return {
-        "kind": kind,
-        "exercise_id": exercise_id,
-        "page": page,
-        "x": rect.x,
-        "y": rect.y,
-        "width": rect.width,
-        "height": rect.height,
-    }
 
 
 def picture(client: TestClient, sheet_id: int, part: int) -> Image.Image:
