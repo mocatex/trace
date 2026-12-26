@@ -76,6 +76,8 @@ class CopyOut(BaseModel):
     """None: undecided (from a mixed stack)."""
     page_ids: list[int]
     """In order; pages set aside belong to no copy."""
+    graded: bool
+    """It has AI grades: a change to its pages deletes them, so the app asks first."""
 
 
 class ScanWarningOut(BaseModel):
@@ -255,12 +257,14 @@ def _out(found: Scans) -> ScansOut:
         pages_per_copy=found.exam.pages_per_copy,
         students=found.students,
         uploads=[UploadOut.model_validate(upload) for upload in found.uploads],
-        copies=[_copy(copy) for copy in found.copies],
+        copies=[_copy(copy, graded=copy.id in found.graded) for copy in found.copies],
         pages=[PageOut.model_validate(page) for page in found.pages],
         warnings=[ScanWarningOut.model_validate(warning) for warning in found.warnings],
     )
 
 
-def _copy(copy: Submission) -> CopyOut:
+def _copy(copy: Submission, graded: bool) -> CopyOut:
     pages: list[Page] = copy.pages
-    return CopyOut(id=copy.id, form_id=copy.form_id, page_ids=[page.id for page in pages])
+    return CopyOut(
+        id=copy.id, form_id=copy.form_id, page_ids=[page.id for page in pages], graded=graded
+    )

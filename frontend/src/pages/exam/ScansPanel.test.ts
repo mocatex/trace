@@ -4,16 +4,19 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
+import { ApiError } from "@/api/errors";
 import type { Exam } from "@/api/exams";
 import { fetchJob, type Job } from "@/api/jobs";
 import {
     arrangeStrip,
+    deleteUploads,
     fetchScans,
     type ScanPage,
     type Scans,
     type ScanUpload,
     type StripIn,
 } from "@/api/scans";
+import { useConfirm } from "@/composables/useConfirm";
 import { i18n } from "@/i18n";
 
 import ScansPanel from "./ScansPanel.vue";
@@ -23,7 +26,11 @@ vi.mock("@/api/scans", async (original) => ({
     fetchScans: vi.fn(),
     uploadScans: vi.fn(),
     arrangeStrip: vi.fn(),
+    deleteUploads: vi.fn(),
 }));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: vi.fn() }));
+const confirm = vi.fn<(options: { title: string; description: string }) => Promise<boolean>>();
+vi.mocked(useConfirm).mockReturnValue(confirm);
 vi.mock("@/api/jobs", async (original) => ({
     ...(await original<typeof import("@/api/jobs")>()),
     fetchJob: vi.fn(),
@@ -83,9 +90,9 @@ const MESSY: Scans = {
     students: 4,
     uploads: [upload(1)],
     copies: [
-        { id: 10, form_id: null, page_ids: [1, 2] },
-        { id: 11, form_id: null, page_ids: [3, 4, 5] },
-        { id: 12, form_id: null, page_ids: [7] },
+        { id: 10, form_id: null, page_ids: [1, 2], graded: false },
+        { id: 11, form_id: null, page_ids: [3, 4, 5], graded: false },
+        { id: 12, form_id: null, page_ids: [7], graded: false },
     ],
     pages: [
         page(1, 10),
@@ -130,6 +137,7 @@ function answerAsSent(base: Scans = MESSY): void {
                 id,
                 form_id: null,
                 page_ids: pages.filter((p) => p.copy_id === id).map((p) => p.id),
+                graded: false,
             })),
             pages,
         });
@@ -178,6 +186,30 @@ describe("ScansPanel", () => {
         wrapper?.unmount();
         document.body.innerHTML = "";
         vi.clearAllMocks();
+    });
+
+    it("says before deleting an upload that its graded copies lose their grades", async () => {
+        await import("@nuxt/ui/components/Toast.vue"); // loaded while time is real
+        const graded: Scans = {
+            ...MESSY,
+            copies: MESSY.copies.map((c) => ({ ...c, graded: c.id === 11 })),
+        };
+        const panel = await mountPanel(graded);
+        vi.mocked(deleteUploads).mockResolvedValue();
+        confirm.mockResolvedValueOnce(true);
+        vi.useFakeTimers(); // the deletion waits for the Undo toast's 10 seconds
+        try {
+            await panel.get("[data-upload] button[aria-label='Delete']").trigger("click");
+            await flushPromises();
+            expect(confirm.mock.calls[0]?.[0].description).toContain(
+                "1 of its copies already has AI grades: those are deleted too.",
+            );
+            await vi.advanceTimersByTimeAsync(11_000);
+            await flushPromises();
+            expect(deleteUploads).toHaveBeenCalledWith([1], true);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("sums up the copies and pages, and tells the actions that there are scans", async () => {
@@ -344,6 +376,34 @@ describe("ScansPanel", () => {
             expect(panel.findAll("[data-copy]")).toHaveLength(4);
         });
 
+        it("marks graded copies, and asks before a change deletes their grades", async () => {
+            const graded: Scans = {
+                ...MESSY,
+                copies: MESSY.copies.map((c) => ({ ...c, graded: c.id === 11 })),
+            };
+            answerAsSent(graded);
+            const panel = await mountPanel(graded);
+            expect(panel.findAll("#scan-copy-11 [data-graded]")).toHaveLength(1);
+            expect(panel.findAll("#scan-copy-10 [data-graded]")).toHaveLength(0);
+
+            // Kept: the strip stays as it was.
+            vi.mocked(arrangeStrip).mockRejectedValueOnce(new ApiError("copies_graded", [11]));
+            confirm.mockResolvedValueOnce(false);
+            await panel.get(`#scan-copy-11 [data-cut]`).trigger("click");
+            await flushPromises();
+            expect(confirm.mock.calls[0]?.[0].title).toBe("Delete the AI grades of copy 2?");
+            expect(sent().map((strip) => strip.delete_grades)).toEqual([false]);
+            expect(panel.findAll("[data-copy]")).toHaveLength(3);
+
+            // Deleted: sent again, saying so.
+            vi.mocked(arrangeStrip).mockRejectedValueOnce(new ApiError("copies_graded", [11]));
+            confirm.mockResolvedValueOnce(true);
+            await panel.get(`#scan-copy-11 [data-cut]`).trigger("click");
+            await flushPromises();
+            expect(sent().map((strip) => strip.delete_grades)).toEqual([false, false, true]);
+            expect(panel.findAll("[data-copy]")).toHaveLength(4);
+        });
+
         it("takes its keys anywhere on the page: Backspace sets aside, R turns", async () => {
             answerAsSent();
             const panel = await mountPanel(MESSY);
@@ -429,10 +489,10 @@ describe("ScansPanel", () => {
                 ...MESSY,
                 uploads: [upload(1, { split_method: "page_count" })],
                 copies: [
-                    { id: 10, form_id: null, page_ids: [1, 2] },
-                    { id: 11, form_id: null, page_ids: [3, 4] },
-                    { id: 12, form_id: null, page_ids: [5, 6] },
-                    { id: 13, form_id: null, page_ids: [7] },
+                    { id: 10, form_id: null, page_ids: [1, 2], graded: false },
+                    { id: 11, form_id: null, page_ids: [3, 4], graded: false },
+                    { id: 12, form_id: null, page_ids: [5, 6], graded: false },
+                    { id: 13, form_id: null, page_ids: [7], graded: false },
                 ],
                 pages: [1, 2, 3, 4, 5, 6, 7].map((id) => page(id, 10 + Math.floor((id - 1) / 2))),
                 warnings: [],

@@ -33,7 +33,7 @@ function page(id: number, copyId: number | null, extra: Partial<ScanPage> = {}):
 }
 
 function copy(id: number, pageIds: number[]): ScanCopy {
-    return { id, form_id: null, page_ids: pageIds };
+    return { id, form_id: null, page_ids: pageIds, graded: false };
 }
 
 function aside(id: number, extra: Partial<ScanPage> = {}): ScanPage {

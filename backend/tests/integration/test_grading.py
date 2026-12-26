@@ -409,6 +409,18 @@ def graded_copies(session: Session) -> set[int]:
     return found
 
 
+def test_the_scans_and_students_steps_mark_graded_copies(graded: Ready, client: TestClient) -> None:
+    scans: Json = scans_of(client, graded.id)
+    assert [copy["graded"] for copy in scans["copies"]] == [True, True, True]
+    matching: Json = client.get(url=f"/api/exams/{graded.id}/matching").json()
+    assert [copy["graded"] for copy in matching["copies"]] == [True, True, True]
+    set_aside: Response = client.post(
+        url=f"/api/copies/{graded.copies[0]}/set-aside", params={"delete_grades": True}
+    )
+    assert set_aside.status_code == 200
+    assert [c["graded"] for c in scans_of(client, graded.id)["copies"]] == [True, True]
+
+
 def test_setting_a_graded_copy_aside_asks_first_then_deletes_only_its_grades(
     graded: Ready, client: TestClient, session: Session
 ) -> None:

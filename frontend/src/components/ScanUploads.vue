@@ -19,6 +19,8 @@ const props = defineProps<{
     variants: Map<number, string>;
     /** Copies made from each upload, by upload id. */
     copyCounts: Map<number, number>;
+    /** Per upload: how many of its copies have AI grades. */
+    gradedCounts: Map<number, number>;
     changeable: boolean;
     /** Load the scans again, e.g. after a job finished or an upload was deleted. */
     reload: () => Promise<void>;
@@ -54,16 +56,18 @@ function result(upload: ScanUpload): string {
 }
 
 async function remove(upload: ScanUpload): Promise<void> {
+    const graded: number = props.gradedCounts.get(upload.id) ?? 0;
+    const text: string = t("scans.uploadList.confirmText", { names: upload.original_name }, 1);
     await undo.deleteLater({
         kind: "upload",
         ids: [upload.id],
         confirm: {
             title: t("scans.uploadList.confirmTitle", 1),
-            description: t("scans.uploadList.confirmText", { names: upload.original_name }, 1),
+            description: graded > 0 ? `${text} ${t("gradeLoss.upload", graded)}` : text,
             confirmLabel: t("scans.uploadList.confirmButton", 1),
         },
         done: t("scans.uploadList.deleted", { n: 1 }, 1),
-        run: deleteUploads,
+        run: (ids) => deleteUploads(ids, graded > 0),
         after: props.reload,
     });
 }

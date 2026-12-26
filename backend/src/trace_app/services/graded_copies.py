@@ -19,11 +19,9 @@ from trace_app.services import audit
 from trace_app.services.errors import ConflictError
 
 
-def check_graded_copies(
-    session: Session, exam: Exam, copy_ids: Collection[int], delete_grades: bool
-) -> None:
-    """Before changing these copies: 409 `copies_graded` (the graded ones' ids) unless
-    `delete_grades`, which deletes their grades now (in the caller's transaction)."""
+def graded_copies(session: Session, copy_ids: Collection[int]) -> list[int]:
+    """Those of these copies that have AI grades, in id order: the Scans and Students steps
+    mark them, so the teacher is asked before a change that deletes their grades."""
     graded: Sequence[int] = session.scalars(
         select(AnswerSheet.submission_id)
         .join(AIGrade, AIGrade.answer_sheet_id == AnswerSheet.id)
@@ -31,13 +29,22 @@ def check_graded_copies(
         .distinct()
         .order_by(AnswerSheet.submission_id)
     ).all()
+    return list(graded)
+
+
+def check_graded_copies(
+    session: Session, exam: Exam, copy_ids: Collection[int], delete_grades: bool
+) -> None:
+    """Before changing these copies: 409 `copies_graded` (the graded ones' ids) unless
+    `delete_grades`, which deletes their grades now (in the caller's transaction)."""
+    graded: list[int] = graded_copies(session, copy_ids)
     if not graded:
         return
     if not delete_grades:
         raise ConflictError(
             code="copies_graded",
             message=f"{len(graded)} of these copies have AI grades: they'd be deleted",
-            ids=list(graded),
+            ids=graded,
         )
     sheets = select(AnswerSheet.id).where(AnswerSheet.submission_id.in_(graded))
     grades: int = len(

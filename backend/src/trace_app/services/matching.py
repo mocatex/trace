@@ -32,7 +32,7 @@ from trace_app.services import answer_sheets, audit
 from trace_app.services.answer_sheets import Picture
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
-from trace_app.services.graded_copies import check_graded_copies
+from trace_app.services.graded_copies import check_graded_copies, graded_copies
 from trace_app.services.scans import check_scans_open, copies_in_strip_order
 from trace_app.storage.data_dir import DataDir
 
@@ -60,6 +60,8 @@ class CopyMatch:
     own_regions: int
     name: NameBox | None
     """None without a name box, or if the copy lacks the box's page."""
+    graded: bool
+    """It has AI grades: a new variant or setting it aside deletes them (asked first)."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,7 @@ def get_matching(session: Session, exam_id: int) -> Matching:
             template[region.form_id].append(region.area())
         else:
             own[region.submission_id].append(region.area())
+    graded: set[int] = set(graded_copies(session, [copy.id for copy in copies]))
     matches: list[CopyMatch] = []
     for number, copy in enumerate(copies, start=1):
         pages: list[Page] = _pages(copy)
@@ -106,6 +109,7 @@ def get_matching(session: Session, exam_id: int) -> Matching:
                 pages=pages,
                 own_regions=len(own[copy.id]),
                 name=_name_box(areas, pages),
+                graded=copy.id in graded,
             )
         )
     holders: dict[int, int] = {

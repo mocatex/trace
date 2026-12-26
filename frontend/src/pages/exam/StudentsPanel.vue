@@ -42,6 +42,7 @@ import ScanPageViewer, { type ViewerPage } from "@/components/ScanPageViewer.vue
 import SectionTitle from "@/components/SectionTitle.vue";
 import StudentPicker from "@/components/StudentPicker.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useGradeLoss } from "@/composables/useGradeLoss";
 import { POLL_MS } from "@/composables/useJob";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
@@ -64,6 +65,7 @@ const toast = useToast();
 const overlay = useOverlay();
 const confirm = useConfirm();
 const undo = useUndo();
+const gradeLoss = useGradeLoss();
 
 const matching = useResource<Matching>(() => fetchMatching(props.exam.id));
 
@@ -293,13 +295,25 @@ async function toggleAbsent(student: StudentMatch, absent: boolean): Promise<voi
 
 // ---- Variants ----
 
+/** The copy's number ("Copy 3") from its id. */
+function copyNumber(copyId: number): number | undefined {
+    return matching.data.value?.copies.find((c) => c.id === copyId)?.number;
+}
+
 async function chooseVariant(copy: CopyMatch, formId: number): Promise<void> {
     const before: number | null = copy.form_id;
     if (before === formId) {
         return;
     }
+    // Its own regions go with the old variant, and its AI grades (if graded): each asked first.
+    const send = (dropRegions: boolean): Promise<true | undefined> =>
+        gradeLoss.send(async (deleteGrades) => {
+            await setVariant(copy.id, formId, dropRegions, deleteGrades);
+            return true as const;
+        }, copyNumber);
+    let changed: true | undefined;
     try {
-        await setVariant(copy.id, formId);
+        changed = await send(false);
     } catch (error: unknown) {
         if (!(error instanceof ApiError && error.code === "copy_has_own_regions")) {
             showError(error);
@@ -316,12 +330,16 @@ async function chooseVariant(copy: CopyMatch, formId: number): Promise<void> {
             return;
         }
         try {
-            await setVariant(copy.id, formId, true);
+            changed = await send(true);
         } catch (again: unknown) {
             showError(again);
             await reload();
             return;
         }
+    }
+    if (changed === undefined) {
+        await reload(); // the teacher kept the grades: the select shows the old variant again
+        return;
     }
     if (before !== null) {
         history.push(() => setVariant(copy.id, before, true));
@@ -364,11 +382,14 @@ function menu(copy: CopyMatch): ContextMenuItem[][] {
 }
 
 async function setAside(copy: CopyMatch): Promise<void> {
+    if (copy.graded && !(await gradeLoss.confirm([copy.number]))) {
+        return;
+    }
     let gone: SetAside | undefined;
     await undo.changeNow({
         done: t("matching.setAside", { n: copy.number }),
         run: async () => {
-            gone = await setCopyAside(copy.id);
+            gone = await setCopyAside(copy.id, copy.graded);
         },
         undo: async () => {
             if (gone !== undefined) {
@@ -542,6 +563,15 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                 </span>
                                 <span class="text-xs text-muted tabular-nums">
                                     {{ t("matching.pages", copy.page_ids.length) }}
+                                </span>
+                                <span
+                                    v-if="copy.graded"
+                                    class="mt-0.5 flex items-center gap-1 text-xs text-primary"
+                                    :title="t('matching.gradedHint')"
+                                    data-graded
+                                >
+                                    <UIcon name="i-lucide-clipboard-check" class="size-3" />
+                                    {{ t("scans.strip.graded") }}
                                 </span>
                             </div>
                             <button

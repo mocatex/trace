@@ -329,7 +329,9 @@
             "empty": "empty",
             "setAsideEmpty": "Set aside: empty page",
             "aside": "set aside",
-            "showSetAside": "Show set-aside pages ({n})"
+            "showSetAside": "Show set-aside pages ({n})",
+            "graded": "graded",
+            "gradedHint": "This copy has AI grades. Changing its pages deletes them (TRACE asks first); turning a page keeps them, but the next run grades it again."
         },
         "viewer": {
             "previous": "Previous page",
@@ -908,7 +910,8 @@
             "failed": "The names couldn't be read",
             "failedHelp": "{error}. Pick the students by hand, or try again.",
             "retry": "Try again"
-        }
+        },
+        "gradedHint": "This copy has AI grades. A new variant or “Not a student's copy” deletes them (TRACE asks first)."
     },
     "gate": {
         "title": "Before the AI grades",
@@ -993,5 +996,11 @@
             "open": "Not graded yet"
         },
         "done": "Every answer has a result, so the exam has moved on to the review. The Review step comes in a later version of TRACE; until then the results are counted here."
+    },
+    "gradeLoss": {
+        "title": "Delete the AI grades of copy {copies}? | Delete the AI grades of copies {copies}?",
+        "description": "The copy already has AI grades, made for it as it is now. This change deletes them, and the next grading run grades the copy again. The calls sent to the AI stay stored. Undo brings the change back, not the grades. | These copies already have AI grades, made for them as they are now. This change deletes them, and the next grading run grades the copies again. The calls sent to the AI stay stored. Undo brings the change back, not the grades.",
+        "confirm": "Delete grades and change",
+        "upload": "{n} of its copies already has AI grades: those are deleted too. | {n} of its copies already have AI grades: those are deleted too."
     }
 }

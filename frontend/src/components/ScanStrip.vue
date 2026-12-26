@@ -388,6 +388,16 @@ const barOffset = computed<string>(() =>
                     variant="outline"
                     size="sm"
                 />
+                <UBadge
+                    v-if="group.copy?.graded"
+                    :label="t('scans.strip.graded')"
+                    :title="t('scans.strip.gradedHint')"
+                    icon="i-lucide-clipboard-check"
+                    color="primary"
+                    variant="soft"
+                    size="sm"
+                    data-graded
+                />
                 <span
                     v-if="mismatch(group)"
                     class="ms-auto flex items-center gap-1 font-medium text-warning tabular-nums"

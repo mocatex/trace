@@ -37,6 +37,8 @@ class CopyMatchOut(BaseModel):
     """Its pages, in order, without those set aside."""
     own_regions: int
     """Regions for this copy only: they belong to its variant and go when it changes."""
+    graded: bool
+    """It has AI grades: a new variant or setting it aside deletes them, so the app asks."""
     name_url: str | None
     """The name box cut from the copy, for the teacher only (WebP); None without a name box
     or if the copy lacks its page. Its `v` changes whenever the picture does."""
@@ -106,6 +108,7 @@ def _copy_out(found: CopyMatch, read: Reading | None) -> CopyMatchOut:
         student_id=copy.student_id,
         page_ids=[page.id for page in found.pages],
         own_regions=found.own_regions,
+        graded=found.graded,
         name_url=None
         if found.name is None
         else f"/api/copies/{copy.id}/name-box?v={found.name.version}",

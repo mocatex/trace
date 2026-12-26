@@ -38,7 +38,7 @@ from trace_app.services import answer_sheets, audit
 from trace_app.services.batch import get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_content_changeable, get_exam
-from trace_app.services.graded_copies import check_graded_copies
+from trace_app.services.graded_copies import check_graded_copies, graded_copies
 from trace_app.services.jobs import create_job
 from trace_app.storage import scan_files
 from trace_app.storage.data_dir import DataDir
@@ -68,6 +68,8 @@ class Scans:
     uploads: list[Upload]
     copies: list[Submission]
     """In the order of their first page."""
+    graded: set[int]
+    """The copies with AI grades (after going back to the scans): changing them asks first."""
     pages: list[Page]
     """In the order of the page strip."""
     warnings: list[ScanWarning]
@@ -94,6 +96,7 @@ def get_scans(session: Session, exam_id: int) -> Scans:
             )
         ),
         copies=copies,
+        graded=set(graded_copies(session, [copy.id for copy in copies])),
         pages=pages,
         warnings=warnings(
             copies=[

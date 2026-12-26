@@ -1,4 +1,5 @@
 import UApp from "@nuxt/ui/components/App.vue";
+import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
@@ -13,6 +14,7 @@ import {
     matchCopies,
     readNames,
     setAbsent,
+    setCopyAside,
     setVariant,
     type CopyMatch,
     type Matching,
@@ -31,6 +33,7 @@ vi.mock("@/api/matching", async (original) => ({
     matchCopies: vi.fn(),
     readNames: vi.fn(),
     setAbsent: vi.fn(),
+    setCopyAside: vi.fn(),
     setVariant: vi.fn(),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: vi.fn() }));
@@ -62,6 +65,7 @@ function copy(
         student_id: studentId,
         page_ids: [id * 10, id * 10 + 1],
         own_regions: 0,
+        graded: false,
         name_url: `/api/copies/${String(id)}/name-box?v=abc`,
         read_as: null,
         by_reader: false,
@@ -108,6 +112,11 @@ async function mountPanel(exam: Exam = EXAM): Promise<VueWrapper> {
 }
 
 /** Cmd+Z, with nothing focused. */
+/** The backend's refusal: copy 10 has AI grades. */
+function gradedCopy10(): ApiError {
+    return new ApiError("copies_graded", [10]);
+}
+
 async function pressUndo(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
@@ -208,8 +217,8 @@ describe("StudentsPanel", () => {
         await flushPromises();
         expect(confirm).toHaveBeenCalledOnce();
         expect(vi.mocked(setVariant).mock.calls).toEqual([
-            [10, 3],
-            [10, 3, true],
+            [10, 3, false, false],
+            [10, 3, true, false],
         ]);
         await pressUndo();
         expect(setVariant).toHaveBeenCalledTimes(2);
@@ -222,6 +231,84 @@ describe("StudentsPanel", () => {
         await flushPromises();
         await pressUndo();
         expect(vi.mocked(setVariant).mock.calls.at(-1)).toEqual([10, 2, true]);
+    });
+
+    it("asks before a new variant deletes a graded copy's AI grades", async () => {
+        const exam = {
+            ...EXAM,
+            forms: [
+                { id: 2, kind: "variant", label: "A" },
+                { id: 3, kind: "variant", label: "B" },
+            ],
+        } as unknown as Exam;
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            copies: [copy(10, 1, null, { graded: true }), copy(11, 2, 7)],
+        });
+        const panel = await mountPanel(exam);
+        expect(row(panel, 10).find("[data-graded]").exists()).toBe(true);
+        expect(row(panel, 11).find("[data-graded]").exists()).toBe(false);
+        const variantOfFirst = (): VueWrapper =>
+            panel.findAllComponents(USelect as Component)[0] as VueWrapper;
+
+        // Kept: nothing changes.
+        confirm.mockResolvedValueOnce(false);
+        vi.mocked(setVariant).mockRejectedValueOnce(gradedCopy10());
+        variantOfFirst().vm.$emit("update:modelValue", 3);
+        await flushPromises();
+        expect(confirm.mock.calls[0]?.[0].title).toBe("Delete the AI grades of copy 1?");
+        expect(vi.mocked(setVariant).mock.calls).toEqual([[10, 3, false, false]]);
+
+        // Deleted: sent again, saying so.
+        confirm.mockResolvedValueOnce(true);
+        vi.mocked(setVariant)
+            .mockRejectedValueOnce(gradedCopy10())
+            .mockResolvedValueOnce(undefined);
+        variantOfFirst().vm.$emit("update:modelValue", 3);
+        await flushPromises();
+        expect(vi.mocked(setVariant).mock.calls.slice(1)).toEqual([
+            [10, 3, false, false],
+            [10, 3, false, true],
+        ]);
+    });
+
+    it("asks before setting a graded copy aside", async () => {
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            copies: [copy(10, 1, null, { graded: true }), copy(11, 2, 7)],
+        });
+        vi.mocked(setCopyAside).mockResolvedValue({
+            page_ids: [100, 101],
+            form_id: 2,
+            student_id: null,
+        });
+        const panel = await mountPanel();
+        const notAStudentsCopy = (copyId: number): (() => void) => {
+            const menus = panel.findAllComponents(UDropdownMenu as Component);
+            const index: number = [10, 11].indexOf(copyId);
+            const props = menus[index]?.vm.$props as
+                | { items: { label: string; onSelect?: () => void }[][] }
+                | undefined;
+            const items = props?.items ?? [];
+            const item = items.flat().find((i) => i.label === "Not a student's copy");
+            return () => item?.onSelect?.();
+        };
+
+        confirm.mockResolvedValueOnce(false);
+        notAStudentsCopy(10)();
+        await flushPromises();
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(setCopyAside).not.toHaveBeenCalled();
+
+        confirm.mockResolvedValueOnce(true);
+        notAStudentsCopy(10)();
+        await flushPromises();
+        expect(setCopyAside).toHaveBeenCalledWith(10, true);
+
+        notAStudentsCopy(11)(); // not graded: no question
+        await flushPromises();
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(setCopyAside).toHaveBeenLastCalledWith(11, false);
     });
 
     it("marks a student without a copy as absent", async () => {

@@ -3,6 +3,7 @@ import { useI18n } from "vue-i18n";
 
 import { arrangeStrip, type Scans, type StripIn } from "@/api/scans";
 import { useEditQueue } from "@/composables/useEditQueue";
+import { useGradeLoss } from "@/composables/useGradeLoss";
 import {
     sameStrip,
     splitRest,
@@ -57,11 +58,26 @@ export function useStripEdits(
         undo();
     });
     const offer = ref<number | null>(null);
+    const gradeLoss = useGradeLoss();
 
-    /** Sends the strip; on failure reloads, and returns false. */
+    /** A copy's number in the strip ("Copy 3"), from its id. */
+    function copyNumber(copyId: number): number | undefined {
+        const index: number = data.value?.copies.findIndex((copy) => copy.id === copyId) ?? -1;
+        return index >= 0 ? index + 1 : undefined;
+    }
+
+    /** Sends the strip; if it changes graded copies, asks first. Returns false when nothing
+     * changed: the teacher kept the grades, or it failed (then the strip is reloaded). */
     async function send(strip: StripIn): Promise<boolean> {
         try {
-            data.value = await arrangeStrip(examId(), strip);
+            const sent: Scans | undefined = await gradeLoss.send(
+                (deleteGrades) => arrangeStrip(examId(), { ...strip, delete_grades: deleteGrades }),
+                copyNumber,
+            );
+            if (sent === undefined) {
+                return false;
+            }
+            data.value = sent;
             return true;
         } catch (error: unknown) {
             failed(error, { code: "strip_changed", title: t("scans.edit.changedMeanwhile") });

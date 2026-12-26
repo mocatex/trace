@@ -1875,6 +1875,8 @@ export interface components {
             page_ids: number[];
             /** Own Regions */
             own_regions: number;
+            /** Graded */
+            graded: boolean;
             /** Name Url */
             name_url: string | null;
             /** Read As */
@@ -1891,6 +1893,8 @@ export interface components {
             form_id: number | null;
             /** Page Ids */
             page_ids: number[];
+            /** Graded */
+            graded: boolean;
         };
         /** CopyRegionIn */
         CopyRegionIn: {

@@ -34,6 +34,7 @@ import ScanUploads from "@/components/ScanUploads.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import { useFewerPages } from "@/composables/useFewerPages";
 import { draggingFiles } from "@/composables/useFileDropGuard";
+import { useGradeLoss } from "@/composables/useGradeLoss";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
@@ -108,6 +109,26 @@ const copyCounts = computed<Map<number, number>>(() => {
     }
     return new Map([...byUpload].map(([id, set]) => [id, set.size]));
 });
+/** Per upload: how many of its copies have AI grades (deleting it deletes those too). */
+const gradedCounts = computed<Map<number, number>>(() => {
+    const graded = new Set<number>(
+        (scans.data.value?.copies ?? []).filter((c) => c.graded).map((c) => c.id),
+    );
+    const byUpload = new Map<number, Set<number>>();
+    for (const page of pages.value) {
+        if (page.copy_id !== null && graded.has(page.copy_id)) {
+            const set: Set<number> = byUpload.get(page.upload_id) ?? new Set<number>();
+            set.add(page.copy_id);
+            byUpload.set(page.upload_id, set);
+        }
+    }
+    return new Map([...byUpload].map(([id, set]) => [id, set.size]));
+});
+/** A copy's number in the strip ("Copy 3"), from its id. */
+function copyNumber(copyId: number): number | undefined {
+    const index: number = scans.data.value?.copies.findIndex((c) => c.id === copyId) ?? -1;
+    return index >= 0 ? index + 1 : undefined;
+}
 
 const setAside = computed<number>(() => pages.value.filter((p) => p.set_aside).length);
 const turned = computed<ScanPage[]>(() => pages.value.filter((p) => p.auto_rotated));
@@ -173,6 +194,7 @@ async function show(elementId: string): Promise<void> {
 // ---- Pages per copy ----
 
 const fewerPages = useFewerPages();
+const gradeLoss = useGradeLoss();
 const changingPages = ref<boolean>(false);
 const newPagesPerCopy = ref<number | null>(null);
 const savingPages = ref<boolean>(false);
@@ -191,11 +213,15 @@ async function savePagesPerCopy(): Promise<void> {
     }
     savingPages.value = true;
     try {
+        // Regions on pages that go, then graded copies split again: each asked before.
         const changed: Scans | undefined = await fewerPages(value, (dropRegions) =>
-            setPagesPerCopy(props.exam.id, value, dropRegions),
+            gradeLoss.send(
+                (deleteGrades) => setPagesPerCopy(props.exam.id, value, dropRegions, deleteGrades),
+                copyNumber,
+            ),
         );
         if (changed === undefined) {
-            return; // the teacher kept the regions
+            return; // the teacher kept the regions or the grades
         }
         scans.data.value = changed;
         changingPages.value = false;
@@ -479,6 +505,7 @@ function openPage(pageId: number, actions?: ViewerActions): void {
                 :uploads="uploads"
                 :variants="variants"
                 :copy-counts="copyCounts"
+                :graded-counts="gradedCounts"
                 :changeable="changeable"
                 :reload="scans.reload"
             />

@@ -48,7 +48,12 @@ function region(fields: Partial<EditRegion> = {}): EditRegion {
 }
 
 function copy(id: number, formId: number | null, pages: number): ScanCopy {
-    return { id, form_id: formId, page_ids: Array.from({ length: pages }, (_, i) => id * 10 + i) };
+    return {
+        id,
+        form_id: formId,
+        page_ids: Array.from({ length: pages }, (_, i) => id * 10 + i),
+        graded: false,
+    };
 }
 
 describe("drawing, moving and resizing", () => {

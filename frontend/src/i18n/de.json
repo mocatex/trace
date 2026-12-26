@@ -329,7 +329,9 @@
             "empty": "leer",
             "setAsideEmpty": "Beiseitegelegt: leere Seite",
             "aside": "beiseite",
-            "showSetAside": "Beiseitegelegte Seiten zeigen ({n})"
+            "showSetAside": "Beiseitegelegte Seiten zeigen ({n})",
+            "graded": "bewertet",
+            "gradedHint": "Diese Kopie hat Bewertungen der KI. Eine Änderung ihrer Seiten löscht sie (TRACE fragt vorher); eine gedrehte Seite behält sie, aber der nächste Durchgang bewertet sie neu."
         },
         "viewer": {
             "previous": "Vorherige Seite",
@@ -908,7 +910,8 @@
             "failed": "Die Namen konnten nicht gelesen werden",
             "failedHelp": "{error}. Wähle die Personen von Hand oder versuche es erneut.",
             "retry": "Erneut versuchen"
-        }
+        },
+        "gradedHint": "Diese Kopie hat Bewertungen der KI. Eine neue Variante oder «Keine Arbeit einer Person» löscht sie (TRACE fragt vorher)."
     },
     "gate": {
         "title": "Bevor die KI bewertet",
@@ -993,5 +996,11 @@
             "open": "Noch nicht bewertet"
         },
         "done": "Jede Antwort hat ein Ergebnis, darum ist die Prüfung jetzt in der Durchsicht. Der Schritt Durchsicht kommt in einer späteren Version von TRACE; bis dahin sind die Ergebnisse hier gezählt."
+    },
+    "gradeLoss": {
+        "title": "Bewertungen der KI von Kopie {copies} löschen? | Bewertungen der KI von den Kopien {copies} löschen?",
+        "description": "Die Kopie hat schon Bewertungen der KI, gemacht für die Kopie, wie sie jetzt ist. Diese Änderung löscht sie, und der nächste Bewertungsdurchgang bewertet die Kopie neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen. | Diese Kopien haben schon Bewertungen der KI, gemacht für die Kopien, wie sie jetzt sind. Diese Änderung löscht sie, und der nächste Bewertungsdurchgang bewertet die Kopien neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen.",
+        "confirm": "Bewertungen löschen und ändern",
+        "upload": "{n} ihrer Kopien hat schon Bewertungen der KI: Diese werden mitgelöscht. | {n} ihrer Kopien haben schon Bewertungen der KI: Diese werden mitgelöscht."
     }
 }
