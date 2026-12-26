@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A background job's progress: its state in words, a bar with "12 / 30", and Pause, Resume
- * and Cancel. Updates every second until the job is finished; `finished` is emitted once
+ * and Cancel (and with `schedulable`: Start now, Change time, Schedule…). Updates every second until the job is finished; `finished` is emitted once
  * when it ends (e.g. to reload the pages it rendered).
  */
 import type { BadgeProps } from "@nuxt/ui";
@@ -12,14 +12,22 @@ import type { Job, JobStatus } from "@/api/jobs";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useJob } from "@/composables/useJob";
+import { useSchedule } from "@/composables/useSchedule";
 
-const props = defineProps<{ jobId: number; title: string }>();
+const props = defineProps<{
+    jobId: number;
+    title: string;
+    /** A waiting or paused job can get a new time: Start now, Change time, Schedule…
+     * (grading runs; spec §4.5). */
+    schedulable?: boolean;
+}>();
 const emit = defineEmits<{ finished: [job: Job] }>();
 
 const { t } = useI18n();
 const format = useFormat();
 const confirm = useConfirm();
-const { job, pause, resume, cancel } = useJob(
+const askSchedule = useSchedule();
+const { job, pause, resume, schedule, cancel } = useJob(
     () => props.jobId,
     (ended) => {
         emit("finished", ended);
@@ -99,6 +107,25 @@ const canCancel = computed<boolean>(() =>
     ["scheduled", "queued", "running", "pausing", "paused"].includes(job.value?.status ?? ""),
 );
 
+const waiting = computed<boolean>(() => props.schedulable && job.value?.status === "scheduled");
+const canSchedule = computed<boolean>(() => props.schedulable && job.value?.status === "paused");
+
+/** A new time for a waiting run ("Change time") or a paused one ("Schedule…"). */
+async function newTime(): Promise<void> {
+    const current: Job | undefined = job.value;
+    if (!current) {
+        return;
+    }
+    const chosen = await askSchedule({
+        title: t(waiting.value ? "schedule.changeTitle" : "schedule.title"),
+        confirmLabel: t("schedule.confirm"),
+        current: waiting.value ? current : undefined,
+    });
+    if (chosen) {
+        await schedule(chosen.start_at, chosen.end_at);
+    }
+}
+
 async function askCancel(): Promise<void> {
     const sure: boolean = await confirm({
         title: t("jobs.cancelTitle"),
@@ -123,35 +150,66 @@ async function askCancel(): Promise<void> {
                 class="mt-0.5 size-5 shrink-0"
                 :class="[look.text, { 'animate-spin': look.spin }]"
             />
-            <div class="flex min-w-0 flex-1 flex-col">
-                <p class="font-semibold text-highlighted">{{ title }}</p>
-                <p class="text-sm text-muted" role="status">{{ stateLine }}</p>
-            </div>
-            <div class="flex shrink-0 gap-2">
-                <UButton
-                    v-if="canPause"
-                    :label="t('jobs.pause')"
-                    icon="i-lucide-pause"
-                    color="neutral"
-                    variant="outline"
-                    size="sm"
-                    @click="pause"
-                />
-                <UButton
-                    v-if="canResume"
-                    :label="t('jobs.resume')"
-                    icon="i-lucide-play"
-                    size="sm"
-                    @click="resume"
-                />
-                <UButton
-                    v-if="canCancel"
-                    :label="t('jobs.cancel')"
-                    color="neutral"
-                    variant="ghost"
-                    size="sm"
-                    @click="askCancel"
-                />
+            <!-- The buttons go below the text when the card is narrow, not the text into a sliver. -->
+            <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div class="flex min-w-48 flex-1 flex-col">
+                    <p class="font-semibold text-highlighted">{{ title }}</p>
+                    <p class="text-sm text-muted" role="status">{{ stateLine }}</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <UButton
+                        v-if="canPause"
+                        :label="t('jobs.pause')"
+                        icon="i-lucide-pause"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        @click="pause"
+                    />
+                    <UButton
+                        v-if="waiting"
+                        :label="t('schedule.startNow')"
+                        icon="i-lucide-play"
+                        size="sm"
+                        data-start-now
+                        @click="schedule(null, null)"
+                    />
+                    <UButton
+                        v-if="waiting"
+                        :label="t('schedule.change')"
+                        icon="i-lucide-calendar-clock"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-change-time
+                        @click="newTime"
+                    />
+                    <UButton
+                        v-if="canResume"
+                        :label="t('jobs.resume')"
+                        icon="i-lucide-play"
+                        size="sm"
+                        @click="resume"
+                    />
+                    <UButton
+                        v-if="canSchedule"
+                        :label="t('schedule.open')"
+                        icon="i-lucide-calendar-clock"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-schedule-again
+                        @click="newTime"
+                    />
+                    <UButton
+                        v-if="canCancel"
+                        :label="t('jobs.cancel')"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        @click="askCancel"
+                    />
+                </div>
             </div>
         </div>
         <template v-if="job">

@@ -697,7 +697,18 @@
         "demoNow": "Start demo job",
         "demoScheduled": "Demo in 1 minute",
         "demoScheduledHint": "Starts in 1 minute and pauses by itself 1 minute later.",
-        "demoTitle": "Demo job: {count} steps of 1 second"
+        "demoTitle": "Demo job: {count} steps of 1 second",
+        "fake": {
+            "title": "Fake grader",
+            "hint": "TRACE runs with the fake grader: it grades without an AI, for trying things out. Changes take effect at its next answer, also in a running run.",
+            "saved": "Saved",
+            "delay": "Seconds per answer",
+            "flags": "Flagged answers (%)",
+            "broken": "Broken results (%)",
+            "hitLimit": "Hit the usage limit now",
+            "hitLimitHint": "For a minute every answer hits the usage limit: a running run pauses and goes on by itself.",
+            "limitUntil": "Usage limit until {time}: a running run pauses and goes on by itself after that."
+        }
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
@@ -856,6 +867,23 @@
             "cancelled": "Cancelled"
         },
         "keepRunning": "Keep job"
+    },
+    "schedule": {
+        "open": "Schedule…",
+        "title": "Schedule the grading run",
+        "changeTitle": "Change the start time",
+        "confirm": "Schedule",
+        "day": "Day",
+        "startAt": "Starts at",
+        "pauses": "Pause by itself at",
+        "endAt": "End time",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "summaryToEnd": "Starts at {start} and runs until every answer is graded.",
+        "summaryPauses": "Starts at {start} and pauses by itself at {end}.",
+        "past": "This time has passed: choose a later one.",
+        "startNow": "Start now",
+        "change": "Change time"
     },
     "matching": {
         "notStarted": "Copies are matched to students once they're uploaded: start the scans first.",

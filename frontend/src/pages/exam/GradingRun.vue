@@ -13,8 +13,10 @@ import { fetchGrading, startGrading, type Grading } from "@/api/grading";
 import { FINISHED, type Job } from "@/api/jobs";
 import JobProgress from "@/components/JobProgress.vue";
 import { POLL_MS } from "@/composables/useJob";
+import { useSchedule } from "@/composables/useSchedule";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
+import type { Schedule } from "@/schedule";
 
 const props = defineProps<{ exam: Exam }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -90,13 +92,26 @@ onBeforeUnmount(() => {
     clearTimeout(timer);
 });
 
-async function start(): Promise<void> {
+const askSchedule = useSchedule();
+
+/** At a set time, e.g. at night, so the run doesn't use the daytime usage window. */
+async function startLater(): Promise<void> {
+    const chosen: Schedule | undefined = await askSchedule({
+        title: t("schedule.title"),
+        confirmLabel: t("schedule.confirm"),
+    });
+    if (chosen) {
+        await start(chosen);
+    }
+}
+
+async function start(schedule?: Schedule): Promise<void> {
     if (starting.value) {
         return;
     }
     starting.value = true;
     try {
-        grading.value = await startGrading(props.exam.id);
+        grading.value = await startGrading(props.exam.id, schedule);
     } catch (error: unknown) {
         toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
         await load();
@@ -119,18 +134,28 @@ async function ended(): Promise<void> {
                 <h2 class="text-lg font-semibold text-highlighted">{{ t("grading.title") }}</h2>
                 <p class="max-w-3xl text-pretty text-muted">{{ t("grading.intro") }}</p>
             </div>
-            <UButton
-                v-if="canStart"
-                icon="i-lucide-sparkles"
-                :label="
-                    run
-                        ? t('grading.startAgain', { n: toGrade }, toGrade)
-                        : t('grading.start', { n: toGrade }, toGrade)
-                "
-                :loading="starting"
-                data-start-grading
-                @click="start"
-            />
+            <div v-if="canStart" class="flex flex-wrap gap-2">
+                <UButton
+                    :label="t('schedule.open')"
+                    icon="i-lucide-calendar-clock"
+                    color="neutral"
+                    variant="outline"
+                    :disabled="starting"
+                    data-schedule-grading
+                    @click="startLater"
+                />
+                <UButton
+                    icon="i-lucide-sparkles"
+                    :label="
+                        run
+                            ? t('grading.startAgain', { n: toGrade }, toGrade)
+                            : t('grading.start', { n: toGrade }, toGrade)
+                    "
+                    :loading="starting"
+                    data-start-grading
+                    @click="start()"
+                />
+            </div>
         </div>
 
         <JobProgress
@@ -138,6 +163,7 @@ async function ended(): Promise<void> {
             :key="run.id"
             :job-id="run.id"
             :title="t('grading.runTitle')"
+            schedulable
             @finished="ended"
         />
 

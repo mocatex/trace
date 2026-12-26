@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
-import { fetchJob, pauseJob, resumeJob, type Job } from "@/api/jobs";
+import { fetchJob, pauseJob, resumeJob, scheduleJob, type Job } from "@/api/jobs";
 import { POLL_MS } from "@/composables/useJob";
 import { i18n } from "@/i18n";
 
@@ -15,7 +15,11 @@ vi.mock("@/api/jobs", async (original) => ({
     fetchJob: vi.fn(),
     pauseJob: vi.fn(),
     resumeJob: vi.fn(),
+    scheduleJob: vi.fn(),
 }));
+
+const askSchedule = vi.fn();
+vi.mock("@/composables/useSchedule", () => ({ useSchedule: () => askSchedule }));
 
 function job(changes: Partial<Job> = {}): Job {
     return {
@@ -40,7 +44,7 @@ function job(changes: Partial<Job> = {}): Job {
 let wrapper: VueWrapper | undefined;
 let finished: Job[] = [];
 
-function mountProgress(): VueWrapper {
+function mountProgress(schedulable = false): VueWrapper {
     wrapper = mount(
         defineComponent(
             () => () =>
@@ -48,6 +52,7 @@ function mountProgress(): VueWrapper {
                     h(JobProgress, {
                         jobId: 4,
                         title: "Rendering pages",
+                        schedulable,
                         onFinished: (ended: Job) => finished.push(ended),
                     }),
                 ),
@@ -165,5 +170,50 @@ describe("JobProgress", () => {
         expect(card.text()).toContain("Keep the laptop plugged in and awake");
         // An empty bar, not a busy one: nothing happens yet.
         expect(card.get("[role=progressbar]").attributes("data-state")).not.toBe("indeterminate");
+    });
+
+    it("starts a waiting run now or gives it a new time", async () => {
+        const waiting: Job = job({
+            status: "scheduled",
+            done: 0,
+            total: null,
+            start_at: "2027-01-13T01:00:00Z",
+            end_at: "2027-01-13T05:00:00Z",
+        });
+        vi.mocked(fetchJob).mockResolvedValue(waiting);
+        vi.mocked(scheduleJob).mockResolvedValue(job({ status: "queued" }));
+        const card = mountProgress(true);
+        await flushPromises();
+
+        await card.get("[data-start-now]").trigger("click");
+        await flushPromises();
+        expect(scheduleJob).toHaveBeenCalledWith(4, null, null);
+
+        vi.mocked(fetchJob).mockResolvedValue(waiting);
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+        askSchedule.mockResolvedValue({ start_at: "2027-01-14T01:00:00Z", end_at: null });
+        await card.get("[data-change-time]").trigger("click");
+        await flushPromises();
+        expect(askSchedule.mock.calls[0]?.[0].current).toEqual(waiting); // starts from its times
+        expect(scheduleJob).toHaveBeenLastCalledWith(4, "2027-01-14T01:00:00Z", null);
+    });
+
+    it("schedules a paused run again, e.g. the next night", async () => {
+        vi.mocked(fetchJob).mockResolvedValue(
+            job({ status: "paused", pause_reason: "end_time", end_at: null }),
+        );
+        const card = mountProgress(true);
+        await flushPromises();
+        expect(card.findAll("button").map((b) => b.text())).toEqual([
+            "Resume",
+            "Schedule…",
+            "Cancel",
+        ]);
+
+        askSchedule.mockResolvedValue(undefined); // closed without choosing
+        await card.get("[data-schedule-again]").trigger("click");
+        await flushPromises();
+        expect(scheduleJob).not.toHaveBeenCalled();
+        expect(askSchedule.mock.calls[0]?.[0].current).toBeUndefined(); // the last used times
     });
 });

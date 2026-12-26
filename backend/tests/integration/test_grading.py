@@ -334,6 +334,22 @@ def test_one_run_at_a_time_and_only_while_the_exam_is_being_graded(
     assert raised.value.code in {"exam_not_grading", "grader_unavailable"}
 
 
+def test_a_run_can_wait_for_its_start_time(
+    exam: Ready, client: TestClient, grade_with: Callable[[GraderBackend], None]
+) -> None:
+    now = utc_now()
+    night: dict[str, str] = {
+        "start_at": (now + timedelta(hours=2)).isoformat(),
+        "end_at": (now + timedelta(hours=6)).isoformat(),
+    }
+    started: Response = client.post(url=f"/api/exams/{exam.id}/grading/run", json=night)
+    assert started.status_code == 201, started.json()
+    assert started.json()["run"]["status"] == "scheduled"
+    grader: Scripted = always("ok")
+    grade_with(grader)  # not its time yet
+    assert (progress(client, exam.id)["open"], grader.requests) == (6, [])
+
+
 def test_going_back_to_the_scans_cancels_a_run_on_its_way(exam: Ready, client: TestClient) -> None:
     run: Json = start(client, exam.id).json()["run"]["id"]
     assert client.post(url=f"/api/exams/{exam.id}/back-to-scans").status_code == 200

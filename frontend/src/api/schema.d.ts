@@ -957,6 +957,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/fake-grader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fake Grader
+         * @description Only while TRACE runs with the fake grader: 409 `fake_grader_off` otherwise.
+         */
+        get: operations["get_fake_grader_api_settings_fake_grader_get"];
+        /**
+         * Set Fake Grader
+         * @description Takes effect at the next answer, also in a running run.
+         */
+        put: operations["set_fake_grader_api_settings_fake_grader_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/fake-grader/usage-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hit Usage Limit
+         * @description For a minute every call hits the usage limit: a running run pauses, then goes on.
+         */
+        post: operations["hit_usage_limit_api_settings_fake_grader_usage_limit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -1033,6 +1077,28 @@ export interface paths {
          *     applies). 409 `job_not_resumable` otherwise.
          */
         post: operations["resume_job_api_jobs__job_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Schedule Job
+         * @description Waiting or paused: a new start and end time (e.g. the next night). 409
+         *     `job_not_schedulable` otherwise, `job_end_before_start` for an end time that isn't after
+         *     the start and in the future.
+         */
+        post: operations["schedule_job_api_jobs__job_id__schedule_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2336,6 +2402,26 @@ export interface components {
             /** Pages */
             pages: number[];
         };
+        /** FakeGraderIn */
+        FakeGraderIn: {
+            /** Delay Seconds */
+            delay_seconds: number;
+            /** Flag Percent */
+            flag_percent: number;
+            /** Invalid Percent */
+            invalid_percent: number;
+        };
+        /** FakeGraderOut */
+        FakeGraderOut: {
+            /** Delay Seconds */
+            delay_seconds: number;
+            /** Flag Percent */
+            flag_percent: number;
+            /** Invalid Percent */
+            invalid_percent: number;
+            /** Usage Limit Until */
+            usage_limit_until: string | null;
+        };
         /** FigureAddedOut */
         FigureAddedOut: {
             figure: components["schemas"]["FigureOut"];
@@ -3029,6 +3115,13 @@ export interface components {
             pages: components["schemas"]["PageOut"][];
             /** Warnings */
             warnings: components["schemas"]["ScanWarningOut"][];
+        };
+        /** ScheduleIn */
+        ScheduleIn: {
+            /** Start At */
+            start_at?: string | null;
+            /** End At */
+            end_at?: string | null;
         };
         /**
          * SetAsideOut
@@ -6054,6 +6147,133 @@ export interface operations {
             };
         };
     };
+    get_fake_grader_api_settings_fake_grader_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FakeGraderOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_fake_grader_api_settings_fake_grader_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FakeGraderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FakeGraderOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hit_usage_limit_api_settings_fake_grader_usage_limit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FakeGraderOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_jobs_api_jobs_get: {
         parameters: {
             query?: {
@@ -6212,6 +6432,59 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_job_api_jobs__job_id__schedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

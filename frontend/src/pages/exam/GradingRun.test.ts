@@ -13,6 +13,8 @@ import { i18n } from "@/i18n";
 import GradingRun from "./GradingRun.vue";
 
 vi.mock("@/api/grading", () => ({ fetchGrading: vi.fn(), startGrading: vi.fn() }));
+const askSchedule = vi.fn();
+vi.mock("@/composables/useSchedule", () => ({ useSchedule: () => askSchedule }));
 vi.mock("@/api/jobs", async (original) => ({
     ...(await original<typeof import("@/api/jobs")>()),
     fetchJob: vi.fn(),
@@ -81,6 +83,10 @@ function startButton(): HTMLButtonElement | null {
     return document.querySelector<HTMLButtonElement>("[data-start-grading]");
 }
 
+function laterButton(): HTMLButtonElement | null {
+    return document.querySelector<HTMLButtonElement>("[data-schedule-grading]");
+}
+
 function tile(key: string): HTMLElement | null {
     return document.querySelector<HTMLElement>(`[data-tile="${key}"]`);
 }
@@ -103,9 +109,25 @@ describe("GradingRun", () => {
 
         startButton()?.click();
         await flushPromises();
-        expect(startGrading).toHaveBeenCalledWith(5);
+        expect(startGrading).toHaveBeenCalledWith(5, undefined);
         expect(startButton()).toBeNull(); // a run is on its way
         expect(run.findComponent(JobProgress as Component).exists()).toBe(true);
+    });
+
+    it("starts a run at a set time", async () => {
+        vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6 }));
+        vi.mocked(startGrading).mockResolvedValue(grading({ open: 6, run: job("scheduled") }));
+        const night = { start_at: "2026-12-28T01:00:00Z", end_at: "2026-12-28T05:00:00Z" };
+        askSchedule.mockResolvedValueOnce(undefined).mockResolvedValueOnce(night);
+        await mountRun();
+
+        laterButton()?.click(); // closed without choosing: nothing starts
+        await flushPromises();
+        expect(startGrading).not.toHaveBeenCalled();
+        laterButton()?.click();
+        await flushPromises();
+        expect(startGrading).toHaveBeenCalledWith(5, night);
+        expect(laterButton()).toBeNull();
     });
 
     it("counts the results, and points out flags and answers to grade by hand", async () => {

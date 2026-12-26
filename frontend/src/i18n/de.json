@@ -697,7 +697,18 @@
         "demoNow": "Demo-Auftrag starten",
         "demoScheduled": "Demo in 1 Minute",
         "demoScheduledHint": "Startet in 1 Minute und pausiert 1 Minute später von selbst.",
-        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde"
+        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde",
+        "fake": {
+            "title": "Testgrader",
+            "hint": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren. Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang.",
+            "saved": "Gespeichert",
+            "delay": "Sekunden pro Antwort",
+            "flags": "Markierte Antworten (%)",
+            "broken": "Fehlerhafte Ergebnisse (%)",
+            "hitLimit": "Nutzungslimit jetzt erreichen",
+            "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Ein laufender Durchgang pausiert und geht von selbst weiter.",
+            "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter."
+        }
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -856,6 +867,23 @@
             "cancelled": "Abgebrochen"
         },
         "keepRunning": "Auftrag behalten"
+    },
+    "schedule": {
+        "open": "Planen…",
+        "title": "Bewertungsdurchgang planen",
+        "changeTitle": "Startzeit ändern",
+        "confirm": "Planen",
+        "day": "Tag",
+        "startAt": "Startet um",
+        "pauses": "Pausiert von selbst um",
+        "endAt": "Endzeit",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "summaryToEnd": "Startet um {start} und läuft, bis jede Antwort bewertet ist.",
+        "summaryPauses": "Startet um {start} und pausiert um {end} von selbst.",
+        "past": "Diese Zeit ist vorbei: Wähle eine spätere.",
+        "startNow": "Jetzt starten",
+        "change": "Zeit ändern"
     },
     "matching": {
         "notStarted": "Arbeiten werden den Lernenden zugeordnet, sobald sie hochgeladen sind: starte zuerst die Scans.",

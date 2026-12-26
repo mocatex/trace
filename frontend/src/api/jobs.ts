@@ -28,6 +28,20 @@ export function resumeJob(id: number): Promise<Job> {
     return send(api.POST("/api/jobs/{job_id}/resume", { params: { path: { job_id: id } } }));
 }
 
+/** Waiting or paused: a new start (null: now) and end (null: runs until it's done). */
+export function scheduleJob(
+    id: number,
+    startAt: string | null,
+    endAt: string | null,
+): Promise<Job> {
+    return send(
+        api.POST("/api/jobs/{job_id}/schedule", {
+            params: { path: { job_id: id } },
+            body: { start_at: startAt, end_at: endAt },
+        }),
+    );
+}
+
 /** Ends it for good; what it has done stays. */
 export function cancelJob(id: number): Promise<Job> {
     return send(api.POST("/api/jobs/{job_id}/cancel", { params: { path: { job_id: id } } }));

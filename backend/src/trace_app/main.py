@@ -42,6 +42,7 @@ from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.claude_cli import ClaudeCli
 from trace_app.llm.graders import make_grader
+from trace_app.services import fake_grader
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.storage.data_dir import DataDir
@@ -70,7 +71,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session_factory=session_factory,
             data_dir=data_dir,
             read_names=settings.name_reader,
-            grader=make_grader(settings.grader_backend),
+            grader=make_grader(
+                settings.grader_backend,
+                fake_settings=lambda: fake_grader.read_fake_grader(session_factory),
+            ),
         ),
         handlers=HANDLERS,
     )

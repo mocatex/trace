@@ -1,4 +1,5 @@
-"""Jobs as the teacher sees them: start, look at, pause, resume, cancel (build plan §3.7).
+"""Jobs as the teacher sees them: start, look at, pause, resume, schedule, cancel (build plan
+§3.7).
 
 The worker (`jobs/worker.py`) runs them. Both only talk through the job's row: a pause here
 sets `pausing`, and the worker sees it before its next item. Every status change is a
@@ -32,18 +33,11 @@ def create_job(
 ) -> Job:
     """A new job, queued (or scheduled, with a `start_at` in the future). Added to the session
     only: the caller commits it together with whatever the job is for (e.g. the upload)."""
-    now: datetime = utc_now()
-    start: datetime = start_at or now
-    if end_at is not None and end_at <= max(start, now):
-        raise ConflictError(
-            code="job_end_before_start",
-            message="The end time must be after the start time and in the future",
-        )
     job = Job(
         type=type,
         payload=payload,
         exam_id=exam_id,
-        status=(JobStatus.SCHEDULED if start > now else JobStatus.QUEUED).value,
+        status=_waiting_status(start_at, end_at).value,
         start_at=start_at,
         end_at=end_at,
     )
@@ -116,6 +110,44 @@ def resume_job(session: Session, job_id: int) -> Job:
         end_at=None,
         action="resumed",
     )
+
+
+def schedule_job(
+    session: Session, job_id: int, start_at: datetime | None, end_at: datetime | None
+) -> Job:
+    """A waiting or paused job gets a new start time (None: now) and end time (None: runs
+    until it's done), e.g. the next night after it paused at its end time. It continues with
+    what isn't done yet. 409 `job_not_schedulable` while it runs or once it ended."""
+    job: Job = get_job(session, job_id)
+    if job.status not in (JobStatus.SCHEDULED, JobStatus.PAUSED):
+        raise ConflictError(
+            code="job_not_schedulable",
+            message=f"A {job.status} job can't get a new time",
+            ids=[job_id],
+        )
+    return _change(
+        session,
+        job,
+        _waiting_status(start_at, end_at),
+        pause_reason=None,
+        resume_after=None,
+        start_at=start_at,
+        end_at=end_at,
+        action="scheduled",
+    )
+
+
+def _waiting_status(start_at: datetime | None, end_at: datetime | None) -> JobStatus:
+    """`scheduled` until a future start, else `queued`. 409 `job_end_before_start` unless the
+    end time is after the start and in the future."""
+    now: datetime = utc_now()
+    start: datetime = start_at or now
+    if end_at is not None and end_at <= max(start, now):
+        raise ConflictError(
+            code="job_end_before_start",
+            message="The end time must be after the start time and in the future",
+        )
+    return JobStatus.SCHEDULED if start > now else JobStatus.QUEUED
 
 
 def cancel_job(session: Session, job_id: int) -> Job:

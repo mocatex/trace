@@ -67,6 +67,23 @@ def resume_job(job_id: int, session: SessionDep) -> JobOut:
     return JobOut.model_validate(obj=jobs.resume_job(session, job_id))
 
 
+class ScheduleIn(BaseModel):
+    start_at: datetime | None = None
+    """None: now."""
+    end_at: datetime | None = None
+    """None: runs until it's done."""
+
+
+@router.post(path="/{job_id}/schedule")
+def schedule_job(job_id: int, body: ScheduleIn, session: SessionDep) -> JobOut:
+    """Waiting or paused: a new start and end time (e.g. the next night). 409
+    `job_not_schedulable` otherwise, `job_end_before_start` for an end time that isn't after
+    the start and in the future."""
+    return JobOut.model_validate(
+        obj=jobs.schedule_job(session, job_id, start_at=body.start_at, end_at=body.end_at)
+    )
+
+
 @router.post(path="/{job_id}/cancel")
 def cancel_job(job_id: int, session: SessionDep) -> JobOut:
     """Ends the job for good; running items finish first (`cancelling` until then). What it

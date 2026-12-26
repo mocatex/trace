@@ -508,6 +508,55 @@ def test_an_end_time_must_come_after_the_start(dev_client: TestClient) -> None:
     assert scheduled["status"] == "scheduled"
 
 
+def test_a_waiting_or_paused_job_gets_a_new_time(
+    dev_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    now: datetime = utc_now()
+    url = "/api/jobs/{}/schedule"
+    created: Any = dev_client.post(
+        url="/api/dev/demo-job",
+        json={"count": 3, "start_at": (now + timedelta(hours=1)).isoformat()},
+    ).json()
+    job_id: int = new_id(created=created)
+
+    # "Start now": no start, no end.
+    started: Any = dev_client.post(url=url.format(job_id), json={}).json()
+    assert (started["status"], started["start_at"], started["end_at"]) == ("queued", None, None)
+
+    # Paused, then the next night from 02:00 to 06:00 (here: in 20 and 24 hours).
+    assert dev_client.post(url=f"/api/jobs/{job_id}/pause").json()["status"] == "paused"
+    night: dict[str, str] = {
+        "start_at": (now + timedelta(hours=20)).isoformat(),
+        "end_at": (now + timedelta(hours=24)).isoformat(),
+    }
+    scheduled: Any = dev_client.post(url=url.format(job_id), json=night).json()
+    assert (scheduled["status"], scheduled["pause_reason"]) == ("scheduled", None)
+    assert datetime.fromisoformat(scheduled["start_at"]) == now + timedelta(hours=20)
+    assert datetime.fromisoformat(scheduled["end_at"]) == now + timedelta(hours=24)
+
+    # A new time while it waits; an end before the start is refused.
+    wrong = dev_client.post(
+        url=url.format(job_id),
+        json={"start_at": night["end_at"], "end_at": night["start_at"]},
+    )
+    assert (wrong.status_code, wrong.json()["code"]) == (409, "job_end_before_start")
+    assert dev_client.get(url=f"/api/jobs/{job_id}").json()["status"] == "scheduled"
+
+    # Not once it ended.
+    assert dev_client.post(url=f"/api/jobs/{job_id}/cancel").json()["status"] == "cancelled"
+    late = dev_client.post(url=url.format(job_id), json={})
+    assert (late.status_code, late.json()["code"]) == (409, "job_not_schedulable")
+    with sessions() as session:
+        actions: list[str] = list(
+            session.scalars(
+                statement=select(AuditEvent.action)
+                .where(AuditEvent.entity_type == "job")
+                .order_by(AuditEvent.id)
+            )
+        )
+    assert actions == ["created", "scheduled", "paused", "scheduled", "cancelled"]
+
+
 def test_an_unknown_job_is_404(client: TestClient) -> None:
     response = client.get(url="/api/jobs/999")
 

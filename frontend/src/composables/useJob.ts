@@ -10,7 +10,15 @@ import {
     type Ref,
 } from "vue";
 
-import { cancelJob, FINISHED, fetchJob, pauseJob, resumeJob, type Job } from "@/api/jobs";
+import {
+    cancelJob,
+    FINISHED,
+    fetchJob,
+    pauseJob,
+    resumeJob,
+    scheduleJob,
+    type Job,
+} from "@/api/jobs";
 import { errorMessage } from "@/i18n";
 
 /** How often a job's progress is asked for while it's shown (build plan §3.7). */
@@ -23,6 +31,8 @@ export interface JobHandle {
     finished: ComputedRef<boolean>;
     pause: () => Promise<void>;
     resume: () => Promise<void>;
+    /** Waiting or paused: a new start (null: now) and end time (null: until it's done). */
+    schedule: (startAt: string | null, endAt: string | null) => Promise<void>;
     cancel: () => Promise<void>;
 }
 
@@ -113,6 +123,7 @@ export function useJob(
         finished,
         pause: () => act(pauseJob),
         resume: () => act(resumeJob),
+        schedule: (startAt, endAt) => act((current) => scheduleJob(current, startAt, endAt)),
         cancel: () => act(cancelJob),
     };
 }
