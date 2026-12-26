@@ -19,6 +19,7 @@ from trace_app.api import (
     exams,
     exercises,
     figures,
+    grading,
     health,
     jobs,
     markdown,
@@ -40,6 +41,7 @@ from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.llm.graders import make_grader
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.storage.data_dir import DataDir
@@ -68,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session_factory=session_factory,
             data_dir=data_dir,
             read_names=settings.name_reader,
+            grader=make_grader(settings.grader_backend),
         ),
         handlers=HANDLERS,
     )
@@ -138,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(answer_sheets.router, prefix="/api")
     app.include_router(matching.router, prefix="/api")
     app.include_router(pseudonymization.router, prefix="/api")
+    app.include_router(grading.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:

@@ -52,20 +52,29 @@ export function setAbsent(examId: number, studentId: number, absent: boolean): P
     );
 }
 
-/** 409 `copy_has_own_regions` unless `dropRegions`: they belong to the old variant. */
-export function setVariant(copyId: number, formId: number, dropRegions = false): Promise<void> {
+/** 409 `copy_has_own_regions` unless `dropRegions`: they belong to the old variant; 409
+ * `copies_graded` unless `deleteGrades`: a graded copy loses its grades. */
+export function setVariant(
+    copyId: number,
+    formId: number,
+    dropRegions = false,
+    deleteGrades = false,
+): Promise<void> {
     return sendVoid(
         api.PUT("/api/copies/{copy_id}/variant", {
             params: { path: { copy_id: copyId } },
-            body: { form_id: formId, drop_regions: dropRegions },
+            body: { form_id: formId, drop_regions: dropRegions, delete_grades: deleteGrades },
         }),
     );
 }
 
-/** Not a student's copy: its pages are set aside, as in the page strip. */
-export function setCopyAside(copyId: number): Promise<SetAside> {
+/** Not a student's copy: its pages are set aside, as in the page strip. 409 `copies_graded`
+ * unless `deleteGrades`. */
+export function setCopyAside(copyId: number, deleteGrades = false): Promise<SetAside> {
     return send(
-        api.POST("/api/copies/{copy_id}/set-aside", { params: { path: { copy_id: copyId } } }),
+        api.POST("/api/copies/{copy_id}/set-aside", {
+            params: { path: { copy_id: copyId }, query: { delete_grades: deleteGrades } },
+        }),
     );
 }
 

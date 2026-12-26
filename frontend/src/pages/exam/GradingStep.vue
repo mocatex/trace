@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The Grading step. While the scans come in: the gate before grading (GatePanel). Once the
- * pseudonymization is confirmed: that it is, "Back to the scans" for a late scan, and what
- * the AI gets. The grading run itself comes with M7.
+ * pseudonymization is confirmed: that it is, "Back to the scans" for a late scan, the grading
+ * run (GradingRun), and what the AI gets.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { ref } from "vue";
@@ -18,6 +18,7 @@ import { paths } from "@/router/paths";
 
 import { useExamOfPage } from "./examContext";
 import GatePanel from "./GatePanel.vue";
+import GradingRun from "./GradingRun.vue";
 
 const { t } = useI18n();
 const toast = useToast();
@@ -82,7 +83,7 @@ async function back(): Promise<void> {
                 </div>
                 <div
                     v-if="
-                        exam.data.value.status === 'grading' &&
+                        ['grading', 'review'].includes(exam.data.value.status) &&
                         !courseArchived(exam.data.value.course)
                     "
                     class="flex flex-wrap items-center gap-x-4 gap-y-2 ps-9"
@@ -100,17 +101,7 @@ async function back(): Promise<void> {
                 </div>
             </section>
 
-            <div
-                class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-default px-6 py-10 text-center"
-            >
-                <p class="max-w-xl text-muted">{{ t("steps.about.grading") }}</p>
-                <UBadge
-                    :label="t('steps.later')"
-                    color="neutral"
-                    variant="subtle"
-                    icon="i-lucide-hourglass"
-                />
-            </div>
+            <GradingRun :exam="exam.data.value" @changed="void exam.reload()" />
 
             <AiSamples :exam="exam.data.value" />
         </div>

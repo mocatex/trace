@@ -32,6 +32,7 @@ from trace_app.services import answer_sheets, audit
 from trace_app.services.answer_sheets import Picture
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
+from trace_app.services.graded_copies import check_graded_copies
 from trace_app.services.scans import check_scans_open, copies_in_strip_order
 from trace_app.storage.data_dir import DataDir
 
@@ -314,9 +315,12 @@ def _not_in_class(student_id: int) -> ConflictError:
 # ---- Variants ---------------------------------------------------------------------------
 
 
-def set_variant(session: Session, copy_id: int, form_id: int, drop_regions: bool) -> None:
+def set_variant(
+    session: Session, copy_id: int, form_id: int, drop_regions: bool, delete_grades: bool = False
+) -> None:
     """The copy's variant. Its own regions belong to its variant: with any, 409
-    `copy_has_own_regions` unless `drop_regions`, which deletes them."""
+    `copy_has_own_regions` unless `drop_regions`, which deletes them. A graded copy: 409
+    `copies_graded` unless `delete_grades` (services/graded_copies.py)."""
     copy: Submission = _get_copy(session, copy_id)
     exam: Exam = get_exam(session, copy.exam_id)
     check_scans_open(session, exam)
@@ -333,6 +337,7 @@ def set_variant(session: Session, copy_id: int, form_id: int, drop_regions: bool
             message=f"The copy has {len(own)} regions of its own for its variant: they'd go",
             ids=sorted(r.id for r in own),
         )
+    check_graded_copies(session, exam, [copy.id], delete_grades)
     for region in own:
         session.delete(instance=region)
     before: int | None = copy.form_id
@@ -359,12 +364,14 @@ class SetAside:
     student_id: int | None
 
 
-def set_copy_aside(session: Session, copy_id: int) -> SetAside:
+def set_copy_aside(session: Session, copy_id: int, delete_grades: bool = False) -> SetAside:
     """Not a student's copy (a spare exam, a sample): its pages are set aside, as in the page
-    strip, and the copy goes (with its answer sheets and own regions)."""
+    strip, and the copy goes (with its answer sheets and own regions). A graded copy: 409
+    `copies_graded` unless `delete_grades`."""
     copy: Submission = _get_copy(session, copy_id)
     exam: Exam = get_exam(session, copy.exam_id)
     check_scans_open(session, exam)
+    check_graded_copies(session, exam, [copy.id], delete_grades)
     pages: list[Page] = list(copy.pages)
     gone = SetAside(
         page_ids=[page.id for page in pages], form_id=copy.form_id, student_id=copy.student_id

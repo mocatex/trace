@@ -5,7 +5,7 @@ import pytest
 from trace_app.db.models.exam import Exam
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.services.errors import ConflictError
-from trace_app.services.pseudonymization import check_pseudonymized
+from trace_app.services.exams import check_pseudonymized
 
 
 @pytest.mark.parametrize(argnames="status", argvalues=[ExamStatus.SETUP, ExamStatus.INGEST])

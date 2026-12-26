@@ -1,6 +1,6 @@
 """Confirming the pseudonymization (spec §4.4): the hard gate between the scans and grading.
 
-Before it, nothing with answer content may go to the AI (`check_pseudonymized`). It needs
+Before it, nothing with answer content may go to the AI (`exams.check_pseudonymized`). It needs
 everything ready for grading: every copy with its student and variant, every student of the
 class with a copy or marked absent, regions and name box drawn, rubrics confirmed and variant
 totals equal (`unmet`). Answers on a missing page and pages no region covers are only warned
@@ -21,7 +21,7 @@ from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.scan import Submission
 from trace_app.domain.exam_status import ExamStatus
-from trace_app.services import answer_sheets, blanks
+from trace_app.services import answer_sheets, blanks, grading
 from trace_app.services.answer_sheets import Answer
 from trace_app.services.errors import ConflictError
 from trace_app.services.exams import (
@@ -34,24 +34,8 @@ from trace_app.services.exams import (
 )
 from trace_app.storage.data_dir import DataDir
 
-CONFIRMED: frozenset[ExamStatus] = frozenset(
-    {ExamStatus.GRADING, ExamStatus.REVIEW, ExamStatus.RELEASED, ExamStatus.FINAL}
-)
-"""The statuses after the confirmation."""
-
 TRIES: int = 8
 """Answers measured at most per sample, looking for one that isn't blank."""
-
-
-def check_pseudonymized(exam: Exam) -> None:
-    """Every AI request with answer content calls this first (M7): 409 `not_pseudonymized`
-    before the teacher has confirmed the pseudonymization."""
-    if ExamStatus(exam.status) not in CONFIRMED:
-        raise ConflictError(
-            code="not_pseudonymized",
-            message=f"Confirm the pseudonymization of exam {exam.exam_code} before grading",
-            ids=[exam.id],
-        )
 
 
 def unmet(session: Session, exam: Exam) -> list[str]:
@@ -88,12 +72,14 @@ def confirm(session: Session, exam_id: int) -> Exam:
 
 
 def back_to_scans(session: Session, exam_id: int) -> Exam:
-    """grading → ingest, for a late scan: scans, regions, students and the exercises' content
-    can change again, and grading needs a new confirmation. (From M7 on, grades already made
-    stay; changed answers and rubrics make theirs stale.)"""
+    """grading or review → ingest, for a late scan: scans, regions, students and the
+    exercises' content can change again, and grading needs a new confirmation. A grading run
+    on its way is cancelled (calls already sent finish and are stored). Grades made stay;
+    changed answers and rubrics make theirs stale."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
     check_status_change(exam, new=ExamStatus.INGEST)
+    grading.stop_runs(session, exam.id)
     return set_status(session, exam, new=ExamStatus.INGEST)
 
 

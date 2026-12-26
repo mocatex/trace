@@ -1,0 +1,52 @@
+"""Copies with AI grades, after going back to the scans (spec §4.4, §5).
+
+A grade is about the pictures the AI got. Changing a graded copy's pages (cut, join, move,
+set aside, bring back, split again) or its variant, or removing it, would leave grades about
+pictures that are gone: TRACE asks first (409 `copies_graded`), and on the teacher's go-ahead
+deletes those copies' grades. The AI calls stay stored, with the pseudonyms they sent. Turning
+a page or moving a region only makes the grades stale: the next run grades them again.
+"""
+
+from collections.abc import Collection, Sequence
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.db.models.exam import Exam
+from trace_app.db.models.grading import AIGrade
+from trace_app.services import audit
+from trace_app.services.errors import ConflictError
+
+
+def check_graded_copies(
+    session: Session, exam: Exam, copy_ids: Collection[int], delete_grades: bool
+) -> None:
+    """Before changing these copies: 409 `copies_graded` (the graded ones' ids) unless
+    `delete_grades`, which deletes their grades now (in the caller's transaction)."""
+    graded: Sequence[int] = session.scalars(
+        select(AnswerSheet.submission_id)
+        .join(AIGrade, AIGrade.answer_sheet_id == AnswerSheet.id)
+        .where(AnswerSheet.submission_id.in_(copy_ids))
+        .distinct()
+        .order_by(AnswerSheet.submission_id)
+    ).all()
+    if not graded:
+        return
+    if not delete_grades:
+        raise ConflictError(
+            code="copies_graded",
+            message=f"{len(graded)} of these copies have AI grades: they'd be deleted",
+            ids=list(graded),
+        )
+    sheets = select(AnswerSheet.id).where(AnswerSheet.submission_id.in_(graded))
+    grades: int = len(
+        session.scalars(select(AIGrade.id).where(AIGrade.answer_sheet_id.in_(sheets))).all()
+    )
+    session.execute(delete(AIGrade).where(AIGrade.answer_sheet_id.in_(sheets)))
+    audit.record(
+        session,
+        entity=exam,
+        action="grades_deleted",
+        payload={"copies": list(graded), "grades": grades},
+    )

@@ -339,6 +339,7 @@ describe("ScansPanel", () => {
                     { id: 6, rotation: 0, copy_index: null },
                     { id: 7, rotation: 0, copy_index: 3 },
                 ],
+                delete_grades: false,
             });
             expect(panel.findAll("[data-copy]")).toHaveLength(4);
         });
@@ -456,6 +457,7 @@ describe("ScansPanel", () => {
                     rotation: 0,
                     copy_index: [0, 0, 1, 2, 2, 3, 3][id - 1],
                 })),
+                delete_grades: false,
             });
             expect(panel.find("[data-split-offer]").exists()).toBe(false);
         });

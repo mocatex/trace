@@ -771,7 +771,11 @@
         "pages_not_together": "Pages of another copy lie between these pages now.",
         "copy_not_found": "This copy doesn't exist any more (changed meanwhile?).",
         "not_ready": "Not everything is ready for grading yet: the checklist shows what's missing.",
-        "not_pseudonymized": "Confirm the pseudonymization before the AI grades."
+        "not_pseudonymized": "Confirm the pseudonymization before the AI grades.",
+        "grading_running": "A grading run is already on its way.",
+        "exam_not_grading": "This exam isn't being graded: confirm the pseudonymization first.",
+        "grader_unavailable": "The AI grader isn't available: check its setup in Settings.",
+        "copies_graded": "These copies already have AI grades: this change would delete them."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -960,7 +964,7 @@
             "title": "Pseudonymization confirmed",
             "text": "The AI gets the answers only by their pseudonyms. Scans, regions, students and exercises are locked.",
             "back": "Back to the scans",
-            "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation.",
+            "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation. Grades made so far stay; a run on its way is cancelled.",
             "backDone": "Back to the scans: they're open again"
         },
         "samples": {
@@ -972,5 +976,22 @@
             "none": "Nothing to show yet: the samples appear once the exercises have their regions.",
             "variant": "Variant {label}"
         }
+    },
+    "grading": {
+        "title": "Grading run",
+        "intro": "The AI grades each answer on its own, named only by its pseudonym, and TRACE checks every result against the rubric. Blank answers get 0 points without asking the AI.",
+        "start": "Grade {n} answer | Grade {n} answers",
+        "startAgain": "Grade {n} more answer | Grade {n} more answers",
+        "runTitle": "Grading the answers",
+        "answers": "{n} answer in all | {n} answers in all",
+        "counts": {
+            "graded": "Graded by the AI",
+            "flagged": "With a flag",
+            "blank": "Blank",
+            "byHand": "To grade by hand",
+            "stale": "Out of date",
+            "open": "Not graded yet"
+        },
+        "done": "Every answer has a result, so the exam has moved on to the review. The Review step comes in a later version of TRACE; until then the results are counted here."
     }
 }

@@ -1,0 +1,177 @@
+<script setup lang="ts">
+/**
+ * The grading run on the Grading step: start it, follow it (Pause, Resume, Cancel), and how
+ * many answers have which result. The counts follow the run while it goes. Once every answer
+ * has a result, the exam moves on to the review by itself: `changed` reloads the exam.
+ */
+import { useToast } from "@nuxt/ui/composables";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+
+import type { Exam } from "@/api/exams";
+import { fetchGrading, startGrading, type Grading } from "@/api/grading";
+import { FINISHED, type Job } from "@/api/jobs";
+import JobProgress from "@/components/JobProgress.vue";
+import { POLL_MS } from "@/composables/useJob";
+import { courseArchived } from "@/examState";
+import { errorMessage } from "@/i18n";
+
+const props = defineProps<{ exam: Exam }>();
+const emit = defineEmits<{ changed: [] }>();
+
+const { t } = useI18n();
+const toast = useToast();
+const grading = ref<Grading>();
+const starting = ref<boolean>(false);
+
+const run = computed<Job | null>(() => grading.value?.run ?? null);
+const running = computed<boolean>(() => run.value !== null && !FINISHED.includes(run.value.status));
+/** Answers the next run would grade: never graded, or graded on an older rubric or picture. */
+const toGrade = computed<number>(() => (grading.value?.open ?? 0) + (grading.value?.stale ?? 0));
+const canStart = computed<boolean>(
+    () =>
+        props.exam.status === "grading" &&
+        !courseArchived(props.exam.course) &&
+        !running.value &&
+        toGrade.value > 0,
+);
+
+interface Tile {
+    key: string;
+    count: number;
+    /** Worth a look when not 0. */
+    attention?: boolean;
+}
+
+const tiles = computed<Tile[]>(() => {
+    const found: Grading | undefined = grading.value;
+    if (!found) {
+        return [];
+    }
+    return [
+        { key: "graded", count: found.graded },
+        { key: "flagged", count: found.flagged, attention: true },
+        { key: "blank", count: found.blank },
+        { key: "byHand", count: found.by_hand, attention: true },
+        { key: "stale", count: found.stale },
+        { key: "open", count: found.open },
+    ];
+});
+
+async function load(): Promise<void> {
+    try {
+        grading.value = await fetchGrading(props.exam.id);
+    } catch {
+        // Backend briefly unreachable: the next poll or visit shows it.
+    }
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+let stopped = false;
+
+/** While a run is on its way, the counts follow it. */
+function follow(): void {
+    clearTimeout(timer);
+    if (running.value && !stopped) {
+        timer = setTimeout(() => {
+            void load().then(follow);
+        }, POLL_MS);
+    }
+}
+
+watch(running, follow);
+watch(
+    () => [props.exam.id, props.exam.status],
+    () => void load(),
+    { immediate: true },
+);
+onBeforeUnmount(() => {
+    stopped = true;
+    clearTimeout(timer);
+});
+
+async function start(): Promise<void> {
+    if (starting.value) {
+        return;
+    }
+    starting.value = true;
+    try {
+        grading.value = await startGrading(props.exam.id);
+    } catch (error: unknown) {
+        toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+        await load();
+    } finally {
+        starting.value = false;
+    }
+}
+
+/** The run ended: the counts are final, and the exam may be in the review now. */
+async function ended(): Promise<void> {
+    await load();
+    emit("changed");
+}
+</script>
+
+<template>
+    <section class="flex flex-col gap-4" data-grading-run>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex min-w-0 flex-col gap-1">
+                <h2 class="text-lg font-semibold text-highlighted">{{ t("grading.title") }}</h2>
+                <p class="max-w-3xl text-pretty text-muted">{{ t("grading.intro") }}</p>
+            </div>
+            <UButton
+                v-if="canStart"
+                icon="i-lucide-sparkles"
+                :label="
+                    run
+                        ? t('grading.startAgain', { n: toGrade }, toGrade)
+                        : t('grading.start', { n: toGrade }, toGrade)
+                "
+                :loading="starting"
+                data-start-grading
+                @click="start"
+            />
+        </div>
+
+        <JobProgress
+            v-if="run"
+            :key="run.id"
+            :job-id="run.id"
+            :title="t('grading.runTitle')"
+            @finished="ended"
+        />
+
+        <dl
+            v-if="grading && grading.answers > 0"
+            class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+        >
+            <div
+                v-for="tile in tiles"
+                :key="tile.key"
+                class="flex flex-col gap-1 rounded-xl border border-default px-4 py-3"
+                :class="tile.attention && tile.count > 0 ? 'border-warning/40 bg-warning/5' : ''"
+                :data-tile="tile.key"
+            >
+                <dt class="text-sm text-muted">{{ t(`grading.counts.${tile.key}`) }}</dt>
+                <dd
+                    class="text-2xl font-semibold tabular-nums"
+                    :class="tile.count > 0 ? 'text-highlighted' : 'text-dimmed'"
+                >
+                    {{ tile.count }}
+                </dd>
+            </div>
+        </dl>
+        <p v-if="grading" class="text-sm text-muted">
+            {{ t("grading.answers", { n: grading.answers }, grading.answers) }}
+        </p>
+
+        <p
+            v-if="exam.status === 'review'"
+            class="flex items-start gap-2 rounded-xl border border-success/40 bg-success/5 p-4 text-pretty"
+            data-graded
+        >
+            <UIcon name="i-lucide-circle-check" class="mt-0.5 size-5 shrink-0 text-success" />
+            <span>{{ t("grading.done") }}</span>
+        </p>
+    </section>
+</template>

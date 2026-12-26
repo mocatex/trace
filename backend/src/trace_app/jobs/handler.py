@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject, JSONValue
+from trace_app.llm.backend import GraderBackend
 from trace_app.storage.data_dir import DataDir
 
 type Item = JSONValue
@@ -23,6 +24,8 @@ class JobContext:
     data_dir: DataDir
     read_names: bool = False
     """Read the names of new copies once they're split (the `name_reader` setting)."""
+    grader: GraderBackend | None = None
+    """Who grades (the `grader_backend` setting); None while that one isn't built yet."""
 
 
 @dataclass(frozen=True)

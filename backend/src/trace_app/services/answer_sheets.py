@@ -140,6 +140,41 @@ def answers_of_copy(session: Session, copy_id: int) -> list[Answer]:
     ]
 
 
+def answers_of_exam(session: Session, exam: Exam) -> list[Answer]:
+    """Every answer sheet of the exam with its parts, by copy and in the form's order."""
+    copies: Sequence[Submission] = session.scalars(
+        select(Submission)
+        .where(Submission.exam_id == exam.id, Submission.form_id.is_not(None))
+        .options(selectinload(Submission.pages))
+        .order_by(Submission.id)
+    ).all()
+    template: defaultdict[int, list[Area]] = defaultdict(list)
+    own: defaultdict[int, list[Area]] = defaultdict(list)
+    for region in session.scalars(
+        select(Region).where(Region.form_id.in_({copy.form_id for copy in copies}))
+    ):
+        if region.submission_id is None:
+            template[region.form_id].append(region.area())
+        else:
+            own[region.submission_id].append(region.area())
+    sheets: defaultdict[int, list[AnswerSheet]] = defaultdict(list)
+    for sheet in session.scalars(
+        select(AnswerSheet).where(AnswerSheet.submission_id.in_([c.id for c in copies]))
+    ):
+        sheets[sheet.submission_id].append(sheet)
+    order: dict[int, int] = {
+        exercise.id: exercise.position for form in exam.forms for exercise in form.exercises
+    }
+    answers: list[Answer] = []
+    for copy in copies:
+        areas: list[Area] = areas_of_copy(template[copy.form_id or 0], own[copy.id])
+        answers.extend(
+            _answer(sheet, areas, copy)
+            for sheet in sorted(sheets[copy.id], key=lambda s: order.get(s.exercise_id, 0))
+        )
+    return answers
+
+
 def answer_of(session: Session, sheet_id: int) -> Answer:
     """One answer sheet with its parts. 404 if there's no such sheet."""
     sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
@@ -214,13 +249,23 @@ def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int
     found: Part = parts[part - 1]
     if found.page is None or found.version is None:
         raise NotFoundError(what="answer_part", id=part)
-    page: Page = found.page
+    image: Image.Image | None = cut_part(data_dir, found)
+    if image is None:
+        raise NotFoundError(what="page", id=found.page.id)
+    return Picture(image=image, version=found.version)
+
+
+def cut_part(data_dir: DataDir, part: Part) -> Image.Image | None:
+    """The part's picture as the AI gets it; None if its page is missing, or its picture
+    (deleted by hand)."""
+    if part.page is None:
+        return None
+    page: Page = part.page
     path: Path = data_dir.page_image(page.exam_id, page.id)
     if not path.is_file():
-        raise NotFoundError(what="page", id=page.id)
+        return None
     with Image.open(fp=path) as scanned:
-        image: Image.Image = cut(upright(scanned, page.rotation), found.area.rect, found.masks)
-    return Picture(image=image, version=found.version)
+        return cut(upright(scanned, page.rotation), part.area.rect, part.masks)
 
 
 # ---- The outlier check ----

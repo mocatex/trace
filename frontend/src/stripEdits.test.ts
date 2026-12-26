@@ -92,6 +92,7 @@ describe("stripFrom and toStripIn", () => {
                 { id: 3, rotation: 0, copy_index: null },
                 { id: 4, rotation: 0, copy_index: 1 },
             ],
+            delete_grades: false,
         });
     });
 });

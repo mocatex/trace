@@ -3,7 +3,7 @@
 import io
 from typing import Annotated
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 from PIL import Image
 from pydantic import BaseModel, Field
 
@@ -219,11 +219,20 @@ class VariantIn(BaseModel):
     drop_regions: bool = False
     """Delete the copy's own regions (they belong to its old variant); without it, 409
     `copy_has_own_regions` if it has any."""
+    delete_grades: bool = False
+    """Delete the AI grades of graded copies this changes (the teacher confirmed); without
+    it, 409 `copies_graded` names those copies."""
 
 
 @router.put(path="/copies/{copy_id}/variant", status_code=status.HTTP_204_NO_CONTENT)
 def set_variant(copy_id: int, body: VariantIn, session: SessionDep) -> Response:
-    matching.set_variant(session, copy_id, body.form_id, drop_regions=body.drop_regions)
+    matching.set_variant(
+        session,
+        copy_id,
+        body.form_id,
+        drop_regions=body.drop_regions,
+        delete_grades=body.delete_grades,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -236,9 +245,15 @@ class SetAsideOut(BaseModel):
 
 
 @router.post(path="/copies/{copy_id}/set-aside")
-def set_copy_aside(copy_id: int, session: SessionDep) -> SetAsideOut:
+def set_copy_aside(
+    copy_id: int,
+    session: SessionDep,
+    delete_grades: Annotated[
+        bool, Query(description="Delete its AI grades; without it, 409 `copies_graded`")
+    ] = False,
+) -> SetAsideOut:
     """Not a student's copy: its pages are set aside (as in the page strip) and it goes."""
-    gone: SetAside = matching.set_copy_aside(session, copy_id)
+    gone: SetAside = matching.set_copy_aside(session, copy_id, delete_grades=delete_grades)
     return SetAsideOut(**vars(gone))
 
 

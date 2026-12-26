@@ -771,7 +771,11 @@
         "pages_not_together": "Zwischen diesen Seiten liegen jetzt Seiten einer anderen Arbeit.",
         "copy_not_found": "Diese Arbeit gibt es nicht mehr (inzwischen geändert?).",
         "not_ready": "Noch ist nicht alles bereit für die Bewertung: Die Checkliste zeigt, was fehlt.",
-        "not_pseudonymized": "Bestätige die Pseudonymisierung, bevor die KI bewertet."
+        "not_pseudonymized": "Bestätige die Pseudonymisierung, bevor die KI bewertet.",
+        "grading_running": "Ein Bewertungsdurchgang läuft schon.",
+        "exam_not_grading": "Diese Prüfung ist nicht in der Bewertung: Bestätige zuerst die Pseudonymisierung.",
+        "grader_unavailable": "Die KI zum Bewerten ist nicht verfügbar: Prüfe sie in den Einstellungen.",
+        "copies_graded": "Diese Kopien haben schon Bewertungen der KI: Diese Änderung würde sie löschen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -960,7 +964,7 @@
             "title": "Pseudonymisierung bestätigt",
             "text": "Die KI bekommt die Antworten nur mit ihren Pseudonymen. Scans, Bereiche, Lernende und Aufgaben sind gesperrt.",
             "back": "Zurück zu den Scans",
-            "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung.",
+            "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung. Bisherige Bewertungen bleiben; ein laufender Durchgang wird abgebrochen.",
             "backDone": "Zurück bei den Scans: Sie sind wieder offen"
         },
         "samples": {
@@ -972,5 +976,22 @@
             "none": "Noch nichts zu zeigen: Die Stichproben erscheinen, sobald die Aufgaben ihre Bereiche haben.",
             "variant": "Variante {label}"
         }
+    },
+    "grading": {
+        "title": "Bewertung",
+        "intro": "Die KI bewertet jede Antwort einzeln, nur mit ihrem Pseudonym, und TRACE prüft jedes Ergebnis am Bewertungsraster. Leere Antworten bekommen 0 Punkte, ohne die KI zu fragen.",
+        "start": "{n} Antwort bewerten | {n} Antworten bewerten",
+        "startAgain": "{n} weitere Antwort bewerten | {n} weitere Antworten bewerten",
+        "runTitle": "Die Antworten werden bewertet",
+        "answers": "{n} Antwort insgesamt | {n} Antworten insgesamt",
+        "counts": {
+            "graded": "Von der KI bewertet",
+            "flagged": "Mit Hinweis",
+            "blank": "Leer",
+            "byHand": "Von Hand zu bewerten",
+            "stale": "Veraltet",
+            "open": "Noch nicht bewertet"
+        },
+        "done": "Jede Antwort hat ein Ergebnis, darum ist die Prüfung jetzt in der Durchsicht. Der Schritt Durchsicht kommt in einer späteren Version von TRACE; bis dahin sind die Ergebnisse hier gezählt."
     }
 }

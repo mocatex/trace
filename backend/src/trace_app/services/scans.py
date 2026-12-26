@@ -38,6 +38,7 @@ from trace_app.services import answer_sheets, audit
 from trace_app.services.batch import get_all
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_content_changeable, get_exam
+from trace_app.services.graded_copies import check_graded_copies
 from trace_app.services.jobs import create_job
 from trace_app.storage import scan_files
 from trace_app.storage.data_dir import DataDir
@@ -147,7 +148,7 @@ def upload_scans(
         raise ConflictError(code="upload_no_files", message="Choose at least one PDF")
     form: ExamForm | None = _upload_form(exam, form_id)
     if pages_per_copy is not None:
-        _set_pages_per_copy(session, exam, pages_per_copy, drop_regions)
+        _set_pages_per_copy(session, exam, pages_per_copy, drop_regions, delete_grades=False)
     elif exam.pages_per_copy is None:
         raise ConflictError(
             code="pages_per_copy_missing",
@@ -401,22 +402,27 @@ def _signatures(data_dir: DataDir) -> Callable[[Page], Signature]:
 
 
 def set_pages_per_copy(
-    session: Session, exam_id: int, pages_per_copy: int, drop_regions: bool = False
+    session: Session,
+    exam_id: int,
+    pages_per_copy: int,
+    drop_regions: bool = False,
+    delete_grades: bool = False,
 ) -> None:
     """Change how many pages a copy has; stacks that were split by the page count are split
     again, unless the teacher changed their copies by hand.
 
     Template regions on the pages after the new count would show on no page: 409
     `pages_per_copy_regions` (their ids) unless `drop_regions`, which deletes them (and the
-    copies' replacements of them)."""
+    copies' replacements of them). Graded copies split again: 409 `copies_graded` unless
+    `delete_grades`."""
     exam: Exam = get_exam(session, exam_id)
     check_scans_open(session, exam)
-    _set_pages_per_copy(session, exam, pages_per_copy, drop_regions)
+    _set_pages_per_copy(session, exam, pages_per_copy, drop_regions, delete_grades)
     session.commit()
 
 
 def _set_pages_per_copy(
-    session: Session, exam: Exam, pages_per_copy: int, drop_regions: bool
+    session: Session, exam: Exam, pages_per_copy: int, drop_regions: bool, delete_grades: bool
 ) -> None:
     if not 1 <= pages_per_copy <= MAX_PAGES_PER_COPY:
         raise ConflictError(
@@ -443,6 +449,21 @@ def _set_pages_per_copy(
             message=f"{len(beyond)} regions lie after page {pages_per_copy}: they'd be deleted",
             ids=[region.id for region in beyond],
         )
+    split_again: list[Upload] = list(
+        session.scalars(
+            statement=select(Upload).where(
+                Upload.exam_id == exam.id,
+                Upload.split_method == "page_count",
+                Upload.arranged_by_hand.is_(False),
+            )
+        )
+    )
+    check_graded_copies(
+        session,
+        exam,
+        {p.submission_id for u in split_again for p in u.pages if p.submission_id is not None},
+        delete_grades,
+    )
     audit.record(
         session,
         entity=exam,
@@ -458,13 +479,7 @@ def _set_pages_per_copy(
     for region in beyond:  # the copies' replacements of them go too (database)
         session.delete(instance=region)
     exam.pages_per_copy = pages_per_copy
-    for upload in session.scalars(
-        statement=select(Upload).where(
-            Upload.exam_id == exam.id,
-            Upload.split_method == "page_count",
-            Upload.arranged_by_hand.is_(False),
-        )
-    ):
+    for upload in split_again:
         _split_again(session, upload, pages_per_copy)
     answer_sheets.sync(session, exam)
 
@@ -486,12 +501,15 @@ def _split_again(session: Session, upload: Upload, pages_per_copy: int) -> None:
 # ---- Arranging by hand (the page strip) ------------------------------------------------
 
 
-def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
+def arrange_strip(
+    session: Session, exam_id: int, strip: Strip, delete_grades: bool = False
+) -> None:
     """Store the page strip as the teacher arranged it: the order of the pages, their copies,
     turns and which are set aside (domain/strip.py has the rules). Copies left without pages
     are deleted; new copies (also those named by an id deleted meanwhile) get the variant of
     the copy their first page came from. Stacks whose copies changed are marked as arranged
-    by hand."""
+    by hand. Graded copies whose pages change: 409 `copies_graded` unless `delete_grades`
+    (turning a page only makes their grades stale)."""
     exam: Exam = get_exam(session, exam_id)
     check_scans_open(session, exam)
     pages: dict[int, Page] = {page.id: page for page in _strip_pages(session, exam)}
@@ -520,6 +538,21 @@ def arrange_strip(session: Session, exam_id: int, strip: Strip) -> None:
     ]
     if not moved and not turned and _same_order(strip, pages):
         return
+    after: dict[int | None, tuple[int, ...]] = {
+        copy_id: tuple(page_ids)
+        for copy_id, page_ids in zip(strip.copies, copies_of(strip), strict=True)
+        if copy_id is not None
+    }
+    check_graded_copies(
+        session,
+        exam,
+        [
+            copy_id
+            for copy_id, page_ids in before.items()
+            if copy_id is not None and after.get(copy_id) != page_ids
+        ],
+        delete_grades,
+    )
 
     targets: list[Submission] = [
         copies[copy_id] if copy_id is not None else _new_copy(session, exam, pages[first[0]])
@@ -605,12 +638,21 @@ def _new_copy(session: Session, exam: Exam, first: Page) -> Submission:
 # ---- Deleting ---------------------------------------------------------------------------
 
 
-def delete_uploads(session: Session, data_dir: DataDir, upload_ids: Sequence[int]) -> None:
+def delete_uploads(
+    session: Session, data_dir: DataDir, upload_ids: Sequence[int], delete_grades: bool = False
+) -> None:
     """Delete the uploads with their pages and files; copies left without pages go too. All
-    or none; not while one is being rendered (cancel that first)."""
+    or none; not while one is being rendered (cancel that first). Graded copies with pages
+    in them: 409 `copies_graded` unless `delete_grades`."""
     uploads: list[Upload] = get_all(session, model=Upload, ids=upload_ids, what="upload")
     for upload in uploads:
         check_scans_open(session, upload.exam)
+        check_graded_copies(
+            session,
+            upload.exam,
+            {p.submission_id for p in upload.pages if p.submission_id is not None},
+            delete_grades,
+        )
     processing: list[int] = [u.id for u in uploads if u.status == UploadStatus.PROCESSING]
     if processing:
         raise ConflictError(

@@ -1612,6 +1612,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/grading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Grading */
+        get: operations["get_grading_api_exams__exam_id__grading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/grading/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Run
+         * @description Grades every answer without a current result. 409 `exam_not_grading`,
+         *     `grading_running`, `grader_unavailable`, `not_pseudonymized`, `job_end_before_start`.
+         */
+        post: operations["start_run_api_exams__exam_id__grading_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -2394,6 +2432,27 @@ export interface components {
         };
         /** @enum {string} */
         GraderBackendName: "fake" | "cli" | "api";
+        /**
+         * GradingOut
+         * @description Counts of the exam's answers by their current result.
+         */
+        GradingOut: {
+            /** Answers */
+            answers: number;
+            /** Graded */
+            graded: number;
+            /** Blank */
+            blank: number;
+            /** By Hand */
+            by_hand: number;
+            /** Flagged */
+            flagged: number;
+            /** Stale */
+            stale: number;
+            /** Open */
+            open: number;
+            run: components["schemas"]["JobOut"] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2726,6 +2785,11 @@ export interface components {
              * @default false
              */
             drop_regions: boolean;
+            /**
+             * Delete Grades
+             * @default false
+             */
+            delete_grades: boolean;
         };
         /**
          * PauseReason
@@ -2924,6 +2988,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** RunIn */
+        RunIn: {
+            /** Start At */
+            start_at?: string | null;
+            /** End At */
+            end_at?: string | null;
+        };
         /** SampleOut */
         SampleOut: {
             /** Copy Id */
@@ -2983,6 +3054,11 @@ export interface components {
             copies: components["schemas"]["StripCopyIn"][];
             /** Pages */
             pages: components["schemas"]["StripPageIn"][];
+            /**
+             * Delete Grades
+             * @default false
+             */
+            delete_grades: boolean;
         };
         /** StripPageIn */
         StripPageIn: {
@@ -3095,6 +3171,16 @@ export interface components {
          * @enum {string}
          */
         UploadStatus: "processing" | "ready" | "stopped";
+        /** UploadsDeleteIn */
+        UploadsDeleteIn: {
+            /** Ids */
+            ids: number[];
+            /**
+             * Delete Grades
+             * @default false
+             */
+            delete_grades: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3127,6 +3213,11 @@ export interface components {
              * @default false
              */
             drop_regions: boolean;
+            /**
+             * Delete Grades
+             * @default false
+             */
+            delete_grades: boolean;
         };
     };
     responses: never;
@@ -6471,7 +6562,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IdsIn"];
+                "application/json": components["schemas"]["UploadsDeleteIn"];
             };
         };
         responses: {
@@ -7275,7 +7366,10 @@ export interface operations {
     };
     set_copy_aside_api_copies__copy_id__set_aside_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Delete its AI grades; without it, 409 `copies_graded` */
+                delete_grades?: boolean;
+            };
             header?: never;
             path: {
                 copy_id: number;
@@ -7542,6 +7636,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExamOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_grading_api_exams__exam_id__grading_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_run_api_exams__exam_id__grading_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradingOut"];
                 };
             };
             /** @description Not Found */

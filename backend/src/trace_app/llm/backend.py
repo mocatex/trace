@@ -95,6 +95,16 @@ class Usage:
     cost_usd: float | None = None
     """Only with the API; a subscription has no price per call."""
 
+    def record(self) -> JSONObject:
+        """As stored with the call."""
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cache_read_tokens": self.cache_read_tokens,
+            "cache_write_tokens": self.cache_write_tokens,
+            "cost_usd": self.cost_usd,
+        }
+
 
 @dataclass(frozen=True)
 class GradeReply:
@@ -109,6 +119,11 @@ class GradeReply:
 class GraderError(Exception):
     """The call failed (timeout, refusal, broken response): the answer is tried again later or
     graded by hand."""
+
+
+class GraderUnavailableError(GraderError):
+    """The grader can't work at all (not installed, not logged in): no answer can be graded,
+    so the run stops with this message instead of flagging every answer."""
 
 
 class UsageLimitError(GraderError):

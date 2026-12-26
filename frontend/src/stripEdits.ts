@@ -78,6 +78,7 @@ export function toStripIn(strip: EditStrip): StripIn {
             rotation: item.rotation,
             copy_index: item.copy ? (index.get(item.copy) ?? null) : null,
         })),
+        delete_grades: false,
     };
 }
 

@@ -280,6 +280,23 @@ def check_content_changeable(session: Session, exam: Exam) -> None:
     check_course_active(session, exam)
 
 
+CONFIRMED: frozenset[ExamStatus] = frozenset(
+    {ExamStatus.GRADING, ExamStatus.REVIEW, ExamStatus.RELEASED, ExamStatus.FINAL}
+)
+"""The statuses after the pseudonymization is confirmed (services/pseudonymization.py)."""
+
+
+def check_pseudonymized(exam: Exam) -> None:
+    """Every AI request with answer content calls this first: 409 `not_pseudonymized`
+    before the teacher has confirmed the pseudonymization."""
+    if ExamStatus(exam.status) not in CONFIRMED:
+        raise ConflictError(
+            code="not_pseudonymized",
+            message=f"Confirm the pseudonymization of exam {exam.exam_code} before grading",
+            ids=[exam.id],
+        )
+
+
 def check_course_active(session: Session, exam: Exam) -> None:
     get_active_class(session, exam.course.class_id)  # 409 class_archived
     get_active_module(session, exam.course.module_id)  # 409 module_archived

@@ -104,6 +104,9 @@ class PagesPerCopyIn(BaseModel):
     drop_regions: bool = False
     """Delete the template regions on the pages after the new count (the teacher confirmed);
     without it, 409 `pages_per_copy_regions` names them."""
+    delete_grades: bool = False
+    """Delete the AI grades of graded copies this changes (the teacher confirmed); without
+    it, 409 `copies_graded` names those copies."""
 
 
 class StripCopyIn(BaseModel):
@@ -126,6 +129,9 @@ class StripIn(BaseModel):
 
     copies: list[StripCopyIn]
     pages: list[StripPageIn]
+    delete_grades: bool = False
+    """Delete the AI grades of graded copies this changes (the teacher confirmed); without
+    it, 409 `copies_graded` names those copies."""
 
 
 @router.get(path="/exams/{exam_id}/scans")
@@ -168,7 +174,11 @@ def set_pages_per_copy(exam_id: int, body: PagesPerCopyIn, session: SessionDep) 
     `pages_per_copy_regions` (the regions' ids) when template regions lie after the new count,
     unless `drop_regions`."""
     scans.set_pages_per_copy(
-        session, exam_id, pages_per_copy=body.pages_per_copy, drop_regions=body.drop_regions
+        session,
+        exam_id,
+        pages_per_copy=body.pages_per_copy,
+        drop_regions=body.drop_regions,
+        delete_grades=body.delete_grades,
     )
     return _out(scans.get_scans(session, exam_id))
 
@@ -188,6 +198,7 @@ def arrange_strip(exam_id: int, body: StripIn, session: SessionDep) -> ScansOut:
                 for page in body.pages
             ),
         ),
+        delete_grades=body.delete_grades,
     )
     return _out(scans.get_scans(session, exam_id))
 
@@ -199,10 +210,16 @@ def check_turned_pages(exam_id: int, session: SessionDep) -> ScansOut:
     return _out(scans.get_scans(session, exam_id))
 
 
+class UploadsDeleteIn(IdsIn):
+    delete_grades: bool = False
+    """Delete the AI grades of graded copies this changes (the teacher confirmed); without
+    it, 409 `copies_graded` names those copies."""
+
+
 @router.post(path="/uploads/delete", status_code=status.HTTP_204_NO_CONTENT)
-def delete_uploads(body: IdsIn, session: SessionDep, data_dir: DataDirDep) -> Response:
+def delete_uploads(body: UploadsDeleteIn, session: SessionDep, data_dir: DataDirDep) -> Response:
     """With their pages and files; copies left without pages go too."""
-    scans.delete_uploads(session, data_dir, upload_ids=body.ids)
+    scans.delete_uploads(session, data_dir, upload_ids=body.ids, delete_grades=body.delete_grades)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -5,6 +5,7 @@ from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
+from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.job import Job
 from trace_app.db.models.name_reading import NameReading
 from trace_app.db.models.region import Region
@@ -13,6 +14,7 @@ from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
 
 __all__: list[str] = [
+    "AIGrade",
     "Absence",
     "AnswerSheet",
     "AuditEvent",
@@ -22,6 +24,7 @@ __all__: list[str] = [
     "Exercise",
     "Figure",
     "Job",
+    "LLMCall",
     "Module",
     "NameReading",
     "Page",

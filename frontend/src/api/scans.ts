@@ -64,18 +64,26 @@ export function setPagesPerCopy(
     examId: number,
     pagesPerCopy: number,
     dropRegions = false,
+    deleteGrades = false,
 ): Promise<Scans> {
     return send(
         api.PUT("/api/exams/{exam_id}/pages-per-copy", {
             params: { path: { exam_id: examId } },
-            body: { pages_per_copy: pagesPerCopy, drop_regions: dropRegions },
+            body: {
+                pages_per_copy: pagesPerCopy,
+                drop_regions: dropRegions,
+                delete_grades: deleteGrades,
+            },
         }),
     );
 }
 
-/** With their pages and files; copies left without pages go too. */
-export function deleteUploads(ids: number[]): Promise<void> {
-    return sendVoid(api.POST("/api/uploads/delete", { body: { ids } }));
+/** With their pages and files; copies left without pages go too. 409 `copies_graded`
+ * unless `deleteGrades`. */
+export function deleteUploads(ids: number[], deleteGrades = false): Promise<void> {
+    return sendVoid(
+        api.POST("/api/uploads/delete", { body: { ids, delete_grades: deleteGrades } }),
+    );
 }
 
 /** The strip after a change by hand (turn, cut, join, move, set aside, bring back); Undo
