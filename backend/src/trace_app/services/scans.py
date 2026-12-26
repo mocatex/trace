@@ -79,21 +79,7 @@ def get_scans(session: Session, exam_id: int) -> Scans:
             statement=select(Page).where(Page.exam_id == exam.id).order_by(Page.position, Page.id)
         )
     )
-    copies: list[Submission] = list(
-        session.scalars(
-            statement=select(Submission)
-            .where(Submission.exam_id == exam.id)
-            .options(selectinload(Submission.pages))
-            # Loaded copies keep their pages in the order they were loaded in (sessions don't
-            # expire on commit): after the strip was arranged, read them again.
-            .execution_options(populate_existing=True)
-        )
-    )
-    first_position: dict[int, int] = {}
-    for page in pages:
-        if page.submission_id is not None:
-            first_position.setdefault(page.submission_id, page.position)
-    copies.sort(key=lambda copy: (first_position.get(copy.id, 0), copy.id))
+    copies: list[Submission] = copies_in_strip_order(session, exam)
     students: int = _active_students(session, exam)
     return Scans(
         exam=exam,
@@ -117,6 +103,25 @@ def get_scans(session: Session, exam_id: int) -> Scans:
             students=students,
         ),
     )
+
+
+def copies_in_strip_order(session: Session, exam: Exam) -> list[Submission]:
+    """The exam's copies with their pages, in the order of their first page: "Copy 1", 2, …"""
+    copies: list[Submission] = list(
+        session.scalars(
+            statement=select(Submission)
+            .where(Submission.exam_id == exam.id)
+            .options(selectinload(Submission.pages))
+            # Loaded copies keep their pages in the order they were loaded in (sessions don't
+            # expire on commit): after the strip was arranged, read them again.
+            .execution_options(populate_existing=True)
+        )
+    )
+    first: dict[int, int] = {
+        copy.id: min((page.position for page in copy.pages), default=0) for copy in copies
+    }
+    copies.sort(key=lambda copy: (first[copy.id], copy.id))
+    return copies
 
 
 # ---- Uploading --------------------------------------------------------------------------

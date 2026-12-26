@@ -10,6 +10,7 @@ import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
 import LaterStep from "@/pages/exam/LaterStep.vue";
 import RegionsStep from "@/pages/exam/RegionsStep.vue";
 import ScansStep from "@/pages/exam/ScansStep.vue";
+import StudentsStep from "@/pages/exam/StudentsStep.vue";
 import ExamsPage from "@/pages/ExamsPage.vue";
 import ExercisePage from "@/pages/ExercisePage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
@@ -28,6 +29,7 @@ const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
     exercises: ExercisesStep,
     scans: ScansStep,
     regions: RegionsStep,
+    students: StudentsStep,
 };
 
 /** One page per step; steps not built yet share a page that says so. */

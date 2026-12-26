@@ -118,6 +118,9 @@ class IngestProgressOut(BaseModel):
     """Still being prepared, or stopped (to delete and upload again)."""
     exercises_without_region: int
     """Of all forms: exercises no template region shows."""
+    copies_without_student: int
+    copies_without_variant: int
+    """From a mixed stack, its variant not chosen yet."""
 
 
 class ExamOut(_ExamDetails):

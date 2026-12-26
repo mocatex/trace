@@ -325,12 +325,15 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
 class IngestProgress:
     """How far the work between "Start scans" and grading is, for the step bar: the Scans step
     is done once there are copies and every upload is ready, the Regions step once every
-    exercise has a region."""
+    exercise has a region, the Students step once every copy has its student and variant."""
 
     copies: int
     uploads_not_ready: int
     """Still being prepared, or stopped (to delete and upload again)."""
     exercises_without_region: int
+    copies_without_student: int
+    copies_without_variant: int
+    """From a mixed stack, its variant not chosen yet."""
     """Of all forms: exercises no template region shows."""
 
 
@@ -345,11 +348,11 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
             )
         )
     )
+    copies: Sequence[tuple[int | None, int | None]] = session.execute(
+        select(Submission.student_id, Submission.form_id).where(Submission.exam_id == exam.id)
+    ).all()
     return IngestProgress(
-        copies=session.scalar(
-            select(func.count()).select_from(Submission).where(Submission.exam_id == exam.id)
-        )
-        or 0,
+        copies=len(copies),
         uploads_not_ready=session.scalar(
             select(func.count())
             .select_from(Upload)
@@ -357,6 +360,8 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
         )
         or 0,
         exercises_without_region=sum(i not in drawn for i in exercise_ids),
+        copies_without_student=sum(student is None for student, _ in copies),
+        copies_without_variant=sum(form is None for _, form in copies),
     )
 
 

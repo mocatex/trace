@@ -1367,6 +1367,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/matching": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Matching */
+        get: operations["get_matching_api_exams__exam_id__matching_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copies/{copy_id}/name-box": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Name Box
+         * @description The copy's name box with a little room around it, nothing blacked out: never sent to
+         *     the AI. With the current `v` (from `name_url`) the browser may keep it.
+         */
+        get: operations["name_box_api_copies__copy_id__name_box_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Match Copies
+         * @description Each copy gets its student, in order; all or nothing. A student who has another copy
+         *     moves here (`moved` says from where), and one marked absent isn't any more. 409
+         *     `student_not_in_class` for anyone outside the exam's class.
+         */
+        put: operations["match_copies_api_exams__exam_id__matches_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/absences/{student_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Absent
+         * @description 409 `student_has_copy` when marking a student absent who has a copy.
+         */
+        put: operations["set_absent_api_exams__exam_id__absences__student_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copies/{copy_id}/variant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Variant */
+        put: operations["set_variant_api_copies__copy_id__variant_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copies/{copy_id}/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Copy Aside
+         * @description Not a student's copy: its pages are set aside (as in the page strip) and it goes.
+         */
+        post: operations["set_copy_aside_api_copies__copy_id__set_aside_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Copy
+         * @description Pages set aside become one copy again (Undo of set-aside), with its variant and
+         *     student if still free. 409 `pages_not_set_aside` or `pages_not_together` if they changed
+         *     meanwhile.
+         */
+        post: operations["bring_back_copy_api_exams__exam_id__copies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1391,6 +1530,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbsenceIn */
+        AbsenceIn: {
+            /** Absent */
+            absent: boolean;
+        };
         /** AnswerPartOut */
         AnswerPartOut: {
             /** Page */
@@ -1481,6 +1625,15 @@ export interface components {
              */
             drop_regions: boolean;
         };
+        /** BringBackIn */
+        BringBackIn: {
+            /** Page Ids */
+            page_ids: number[];
+            /** Form Id */
+            form_id: number | null;
+            /** Student Id */
+            student_id: number | null;
+        };
         /** ClassIn */
         ClassIn: {
             /** Name */
@@ -1558,6 +1711,28 @@ export interface components {
             own_regions: boolean;
             /** Page Missing */
             page_missing: boolean;
+        };
+        /** CopyIdOut */
+        CopyIdOut: {
+            /** Id */
+            id: number;
+        };
+        /** CopyMatchOut */
+        CopyMatchOut: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: number;
+            /** Form Id */
+            form_id: number | null;
+            /** Student Id */
+            student_id: number | null;
+            /** Page Ids */
+            page_ids: number[];
+            /** Own Regions */
+            own_regions: number;
+            /** Name Url */
+            name_url: string | null;
         };
         /** CopyOut */
         CopyOut: {
@@ -2118,6 +2293,10 @@ export interface components {
             uploads_not_ready: number;
             /** Exercises Without Region */
             exercises_without_region: number;
+            /** Copies Without Student */
+            copies_without_student: number;
+            /** Copies Without Variant */
+            copies_without_variant: number;
         };
         /** JobOut */
         JobOut: {
@@ -2220,6 +2399,32 @@ export interface components {
             /** Html */
             html: string;
         };
+        /** MatchIn */
+        MatchIn: {
+            /** Copy Id */
+            copy_id: number;
+            /** Student Id */
+            student_id: number | null;
+        };
+        /** MatchesIn */
+        MatchesIn: {
+            /** Matches */
+            matches: components["schemas"]["MatchIn"][];
+        };
+        /** MatchesOut */
+        MatchesOut: {
+            /** Moved */
+            moved: components["schemas"]["MovedOut"][];
+        };
+        /** MatchingOut */
+        MatchingOut: {
+            /** Name Box */
+            name_box: boolean;
+            /** Copies */
+            copies: components["schemas"]["CopyMatchOut"][];
+            /** Students */
+            students: components["schemas"]["StudentMatchOut"][];
+        };
         /** Mistake */
         "Mistake-Input": {
             /**
@@ -2274,6 +2479,18 @@ export interface components {
             archived_at: string | null;
             /** Course Count */
             course_count: number;
+        };
+        /**
+         * MovedOut
+         * @description A student taken from one copy for another: that copy is without a student now.
+         */
+        MovedOut: {
+            /** Student Id */
+            student_id: number;
+            /** From Copy */
+            from_copy: number;
+            /** To Copy */
+            to_copy: number;
         };
         /** NewCourseIn */
         NewCourseIn: {
@@ -2551,6 +2768,18 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["ScanWarningOut"][];
         };
+        /**
+         * SetAsideOut
+         * @description What the copy was: send it to `POST /exams/{id}/copies` to bring it back.
+         */
+        SetAsideOut: {
+            /** Page Ids */
+            page_ids: number[];
+            /** Form Id */
+            form_id: number | null;
+            /** Student Id */
+            student_id: number | null;
+        };
         /** StripCopyIn */
         StripCopyIn: {
             /** Id */
@@ -2605,6 +2834,21 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
+        };
+        /** StudentMatchOut */
+        StudentMatchOut: {
+            /** Id */
+            id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Left */
+            left: boolean;
+            /** Copy Id */
+            copy_id: number | null;
+            /** Absent */
+            absent: boolean;
         };
         /** StudentOut */
         StudentOut: {
@@ -2670,16 +2914,26 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /** VariantIn */
-        VariantIn: {
-            /** Copy From */
-            copy_from?: number | null;
-        };
         /**
          * WarningCode
          * @enum {string}
          */
         WarningCode: "copy_page_count" | "fewer_copies" | "more_copies";
+        /** VariantIn */
+        trace_app__api__exams__VariantIn: {
+            /** Copy From */
+            copy_from?: number | null;
+        };
+        /** VariantIn */
+        trace_app__api__matching__VariantIn: {
+            /** Form Id */
+            form_id: number;
+            /**
+             * Drop Regions
+             * @default false
+             */
+            drop_regions: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -4566,7 +4820,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VariantIn"];
+                "application/json": components["schemas"]["trace_app__api__exams__VariantIn"];
             };
         };
         responses: {
@@ -6485,6 +6739,364 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_matching_api_exams__exam_id__matching_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    name_box_api_copies__copy_id__name_box_get: {
+        parameters: {
+            query?: {
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    match_copies_api_exams__exam_id__matches_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_absent_api_exams__exam_id__absences__student_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+                student_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_variant_api_copies__copy_id__variant_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["trace_app__api__matching__VariantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_copy_aside_api_copies__copy_id__set_aside_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetAsideOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_copy_api_exams__exam_id__copies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BringBackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyIdOut"];
                 };
             };
             /** @description Not Found */

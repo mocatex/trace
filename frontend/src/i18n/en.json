@@ -757,7 +757,13 @@
         "regions_changed": "The regions were changed meanwhile: reload the page.",
         "regions_need_scans": "Upload scans first: regions are drawn on a scanned copy.",
         "region_page_outside": "This page is after the last page of a copy.",
-        "region_exercise_unknown": "This exercise belongs to another variant."
+        "region_exercise_unknown": "This exercise belongs to another variant.",
+        "student_not_in_class": "Only students of the exam's class can be matched to its copies.",
+        "student_has_copy": "This student has a copy of the exam, so they weren't absent.",
+        "copy_has_own_regions": "The copy has regions for itself only; they belong to its variant.",
+        "pages_not_set_aside": "These pages aren't set aside any more (changed meanwhile?).",
+        "pages_not_together": "Pages of another copy lie between these pages now.",
+        "copy_not_found": "This copy doesn't exist any more (changed meanwhile?)."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -836,5 +842,43 @@
             "cancelled": "Cancelled"
         },
         "keepRunning": "Keep job"
+    },
+    "matching": {
+        "notStarted": "Copies are matched to students once they're uploaded: start the scans first.",
+        "noCopies": "No copies yet: upload the scans first.",
+        "summary": "{done} of {total} copies have a student",
+        "missingCount": "{n} student without a copy | {n} students without a copy",
+        "onlyOpen": "Only without a student",
+        "noNameBox": {
+            "title": "No name box yet",
+            "description": "Draw the name box on Regions to see each copy's name here. The AI never sees it.",
+            "action": "Draw it on Regions"
+        },
+        "allMatched": "Every copy has its student.",
+        "pages": "{n} page | {n} pages",
+        "showCopy": "Show the copy",
+        "showCopyOf": "Show copy {n}",
+        "nameOf": "Name on copy {n}",
+        "noName": "No name box",
+        "pick": "Pick a student…",
+        "studentOf": "Student of copy {n}",
+        "left": "left",
+        "onCopy": "copy {n}",
+        "movedTo": "{name} moved to copy {n}",
+        "chooseVariant": "Variant?",
+        "variantOf": "Variant of copy {n}",
+        "menuOf": "Actions for copy {n}",
+        "removeStudent": "Remove the student",
+        "notAStudentsCopy": "Not a student's copy",
+        "setAside": "Copy {n} set aside: its pages are greyed in the page strip",
+        "missing": "Students without a copy",
+        "missingHelp": "Mark those who were absent: they no longer count as missing, and their mark will say \"absent\". If their copy comes in later, matching it takes the mark away.",
+        "absent": "Absent",
+        "undone": "Undone",
+        "variantRegions": {
+            "title": "Change the variant of copy {n}?",
+            "description": "Its region for this copy only goes: it belongs to the old variant. | Its {n} regions for this copy only go: they belong to the old variant.",
+            "confirm": "Change and delete"
+        }
     }
 }

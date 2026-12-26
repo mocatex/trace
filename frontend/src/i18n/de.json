@@ -757,7 +757,13 @@
         "regions_changed": "Die Bereiche wurden in der Zwischenzeit geändert: Lade die Seite neu.",
         "regions_need_scans": "Lade zuerst Scans hoch: Bereiche werden auf einer gescannten Kopie gezeichnet.",
         "region_page_outside": "Diese Seite liegt nach der letzten Seite einer Kopie.",
-        "region_exercise_unknown": "Diese Aufgabe gehört zu einer anderen Variante."
+        "region_exercise_unknown": "Diese Aufgabe gehört zu einer anderen Variante.",
+        "student_not_in_class": "Den Arbeiten können nur Lernende der Klasse der Prüfung zugeordnet werden.",
+        "student_has_copy": "Diese Person hat eine Arbeit abgegeben, war also nicht abwesend.",
+        "copy_has_own_regions": "Die Arbeit hat Bereiche nur für sich; sie gehören zu ihrer Variante.",
+        "pages_not_set_aside": "Diese Seiten sind nicht mehr beiseitegelegt (inzwischen geändert?).",
+        "pages_not_together": "Zwischen diesen Seiten liegen jetzt Seiten einer anderen Arbeit.",
+        "copy_not_found": "Diese Arbeit gibt es nicht mehr (inzwischen geändert?)."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -836,5 +842,43 @@
             "cancelled": "Abgebrochen"
         },
         "keepRunning": "Auftrag behalten"
+    },
+    "matching": {
+        "notStarted": "Arbeiten werden den Lernenden zugeordnet, sobald sie hochgeladen sind: starte zuerst die Scans.",
+        "noCopies": "Noch keine Arbeiten: lade zuerst die Scans hoch.",
+        "summary": "{done} von {total} Arbeiten haben eine Person",
+        "missingCount": "{n} Person ohne Arbeit | {n} Personen ohne Arbeit",
+        "onlyOpen": "Nur ohne Person",
+        "noNameBox": {
+            "title": "Noch kein Namensfeld",
+            "description": "Zeichne das Namensfeld unter Bereiche, um hier den Namen jeder Arbeit zu sehen. Die KI sieht es nie.",
+            "action": "Unter Bereiche zeichnen"
+        },
+        "allMatched": "Jede Arbeit hat ihre Person.",
+        "pages": "{n} Seite | {n} Seiten",
+        "showCopy": "Arbeit anzeigen",
+        "showCopyOf": "Arbeit {n} anzeigen",
+        "nameOf": "Name auf Arbeit {n}",
+        "noName": "Kein Namensfeld",
+        "pick": "Person wählen …",
+        "studentOf": "Person von Arbeit {n}",
+        "left": "ausgetreten",
+        "onCopy": "Arbeit {n}",
+        "movedTo": "{name} ist jetzt bei Arbeit {n}",
+        "chooseVariant": "Variante?",
+        "variantOf": "Variante von Arbeit {n}",
+        "menuOf": "Aktionen für Arbeit {n}",
+        "removeStudent": "Person entfernen",
+        "notAStudentsCopy": "Keine Arbeit einer Person",
+        "setAside": "Arbeit {n} beiseitegelegt: ihre Seiten sind im Seitenstreifen grau",
+        "missing": "Lernende ohne Arbeit",
+        "missingHelp": "Markiere, wer abwesend war: Diese Personen fehlen dann nicht mehr, und bei ihrer Note steht «abwesend». Kommt ihre Arbeit später doch, wird die Markierung beim Zuordnen entfernt.",
+        "absent": "Abwesend",
+        "undone": "Rückgängig gemacht",
+        "variantRegions": {
+            "title": "Variante von Arbeit {n} ändern?",
+            "description": "Ihr Bereich nur für diese Arbeit wird gelöscht: Er gehört zur alten Variante. | Ihre {n} Bereiche nur für diese Arbeit werden gelöscht: Sie gehören zur alten Variante.",
+            "confirm": "Ändern und löschen"
+        }
     }
 }

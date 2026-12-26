@@ -2,7 +2,7 @@
 
 from typing import override
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base
@@ -80,10 +80,19 @@ class Upload(Base):
 
 
 class Submission(Base):
-    """One student's copy: the pages they handed in, in order. Its student is assigned in
-    the Students step (M6)."""
+    """One student's copy: the pages they handed in, in order. Its student is matched in the
+    Students step."""
 
     __tablename__ = "submission"
+    __table_args__: tuple[Index, ...] = (
+        Index(
+            "uq_submission_student",
+            "exam_id",
+            "student_id",
+            unique=True,
+            sqlite_where=text("student_id IS NOT NULL"),
+        ),
+    )
 
     exam_id: Mapped[int] = mapped_column(
         ForeignKey(column="exam.id", ondelete="CASCADE"), index=True
@@ -92,6 +101,11 @@ class Submission(Base):
         ForeignKey(column="exam_form.id", ondelete="SET NULL"), index=True
     )
     """Its variant; None while undecided (from a mixed stack)."""
+    student_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="student.id", ondelete="RESTRICT"), index=True
+    )
+    """Whose copy it is; None until matched. Each student at most once per exam. A student
+    with a copy can't be deleted (they can be marked as left)."""
 
     pages: Mapped[list[Page]] = relationship(
         back_populates="submission", order_by="[Page.position, Page.id]"

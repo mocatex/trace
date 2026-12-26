@@ -271,9 +271,18 @@ def test_the_exam_tells_how_far_its_scans_and_regions_are(
     def progress() -> Json:
         return client.get(url=f"/api/exams/{exam.id}").json()["progress"]
 
-    assert progress() == {"copies": 0, "uploads_not_ready": 1, "exercises_without_region": 3}
+    nothing: Json = {"copies_without_student": 0, "copies_without_variant": 0}
+    assert progress() == {"copies": 0, "uploads_not_ready": 1, "exercises_without_region": 3} | (
+        nothing
+    )
     run_jobs()
-    assert progress() == {"copies": 1, "uploads_not_ready": 0, "exercises_without_region": 3}
+    assert progress() == {
+        "copies": 1,
+        "uploads_not_ready": 0,
+        "exercises_without_region": 3,
+        "copies_without_student": 1,  # the Students step's work
+        "copies_without_variant": 0,
+    }
     first, second, _ = exam.exercises[0]
     # Two parts of one exercise count once; a mask counts for none.
     assert save(

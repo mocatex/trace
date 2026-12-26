@@ -58,7 +58,13 @@ function exam(changes: Partial<Exam> = {}): Exam {
         empty_forms: 0,
         open_rubrics: 1,
         totals_differ: false,
-        progress: { copies: 0, uploads_not_ready: 0, exercises_without_region: 1 },
+        progress: {
+            copies: 0,
+            uploads_not_ready: 0,
+            exercises_without_region: 1,
+            copies_without_student: 0,
+            copies_without_variant: 0,
+        },
         ...changes,
     };
 }

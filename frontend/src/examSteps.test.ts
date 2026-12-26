@@ -11,9 +11,16 @@ import {
     type StepState,
 } from "./examSteps";
 
-const NOTHING = { copies: 0, uploads_not_ready: 0, exercises_without_region: 3 };
-const SCANNED = { copies: 11, uploads_not_ready: 0, exercises_without_region: 3 };
-const DRAWN = { copies: 11, uploads_not_ready: 0, exercises_without_region: 0 };
+const NOTHING = {
+    copies: 0,
+    uploads_not_ready: 0,
+    exercises_without_region: 3,
+    copies_without_student: 0,
+    copies_without_variant: 0,
+};
+const SCANNED = { ...NOTHING, copies: 11, copies_without_student: 11 };
+const DRAWN = { ...SCANNED, exercises_without_region: 0 };
+const MATCHED = { ...DRAWN, copies_without_student: 0 };
 
 function exam(status: ExamStatus, progress = NOTHING): StepsOf {
     return { status, progress };
@@ -43,7 +50,8 @@ describe("openingStep", () => {
     it("opens at the current step, or the last built step before it", () => {
         expect(openingStep(exam("setup"))).toBe("exercises");
         expect(openingStep(exam("ingest", SCANNED))).toBe("regions");
-        expect(openingStep(exam("ingest", DRAWN))).toBe("regions"); // Students comes in M6
+        expect(openingStep(exam("ingest", DRAWN))).toBe("students");
+        expect(openingStep(exam("ingest", MATCHED))).toBe("students"); // the gate comes next
     });
 });
 
@@ -66,6 +74,13 @@ describe("stepState", () => {
             "later",
             "later",
         ]);
+        // A copy of a mixed stack without its variant: Students isn't done.
+        expect(
+            stepState("students", exam("ingest", { ...MATCHED, copies_without_variant: 1 })),
+        ).toBe("current");
+        expect(
+            stepState("students", exam("ingest", { ...MATCHED, exercises_without_region: 1 })),
+        ).toBe("done");
         // Every upload deleted after the regions were drawn: Scans is current again.
         expect(states(exam("ingest", { ...DRAWN, copies: 0 }))).toEqual([
             "done",
