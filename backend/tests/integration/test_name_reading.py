@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from tests.conftest import ScanSets
 from tests.helpers import exam_with_scans_started, name_box, upload_scans
 from trace_app.config import Settings
+from trace_app.dev_classes import INF23A, INF23A_LEFT
+from trace_app.dev_scans import Student, class_list
 from trace_app.ingestion.name_reader import ReaderUnavailableError
 from trace_app.jobs import read_names, render_scans
 from trace_app.jobs.handler import JobContext
@@ -101,13 +103,10 @@ class Exam:
 
 
 @pytest.fixture
-def exam(
-    client: TestClient,
-    scan_sets: ScanSets,
-    sessions: sessionmaker[Session],
-    data_dir: DataDir,
-    reader: FakeReader,
-) -> Exam:
+def run(
+    sessions: sessionmaker[Session], data_dir: DataDir, reader: FakeReader
+) -> Callable[[], None]:
+    """Runs the waiting jobs (rendering, splitting, reading names with the fake reader)."""
     worker = JobWorker(
         context=JobContext(session_factory=sessions, data_dir=data_dir, read_names=True),
         handlers={
@@ -116,12 +115,63 @@ def exam(
         },
     )
 
-    def run() -> None:
+    def run_all() -> None:
         while worker.run_next():
             pass
 
+    return run_all
+
+
+@pytest.fixture
+def exam(client: TestClient, scan_sets: ScanSets, run: Callable[[], None]) -> Exam:
     folder, _ = scan_sets("singles")
     return Exam(client, run, folder)
+
+
+def misread(name: str) -> str:
+    """The name as a reader might get it wrong: two letters of its last word swapped."""
+    *rest, last = name.split(" ")
+    at: int = max(len(last) - 3, 0)
+    return " ".join([*rest, last[:at] + last[at + 1] + last[at] + last[at + 2 :]])
+
+
+def test_the_messy_stacks_names_find_their_students(
+    client: TestClient, scan_sets: ScanSets, run: Callable[[], None], reader: FakeReader
+) -> None:
+    """The names as the messy stack's students wrote them (umlauts spelled out, last name
+    first, an initial, a typo), each read with two more letters swapped, one student absent:
+    every copy gets its student, filled in or suggested, and never a wrong one."""
+    folder, manifest = scan_sets("messy")
+    students: list[Student] = class_list(INF23A, INF23A_LEFT)
+    exam_id: int = exam_with_scans_started(
+        client, names=[(s.last_name, s.first_name) for s in students]
+    )
+    assert upload_scans(client, exam_id, [folder / "messy.pdf"]).status_code == 201
+    run()
+    (stack,) = manifest.uploads
+    reader.answers = [[misread(copy.name_written)] for copy in stack.copies]
+    form: Json = client.get(url=f"/api/exams/{exam_id}").json()["forms"][0]["id"]
+    drawn = client.put(url=f"/api/forms/{form}/regions", json={"regions": [name_box()]})
+    assert drawn.status_code == 200, drawn.json()
+    run()
+    assert reader.answers == []  # every copy was read, once
+
+    found: Json = client.get(url=f"/api/exams/{exam_id}/matching").json()
+    ids: dict[tuple[str, str], int] = {
+        (s["last_name"], s["first_name"]): s["id"] for s in found["students"]
+    }
+    whose: list[int] = [ids[c.student.last_name, c.student.first_name] for c in stack.copies]
+    filled: list[int | None] = [c["student_id"] for c in found["copies"]]
+    suggested: list[int | None] = [
+        c["suggestion"]["student_id"] if c["suggestion"] else None for c in found["copies"]
+    ]
+    assert len(filled) == len(whose) == 10
+    for truth, student, suggestion in zip(whose, filled, suggested, strict=True):
+        assert truth in (student, suggestion)
+        assert student in (truth, None)  # nothing wrong filled in
+    assert sum(student is not None for student in filled) >= 8  # most of them sure
+    (absent,) = manifest.absent
+    assert ids[absent.last_name, absent.first_name] not in [*filled, *suggested]
 
 
 def test_drawing_the_name_box_starts_reading(exam: Exam, reader: FakeReader) -> None:

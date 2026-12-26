@@ -73,11 +73,11 @@ async function back(): Promise<void> {
                         name="i-lucide-shield-check"
                         class="mt-0.5 size-6 shrink-0 text-success"
                     />
-                    <div class="flex max-w-3xl flex-col gap-1">
+                    <div class="flex min-w-0 flex-col gap-1">
                         <h2 class="text-lg font-semibold text-highlighted">
                             {{ t("gate.done.title") }}
                         </h2>
-                        <p class="text-muted">{{ t("gate.done.text") }}</p>
+                        <p class="text-pretty text-muted">{{ t("gate.done.text") }}</p>
                     </div>
                 </div>
                 <div

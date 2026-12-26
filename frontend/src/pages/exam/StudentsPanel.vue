@@ -14,6 +14,7 @@
  * every second.
  */
 import type { ContextMenuItem, SelectItem } from "@nuxt/ui";
+import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useEventListener, useLocalStorage } from "@vueuse/core";
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -310,14 +311,14 @@ async function chooseVariant(copy: CopyMatch, formId: number): Promise<void> {
             description: t("matching.variantRegions.description", copy.own_regions),
             confirmLabel: t("matching.variantRegions.confirm"),
         });
+        if (!yes) {
+            await reload();
+            return;
+        }
         try {
-            if (yes) {
-                await setVariant(copy.id, formId, true);
-            }
+            await setVariant(copy.id, formId, true);
         } catch (again: unknown) {
             showError(again);
-        }
-        if (!yes) {
             await reload();
             return;
         }

@@ -1,22 +1,26 @@
 import UApp from "@nuxt/ui/components/App.vue";
+import USelect from "@nuxt/ui/components/Select.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, type Component } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
+import { ApiError } from "@/api/errors";
 import type { Exam } from "@/api/exams";
 import {
     fetchMatching,
     matchCopies,
     readNames,
     setAbsent,
+    setVariant,
     type CopyMatch,
     type Matching,
     type ReaderStatus,
     type StudentMatch,
 } from "@/api/matching";
 import StudentPicker from "@/components/StudentPicker.vue";
+import { useConfirm } from "@/composables/useConfirm";
 import { i18n } from "@/i18n";
 
 import StudentsPanel from "./StudentsPanel.vue";
@@ -27,7 +31,11 @@ vi.mock("@/api/matching", async (original) => ({
     matchCopies: vi.fn(),
     readNames: vi.fn(),
     setAbsent: vi.fn(),
+    setVariant: vi.fn(),
 }));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: vi.fn() }));
+const confirm = vi.fn<(options: { title: string; description: string }) => Promise<boolean>>();
+vi.mocked(useConfirm).mockReturnValue(confirm);
 
 const EXAM = {
     id: 5,
@@ -78,9 +86,9 @@ const MATCHING: Matching = {
 
 let wrapper: VueWrapper | undefined;
 
-async function mountPanel(): Promise<VueWrapper> {
+async function mountPanel(exam: Exam = EXAM): Promise<VueWrapper> {
     wrapper = mount(
-        defineComponent(() => () => h(UApp, () => h(StudentsPanel, { exam: EXAM }))),
+        defineComponent(() => () => h(UApp, () => h(StudentsPanel, { exam }))),
         {
             global: {
                 plugins: [
@@ -97,6 +105,13 @@ async function mountPanel(): Promise<VueWrapper> {
     );
     await flushPromises();
     return wrapper;
+}
+
+/** Cmd+Z, with nothing focused. */
+async function pressUndo(): Promise<void> {
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true }));
+    await flushPromises();
 }
 
 function row(panel: VueWrapper, copyId: number): ReturnType<VueWrapper["get"]> {
@@ -166,6 +181,47 @@ describe("StudentsPanel", () => {
                 { copy_id: 11, student_id: 7 },
             ],
         ]);
+    });
+
+    it("asks before a new variant drops the copy's own regions; Cmd+Z undoes only what was done", async () => {
+        const exam = {
+            ...EXAM,
+            forms: [
+                { id: 2, kind: "variant", label: "A" },
+                { id: 3, kind: "variant", label: "B" },
+            ],
+        } as unknown as Exam;
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            copies: [copy(10, 1, null, { own_regions: 2 }), copy(11, 2, 7)],
+        });
+        const panel = await mountPanel(exam);
+        const variantOfFirst = (): VueWrapper =>
+            panel.findAllComponents(USelect as Component)[0] as VueWrapper;
+        confirm.mockResolvedValue(true);
+
+        // Asked, confirmed, but refused by then: nothing to undo.
+        vi.mocked(setVariant)
+            .mockRejectedValueOnce(new ApiError("copy_has_own_regions", [1, 2]))
+            .mockRejectedValueOnce(new ApiError("exam_locked"));
+        variantOfFirst().vm.$emit("update:modelValue", 3);
+        await flushPromises();
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(vi.mocked(setVariant).mock.calls).toEqual([
+            [10, 3],
+            [10, 3, true],
+        ]);
+        await pressUndo();
+        expect(setVariant).toHaveBeenCalledTimes(2);
+
+        // Asked, confirmed and done: Cmd+Z goes back to variant A.
+        vi.mocked(setVariant)
+            .mockRejectedValueOnce(new ApiError("copy_has_own_regions", [1, 2]))
+            .mockResolvedValue(undefined);
+        variantOfFirst().vm.$emit("update:modelValue", 3);
+        await flushPromises();
+        await pressUndo();
+        expect(vi.mocked(setVariant).mock.calls.at(-1)).toEqual([10, 2, true]);
     });
 
     it("marks a student without a copy as absent", async () => {
