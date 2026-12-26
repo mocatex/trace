@@ -1,4 +1,5 @@
 import UApp from "@nuxt/ui/components/App.vue";
+import USelect from "@nuxt/ui/components/Select.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +33,7 @@ const exam: Exam = {
         double_grading: false,
         double_grading_threshold: 1,
         point_step: 0.5,
+        address: "sie",
     },
     grade_scale: { kind: "swiss", points_for_top_mark: null },
     copied_from: null,
@@ -115,6 +117,33 @@ describe("ExamSettingsPanel", () => {
             5,
             expect.objectContaining({ grade_scale: { kind: "swiss", points_for_top_mark: 48 } }),
         );
+    });
+
+    it("offers Sie or du for German exams only, and saves the choice", async () => {
+        const panel = await openPanel();
+        /** The select that offers `value` (its generic type hides `props` from TypeScript). */
+        const offering = (value: string): VueWrapper | undefined =>
+            panel
+                .findAllComponents(USelect as Component)
+                .find((select) =>
+                    (select.vm.$props as { items: { value: string }[] }).items.some(
+                        (item) => item.value === value,
+                    ),
+                );
+        expect(document.body.textContent).toContain("Address in German feedback");
+
+        offering("du")?.vm.$emit("update:modelValue", "du");
+        await flushPromises();
+        saveButton()?.click();
+        await flushPromises();
+        expect(editExam).toHaveBeenCalledWith(
+            5,
+            expect.objectContaining({ settings: expect.objectContaining({ address: "du" }) }),
+        );
+
+        offering("en")?.vm.$emit("update:modelValue", "en");
+        await flushPromises();
+        expect(document.body.textContent).not.toContain("Address in German feedback");
     });
 
     it("stores the total itself as 'follow the total'", async () => {

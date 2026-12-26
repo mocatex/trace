@@ -2092,6 +2092,12 @@ export interface components {
              * @default 0.5
              */
             point_step: number | string;
+            /**
+             * Address
+             * @default sie
+             * @enum {string}
+             */
+            address: "sie" | "du";
         };
         /** ExamSettings */
         "ExamSettings-Output": {
@@ -2130,6 +2136,12 @@ export interface components {
              * @default 0.5
              */
             point_step: number;
+            /**
+             * Address
+             * @default sie
+             * @enum {string}
+             */
+            address: "sie" | "du";
         };
         /**
          * ExamSourceOut

@@ -27,3 +27,8 @@ PositivePoints = Annotated[
 def fits_step(points: Decimal, step: Decimal) -> bool:
     """Whether `points` is a whole multiple of `step` (4.5 fits 0.5; 4.25 doesn't)."""
     return points % step == 0
+
+
+def points_text(points: Decimal) -> str:
+    """Points as people write them: 4.50 → "4.5", 3.00 → "3"."""
+    return format(points.normalize(), "f")

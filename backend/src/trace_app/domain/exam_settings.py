@@ -16,6 +16,10 @@ Language = Literal["de", "en"]
 """The exam's language; the AI writes its feedback in it."""
 
 
+Address = Literal["sie", "du"]
+"""How the AI's feedback addresses the students of a German exam (English exams say "you")."""
+
+
 def as_language(value: str) -> Language:
     """A language as stored in the database ("de" or "en", a check constraint makes sure)."""
     return "en" if value == "en" else "de"
@@ -35,6 +39,8 @@ class ExamSettings(BaseModel):
     """Point difference between the two runs that raises a `run_disagreement` flag."""
     point_step: PositivePoints = Decimal("0.5")
     """The point step new exercises of this exam start with."""
+    address: Address = "sie"
+    """German exams: the feedback says "Sie" or "du" to the student."""
 
 
 class GradeScaleSettings(BaseModel):

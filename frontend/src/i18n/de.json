@@ -513,6 +513,12 @@
         "reviewSampleHint": "Anteil der nicht markierten Antworten, die du zufällig prüfst (aufgerundet, mindestens eine).",
         "showSampleSolution": "Musterlösung in den Berichten",
         "showSampleSolutionHint": "Die Lernenden sehen die Musterlösung unter jeder Aufgabe.",
+        "address": "Anrede im Feedback",
+        "addressHint": "Wie das Feedback der KI die Lernenden anspricht. Englisches Feedback sagt immer «you».",
+        "addresses": {
+            "sie": "Sie (förmlich)",
+            "du": "du (persönlich)"
+        },
         "cohortPass": "Klassenvergleich",
         "cohortPassHint": "Ein zweiter KI-Schritt pro Aufgabe vergleicht alle Antworten und warnt bei uneinheitlicher Bewertung. Er ändert nie Punkte.",
         "calibration": "Kalibrierungsbeispiele",

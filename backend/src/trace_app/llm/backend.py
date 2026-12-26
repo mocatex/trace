@@ -1,0 +1,128 @@
+"""The grader as the rest of TRACE sees it (spec §7.5, build plan §3.8): a request goes in, the
+AI's structured output comes back. Which backend answers (the fake grader, Claude Code, the
+API) is a setting; nothing outside `llm/` knows the difference.
+
+A request holds only what the AI may see: the exercise (task, sample solution, rubric, figures)
+and the answer, named by its pseudonym. No names, file names or database ids ever go in one.
+"""
+
+import base64
+import hashlib
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from typing import Protocol
+
+from trace_app.domain.exam_settings import Language
+from trace_app.domain.json import JSONObject, JSONValue
+from trace_app.domain.rubric import Rubric
+
+
+@dataclass(frozen=True)
+class TextBlock:
+    text: str
+
+
+@dataclass(frozen=True)
+class ImageBlock:
+    media_type: str
+    """image/png, image/jpeg or image/webp: what the AI reads."""
+    data: bytes
+
+    def base64(self) -> str:
+        return base64.b64encode(self.data).decode("ascii")
+
+
+type Block = TextBlock | ImageBlock
+
+
+@dataclass(frozen=True)
+class GradeRequest:
+    """Pass 1 for one answer. The exercise's blocks are the same for every answer of the
+    exercise and come first, so a backend that caches can reuse them; the answer follows."""
+
+    prompt_version: str
+    system: str
+    exercise: tuple[Block, ...]
+    answer: tuple[Block, ...]
+    """The answer's pictures (or text), named by `pseudonym`; on a second attempt also what was
+    wrong with the first."""
+    schema: JSONObject
+    """The JSON schema the result must follow."""
+    pseudonym: str
+    attempt: int = 1
+    """2: the first result failed the checks and is asked for again."""
+    # Not sent: what the result is checked against (and what the fake grader grades with).
+    rubric: Rubric = field(default_factory=Rubric)
+    point_step: Decimal = Decimal("0.5")
+    language: Language = "de"
+
+    def record(self) -> JSONObject:
+        """The request as it's stored with the call, for reproducibility: every text in full,
+        each picture by its checksum and size (the pictures can be cut again from the
+        scans)."""
+        return {
+            "prompt_version": self.prompt_version,
+            "attempt": self.attempt,
+            "system": self.system,
+            "exercise": [_record(block) for block in self.exercise],
+            "answer": [_record(block) for block in self.answer],
+            "schema": self.schema,
+        }
+
+
+def _record(block: Block) -> JSONObject:
+    match block:
+        case TextBlock(text=text):
+            return {"type": "text", "text": text}
+        case ImageBlock(media_type=media_type, data=data):
+            return {
+                "type": "image",
+                "media_type": media_type,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "bytes": len(data),
+            }
+
+
+@dataclass(frozen=True)
+class Usage:
+    """What a call used, as the backend reports it (0 where it doesn't)."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    cost_usd: float | None = None
+    """Only with the API; a subscription has no price per call."""
+
+
+@dataclass(frozen=True)
+class GradeReply:
+    output: JSONValue
+    """The structured result, not checked yet (`domain.grading.check_grade`)."""
+    raw: str
+    """The backend's whole response, stored with the call."""
+    model: str
+    usage: Usage = field(default_factory=Usage)
+
+
+class GraderError(Exception):
+    """The call failed (timeout, refusal, broken response): the answer is tried again later or
+    graded by hand."""
+
+
+class UsageLimitError(GraderError):
+    """The subscription's usage limit is reached: the run pauses until `resume_after`."""
+
+    def __init__(self, resume_after: datetime) -> None:
+        super().__init__(f"Usage limit reached until {resume_after.isoformat()}")
+        self.resume_after: datetime = resume_after
+
+
+class GraderBackend(Protocol):
+    name: str
+    """"fake", "cli" or "api": stored with every call."""
+
+    def grade(self, request: GradeRequest) -> GradeReply:
+        """The AI's result for one answer. GraderError if the call fails."""
+        ...

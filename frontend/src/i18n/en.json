@@ -513,6 +513,12 @@
         "reviewSampleHint": "Share of the unflagged answers you check at random (rounded up, at least one).",
         "showSampleSolution": "Sample solution in reports",
         "showSampleSolutionHint": "Students see the sample solution under each exercise.",
+        "address": "Address in German feedback",
+        "addressHint": "How the AI's feedback speaks to the students. English feedback always says “you”.",
+        "addresses": {
+            "sie": "Sie (formal)",
+            "du": "du (informal)"
+        },
         "cohortPass": "Cohort pass",
         "cohortPassHint": "A second AI step per exercise compares all answers and warns about inconsistent grades. It never changes points.",
         "calibration": "Calibration examples",

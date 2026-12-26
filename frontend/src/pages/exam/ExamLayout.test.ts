@@ -35,6 +35,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
             double_grading: false,
             double_grading_threshold: 1,
             point_step: 0.5,
+            address: "sie",
         },
         grade_scale: { kind: "swiss", points_for_top_mark: null },
         copied_from: null,

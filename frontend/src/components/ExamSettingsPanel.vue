@@ -211,7 +211,11 @@ async function save(): Promise<void> {
 
                 <section class="flex flex-col gap-5">
                     <h3 class="font-semibold text-highlighted">{{ t("examSettings.grading") }}</h3>
-                    <ExamGradingFields v-model="form.settings" :disabled="readOnly" />
+                    <ExamGradingFields
+                        v-model="form.settings"
+                        :language="form.language"
+                        :disabled="readOnly"
+                    />
                 </section>
             </form>
         </template>
