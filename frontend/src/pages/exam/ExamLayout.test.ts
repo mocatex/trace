@@ -62,9 +62,11 @@ function exam(changes: Partial<Exam> = {}): Exam {
             copies: 0,
             uploads_not_ready: 0,
             exercises_without_region: 1,
+            forms_without_name_box: 1,
             copies_without_student: 0,
             copies_without_variant: 0,
             students_missing: 0,
+            absent: 0,
         },
         ...changes,
     };

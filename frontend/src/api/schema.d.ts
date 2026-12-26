@@ -1528,6 +1528,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/cut-problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cut Problems
+         * @description Only warnings: confirming is possible anyway. An answer without its page is then not
+         *     sent but put in the review with a flag (M7).
+         */
+        get: operations["cut_problems_api_exams__exam_id__cut_problems_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Samples
+         * @description One random answer per exercise of every variant with copies (the same for the same
+         *     `seed`), preferably one that would be sent (not blank, all parts on the copy).
+         */
+        get: operations["samples_api_exams__exam_id__samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/confirm-pseudonymization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description ingest → grading, once everything is ready (409 `not_ready` otherwise): from then on the
+         *     AI may get the answers, by their pseudonyms only. Scans, regions, students and the
+         *     exercises' content are locked.
+         */
+        post: operations["confirm_api_exams__exam_id__confirm_pseudonymization_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/back-to-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back To Scans
+         * @description grading → ingest, for a late scan; grading then needs a new confirmation.
+         */
+        post: operations["back_to_scans_api_exams__exam_id__back_to_scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1850,6 +1934,22 @@ export interface components {
              * @default []
              */
             levels: components["schemas"]["Level-Output"][];
+        };
+        /**
+         * CutProblemsOut
+         * @description A copy whose answers don't all reach the AI as drawn.
+         */
+        CutProblemsOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Copy Number */
+            copy_number: number;
+            /** Form Id */
+            form_id: number;
+            /** Missing */
+            missing: components["schemas"]["MissingPartOut"][];
+            /** Extra Pages */
+            extra_pages: number[];
         };
         /** DemoJobIn */
         DemoJobIn: {
@@ -2320,12 +2420,16 @@ export interface components {
             uploads_not_ready: number;
             /** Exercises Without Region */
             exercises_without_region: number;
+            /** Forms Without Name Box */
+            forms_without_name_box: number;
             /** Copies Without Student */
             copies_without_student: number;
             /** Copies Without Variant */
             copies_without_variant: number;
             /** Students Missing */
             students_missing: number;
+            /** Absent */
+            absent: number;
         };
         /** JobOut */
         JobOut: {
@@ -2454,6 +2558,13 @@ export interface components {
             copies: components["schemas"]["CopyMatchOut"][];
             /** Students */
             students: components["schemas"]["StudentMatchOut"][];
+        };
+        /** MissingPartOut */
+        MissingPartOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Page */
+            page: number;
         };
         /** Mistake */
         "Mistake-Input": {
@@ -2800,6 +2911,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** SampleOut */
+        SampleOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Copy Number */
+            copy_number: number;
+            answer: components["schemas"]["AnswerSheetOut"];
         };
         /** ScanWarningOut */
         ScanWarningOut: {
@@ -7213,6 +7332,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopyIdOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cut_problems_api_exams__exam_id__cut_problems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CutProblemsOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    samples_api_exams__exam_id__samples_get: {
+        parameters: {
+            query?: {
+                seed?: number;
+            };
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_exams__exam_id__confirm_pseudonymization_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    back_to_scans_api_exams__exam_id__back_to_scans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
                 };
             };
             /** @description Not Found */

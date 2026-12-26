@@ -763,7 +763,9 @@
         "copy_has_own_regions": "Die Arbeit hat Bereiche nur für sich; sie gehören zu ihrer Variante.",
         "pages_not_set_aside": "Diese Seiten sind nicht mehr beiseitegelegt (inzwischen geändert?).",
         "pages_not_together": "Zwischen diesen Seiten liegen jetzt Seiten einer anderen Arbeit.",
-        "copy_not_found": "Diese Arbeit gibt es nicht mehr (inzwischen geändert?)."
+        "copy_not_found": "Diese Arbeit gibt es nicht mehr (inzwischen geändert?).",
+        "not_ready": "Noch ist nicht alles bereit für die Bewertung: Die Checkliste zeigt, was fehlt.",
+        "not_pseudonymized": "Bestätige die Pseudonymisierung, bevor die KI bewertet."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -896,6 +898,73 @@
             "failed": "Die Namen konnten nicht gelesen werden",
             "failedHelp": "{error}. Wähle die Personen von Hand oder versuche es erneut.",
             "retry": "Erneut versuchen"
+        }
+    },
+    "gate": {
+        "title": "Bevor die KI bewertet",
+        "intro": "Bestätige, dass die KI nur Pseudonyme bekommt. Vorher muss alles unten bereit sein; die Bestätigung sperrt Scans, Bereiche, Lernende und Aufgaben.",
+        "notStarted": "Die Bewertung braucht die gescannten Arbeiten: Starte zuerst die Scans.",
+        "checks": {
+            "noCopies": "Noch keine Kopien",
+            "uploadsNotReady": "{n} Upload wird noch vorbereitet | {n} Uploads werden noch vorbereitet",
+            "copies": "{n} Kopie, jeder Upload bereit | {n} Kopien, jeder Upload bereit",
+            "nameBoxMissing": "Das Namensfeld ist noch nicht gezeichnet | {n} Varianten haben noch kein Namensfeld",
+            "nameBox": "Namensfeld gezeichnet: Die KI sieht es nie",
+            "regionsMissing": "{n} Aufgabe hat noch keinen Bereich | {n} Aufgaben haben noch keinen Bereich",
+            "regions": "Jede Aufgabe hat ihren Bereich",
+            "variantsOpen": "{n} Kopie hat noch keine Variante | {n} Kopien haben noch keine Variante",
+            "variants": "Jede Kopie hat ihre Variante",
+            "studentsOpen": "{n} Kopie ist noch niemandem zugeordnet | {n} Kopien sind noch niemandem zugeordnet",
+            "students": "Jede Kopie ist zugeordnet",
+            "studentsMissing": "{n} Person hat keine Kopie und ist nicht als abwesend markiert | {n} Personen haben keine Kopie und sind nicht als abwesend markiert",
+            "everyone": "Jede Person hat eine Kopie",
+            "everyoneWithAbsent": "Jede Person hat eine Kopie oder ist als abwesend markiert ({n} abwesend)",
+            "rubricsOpen": "{n} Bewertungsraster ist noch nicht bestätigt | {n} Bewertungsraster sind noch nicht bestätigt",
+            "rubrics": "Jedes Bewertungsraster ist bestätigt",
+            "totalsDiffer": "Die Varianten haben verschiedene Totale",
+            "totals": "Die Varianten haben das gleiche Total"
+        },
+        "goTo": "Zu {step}",
+        "warnings": {
+            "title": "Antworten, die nicht wie gezeichnet zur KI kommen",
+            "description": "Nur eine Warnung: Du kannst trotzdem bestätigen. Eine Antwort, deren Seite fehlt, wird nicht gesendet, sondern kommt in deine Durchsicht.",
+            "missing": "Kopie {copy}: Aufgabe {label} liegt auf Seite {page}, die diese Kopie nicht hat.",
+            "extra": "Kopie {copy}: Seite {pages} hat keinen Antwortbereich; was dort steht, kommt nicht zur KI. | Kopie {copy}: Seiten {pages} haben keinen Antwortbereich; was dort steht, kommt nicht zur KI.",
+            "check": "Prüfen"
+        },
+        "confirm": "Pseudonymisierung bestätigen",
+        "notReady": "Möglich, sobald alles oben bereit ist.",
+        "modal": {
+            "title": "Pseudonymisierung bestätigen",
+            "description": "Ab jetzt darf die KI die Antworten dieser Prüfung bekommen.",
+            "sent": "Geht an die KI",
+            "sentPictures": "Jede Antwort als Bild, Namensfeld und Masken geschwärzt",
+            "sentPseudonym": "Nur mit ihrem Pseudonym benannt, z. B. {example}",
+            "sentExercises": "Die Aufgabenstellungen, Musterlösungen und Bewertungsraster",
+            "stays": "Bleibt auf diesem Computer",
+            "staysNames": "Die Namen und die Klassenliste",
+            "staysBoxes": "Die Namensfelder",
+            "staysKey": "Welches Pseudonym zu wem gehört",
+            "caveat": "Handschrift und Inhalt einer Antwort können trotzdem verraten, von wem sie ist: Die Antworten sind pseudonymisiert, nicht anonym.",
+            "locks": "Scans, Bereiche, Lernende und Aufgaben werden gesperrt. «Zurück zu den Scans» öffnet sie wieder, z. B. für einen späten Scan.",
+            "confirm": "Bestätigen"
+        },
+        "confirmed": "Pseudonymisierung bestätigt",
+        "done": {
+            "title": "Pseudonymisierung bestätigt",
+            "text": "Die KI bekommt die Antworten nur mit ihren Pseudonymen. Scans, Bereiche, Lernende und Aufgaben sind gesperrt.",
+            "back": "Zurück zu den Scans",
+            "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung.",
+            "backDone": "Zurück bei den Scans: Sie sind wieder offen"
+        },
+        "samples": {
+            "title": "Was die KI bekommt",
+            "description": "Eine zufällige Antwort pro Aufgabe, genau so, wie sie gesendet wird: das Bild mit geschwärztem Namensfeld und Masken, nur mit ihrem Pseudonym benannt.",
+            "other": "Andere Stichproben",
+            "copy": "Kopie {copy}",
+            "copyHelp": "Die Antworten aller Kopien zu dieser Aufgabe öffnen",
+            "none": "Noch nichts zu zeigen: Die Stichproben erscheinen, sobald die Aufgaben ihre Bereiche haben.",
+            "variant": "Variante {label}"
         }
     }
 }

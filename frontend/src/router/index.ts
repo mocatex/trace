@@ -7,6 +7,7 @@ import CoursePage from "@/pages/CoursePage.vue";
 import CoursesPage from "@/pages/CoursesPage.vue";
 import ExamLayout from "@/pages/exam/ExamLayout.vue";
 import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
+import GradingStep from "@/pages/exam/GradingStep.vue";
 import LaterStep from "@/pages/exam/LaterStep.vue";
 import RegionsStep from "@/pages/exam/RegionsStep.vue";
 import ScansStep from "@/pages/exam/ScansStep.vue";
@@ -30,6 +31,7 @@ const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
     scans: ScansStep,
     regions: RegionsStep,
     students: StudentsStep,
+    grading: GradingStep,
 };
 
 /** One page per step; steps not built yet share a page that says so. */

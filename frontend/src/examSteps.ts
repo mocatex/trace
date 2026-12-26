@@ -22,7 +22,7 @@ export const STEPS: readonly Step[] = [
     { key: "scans", icon: "i-lucide-scan-line", built: true },
     { key: "regions", icon: "i-lucide-crop", built: true },
     { key: "students", icon: "i-lucide-user-check", built: true },
-    { key: "grading", icon: "i-lucide-sparkles", built: false }, // M7
+    { key: "grading", icon: "i-lucide-sparkles", built: true }, // its confirmation; the run M7
     { key: "review", icon: "i-lucide-eye", built: false }, // M11
     { key: "reports", icon: "i-lucide-file-text", built: false }, // M12
 ];
@@ -40,7 +40,7 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
         case "scans":
             return progress.copies > 0 && progress.uploads_not_ready === 0;
         case "regions":
-            return progress.exercises_without_region === 0;
+            return progress.exercises_without_region === 0 && progress.forms_without_name_box === 0;
         case "students":
             // Every copy has its student and variant, and every student of the class has a
             // copy or is marked absent.

@@ -265,7 +265,7 @@ def check_structure_changeable(session: Session, exam: Exam) -> None:
             ),
             ids=[exam.id],
         )
-    _check_course_active(session, exam)
+    check_course_active(session, exam)
 
 
 def check_content_changeable(session: Session, exam: Exam) -> None:
@@ -277,10 +277,10 @@ def check_content_changeable(session: Session, exam: Exam) -> None:
             message=f"Grading of exam {exam.exam_code} has started: it can't change here",
             ids=[exam.id],
         )
-    _check_course_active(session, exam)
+    check_course_active(session, exam)
 
 
-def _check_course_active(session: Session, exam: Exam) -> None:
+def check_course_active(session: Session, exam: Exam) -> None:
     get_active_class(session, exam.course.class_id)  # 409 class_archived
     get_active_module(session, exam.course.module_id)  # 409 module_archived
 
@@ -292,8 +292,8 @@ def start_scans(session: Session, exam_id: int) -> Exam:
     """setup → ingest, once every form has an exercise (409 `exam_form_empty` with the empty
     forms). Rubrics may still be drafts: they must be confirmed before grading."""
     exam: Exam = get_exam(session, exam_id)
-    _check_course_active(session, exam)
-    _check_status_change(exam, new=ExamStatus.INGEST)
+    check_course_active(session, exam)
+    check_status_change(exam, new=ExamStatus.INGEST)
     empty: list[ExamForm] = [form for form in exam.forms if not form.exercises]
     if empty:
         raise ConflictError(
@@ -301,15 +301,15 @@ def start_scans(session: Session, exam_id: int) -> Exam:
             message="Every form needs at least one exercise before the scans",
             ids=[form.id for form in empty],
         )
-    return _set_status(session, exam, new=ExamStatus.INGEST)
+    return set_status(session, exam, new=ExamStatus.INGEST)
 
 
 def back_to_setup(session: Session, exam_id: int) -> Exam:
     """ingest → setup, which unlocks the structure again; not once scans are uploaded (their
     pages belong to the exam's forms)."""
     exam: Exam = get_exam(session, exam_id)
-    _check_course_active(session, exam)
-    _check_status_change(exam, new=ExamStatus.SETUP)
+    check_course_active(session, exam)
+    check_status_change(exam, new=ExamStatus.SETUP)
     if (
         session.scalar(statement=select(Upload.id).where(Upload.exam_id == exam.id).limit(1))
         is not None
@@ -319,42 +319,58 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
             message=f"Exam {exam.exam_code} has scans: delete them to go back to setup",
             ids=[exam.id],
         )
-    return _set_status(session, exam, new=ExamStatus.SETUP)
+    return set_status(session, exam, new=ExamStatus.SETUP)
 
 
 @dataclass(frozen=True)
 class IngestProgress:
     """How far the work between "Start scans" and grading is, for the step bar: the Scans step
     is done once there are copies and every upload is ready, the Regions step once every
-    exercise has a region, the Students step once every copy has its student and variant and
-    every student of the class has a copy or is marked absent."""
+    exercise and every form has its region and name box, the Students step once every copy has
+    its student and variant and every student of the class has a copy or is marked absent.
+
+    Regions are counted only on the forms that need them: those with copies. Regions are drawn
+    on a copy, so a variant nobody wrote couldn't get any. While a copy's variant is still
+    open (or there are no copies yet), every form needs them."""
 
     copies: int
     uploads_not_ready: int
     """Still being prepared, or stopped (to delete and upload again)."""
     exercises_without_region: int
-    """Of all forms: exercises no template region shows."""
+    """Exercises no template region shows, of the forms that need regions."""
+    forms_without_name_box: int
+    """Forms that need regions but have no name box: the name the AI must not see, and the
+    picture the Students step matches by."""
     copies_without_student: int
     copies_without_variant: int
     """From a mixed stack, its variant not chosen yet."""
     students_missing: int
     """Students of the class (who haven't left) with no copy and not marked absent."""
+    absent: int
+    """Students marked absent from this exam."""
 
 
 def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
-    exercise_ids: list[int] = [e.id for form in exam.forms for e in form.exercises]
-    drawn: set[int | None] = set(
-        session.scalars(
-            select(Region.exercise_id).where(
-                Region.exercise_id.in_(exercise_ids),
-                Region.submission_id.is_(None),
-                Region.kind == "answer",
-            )
-        )
-    )
     copies: Sequence[tuple[int | None, int | None]] = session.execute(
         select(Submission.student_id, Submission.form_id).where(Submission.exam_id == exam.id)
     ).all()
+    written: set[int | None] = {form for _, form in copies}
+    forms: list[ExamForm] = [
+        form for form in exam.forms if not copies or None in written or form.id in written
+    ]
+    exercise_ids: list[int] = [e.id for form in forms for e in form.exercises]
+    template: Sequence[tuple[int, str, int | None]] = session.execute(
+        select(Region.form_id, Region.kind, Region.exercise_id).where(
+            Region.form_id.in_([form.id for form in forms]),
+            Region.submission_id.is_(None),
+            Region.kind.in_(["answer", "name"]),
+        )
+    ).all()
+    drawn: set[int | None] = {exercise for _, kind, exercise in template if kind == "answer"}
+    named: set[int] = {form for form, kind, _ in template if kind == "name"}
+    absent: set[int] = set(
+        session.scalars(select(Absence.student_id).where(Absence.exam_id == exam.id))
+    )
     return IngestProgress(
         copies=len(copies),
         uploads_not_ready=session.scalar(
@@ -364,6 +380,7 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
         )
         or 0,
         exercises_without_region=sum(i not in drawn for i in exercise_ids),
+        forms_without_name_box=sum(form.id not in named for form in forms),
         copies_without_student=sum(student is None for student, _ in copies),
         copies_without_variant=sum(form is None for _, form in copies),
         students_missing=session.scalar(
@@ -373,21 +390,22 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
                 Student.class_id == exam.course.class_id,
                 Student.left_at.is_(None),
                 Student.id.not_in({student for student, _ in copies if student is not None}),
-                Student.id.not_in(select(Absence.student_id).where(Absence.exam_id == exam.id)),
+                Student.id.not_in(absent),
             )
         )
         or 0,
+        absent=len(absent),
     )
 
 
-def _check_status_change(exam: Exam, new: ExamStatus) -> None:
+def check_status_change(exam: Exam, new: ExamStatus) -> None:
     try:
         check_change(current=ExamStatus(exam.status), new=new)
     except StatusChangeError as error:
         raise ConflictError(code="exam_status_change", message=str(error), ids=[exam.id]) from error
 
 
-def _set_status(session: Session, exam: Exam, new: ExamStatus) -> Exam:
+def set_status(session: Session, exam: Exam, new: ExamStatus) -> Exam:
     audit.record(
         session,
         entity=exam,

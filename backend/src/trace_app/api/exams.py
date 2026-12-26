@@ -117,12 +117,17 @@ class IngestProgressOut(BaseModel):
     uploads_not_ready: int
     """Still being prepared, or stopped (to delete and upload again)."""
     exercises_without_region: int
-    """Of all forms: exercises no template region shows."""
+    """Exercises no template region shows, of the forms with copies (of every form while a
+    copy's variant is open or there are no copies)."""
+    forms_without_name_box: int
+    """Of the same forms: those without a name box."""
     copies_without_student: int
     copies_without_variant: int
     """From a mixed stack, its variant not chosen yet."""
     students_missing: int
     """Students of the class (who haven't left) with no copy and not marked absent."""
+    absent: int
+    """Students marked absent from this exam."""
 
 
 class ExamOut(_ExamDetails):

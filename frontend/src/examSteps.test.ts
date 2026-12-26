@@ -15,12 +15,14 @@ const NOTHING = {
     copies: 0,
     uploads_not_ready: 0,
     exercises_without_region: 3,
+    forms_without_name_box: 1,
     copies_without_student: 0,
     copies_without_variant: 0,
     students_missing: 11,
+    absent: 0,
 };
 const SCANNED = { ...NOTHING, copies: 11, copies_without_student: 11 };
-const DRAWN = { ...SCANNED, exercises_without_region: 0 };
+const DRAWN = { ...SCANNED, exercises_without_region: 0, forms_without_name_box: 0 };
 const MATCHED = { ...DRAWN, copies_without_student: 0, students_missing: 0 };
 
 function exam(status: ExamStatus, progress = NOTHING): StepsOf {
@@ -53,7 +55,9 @@ describe("openingStep", () => {
         expect(openingStep(exam("setup"))).toBe("exercises");
         expect(openingStep(exam("ingest", SCANNED))).toBe("regions");
         expect(openingStep(exam("ingest", DRAWN))).toBe("students");
-        expect(openingStep(exam("ingest", MATCHED))).toBe("students"); // the gate comes next
+        expect(openingStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
+        expect(openingStep(exam("grading"))).toBe("grading");
+        expect(openingStep(exam("review"))).toBe("grading"); // Review comes later
     });
 });
 
@@ -88,6 +92,10 @@ describe("stepState", () => {
         expect(
             stepState("students", exam("ingest", { ...MATCHED, exercises_without_region: 1 })),
         ).toBe("done");
+        // Regions needs the name box too.
+        expect(
+            stepState("regions", exam("ingest", { ...MATCHED, forms_without_name_box: 1 })),
+        ).toBe("current");
         // Every upload deleted after the regions were drawn: Scans is current again.
         expect(states(exam("ingest", { ...DRAWN, copies: 0 }))).toEqual([
             "done",

@@ -20,6 +20,7 @@ import { useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 
 import type { Exam, ExamForm, ExerciseSummary } from "@/api/exams";
 import { fetchRegions, type Regions } from "@/api/regions";
@@ -101,6 +102,20 @@ const form = computed<ExamForm | undefined>(
     () => props.exam.forms.find((f) => f.id === chosenFormId.value) ?? props.exam.forms[0],
 );
 const exercises = computed<ExerciseSummary[]>(() => form.value?.exercises ?? []);
+
+/** Opened by a link to one exercise's check (`?check=<exercise id>`, from the Grading step's
+ * warnings): that exercise's answers from every copy. */
+function openLinkedCheck(exerciseId: number): void {
+    const owner: ExamForm | undefined = props.exam.forms.find((f) =>
+        f.exercises.some((e) => e.id === exerciseId),
+    );
+    if (owner) {
+        chosenFormId.value = owner.id;
+        checkedExerciseId.value = exerciseId;
+        view.value = "check";
+    }
+}
+openLinkedCheck(Number(useRoute().query.check));
 
 const pagesPerCopy = computed<number | null>(() => scans.data.value?.pages_per_copy ?? null);
 const choices = computed<CopyChoice[]>(() =>

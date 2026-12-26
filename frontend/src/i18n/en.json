@@ -763,7 +763,9 @@
         "copy_has_own_regions": "The copy has regions for itself only; they belong to its variant.",
         "pages_not_set_aside": "These pages aren't set aside any more (changed meanwhile?).",
         "pages_not_together": "Pages of another copy lie between these pages now.",
-        "copy_not_found": "This copy doesn't exist any more (changed meanwhile?)."
+        "copy_not_found": "This copy doesn't exist any more (changed meanwhile?).",
+        "not_ready": "Not everything is ready for grading yet: the checklist shows what's missing.",
+        "not_pseudonymized": "Confirm the pseudonymization before the AI grades."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -896,6 +898,73 @@
             "failed": "The names couldn't be read",
             "failedHelp": "{error}. Pick the students by hand, or try again.",
             "retry": "Try again"
+        }
+    },
+    "gate": {
+        "title": "Before the AI grades",
+        "intro": "Confirm that the AI only ever gets pseudonyms. Everything below must be ready first; confirming locks the scans, regions, students and exercises.",
+        "notStarted": "Grading needs the scanned copies: start the scans first.",
+        "checks": {
+            "noCopies": "No copies yet",
+            "uploadsNotReady": "{n} upload is still being prepared | {n} uploads are still being prepared",
+            "copies": "{n} copy, every upload ready | {n} copies, every upload ready",
+            "nameBoxMissing": "The name box isn't drawn yet | {n} variants have no name box yet",
+            "nameBox": "Name box drawn: the AI never sees it",
+            "regionsMissing": "{n} exercise has no region yet | {n} exercises have no region yet",
+            "regions": "Every exercise has its region",
+            "variantsOpen": "{n} copy has no variant yet | {n} copies have no variant yet",
+            "variants": "Every copy has its variant",
+            "studentsOpen": "{n} copy has no student yet | {n} copies have no student yet",
+            "students": "Every copy has its student",
+            "studentsMissing": "{n} student has no copy and isn't marked absent | {n} students have no copy and aren't marked absent",
+            "everyone": "Every student has a copy",
+            "everyoneWithAbsent": "Every student has a copy or is marked absent ({n} absent)",
+            "rubricsOpen": "{n} rubric isn't confirmed yet | {n} rubrics aren't confirmed yet",
+            "rubrics": "Every rubric is confirmed",
+            "totalsDiffer": "The variants' totals differ",
+            "totals": "The variants' totals are equal"
+        },
+        "goTo": "Go to {step}",
+        "warnings": {
+            "title": "Answers that don't reach the AI as drawn",
+            "description": "Only a warning: you can confirm anyway. An answer whose page is missing isn't sent; it goes to your review instead.",
+            "missing": "Copy {copy}: exercise {label} is on page {page}, which this copy doesn't have.",
+            "extra": "Copy {copy}: page {pages} has no answer region, so what's written there doesn't reach the AI. | Copy {copy}: pages {pages} have no answer region, so what's written there doesn't reach the AI.",
+            "check": "Check"
+        },
+        "confirm": "Confirm pseudonymization",
+        "notReady": "Possible once everything above is ready.",
+        "modal": {
+            "title": "Confirm pseudonymization",
+            "description": "From now on the AI may get this exam's answers.",
+            "sent": "Sent to the AI",
+            "sentPictures": "Each answer as a picture, with the name box and masks blacked out",
+            "sentPseudonym": "Named only by its pseudonym, e.g. {example}",
+            "sentExercises": "The exercises' tasks, sample solutions and rubrics",
+            "stays": "Stays on this computer",
+            "staysNames": "The names and the class list",
+            "staysBoxes": "The name boxes",
+            "staysKey": "Which pseudonym belongs to whom",
+            "caveat": "Handwriting and what students write can still give them away: the answers are pseudonymized, not anonymous.",
+            "locks": "Scans, regions, students and exercises lock. “Back to the scans” opens them again, e.g. for a late scan.",
+            "confirm": "Confirm"
+        },
+        "confirmed": "Pseudonymization confirmed",
+        "done": {
+            "title": "Pseudonymization confirmed",
+            "text": "The AI gets the answers only by their pseudonyms. Scans, regions, students and exercises are locked.",
+            "back": "Back to the scans",
+            "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation.",
+            "backDone": "Back to the scans: they're open again"
+        },
+        "samples": {
+            "title": "What the AI gets",
+            "description": "One random answer per exercise, exactly as it's sent: the picture with the name box and masks blacked out, named only by its pseudonym.",
+            "other": "Other samples",
+            "copy": "Copy {copy}",
+            "copyHelp": "Open this exercise's answers from every copy",
+            "none": "Nothing to show yet: the samples appear once the exercises have their regions.",
+            "variant": "Variant {label}"
         }
     }
 }

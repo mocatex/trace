@@ -271,7 +271,8 @@ def test_the_exam_tells_how_far_its_scans_and_regions_are(
     def progress() -> Json:
         return client.get(url=f"/api/exams/{exam.id}").json()["progress"]
 
-    students: Json = {"copies_without_variant": 0, "students_missing": 3}  # the Students step's
+    students: Json = {"copies_without_variant": 0, "students_missing": 3, "absent": 0}
+    students |= {"forms_without_name_box": 1}
     assert (
         progress()
         == {
@@ -301,3 +302,6 @@ def test_the_exam_tells_how_far_its_scans_and_regions_are(
     assert progress()["exercises_without_region"] == 2
     assert save(client, exam.forms[0], [answer(first), answer(second, page=2)]).is_success
     assert progress()["exercises_without_region"] == 1
+    assert progress()["forms_without_name_box"] == 1
+    assert save(client, exam.forms[0], [answer(first), name_box()]).is_success
+    assert progress()["forms_without_name_box"] == 0

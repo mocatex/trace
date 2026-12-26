@@ -301,6 +301,56 @@ def check_exercise(session: Session, data_dir: DataDir, exercise_id: int) -> Exe
     return ExerciseCheck(copies=checks, extra_pages=extra_pages)
 
 
+@dataclass(frozen=True)
+class CutProblems:
+    """What can't reach the AI as drawn, on one copy."""
+
+    copy_id: int
+    form_id: int
+    missing: list[tuple[int, int]]
+    """(Exercise id, page): an answer region on a page the copy doesn't have."""
+    extra_pages: list[int]
+    """Its pages after the printed ones that no answer region covers."""
+
+
+def cut_problems(session: Session, exam: Exam) -> list[CutProblems]:
+    """The copies (of a known variant) with an answer region on a page they lack, or with an
+    extra page no answer region covers, by id. Reads only the regions and page counts."""
+    copies: Sequence[Submission] = session.scalars(
+        select(Submission)
+        .where(Submission.exam_id == exam.id, Submission.form_id.is_not(None))
+        .options(selectinload(Submission.pages))
+        .order_by(Submission.id)
+    ).all()
+    template: defaultdict[int, list[Area]] = defaultdict(list)
+    own: defaultdict[int, list[Area]] = defaultdict(list)
+    for region in session.scalars(
+        select(Region).where(Region.form_id.in_({copy.form_id for copy in copies}))
+    ):
+        if region.submission_id is None:
+            template[region.form_id].append(region.area())
+        else:
+            own[region.submission_id].append(region.area())
+    found: list[CutProblems] = []
+    for copy in copies:
+        form_id: int = copy.form_id or 0  # only copies of a known variant are loaded
+        areas: list[Area] = areas_of_copy(template[form_id], own[copy.id])
+        pages: int = sum(not page.set_aside for page in copy.pages)
+        missing: list[tuple[int, int]] = sorted(
+            {
+                (area.exercise_id, area.page)
+                for area in areas
+                if area.kind == "answer" and area.exercise_id is not None and area.page > pages
+            }
+        )
+        extra: list[int] = uncovered_pages(areas, pages, exam.pages_per_copy)
+        if missing or extra:
+            found.append(
+                CutProblems(copy_id=copy.id, form_id=form_id, missing=missing, extra_pages=extra)
+            )
+    return found
+
+
 def _areas(session: Session, copy: Submission) -> list[Area]:
     """The regions that apply to the copy: its form's template and its own."""
     regions: Sequence[Region] = session.scalars(

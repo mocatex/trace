@@ -69,7 +69,7 @@ def answer_sheets_of_copy(
     Answers not measured since their pictures changed are measured first (about 65 ms each)."""
     answers: list[Answer] = answer_sheets.answers_of_copy(session, copy_id)
     blanks.measure(session, data_dir, answers)
-    return [_sheet_out(answer) for answer in answers]
+    return [sheet_out(answer) for answer in answers]
 
 
 class BlankIn(BaseModel):
@@ -83,7 +83,7 @@ def set_blank(
     """The teacher's choice, kept whatever TRACE measures later; choosing what TRACE measured
     lets TRACE decide again. Only while the scans are open: 409 scans_not_started,
     exam_locked, class_archived, module_archived."""
-    return _sheet_out(blanks.set_blank(session, data_dir, sheet_id, body.blank))
+    return sheet_out(blanks.set_blank(session, data_dir, sheet_id, body.blank))
 
 
 class CopyAnswerOut(BlankOut):
@@ -173,7 +173,7 @@ def answer_part(
     )
 
 
-def _sheet_out(answer: Answer) -> AnswerSheetOut:
+def sheet_out(answer: Answer) -> AnswerSheetOut:
     sheet: AnswerSheet = answer.sheet
     return AnswerSheetOut(
         id=sheet.id,
