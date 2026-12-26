@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.conftest import ScanSets
-from tests.helpers import answer, exam_with_scans_started, mask, scans_of, upload_scans
+from tests.helpers import answer, exam_with_scans_started, mask, name_box, scans_of, upload_scans
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.region import Region
 
@@ -221,6 +221,21 @@ def test_a_region_that_breaks_the_rules_is_refused(
     client: TestClient, exam: Exam, region: Json
 ) -> None:
     assert save(client, exam.forms[0], [region]).status_code == 422
+
+
+def test_a_form_has_one_name_box_which_moves_when_redrawn(client: TestClient, exam: Exam) -> None:
+    twice: Response = save(client, exam.forms[0], [name_box(), name_box(y=0.5)])
+    assert twice.status_code == 409
+    assert twice.json()["code"] == "name_box_twice"
+
+    saved: Response = save(client, exam.forms[0], [name_box(), mask(y=0.5)])
+    assert saved.status_code == 200, saved.json()
+    stored: Json = next(r for r in saved.json()["regions"] if r["kind"] == "name")
+    assert (stored["exercise_id"], stored["page"]) == (None, 1)
+    moved: Response = save(client, exam.forms[0], [name_box(id=stored["id"], y=0.2)])
+    assert [(r["id"], r["kind"], r["y"]) for r in moved.json()["regions"]] == [
+        (stored["id"], "name", 0.2)
+    ]
 
 
 def test_an_answer_names_an_exercise_of_its_own_form(

@@ -44,6 +44,9 @@ import {
     firstCopy,
     marginOf,
     MASK_COLOR,
+    NAME_COLOR,
+    asNameBox,
+    placeNameBox,
     menuPlacement,
     onePagePerExercise,
     onePageStart,
@@ -266,13 +269,14 @@ const shownRegions = computed<Shown[]>(() => {
     return applying.value.map(({ region, own }, index) => {
         const key: string = region.id === null ? `new-${String(index)}` : `r${String(region.id)}`;
         if (region.exercise_id === null) {
+            const name: boolean = region.kind === "name";
             return {
                 region,
                 own,
                 key,
-                label: t("regions.mask"),
-                description: t("regions.mask"),
-                color: MASK_COLOR,
+                label: name ? t("regions.name") : t("regions.mask"),
+                description: name ? t("regions.name") : t("regions.mask"),
+                color: name ? NAME_COLOR : MASK_COLOR,
             };
         }
         const label: string = labels.value.get(region.exercise_id) ?? "?";
@@ -301,7 +305,7 @@ const canvasRegions = computed<CanvasRegion[]>(() =>
             color: s.color,
             label: s.label,
             description: s.description,
-            mask: s.region.kind === "mask",
+            kind: s.region.kind,
             own: s.own,
         })),
 );
@@ -330,6 +334,11 @@ const counts = computed<Map<number, number>>(() =>
     countBy(formRegions.value, (region) => region.exercise_id),
 );
 const masks = computed<number>(() => formRegions.value.filter((r) => r.kind === "mask").length);
+const names = computed<number>(() => formRegions.value.filter((r) => r.kind === "name").length);
+/** The template's name box: a copy's own name box replaces it ("only this copy"). */
+const templateName = computed<number | null>(
+    () => templateRegions.value.find((r) => r.kind === "name")?.id ?? null,
+);
 const missing = computed<number>(
     () => exercises.value.filter((e) => !counts.value.has(e.id)).length,
 );
@@ -385,6 +394,13 @@ const options = computed<AssignOption[]>(() => [
         missing: !counts.value.has(exercise.id),
     })),
     {
+        target: { kind: "name" },
+        label: t("regions.name"),
+        detail: t("regions.nameDetail"),
+        color: NAME_COLOR,
+        missing: names.value === 0,
+    },
+    {
         target: { kind: "mask" },
         label: t("regions.mask"),
         detail: t("regions.maskDetail"),
@@ -392,6 +408,11 @@ const options = computed<AssignOption[]>(() => [
         missing: false,
     },
 ]);
+/** For changing a region's target: in "only this copy" not the name box (a copy's own name
+ * box only moves the template's, drawn with "Name" picked). */
+const reassignOptions = computed<AssignOption[]>(() =>
+    copyScope.value ? options.value.filter((o) => o.target.kind !== "name") : options.value,
+);
 
 const suggested = computed<Target>(() => {
     if (assigning.value?.key && selected.value) {
@@ -401,9 +422,10 @@ const suggested = computed<Target>(() => {
 });
 
 function whatFor(target: Target): string {
-    return target.kind === "mask"
-        ? t("regions.mask")
-        : t("regions.describe", { label: labels.value.get(target.exerciseId) ?? "?" });
+    if (target.kind !== "answer") {
+        return target.kind === "name" ? t("regions.name") : t("regions.mask");
+    }
+    return t("regions.describe", { label: labels.value.get(target.exerciseId) ?? "?" });
 }
 
 function onSelect(key: string | null): void {
@@ -428,19 +450,36 @@ async function addRegion(target: Target, drawn: { rect: Rect; page: number }): P
     if (where === undefined) {
         return;
     }
-    const added: number[] = await edits.change(
-        target.kind === "mask"
-            ? t("regions.maskDrawn")
-            : t("regions.drawn", { what: whatFor(target) }),
-        where,
-        (list) => [
-            ...list,
-            { id: null, replaces_id: null, ...fieldsOf(target), page: drawn.page, ...drawn.rect },
-        ],
+    const replaces: number | null = where.kind === "copy" ? templateName.value : null;
+    const added: number[] = await edits.change(drawnLabel(target, where), where, (list) =>
+        target.kind === "name"
+            ? placeNameBox(list, { ...drawn.rect, page: drawn.page }, replaces)
+            : [
+                  ...list,
+                  {
+                      id: null,
+                      replaces_id: null,
+                      ...fieldsOf(target),
+                      page: drawn.page,
+                      ...drawn.rect,
+                  },
+              ],
     );
     if (added[0] !== undefined) {
         selectedKey.value = `r${String(added[0])}`;
     }
+}
+
+function drawnLabel(target: Target, where: Scope): string {
+    if (target.kind === "name") {
+        const moved: boolean =
+            edits.shown(where).some((r) => r.kind === "name") ||
+            (where.kind === "copy" && templateName.value !== null);
+        return moved ? t("regions.nameMoved") : t("regions.nameDrawn");
+    }
+    return target.kind === "mask"
+        ? t("regions.maskDrawn")
+        : t("regions.drawn", { what: whatFor(target) });
 }
 
 /** Whatever's open in the menu gets the target. */
@@ -478,18 +517,22 @@ function reassign(key: string, target: Target): void {
     if (region === undefined || id === null || where === undefined || !reassignable(region)) {
         return;
     }
-    void edits.change(
-        target.kind === "mask"
-            ? t("regions.nowMask")
-            : t("regions.nowFor", { what: whatFor(target) }),
-        where,
-        (list) => {
-            const found: boolean = list.some((r) => r.id === id);
-            return found
-                ? list.map((r) => (r.id === id ? { ...r, ...fieldsOf(target) } : r))
-                : null;
-        },
-    );
+    if (target.kind === "name" && where.kind === "copy") {
+        return; // a copy's own name box only moves the template's (reassignOptions)
+    }
+    const labelsFor: Record<Target["kind"], string> = {
+        mask: t("regions.nowMask"),
+        name: t("regions.nowName"),
+        answer: t("regions.nowFor", { what: whatFor(target) }),
+    };
+    void edits.change(labelsFor[target.kind], where, (list) => {
+        if (!list.some((r) => r.id === id)) {
+            return null;
+        }
+        return target.kind === "name"
+            ? asNameBox(list, id)
+            : list.map((r) => (r.id === id ? { ...r, ...fieldsOf(target) } : r));
+    });
 }
 
 function onChange(key: string, rect: Rect): void {
@@ -681,11 +724,11 @@ const menu = computed<ContextMenuItem[][]>(() => {
     }
     const current: Target = targetOf(region.region);
     return [
-        options.value.map((option) => ({
+        reassignOptions.value.map((option) => ({
             label:
-                option.target.kind === "mask"
-                    ? option.label
-                    : t("regions.describe", { label: option.label }),
+                option.target.kind === "answer"
+                    ? t("regions.describe", { label: option.label })
+                    : option.label,
             type: "checkbox" as const,
             checked: sameTarget(option.target, current),
             onSelect: () => {
@@ -882,7 +925,11 @@ const ratio = computed<number>(() => {
                                             :style="menuStyle"
                                         >
                                             <RegionAssignMenu
-                                                :options="options"
+                                                :options="
+                                                    assigning.key !== null
+                                                        ? reassignOptions
+                                                        : options
+                                                "
                                                 :suggested="suggested"
                                                 :existing="assigning.key !== null"
                                                 @choose="choose"
@@ -991,7 +1038,7 @@ const ratio = computed<number>(() => {
                             :options="options"
                             :picked="picked"
                             :counts="counts"
-                            :masks="masks"
+                            :hidden="{ mask: masks, name: names }"
                             :missing="missing"
                             :changeable="changeable"
                             @pick="pick"

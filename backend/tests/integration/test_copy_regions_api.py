@@ -19,6 +19,7 @@ from tests.helpers import (
     arrange,
     exam_with_scans_started,
     mask,
+    name_box,
     scans_of,
     strip_of,
     upload_scans,
@@ -129,6 +130,28 @@ def test_a_copys_mask_on_its_page_counts_as_its_own_region_for_that_answer(
 
     assert answer_of(check(client, messy.exercises[1]), copy_id)["own_regions"]  # on page 2
     assert not answer_of(check(client, messy.exercises[0]), copy_id)["own_regions"]
+
+
+def test_a_copy_can_move_its_name_box_but_never_has_two(client: TestClient, messy: Messy) -> None:
+    template: Response = client.put(
+        url=f"/api/forms/{messy.form}/regions",
+        json={"regions": [{**r, "id": r["id"]} for r in messy.template] + [name_box(y=0.03)]},
+    )
+    assert template.status_code == 200, template.json()
+    name: Json = next(r for r in template.json()["regions"] if r["kind"] == "name")
+    copy_id = int(messy.copies[0]["id"])
+
+    extra: Response = save_own(client, copy_id, [name_box(y=0.5)])  # beside the template's
+    assert extra.status_code == 409
+    assert extra.json()["code"] == "name_box_twice"
+    moved: Response = save_own(client, copy_id, [name_box(y=0.06, replaces_id=name["id"])])
+    assert moved.status_code == 200, moved.json()
+    twice: Response = save_own(
+        client, copy_id, [name_box(y=0.06, replaces_id=name["id"]), name_box(y=0.5)]
+    )
+    assert twice.json()["code"] == "name_box_twice"
+    as_mask: Response = save_own(client, copy_id, [mask(replaces_id=name["id"])])
+    assert as_mask.json()["code"] == "region_replacement_differs"  # a name box stays one
 
 
 def test_a_replacement_keeps_its_exercise(client: TestClient, messy: Messy) -> None:

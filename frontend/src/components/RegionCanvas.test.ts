@@ -30,7 +30,7 @@ const REGION: CanvasRegion = {
     color: "#0284c7",
     label: "1",
     description: "Exercise 1",
-    mask: false,
+    kind: "answer",
 };
 
 let wrapper: VueWrapper | undefined;
@@ -154,7 +154,12 @@ describe("RegionCanvas", () => {
         const canvas = mountCanvas({
             regions: [
                 REGION,
-                { ...REGION, key: "r6", mask: true, rect: { x: 0, y: 0, width: 0.3, height: 0.1 } },
+                {
+                    ...REGION,
+                    key: "r6",
+                    kind: "mask",
+                    rect: { x: 0, y: 0, width: 0.3, height: 0.1 },
+                },
             ],
         });
         const margins = canvas.findAll(".border-dashed").map((m) => m.attributes("style"));

@@ -4,6 +4,10 @@ A region is a rectangle on one page of a copy, in fractions of the page as shown
 rotation): `x` and `y` from the top left, everything from 0 to 1. So one region fits every
 copy's page, whatever size its scan has.
 
+Three kinds: an exercise's answer, a mask (something the AI must not see), and the name box
+(at most one per form: the AI never sees it either, and the Students step shows it cut from
+each copy to match the copy with a student).
+
 The form's template regions apply to every copy. A copy can have its own regions: one that
 replaces a template region for that copy (a scan that sits differently), or an extra one
 (an answer that runs onto an extra sheet, a name written in the margin).
@@ -18,7 +22,10 @@ from dataclasses import dataclass
 from math import ceil, floor
 from typing import Final, Literal
 
-type RegionKind = Literal["answer", "mask"]
+type RegionKind = Literal["answer", "mask", "name"]
+
+HIDDEN: Final[frozenset[RegionKind]] = frozenset({"mask", "name"})
+"""The kinds the AI never sees: blacked out in every picture cut from the page."""
 
 MARGIN_MM: Final[float] = 5.0
 """Added on every side of a region when it's cut. The test scans shift pages by up to
@@ -123,7 +130,7 @@ class Area:
     id: int
     kind: RegionKind
     exercise_id: int | None
-    """The answer's exercise; None for a mask."""
+    """The answer's exercise; None for a mask or the name box."""
     page: int
     """The page's place in its copy: 1, 2, …; set-aside pages don't count."""
     rect: Rect
@@ -149,8 +156,14 @@ def answer_areas(areas: Iterable[Area], exercise_id: int) -> list[Area]:
 
 
 def masks_on(areas: Sequence[Area], page: int) -> list[Rect]:
-    """What must be hidden on one page of a copy."""
-    return [a.rect for a in areas if a.kind == "mask" and a.page == page]
+    """What must be hidden on one page of a copy: its masks and the name box."""
+    return [a.rect for a in areas if a.kind in HIDDEN and a.page == page]
+
+
+def name_boxes(areas: Iterable[Area]) -> list[Area]:
+    """The name box among the regions that apply to one copy (or a form's template): at most
+    one is allowed, so more than one means the save must be refused."""
+    return [a for a in areas if a.kind == "name"]
 
 
 # ---- The outlier check ------------------------------------------------------------------

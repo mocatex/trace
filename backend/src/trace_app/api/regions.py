@@ -27,9 +27,10 @@ class RegionOut(BaseModel):
     replaces_id: int | None
     """A copy's region that replaces this template region for the copy; None for the
     template's and a copy's extra regions."""
-    kind: Literal["answer", "mask"]
+    kind: Literal["answer", "mask", "name"]
+    """`mask` and `name` (the name box, at most one per form) are never seen by the AI."""
     exercise_id: int | None
-    """The answer's exercise; None for a mask."""
+    """The answer's exercise; None for a mask or the name box."""
     page: int
     """The page's place in a copy: 1, 2, …"""
     x: float
@@ -50,9 +51,9 @@ class RegionsOut(BaseModel):
 class RegionIn(BaseModel):
     id: int | None = None
     """None for a new region; an existing one keeps its id."""
-    kind: Literal["answer", "mask"]
+    kind: Literal["answer", "mask", "name"]
     exercise_id: int | None = None
-    """Required for an answer; none for a mask."""
+    """Required for an answer; none for a mask or the name box."""
     page: int = Field(ge=1, le=MAX_PAGES_PER_COPY)
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
@@ -62,7 +63,7 @@ class RegionIn(BaseModel):
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if (self.kind == "answer") != (self.exercise_id is not None):
-            raise ValueError("An answer region names its exercise; a mask names none")
+            raise ValueError("An answer region names its exercise; a mask or name box none")
         try:
             self.rect()
         except RegionOutsideError as error:

@@ -30,6 +30,7 @@ from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Page, Submission
 from trace_app.domain.pseudonyms import new_pseudonyms
 from trace_app.domain.regions import (
+    HIDDEN,
     Area,
     Box,
     Rect,
@@ -291,7 +292,7 @@ def check_exercise(session: Session, data_dir: DataDir, exercise_id: int) -> Exe
                 copy_id=copy.id,
                 answer=answer,
                 own_regions=any(
-                    a.exercise_id == exercise.id or (a.kind == "mask" and a.page in answer_pages)
+                    a.exercise_id == exercise.id or (a.kind in HIDDEN and a.page in answer_pages)
                     for a in own[copy.id]
                 ),
                 page_missing=any(part.version is None for part in answer.parts),

@@ -53,8 +53,8 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
                     statement=select(Region).where(Region.form_id == found.exam.forms[0].id)
                 )
             )
-            # Each exercise's answer box and the masks over name and class.
-            assert drawn == [("answer", 1), ("answer", 2), ("answer", 3), ("mask", 1), ("mask", 1)]
+            # Each exercise's answer box, the mask over the class, the name box.
+            assert drawn == [("answer", 1), ("answer", 2), ("answer", 3), ("mask", 1), ("name", 1)]
             assert _blank_answers(session, data_dir, found.exam.forms[0].exercises) == blank
     engine.dispose()
     assert not data_dir.lock_file.exists()  # released again

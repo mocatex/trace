@@ -32,7 +32,7 @@ function list(picked: Target | null, changeable = true): VueWrapper {
             options: OPTIONS,
             picked,
             counts: new Map([[10, 2]]),
-            masks: 1,
+            hidden: { mask: 1, name: 0 },
             missing: 1,
             changeable,
         },

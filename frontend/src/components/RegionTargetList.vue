@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The form's exercises and "Mask", beside the region editor: which have no region yet, how
- * many each has, and the one picked to draw (every drag then draws a region for it).
+ * The form's exercises, "Name" (the name box) and "Mask", beside the region editor: which
+ * have no region yet, how many each has, and the one picked to draw (every drag then draws a
+ * region for it).
  */
 import { useI18n } from "vue-i18n";
 
@@ -14,8 +15,8 @@ defineProps<{
     picked: Target | null;
     /** Exercise id → how many regions it has. */
     counts: ReadonlyMap<number, number>;
-    /** How many masks there are. */
-    masks: number;
+    /** How many masks there are, and whether the name box is drawn (0 or 1). */
+    hidden: { mask: number; name: number };
     /** How many exercises have no region yet. */
     missing: number;
     changeable: boolean;
@@ -46,7 +47,9 @@ const { t } = useI18n();
         <ul class="flex flex-col gap-1">
             <li
                 v-for="option in options"
-                :key="option.target.kind === 'answer' ? option.target.exerciseId : 'mask'"
+                :key="
+                    option.target.kind === 'answer' ? option.target.exerciseId : option.target.kind
+                "
             >
                 <button
                     type="button"
@@ -73,7 +76,7 @@ const { t } = useI18n();
                         <span v-else class="text-dimmed">{{
                             option.target.kind === "answer"
                                 ? (counts.get(option.target.exerciseId) ?? 0)
-                                : masks
+                                : hidden[option.target.kind]
                         }}</span>
                     </span>
                 </button>

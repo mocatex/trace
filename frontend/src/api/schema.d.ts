@@ -1576,7 +1576,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "mask";
+            kind: "answer" | "mask" | "name";
             /** Exercise Id */
             exercise_id?: number | null;
             /** Page */
@@ -2402,7 +2402,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "mask";
+            kind: "answer" | "mask" | "name";
             /** Exercise Id */
             exercise_id?: number | null;
             /** Page */
@@ -2430,7 +2430,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "mask";
+            kind: "answer" | "mask" | "name";
             /** Exercise Id */
             exercise_id: number | null;
             /** Page */

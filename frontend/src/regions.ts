@@ -187,31 +187,70 @@ export const EXERCISE_COLORS: readonly string[] = [
     "#0891b2", // cyan
 ];
 export const MASK_COLOR = "#171717";
+/** The name box: hidden from the AI like a mask, but lighter, so the name under it shows. */
+export const NAME_COLOR = "#475569";
 
 export function exerciseColor(index: number): string {
     return EXERCISE_COLORS[index % EXERCISE_COLORS.length] ?? MASK_COLOR;
 }
 
-/** What a region is for: an exercise's answer, or a mask. */
-export type Target = { kind: "answer"; exerciseId: number } | { kind: "mask" };
+/** What a region is for: an exercise's answer, a mask, or the name box (one per form). */
+export type Target = { kind: "answer"; exerciseId: number } | { kind: "mask" } | { kind: "name" };
 
 export function targetOf(region: Pick<EditRegion, "kind" | "exercise_id">): Target {
-    return region.kind === "answer" && region.exercise_id !== null
-        ? { kind: "answer", exerciseId: region.exercise_id }
-        : { kind: "mask" };
+    if (region.kind === "answer" && region.exercise_id !== null) {
+        return { kind: "answer", exerciseId: region.exercise_id };
+    }
+    return region.kind === "name" ? { kind: "name" } : { kind: "mask" };
 }
 
 export function sameTarget(a: Target, b: Target): boolean {
-    return a.kind === "mask"
-        ? b.kind === "mask"
-        : b.kind === "answer" && a.exerciseId === b.exerciseId;
+    return a.kind === "answer"
+        ? b.kind === "answer" && a.exerciseId === b.exerciseId
+        : a.kind === b.kind;
 }
 
 /** The fields of a region for a target. */
 export function fieldsOf(target: Target): { kind: RegionKind; exercise_id: number | null } {
     return target.kind === "answer"
         ? { kind: "answer", exercise_id: target.exerciseId }
-        : { kind: "mask", exercise_id: null };
+        : { kind: target.kind, exercise_id: null };
+}
+
+/**
+ * The regions with the name box drawn at `drawn`: a form has one, so drawing it again moves
+ * it (it keeps its id). In "only this copy" `replaces` is the template's name box: the copy's
+ * own name box replaces it for that copy.
+ */
+export function placeNameBox(
+    regions: readonly EditRegion[],
+    drawn: Rect & { page: number },
+    replaces: number | null,
+): EditRegion[] {
+    const old: EditRegion | undefined = regions.find((r) => r.kind === "name");
+    const placed: EditRegion = {
+        id: old?.id ?? null,
+        replaces_id: replaces,
+        kind: "name",
+        exercise_id: null,
+        page: drawn.page,
+        x: drawn.x,
+        y: drawn.y,
+        width: drawn.width,
+        height: drawn.height,
+    };
+    return old === undefined ? [...regions, placed] : regions.map((r) => (r === old ? placed : r));
+}
+
+/** The region `id` becomes the name box; the one that was the name box before becomes a mask,
+ * so what it covered stays hidden from the AI. */
+export function asNameBox(regions: readonly EditRegion[], id: number): EditRegion[] {
+    return regions.map((r) => {
+        if (r.id === id) {
+            return { ...r, kind: "name", exercise_id: null };
+        }
+        return r.kind === "name" ? { ...r, kind: "mask" } : r;
+    });
 }
 
 /** What the menu after drawing suggests: the target picked in the list; without one, the
@@ -243,8 +282,8 @@ export function onePageStart(exercises: number, pagesPerCopy: number | null): nu
     return pagesPerCopy === exercises + 1 ? 2 : null;
 }
 
-/** Every exercise gets its whole page, in order. The masks stay; the answer regions drawn
- * before are replaced. null when the pages don't fit (onePageStart). */
+/** Every exercise gets its whole page, in order. The masks and the name box stay; the answer
+ * regions drawn before are replaced. null when the pages don't fit (onePageStart). */
 export function onePagePerExercise(
     exercises: readonly Pick<ExerciseSummary, "id">[],
     pagesPerCopy: number | null,
@@ -255,7 +294,7 @@ export function onePagePerExercise(
         return null;
     }
     return [
-        ...regions.filter((region) => region.kind === "mask"),
+        ...regions.filter((region) => region.kind !== "answer"),
         ...exercises.map((exercise, index) => ({
             id: null,
             replaces_id: null,

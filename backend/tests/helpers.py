@@ -194,6 +194,12 @@ def answer(exercise_id: int, page: int = 1, y: float = 0.3, **fields: Any) -> Js
     } | fields
 
 
+def name_box(page: int = 1, **fields: Any) -> Json:  # noqa: ANN401
+    return {"kind": "name", "page": page, "x": 0.1, "y": 0.12, "width": 0.5, "height": 0.05} | (
+        fields
+    )
+
+
 def mask(page: int = 1, **fields: Any) -> Json:  # noqa: ANN401
     return {"kind": "mask", "page": page, "x": 0.1, "y": 0.12, "width": 0.5, "height": 0.05} | (
         fields

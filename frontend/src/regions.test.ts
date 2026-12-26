@@ -5,6 +5,7 @@ import type { ScanCopy } from "@/api/scans";
 import {
     answerParts,
     applyingRegions,
+    asNameBox,
     bigEnough,
     copiesOfForm,
     countBy,
@@ -18,11 +19,14 @@ import {
     onePagePerExercise,
     onePageStart,
     pageFit,
+    placeNameBox,
     rectBetween,
     resized,
     restorable,
     sameRegions,
+    sameTarget,
     suggestedTarget,
+    targetOf,
     toInput,
     withReplacement,
     type EditRegion,
@@ -277,5 +281,48 @@ describe("menuPlacement", () => {
             "calc(25% + 0.5rem)",
         );
         expect(menuPlacement({ x: 0, y: 0, width: 1, height: 1 }).top).toBe("calc(0% + 1.75rem)");
+    });
+});
+
+describe("the name box", () => {
+    const answer: EditRegion = region({ id: 1 });
+    const name: EditRegion = region({ id: 2, kind: "name", exercise_id: null, y: 0.05 });
+    const drawn = { page: 1, x: 0.2, y: 0.02, width: 0.4, height: 0.05 };
+
+    it("is a target of its own", () => {
+        expect(targetOf(name)).toEqual({ kind: "name" });
+        expect(sameTarget({ kind: "name" }, { kind: "mask" })).toBe(false);
+        expect(sameTarget({ kind: "name" }, targetOf(name))).toBe(true);
+    });
+
+    it("moves when drawn again, keeping its id; the first one is added", () => {
+        expect(placeNameBox([answer, name], drawn, null)).toEqual([
+            answer,
+            { ...drawn, id: 2, replaces_id: null, kind: "name", exercise_id: null },
+        ]);
+        expect(placeNameBox([answer], drawn, null).at(-1)).toMatchObject({
+            id: null,
+            kind: "name",
+        });
+    });
+
+    it("in only this copy replaces the template's name box", () => {
+        expect(placeNameBox([], drawn, 2)).toEqual([
+            { ...drawn, id: null, replaces_id: 2, kind: "name", exercise_id: null },
+        ]);
+    });
+
+    it("taken over by another region leaves the old one a mask, still hidden", () => {
+        const mask: EditRegion = region({ id: 3, kind: "mask", exercise_id: null });
+        expect(asNameBox([answer, name, mask], 3).map((r) => [r.id, r.kind])).toEqual([
+            [1, "answer"],
+            [2, "mask"],
+            [3, "name"],
+        ]);
+    });
+
+    it("stays when every exercise gets its whole page", () => {
+        const placed = onePagePerExercise([{ id: 10 }], 1, [answer, name]);
+        expect(placed?.map((r) => r.kind)).toEqual(["name", "answer"]);
     });
 });

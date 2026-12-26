@@ -37,7 +37,8 @@ export interface CanvasRegion {
     label: string;
     /** Read aloud, e.g. "Exercise 2a, part 1 of 2". */
     description: string;
-    mask: boolean;
+    /** A mask and the name box are hidden from the AI: striped, the name box lighter. */
+    kind: "answer" | "mask" | "name";
     /** A copy's own region (only this copy): a double border and a pin in its label. */
     own?: boolean;
 }
@@ -218,14 +219,18 @@ function withMargin(rect: Rect): Record<string, string> {
     return placed({ x: left, y: top, width: right - left, height: bottom - top });
 }
 
+const HIDDEN_LOOK: Partial<Record<CanvasRegion["kind"], string>> = {
+    mask: "repeating-linear-gradient(135deg, rgb(23 23 23 / 0.75) 0 6px, rgb(23 23 23 / 0.55) 6px 12px)",
+    name: "repeating-linear-gradient(135deg, rgb(71 85 105 / 0.35) 0 6px, rgb(71 85 105 / 0.15) 6px 12px)",
+};
+
 function regionStyle(region: CanvasRegion): Record<string, string> {
     return {
         ...placed(region.rect),
         borderColor: region.color,
-        // A mask is dark and striped: what's under it is never seen by the AI.
-        background: region.mask
-            ? "repeating-linear-gradient(135deg, rgb(23 23 23 / 0.75) 0 6px, rgb(23 23 23 / 0.55) 6px 12px)"
-            : `${region.color}1f`,
+        // Striped: what's under it is never seen by the AI. A mask is dark; the name box is
+        // lighter, so the teacher still sees the name inside it.
+        background: HIDDEN_LOOK[region.kind] ?? `${region.color}1f`,
     };
 }
 
@@ -285,7 +290,11 @@ const HANDLE_PLACE: Record<Handle, string> = {
                 class="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1 rounded-br-md px-1.5 py-0.5 text-xs leading-none font-semibold whitespace-nowrap text-white"
                 :style="{ background: region.color }"
             >
-                <UIcon v-if="region.mask" name="i-lucide-eye-off" class="size-3 shrink-0" />
+                <UIcon
+                    v-if="region.kind !== 'answer'"
+                    :name="region.kind === 'name' ? 'i-lucide-id-card' : 'i-lucide-eye-off'"
+                    class="size-3 shrink-0"
+                />
                 <UIcon v-if="region.own" name="i-lucide-pin" class="size-3 shrink-0" data-own />
                 {{ region.label }}
             </span>

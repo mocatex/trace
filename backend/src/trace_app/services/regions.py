@@ -33,7 +33,7 @@ class TemplateRegion:
     id: int | None
     kind: RegionKind
     exercise_id: int | None
-    """The answer's exercise; None for a mask."""
+    """The answer's exercise; None for a mask or the name box."""
     page: int
     rect: Rect
 
@@ -66,7 +66,8 @@ def save_template(session: Session, form_id: int, regions: Sequence[TemplateRegi
 
     409 `regions_changed` when a region was deleted meanwhile (reload), `regions_need_scans`
     before the first upload, `region_page_outside` for a page after the copies' last,
-    `region_exercise_unknown` for an exercise of another form.
+    `region_exercise_unknown` for an exercise of another form, `name_box_twice` for a second
+    name box.
     """
     form: ExamForm | None = session.get(entity=ExamForm, ident=form_id)
     if form is None:
@@ -112,7 +113,8 @@ def save_copy_regions(session: Session, copy_id: int, regions: Sequence[CopyRegi
     409 `copy_variant_unknown` while the copy's variant isn't known, `region_page_outside`
     for a page the copy doesn't have, `region_replacement_differs` for a replacement with
     another exercise (or kind) than its template region, `regions_changed` when a region
-    was deleted meanwhile.
+    was deleted meanwhile, `name_box_twice` when the copy would have two name boxes (its own
+    name box replaces the template's, or is the only one).
     """
     copy: Submission | None = session.get(entity=Submission, ident=copy_id)
     if copy is None:
@@ -197,6 +199,11 @@ def _check_copy(
             message="A copy's region that replaces a template region keeps its exercise",
             ids=differing,
         )
+    replaced_ids: set[int] = set(replaced)
+    names: int = sum(
+        1 for region in template.values() if region.kind == "name" and region.id not in replaced_ids
+    ) + sum(1 for r in regions if r.kind == "name")
+    _check_one_name(names, [r.page for r in regions if r.kind == "name"])
 
 
 def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> None:
@@ -215,6 +222,18 @@ def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> Non
             ids=outside,
         )
     _check_exercises(form, regions)
+    names: list[TemplateRegion] = [r for r in regions if r.kind == "name"]
+    _check_one_name(len(names), [r.page for r in names])
+
+
+def _check_one_name(names: int, pages: list[int]) -> None:
+    """A form has one name box; a copy too, its own or the template's."""
+    if names > 1:
+        raise ConflictError(
+            code="name_box_twice",
+            message="A form has one name box: move it instead of drawing a second",
+            ids=sorted(pages),
+        )
 
 
 def _check_exercises(form: ExamForm, regions: Sequence[TemplateRegion]) -> None:

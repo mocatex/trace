@@ -213,12 +213,16 @@ AROUND_NAME: float = 1.0
 
 
 def _draw_regions(session: Session, form: ExamForm) -> None:
-    """The template a teacher draws on the test exam: each answer box and a mask over name
-    and class (the boxes' places from the layout LaTeX wrote with the exam)."""
+    """The template a teacher draws on the test exam: each answer box, the name box, and a
+    mask over the class (the boxes' places from the layout LaTeX wrote with the exam)."""
     exercise_ids: dict[str, int] = {e.label: e.id for e in form.exercises}
     drawn: list[TemplateRegion] = [
         TemplateRegion(
-            id=None, kind="mask", exercise_id=None, page=box.page, rect=box.rect(AROUND_NAME)
+            id=None,
+            kind="name" if box.kind == "name" else "mask",
+            exercise_id=None,
+            page=box.page,
+            rect=box.rect(AROUND_NAME),
         )
         if box.kind in {"name", "class"}
         else TemplateRegion(

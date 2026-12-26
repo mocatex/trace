@@ -14,6 +14,7 @@ from trace_app.domain.regions import (
     areas_of_copy,
     margin_pixels,
     masks_on,
+    name_boxes,
     pixel_box,
     shown_size,
     uncovered_pages,
@@ -86,7 +87,7 @@ def test_box_intersection() -> None:
 
 def area(
     id: int,
-    kind: str = "answer",
+    kind: Literal["answer", "mask", "name"] = "answer",
     exercise_id: int | None = 1,
     page: int = 1,
     y: float = 0.1,
@@ -94,8 +95,8 @@ def area(
 ) -> Area:
     return Area(
         id=id,
-        kind="mask" if kind == "mask" else "answer",
-        exercise_id=None if kind == "mask" else exercise_id,
+        kind=kind,
+        exercise_id=exercise_id if kind == "answer" else None,
         page=page,
         rect=Rect(x=0.1, y=y, width=0.5, height=0.2),
         replaces_id=replaces_id,
@@ -128,14 +129,16 @@ def test_an_answer_is_read_page_by_page_from_the_top() -> None:
     assert answer_areas(areas, exercise_id=9) == []
 
 
-def test_masks_on_a_page() -> None:
+def test_masks_on_a_page_with_the_name_box_hidden_like_a_mask() -> None:
     areas: list[Area] = [
         area(1, kind="mask", page=1),
         area(2, page=1),
         area(3, kind="mask", page=2),
+        area(4, kind="name", page=1, y=0.05),
     ]
-    assert masks_on(areas, page=1) == [areas[0].rect]
+    assert masks_on(areas, page=1) == [areas[0].rect, areas[3].rect]
     assert masks_on(areas, page=3) == []
+    assert name_boxes(areas) == [areas[3]]
 
 
 def test_only_pages_after_the_printed_ones_without_an_answer_are_uncovered() -> None:

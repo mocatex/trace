@@ -10,10 +10,13 @@ from trace_app.db.base import Base, UpdatedAtMixin
 from trace_app.db.models.exam import ExamForm
 from trace_app.domain.regions import Area, Rect, RegionKind
 
+KINDS: dict[str, RegionKind] = {"answer": "answer", "mask": "mask", "name": "name"}
+
 
 class Region(UpdatedAtMixin, Base):
-    """A rectangle on one page of a copy: an exercise's answer (`answer`), or something the
-    AI must not see (`mask`, e.g. the name field).
+    """A rectangle on one page of a copy: an exercise's answer (`answer`), something the AI
+    must not see (`mask`), or the name box (`name`: hidden like a mask, and used to match the
+    copy with a student; at most one per form, see services/regions.py).
 
     Without `submission_id` it belongs to the form's template and applies to every copy of
     the form. With one, it's that copy's own: it replaces a template region for the copy
@@ -24,7 +27,7 @@ class Region(UpdatedAtMixin, Base):
 
     __tablename__ = "region"
     __table_args__: tuple[CheckConstraint | Index, ...] = (
-        CheckConstraint("kind IN ('answer', 'mask')", name="kind"),
+        CheckConstraint("kind IN ('answer', 'mask', 'name')", name="kind"),
         CheckConstraint(
             "(kind = 'answer') = (exercise_id IS NOT NULL)", name="exercise_for_answers_only"
         ),
@@ -62,7 +65,7 @@ class Region(UpdatedAtMixin, Base):
     exercise_id: Mapped[int | None] = mapped_column(
         ForeignKey(column="exercise.id", ondelete="CASCADE"), index=True
     )
-    """The answer's exercise; None for a mask."""
+    """The answer's exercise; None for a mask or the name box."""
     kind: Mapped[str]
     page: Mapped[int]
     """The page's place in the copy: 1, 2, …; set-aside pages don't count."""
@@ -78,7 +81,7 @@ class Region(UpdatedAtMixin, Base):
         return Rect(x=self.x, y=self.y, width=self.width, height=self.height)
 
     def area(self) -> Area:
-        kind: RegionKind = "answer" if self.kind == "answer" else "mask"
+        kind: RegionKind = KINDS.get(self.kind, "mask")  # the CHECK allows no other
         return Area(
             id=self.id,
             kind=kind,
