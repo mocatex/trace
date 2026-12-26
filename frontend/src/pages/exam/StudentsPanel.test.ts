@@ -9,9 +9,11 @@ import type { Exam } from "@/api/exams";
 import {
     fetchMatching,
     matchCopies,
+    readNames,
     setAbsent,
     type CopyMatch,
     type Matching,
+    type ReaderStatus,
     type StudentMatch,
 } from "@/api/matching";
 import StudentPicker from "@/components/StudentPicker.vue";
@@ -23,6 +25,7 @@ vi.mock("@/api/matching", async (original) => ({
     ...(await original<typeof import("@/api/matching")>()),
     fetchMatching: vi.fn(),
     matchCopies: vi.fn(),
+    readNames: vi.fn(),
     setAbsent: vi.fn(),
 }));
 
@@ -38,7 +41,12 @@ const EXAM = {
     forms: [{ id: 2, kind: "class", label: null }],
 } as unknown as Exam;
 
-function copy(id: number, number: number, studentId: number | null = null): CopyMatch {
+function copy(
+    id: number,
+    number: number,
+    studentId: number | null = null,
+    read: Partial<CopyMatch> = {},
+): CopyMatch {
     return {
         id,
         number,
@@ -47,6 +55,10 @@ function copy(id: number, number: number, studentId: number | null = null): Copy
         page_ids: [id * 10, id * 10 + 1],
         own_regions: 0,
         name_url: `/api/copies/${String(id)}/name-box?v=abc`,
+        read_as: null,
+        by_reader: false,
+        suggestion: null,
+        ...read,
     };
 }
 
@@ -55,8 +67,11 @@ function student(id: number, last: string, copyId: number | null = null): Studen
 }
 
 /** Copy 2 is Keller's; copies 1 and 3 have no student yet; Müller has no copy. */
+const IDLE: ReaderStatus = { state: "idle", done: 0, total: 0, error: null };
+
 const MATCHING: Matching = {
     name_box: true,
+    reader: IDLE,
     copies: [copy(10, 1), copy(11, 2, 7), copy(12, 3)],
     students: [student(7, "Keller", 11), student(8, "Müller")],
 };
@@ -93,6 +108,7 @@ describe("StudentsPanel", () => {
         i18n.global.locale.value = "en";
         localStorage.clear();
         vi.mocked(fetchMatching).mockResolvedValue(MATCHING);
+        vi.mocked(readNames).mockResolvedValue(IDLE);
     });
     afterEach(() => {
         wrapper?.unmount();
@@ -105,6 +121,7 @@ describe("StudentsPanel", () => {
 
         expect(panel.get("[data-summary]").text()).toContain("1 of 3 copies have a student");
         expect(panel.get("[data-summary]").text()).toContain("1 student without a copy");
+        expect(panel.find("[data-unaccounted]").exists()).toBe(false); // copies still open
         expect(row(panel, 10).text()).toContain("Copy 1");
         expect(row(panel, 10).get("[data-name]").attributes("src")).toBe(
             "/api/copies/10/name-box?v=abc",
@@ -167,5 +184,91 @@ describe("StudentsPanel", () => {
 
         expect(panel.text()).toContain("No name box yet");
         expect(panel.text()).toContain("Draw it on Regions");
+    });
+
+    it("warns about students without a copy once every copy has its student", async () => {
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            copies: [copy(10, 1, 9), copy(11, 2, 7)],
+            students: [
+                student(7, "Keller", 11),
+                student(8, "Müller"),
+                student(9, "Ärni", 10),
+                { ...student(6, "Huber"), absent: true },
+            ],
+        });
+        const panel = await mountPanel();
+
+        const warning = panel.get("[data-unaccounted]");
+        expect(warning.text()).toContain("1 student without a copy");
+        expect(warning.text()).toContain("Müller Kim");
+        expect(panel.get("[data-summary]").text()).toContain("1 absent");
+    });
+
+    it("asks the reader to read what isn't read yet, and follows it while it reads", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const reading: Matching = {
+            ...MATCHING,
+            reader: { state: "reading", done: 1, total: 3, error: null },
+        };
+        // Shown at once, then again once the reader was asked: both while it reads.
+        vi.mocked(fetchMatching).mockResolvedValueOnce(reading).mockResolvedValueOnce(reading);
+        const panel = await mountPanel();
+
+        expect(readNames).toHaveBeenCalledWith(5, false);
+        expect(panel.get("[data-reader]").text()).toContain("Reading the names … 1 / 3");
+        expect(fetchMatching).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1000);
+        await flushPromises();
+        expect(fetchMatching).toHaveBeenCalledTimes(3);
+        expect(panel.find("[data-reader]").exists()).toBe(false); // done: no more asking
+        expect(panel.findComponent(StudentsPanel).emitted("changed")).toBeDefined(); // tick
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(fetchMatching).toHaveBeenCalledTimes(3);
+        vi.useRealTimers();
+    });
+
+    it("shows what the reader filled in, and takes its suggestion with Enter", async () => {
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            copies: [
+                copy(10, 1, null, {
+                    read_as: "Mul1er",
+                    suggestion: { student_id: 8, sure: false },
+                }),
+                copy(11, 2, 7, { read_as: "Keller Kim", by_reader: true }),
+                copy(12, 3),
+            ],
+        });
+        vi.mocked(matchCopies).mockResolvedValue([]);
+        const panel = await mountPanel();
+
+        expect(row(panel, 11).get("[data-read]").text()).toBe(
+            "Read by TRACE as \u201cKeller Kim\u201d",
+        );
+        const input = row(panel, 10).get("input");
+        expect(input.attributes("placeholder")).toBe("Suggested: Müller Kim");
+        expect(row(panel, 10).get("[data-read]").text()).toContain("Read as \u201cMul1er\u201d");
+        expect(row(panel, 12).find("[data-read]").exists()).toBe(false);
+
+        await input.trigger("keydown", { key: "Enter" });
+        await flushPromises();
+
+        expect(matchCopies).toHaveBeenCalledWith(5, [{ copy_id: 10, student_id: 8 }]);
+    });
+
+    it("offers to try again when the reader couldn't be downloaded", async () => {
+        vi.mocked(fetchMatching).mockResolvedValue({
+            ...MATCHING,
+            reader: { state: "failed", done: 0, total: 0, error: "No internet" },
+        });
+        const panel = await mountPanel();
+
+        const failed = panel.get("[data-reader-failed]");
+        expect(failed.text()).toContain("No internet. Pick the students by hand");
+        await failed.get("button").trigger("click");
+        await flushPromises();
+
+        expect(readNames).toHaveBeenLastCalledWith(5, true);
     });
 });

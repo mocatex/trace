@@ -6,12 +6,12 @@ from typing import Literal, Self
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from trace_app.api.deps import SessionDep
+from trace_app.api.deps import SessionDep, SettingsDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.domain.regions import Rect, RegionOutsideError
 from trace_app.domain.scans import MAX_PAGES_PER_COPY
 from trace_app.ingestion.crops import MARGIN
-from trace_app.services import regions
+from trace_app.services import name_reading, regions
 from trace_app.services.regions import CopyRegion, TemplateRegion
 
 router = APIRouter(tags=["regions"], responses=ERROR_RESPONSES)
@@ -96,7 +96,9 @@ def get_regions(exam_id: int, session: SessionDep) -> RegionsOut:
 
 
 @router.put(path="/forms/{form_id}/regions")
-def save_template(form_id: int, body: TemplateIn, session: SessionDep) -> RegionsOut:
+def save_template(
+    form_id: int, body: TemplateIn, session: SessionDep, settings: SettingsDep
+) -> RegionsOut:
     """The form's template after a change in the editor (draw, move, resize, assign, delete,
     "one page per exercise"); Undo sends the regions from before. Regions with an id keep
     it. 409 `regions_changed` when a region was deleted meanwhile (reload)."""
@@ -114,11 +116,15 @@ def save_template(form_id: int, body: TemplateIn, session: SessionDep) -> Region
             for region in body.regions
         ],
     )
+    if settings.name_reader:
+        name_reading.start(session, exam_id)  # a moved name box is read again
     return _out(session, exam_id)
 
 
 @router.put(path="/copies/{copy_id}/regions")
-def save_copy_regions(copy_id: int, body: CopyRegionsIn, session: SessionDep) -> RegionsOut:
+def save_copy_regions(
+    copy_id: int, body: CopyRegionsIn, session: SessionDep, settings: SettingsDep
+) -> RegionsOut:
     """A copy's own regions after a change in the editor ("only this copy"): a template
     region moved for this copy, or an extra region (an answer on an extra sheet, a name in
     the margin). 409 `copy_variant_unknown`, `region_page_outside`,
@@ -138,6 +144,8 @@ def save_copy_regions(copy_id: int, body: CopyRegionsIn, session: SessionDep) ->
             for region in body.regions
         ],
     )
+    if settings.name_reader:
+        name_reading.start(session, exam_id)  # a moved name box is read again
     return _out(session, exam_id)
 
 

@@ -7,15 +7,23 @@ from fastapi import APIRouter, Response, status
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep, SettingsDep
 from trace_app.api.errors import ERROR_RESPONSES
-from trace_app.services import matching
+from trace_app.domain.name_matching import Suggestion
+from trace_app.services import matching, name_reading
 from trace_app.services.matching import CopyMatch, Match, Matching, Moved, SetAside, StudentMatch
+from trace_app.services.name_reading import ReaderState, ReaderStatus, Reading
 
 router = APIRouter(tags=["students of an exam"], responses=ERROR_RESPONSES)
 
 NAME_SIZE: tuple[int, int] = (1000, 400)
 """At most, in pixels: sharp in a row of the matching grid on a high-resolution screen."""
+
+
+class SuggestionOut(BaseModel):
+    student_id: int
+    sure: bool
+    """Sure matches were filled in once; a sure one here lost its student since."""
 
 
 class CopyMatchOut(BaseModel):
@@ -32,6 +40,23 @@ class CopyMatchOut(BaseModel):
     name_url: str | None
     """The name box cut from the copy, for the teacher only (WebP); None without a name box
     or if the copy lacks its page. Its `v` changes whenever the picture does."""
+    read_as: str | None
+    """What the name reader read in the name box; None while it isn't read (or not at all)."""
+    by_reader: bool
+    """The student was filled in by the name reader (a sure match), not changed since."""
+    suggestion: SuggestionOut | None
+    """For a copy without a student: who it is, probably (sure or not)."""
+
+
+class ReaderOut(BaseModel):
+    """The name reader at work: it reads each copy's name on this computer (never the AI)."""
+
+    state: ReaderState
+    """`off`: turned off in TRACE's settings. `downloading`: reading, first getting the
+    model (once, about 88 MB). `failed`: `error` says why (no internet?); try again."""
+    done: int
+    total: int
+    error: str | None
 
 
 class StudentMatchOut(BaseModel):
@@ -47,6 +72,7 @@ class StudentMatchOut(BaseModel):
 class MatchingOut(BaseModel):
     name_box: bool
     """The name box is drawn; without it the rows show no names."""
+    reader: ReaderOut
     copies: list[CopyMatchOut]
     """In the order of the page strip."""
     students: list[StudentMatchOut]
@@ -54,17 +80,25 @@ class MatchingOut(BaseModel):
 
 
 @router.get(path="/exams/{exam_id}/matching")
-def get_matching(exam_id: int, session: SessionDep) -> MatchingOut:
+def get_matching(
+    exam_id: int, session: SessionDep, data_dir: DataDirDep, settings: SettingsDep
+) -> MatchingOut:
     found: Matching = matching.get_matching(session, exam_id)
+    read: dict[int, Reading] = name_reading.readings(session, found) if settings.name_reader else {}
+    reader: ReaderStatus = name_reading.status(
+        session, data_dir, exam_id, enabled=settings.name_reader
+    )
     return MatchingOut(
         name_box=found.name_box,
-        copies=[_copy_out(c) for c in found.copies],
+        reader=ReaderOut(**vars(reader)),
+        copies=[_copy_out(c, read.get(c.copy.id)) for c in found.copies],
         students=[_student_out(s) for s in found.students],
     )
 
 
-def _copy_out(found: CopyMatch) -> CopyMatchOut:
+def _copy_out(found: CopyMatch, read: Reading | None) -> CopyMatchOut:
     copy = found.copy
+    suggestion: Suggestion | None = None if read is None else read.suggestion
     return CopyMatchOut(
         id=copy.id,
         number=found.number,
@@ -75,7 +109,32 @@ def _copy_out(found: CopyMatch) -> CopyMatchOut:
         name_url=None
         if found.name is None
         else f"/api/copies/{copy.id}/name-box?v={found.name.version}",
+        read_as=None if read is None else read.read_as,
+        by_reader=copy.student_by_reader and copy.student_id is not None,
+        suggestion=None
+        if suggestion is None
+        else SuggestionOut(student_id=suggestion.student_id, sure=suggestion.sure),
     )
+
+
+class ReadIn(BaseModel):
+    retry: bool = False
+    """Also after a failed attempt (e.g. the download, without internet)."""
+
+
+@router.post(path="/exams/{exam_id}/name-reader")
+def read_names(
+    exam_id: int, body: ReadIn, session: SessionDep, data_dir: DataDirDep, settings: SettingsDep
+) -> ReaderOut:
+    """Reads the names not read yet (new copies, a turned page, a moved name box), in the
+    background; the Students step asks when it opens. Nothing happens while one reads, after
+    a failed attempt (unless `retry`), or with the reader turned off."""
+    if settings.name_reader:
+        name_reading.start(session, exam_id, retry=body.retry)
+    reader: ReaderStatus = name_reading.status(
+        session, data_dir, exam_id, enabled=settings.name_reader
+    )
+    return ReaderOut(**vars(reader))
 
 
 def _student_out(found: StudentMatch) -> StudentMatchOut:

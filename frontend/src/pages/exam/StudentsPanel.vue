@@ -7,10 +7,15 @@
  * Keyboard first: type a few letters, Enter takes the student and goes on to the next copy
  * without one. Every change is saved at once; Cmd/Ctrl+Z undoes the changes made here, last
  * first. Names are only shown here: the AI never gets them.
+ *
+ * The name reader reads each copy's name on this computer, in the background: students it's
+ * sure of are filled in (with a sparkle until changed), the others are suggested in their
+ * picker. Opening the step reads what isn't read yet; while it reads, the step asks again
+ * every second.
  */
 import type { ContextMenuItem, SelectItem } from "@nuxt/ui";
 import { useEventListener, useLocalStorage } from "@vueuse/core";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { ApiError } from "@/api/errors";
@@ -19,12 +24,14 @@ import {
     bringBackCopy,
     fetchMatching,
     matchCopies,
+    readNames,
     setAbsent,
     setCopyAside,
     setVariant,
     type CopyMatch,
     type Matching,
     type Moved,
+    type ReaderStatus,
     type SetAside,
     type StudentMatch,
 } from "@/api/matching";
@@ -34,11 +41,19 @@ import ScanPageViewer, { type ViewerPage } from "@/components/ScanPageViewer.vue
 import SectionTitle from "@/components/SectionTitle.vue";
 import StudentPicker from "@/components/StudentPicker.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { POLL_MS } from "@/composables/useJob";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
-import { nextWithout, studentName, studentOptions, withoutCopy } from "@/matching";
+import {
+    nextWithout,
+    readerBusy,
+    studentName,
+    studentOptions,
+    withoutCopy,
+    type StudentOption,
+} from "@/matching";
 import { paths } from "@/router/paths";
 
 const props = defineProps<{ exam: Exam }>();
@@ -50,7 +65,6 @@ const confirm = useConfirm();
 const undo = useUndo();
 
 const matching = useResource<Matching>(() => fetchMatching(props.exam.id));
-void matching.reload();
 
 const changeable = computed<boolean>(
     () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
@@ -64,6 +78,17 @@ const withoutStudent = computed<number>(
     () => copies.value.filter((c) => c.student_id === null).length,
 );
 const missing = computed<StudentMatch[]>(() => withoutCopy(students.value));
+/** Each copy's picker list, made once per load (not on every render). */
+const optionsOf = computed<Map<number, StudentOption[]>>(
+    () =>
+        new Map(
+            copies.value.map((c) => [c.id, studentOptions(students.value, copies.value, c.id)]),
+        ),
+);
+/** Without a copy and not marked absent: Students isn't done while there are any. */
+const unaccounted = computed<StudentMatch[]>(() => missing.value.filter((s) => !s.absent));
+const absentCount = computed<number>(() => missing.value.filter((s) => s.absent).length);
+const missingSection = useTemplateRef<HTMLElement>("missingSection");
 
 /** Only the copies without a student; remembered in the browser. */
 const onlyOpen = useLocalStorage<boolean>("trace-students-only-open", false);
@@ -87,6 +112,69 @@ async function reload(): Promise<void> {
 
 function showError(error: unknown): void {
     toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+}
+
+// ---- The name reader ----
+
+const reader = computed<ReaderStatus | undefined>(() => matching.data.value?.reader);
+let poll: ReturnType<typeof setTimeout> | undefined;
+
+watch(reader, (now, before) => {
+    clearTimeout(poll);
+    if (readerBusy(now?.state)) {
+        poll = setTimeout(() => void matching.reload(), POLL_MS);
+    } else if (readerBusy(before?.state)) {
+        emit("changed"); // students filled in: the step bar's tick may change
+    }
+});
+onBeforeUnmount(() => {
+    clearTimeout(poll);
+});
+
+/** Reads what isn't read yet (new copies, a moved name box), then shows it. */
+async function startReading(retry = false): Promise<void> {
+    try {
+        await readNames(props.exam.id, retry);
+    } catch (error: unknown) {
+        if (retry) {
+            showError(error);
+        }
+    }
+    await matching.reload();
+}
+void startReading();
+
+const readerNote = computed<string | null>(() => {
+    const state: ReaderStatus | undefined = reader.value;
+    switch (state?.state) {
+        case "waiting":
+            return t("matching.reader.waiting");
+        case "downloading":
+            return t("matching.reader.downloading");
+        case "reading":
+            return t("matching.reader.reading", { done: state.done, total: state.total });
+        default:
+            return null;
+    }
+});
+
+function suggestionOf(copy: CopyMatch): { id: number; label: string } | null {
+    const student: StudentMatch | undefined =
+        copy.suggestion === null ? undefined : byId.value.get(copy.suggestion.student_id);
+    return student === undefined ? null : { id: student.id, label: studentName(student) };
+}
+
+/** What the reader read, under the picker of a copy it filled in or suggests for. */
+function readNote(copy: CopyMatch): string | null {
+    if (!copy.read_as) {
+        return null;
+    }
+    if (copy.by_reader) {
+        return t("matching.readBy", { text: copy.read_as });
+    }
+    return copy.student_id === null && copy.suggestion !== null
+        ? t("matching.readAs", { text: copy.read_as })
+        : null;
 }
 
 // ---- Undo (Cmd/Ctrl+Z) ----
@@ -350,12 +438,71 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                             total: copies.length,
                         })
                     }}
-                    <template v-if="missing.length > 0">
-                        · {{ t("matching.missingCount", missing.length) }}
+                    <span v-if="unaccounted.length > 0" class="text-warning">
+                        · {{ t("matching.missingCount", unaccounted.length) }}
+                    </span>
+                    <template v-if="absentCount > 0">
+                        · {{ t("matching.absentCount", absentCount) }}
                     </template>
                 </p>
                 <USwitch v-model="onlyOpen" :label="t('matching.onlyOpen')" />
             </div>
+
+            <p
+                v-if="readerNote"
+                class="-mt-3 flex items-center gap-2 text-sm text-muted tabular-nums"
+                data-reader
+            >
+                <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+                {{ readerNote }}
+            </p>
+
+            <UAlert
+                v-if="reader?.state === 'failed'"
+                icon="i-lucide-sparkles"
+                color="neutral"
+                variant="soft"
+                :title="t('matching.reader.failed')"
+                :description="t('matching.reader.failedHelp', { error: reader.error ?? '' })"
+                :actions="
+                    changeable
+                        ? [
+                              {
+                                  label: t('matching.reader.retry'),
+                                  icon: 'i-lucide-rotate-cw',
+                                  color: 'neutral',
+                                  variant: 'outline',
+                                  onClick: () => void startReading(true),
+                              },
+                          ]
+                        : []
+                "
+                data-reader-failed
+            />
+
+            <UAlert
+                v-if="withoutStudent === 0 && unaccounted.length > 0"
+                icon="i-lucide-user-x"
+                color="warning"
+                variant="soft"
+                :title="t('matching.unaccounted.title', unaccounted.length)"
+                :description="
+                    t('matching.unaccounted.description', {
+                        names: unaccounted.map(studentName).join(', '),
+                    })
+                "
+                :actions="[
+                    {
+                        label: t('matching.unaccounted.show'),
+                        icon: 'i-lucide-arrow-down',
+                        color: 'neutral',
+                        variant: 'outline',
+                        onClick: () =>
+                            missingSection?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                    },
+                ]"
+                data-unaccounted
+            />
 
             <UAlert
                 v-if="!matching.data.value.name_box"
@@ -418,12 +565,22 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                                     <StudentPicker
                                         :ref="(el) => setPicker(copy.id, el)"
-                                        :options="studentOptions(students, copies, copy.id)"
+                                        :options="optionsOf.get(copy.id) ?? []"
                                         :model-value="copy.student_id"
+                                        :suggestion="suggestionOf(copy)"
+                                        :by-reader="copy.by_reader"
                                         :disabled="!changeable"
                                         :label="t('matching.studentOf', { n: copy.number })"
                                         @pick="pick(copy, $event)"
                                     />
+                                    <p
+                                        v-if="readNote(copy)"
+                                        class="flex items-center gap-1 text-xs text-muted"
+                                        data-read
+                                    >
+                                        <UIcon name="i-lucide-sparkles" class="size-3.5 shrink-0" />
+                                        <span class="truncate">{{ readNote(copy) }}</span>
+                                    </p>
                                     <p
                                         v-if="movedNote(copy)"
                                         class="text-xs text-warning"
@@ -458,7 +615,11 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                 </li>
             </ul>
 
-            <section v-if="missing.length > 0" class="flex flex-col gap-3">
+            <section
+                v-if="missing.length > 0"
+                ref="missingSection"
+                class="flex scroll-mt-4 flex-col gap-3"
+            >
                 <SectionTitle :count="missing.length">{{ t("matching.missing") }}</SectionTitle>
                 <p class="text-sm text-muted">{{ t("matching.missingHelp") }}</p>
                 <ul class="flex flex-col divide-y divide-default rounded-lg ring-1 ring-default">

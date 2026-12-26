@@ -121,6 +121,8 @@ class IngestProgressOut(BaseModel):
     copies_without_student: int
     copies_without_variant: int
     """From a mixed stack, its variant not chosen yet."""
+    students_missing: int
+    """Students of the class (who haven't left) with no copy and not marked absent."""
 
 
 class ExamOut(_ExamDetails):

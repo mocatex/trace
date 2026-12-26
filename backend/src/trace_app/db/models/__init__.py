@@ -6,6 +6,7 @@ from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
 from trace_app.db.models.job import Job
+from trace_app.db.models.name_reading import NameReading
 from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import SchoolClass, Student
@@ -22,6 +23,7 @@ __all__: list[str] = [
     "Figure",
     "Job",
     "Module",
+    "NameReading",
     "Page",
     "Region",
     "RubricVersion",

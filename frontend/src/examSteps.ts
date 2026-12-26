@@ -42,10 +42,13 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
         case "regions":
             return progress.exercises_without_region === 0;
         case "students":
+            // Every copy has its student and variant, and every student of the class has a
+            // copy or is marked absent.
             return (
                 progress.copies > 0 &&
                 progress.copies_without_student === 0 &&
-                progress.copies_without_variant === 0
+                progress.copies_without_variant === 0 &&
+                progress.students_missing === 0
             );
         default:
             return false;
@@ -53,13 +56,14 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
 }
 
 /** Where the work on an exam continues. While the scans come in, that's the first of Scans,
- * Regions and Students not done yet. */
+ * Regions and Students not done yet; once all three are, Grading (its confirmation comes
+ * first), so Students gets its tick. */
 export function currentStep(exam: StepsOf): StepKey {
     switch (exam.status) {
         case "setup":
             return "exercises";
         case "ingest":
-            return INGEST_STEPS.find((step) => !ingestStepDone(step, exam.progress)) ?? "students";
+            return INGEST_STEPS.find((step) => !ingestStepDone(step, exam.progress)) ?? "grading";
         case "grading":
             return "grading";
         case "review":

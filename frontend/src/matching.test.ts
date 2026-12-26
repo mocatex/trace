@@ -34,7 +34,6 @@ describe("studentOptions", () => {
             ["Müller Kim", null], // this copy's own student
             ["Arni Kim", null],
         ]);
-        expect(options[1]?.alias).toBe("Kim Müller");
     });
 });
 

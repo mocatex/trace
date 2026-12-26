@@ -848,6 +848,12 @@
         "noCopies": "Noch keine Arbeiten: lade zuerst die Scans hoch.",
         "summary": "{done} von {total} Arbeiten haben eine Person",
         "missingCount": "{n} Person ohne Arbeit | {n} Personen ohne Arbeit",
+        "absentCount": "{n} abwesend | {n} abwesend",
+        "unaccounted": {
+            "title": "{n} Person ohne Arbeit | {n} Personen ohne Arbeit",
+            "description": "{names}: unten als abwesend markieren oder ihre Arbeit finden. Bis dahin ist «Lernende» nicht erledigt.",
+            "show": "Anzeigen"
+        },
         "onlyOpen": "Nur ohne Person",
         "noNameBox": {
             "title": "Noch kein Namensfeld",
@@ -861,6 +867,9 @@
         "nameOf": "Name auf Arbeit {n}",
         "noName": "Kein Namensfeld",
         "pick": "Person wählen …",
+        "suggested": "Vorschlag: {name}",
+        "readBy": "Von TRACE gelesen als «{text}»",
+        "readAs": "Gelesen als «{text}»: Enter übernimmt den Vorschlag",
         "studentOf": "Person von Arbeit {n}",
         "left": "ausgetreten",
         "onCopy": "Arbeit {n}",
@@ -879,6 +888,14 @@
             "title": "Variante von Arbeit {n} ändern?",
             "description": "Ihr Bereich nur für diese Arbeit wird gelöscht: Er gehört zur alten Variante. | Ihre {n} Bereiche nur für diese Arbeit werden gelöscht: Sie gehören zur alten Variante.",
             "confirm": "Ändern und löschen"
+        },
+        "reader": {
+            "waiting": "Namen werden gelesen …",
+            "downloading": "Namensleser wird geladen (einmalig, etwa 88 MB) …",
+            "reading": "Namen werden gelesen … {done} / {total}",
+            "failed": "Die Namen konnten nicht gelesen werden",
+            "failedHelp": "{error}. Wähle die Personen von Hand oder versuche es erneut.",
+            "retry": "Erneut versuchen"
         }
     }
 }

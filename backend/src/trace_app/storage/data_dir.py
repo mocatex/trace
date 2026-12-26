@@ -47,3 +47,11 @@ class DataDir:
 
     def page_thumbnail(self, exam_id: int, page_id: int) -> Path:
         return self.pages / str(exam_id) / f"{page_id}.thumb.webp"
+
+    @property
+    def models(self) -> Path:
+        """Downloaded models: the name reader's, downloaded on first use."""
+        return self.root / "models"
+
+    def name_reader(self, revision: str) -> Path:
+        return self.models / "trocr-small-handwritten" / revision[:12]

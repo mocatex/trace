@@ -11,10 +11,24 @@ export type MatchInput = components["schemas"]["MatchIn"];
 export type Moved = components["schemas"]["MovedOut"];
 /** What a copy set aside was, to bring it back. */
 export type SetAside = components["schemas"]["SetAsideOut"];
+/** The name reader at work: it reads the names on this computer, never the AI. */
+export type ReaderStatus = components["schemas"]["ReaderOut"];
+export type ReaderState = ReaderStatus["state"];
 
 export function fetchMatching(examId: number): Promise<Matching> {
     return send(
         api.GET("/api/exams/{exam_id}/matching", { params: { path: { exam_id: examId } } }),
+    );
+}
+
+/** Reads the names not read yet, in the background (nothing while it reads, or after a
+ * failed attempt unless `retry`). */
+export function readNames(examId: number, retry = false): Promise<ReaderStatus> {
+    return send(
+        api.POST("/api/exams/{exam_id}/name-reader", {
+            params: { path: { exam_id: examId } },
+            body: { retry },
+        }),
     );
 }
 

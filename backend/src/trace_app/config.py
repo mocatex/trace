@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     frontend_dir: Path | None = None
     """Built frontend to serve (set in compose.yaml). Unset in development, where Vite serves it."""
 
+    name_reader: bool = True
+    """Read the handwritten names on the copies, on this computer, to suggest each copy's
+    student (Students step). Downloads the model (about 88 MB) on first use. Tests turn it
+    off; so can a school without internet access (students are then picked by hand)."""
+
     run_jobs: bool = True
     """Run background jobs (worker thread). Tests turn it off and run jobs themselves."""
 

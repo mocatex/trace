@@ -24,11 +24,12 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql.elements import BinaryExpression
 
+from trace_app.db.models.absence import Absence
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
 from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Submission, Upload
-from trace_app.db.models.school_class import SchoolClass
+from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
 from trace_app.domain.exam_codes import (
     ExamCodeError,
@@ -325,16 +326,19 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
 class IngestProgress:
     """How far the work between "Start scans" and grading is, for the step bar: the Scans step
     is done once there are copies and every upload is ready, the Regions step once every
-    exercise has a region, the Students step once every copy has its student and variant."""
+    exercise has a region, the Students step once every copy has its student and variant and
+    every student of the class has a copy or is marked absent."""
 
     copies: int
     uploads_not_ready: int
     """Still being prepared, or stopped (to delete and upload again)."""
     exercises_without_region: int
+    """Of all forms: exercises no template region shows."""
     copies_without_student: int
     copies_without_variant: int
     """From a mixed stack, its variant not chosen yet."""
-    """Of all forms: exercises no template region shows."""
+    students_missing: int
+    """Students of the class (who haven't left) with no copy and not marked absent."""
 
 
 def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
@@ -362,6 +366,17 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
         exercises_without_region=sum(i not in drawn for i in exercise_ids),
         copies_without_student=sum(student is None for student, _ in copies),
         copies_without_variant=sum(form is None for _, form in copies),
+        students_missing=session.scalar(
+            select(func.count())
+            .select_from(Student)
+            .where(
+                Student.class_id == exam.course.class_id,
+                Student.left_at.is_(None),
+                Student.id.not_in({student for student, _ in copies if student is not None}),
+                Student.id.not_in(select(Absence.student_id).where(Absence.exam_id == exam.id)),
+            )
+        )
+        or 0,
     )
 
 

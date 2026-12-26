@@ -1,5 +1,6 @@
 """Small helpers shared by the API tests: create things through the API, return their id."""
 
+from collections.abc import Sequence
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -89,13 +90,17 @@ def picture(
 
 
 def exam_with_scans_started(
-    client: TestClient, students: int = 11, variants: bool = False, exercises: int = 1
+    client: TestClient,
+    students: int = 11,
+    variants: bool = False,
+    exercises: int = 1,
+    names: Sequence[tuple[str, str]] = (),
 ) -> int:
-    """An exam whose scans have started, in a class with `students` active students; its
-    form (each variant) has `exercises` exercises."""
+    """An exam whose scans have started, in a class with `students` active students (or
+    these last and first `names`); its form (each variant) has `exercises` exercises."""
     class_id: int = create_class(client)
-    for number in range(students):
-        add_student(client, class_id, last=f"Muster{number}", first="Kim")
+    for last, first in names or [(f"Muster{n}", "Kim") for n in range(students)]:
+        add_student(client, class_id, last=last, first=first)
     course_id: int = create_course(client, class_id, create_module(client), term="2026/27")
     exam_id: int = create_exam(client, course_id)
     exam: Any = client.get(url=f"/api/exams/{exam_id}").json()

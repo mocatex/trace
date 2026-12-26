@@ -17,10 +17,11 @@ const NOTHING = {
     exercises_without_region: 3,
     copies_without_student: 0,
     copies_without_variant: 0,
+    students_missing: 11,
 };
 const SCANNED = { ...NOTHING, copies: 11, copies_without_student: 11 };
 const DRAWN = { ...SCANNED, exercises_without_region: 0 };
-const MATCHED = { ...DRAWN, copies_without_student: 0 };
+const MATCHED = { ...DRAWN, copies_without_student: 0, students_missing: 0 };
 
 function exam(status: ExamStatus, progress = NOTHING): StepsOf {
     return { status, progress };
@@ -43,6 +44,7 @@ describe("currentStep", () => {
         expect(currentStep(exam("ingest", { ...SCANNED, uploads_not_ready: 1 }))).toBe("scans");
         expect(currentStep(exam("ingest", SCANNED))).toBe("regions");
         expect(currentStep(exam("ingest", DRAWN))).toBe("students");
+        expect(currentStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
     });
 });
 
@@ -74,10 +76,15 @@ describe("stepState", () => {
             "later",
             "later",
         ]);
+        expect(stepState("students", exam("ingest", MATCHED))).toBe("done");
         // A copy of a mixed stack without its variant: Students isn't done.
         expect(
             stepState("students", exam("ingest", { ...MATCHED, copies_without_variant: 1 })),
         ).toBe("current");
+        // A student with no copy, not marked absent: Students isn't done either.
+        expect(stepState("students", exam("ingest", { ...MATCHED, students_missing: 1 }))).toBe(
+            "current",
+        );
         expect(
             stepState("students", exam("ingest", { ...MATCHED, exercises_without_region: 1 })),
         ).toBe("done");

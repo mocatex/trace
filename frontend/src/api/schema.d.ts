@@ -1384,6 +1384,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/name-reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Names
+         * @description Reads the names not read yet (new copies, a turned page, a moved name box), in the
+         *     background; the Students step asks when it opens. Nothing happens while one reads, after
+         *     a failed attempt (unless `retry`), or with the reader turned off.
+         */
+        post: operations["read_names_api_exams__exam_id__name_reader_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/copies/{copy_id}/name-box": {
         parameters: {
             query?: never;
@@ -1733,6 +1755,11 @@ export interface components {
             own_regions: number;
             /** Name Url */
             name_url: string | null;
+            /** Read As */
+            read_as: string | null;
+            /** By Reader */
+            by_reader: boolean;
+            suggestion: components["schemas"]["SuggestionOut"] | null;
         };
         /** CopyOut */
         CopyOut: {
@@ -2297,6 +2324,8 @@ export interface components {
             copies_without_student: number;
             /** Copies Without Variant */
             copies_without_variant: number;
+            /** Students Missing */
+            students_missing: number;
         };
         /** JobOut */
         JobOut: {
@@ -2420,6 +2449,7 @@ export interface components {
         MatchingOut: {
             /** Name Box */
             name_box: boolean;
+            reader: components["schemas"]["ReaderOut"];
             /** Copies */
             copies: components["schemas"]["CopyMatchOut"][];
             /** Students */
@@ -2611,6 +2641,32 @@ export interface components {
         };
         /** @enum {string} */
         ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Retry
+             * @default false
+             */
+            retry: boolean;
+        };
+        /**
+         * ReaderOut
+         * @description The name reader at work: it reads each copy's name on this computer (never the AI).
+         */
+        ReaderOut: {
+            state: components["schemas"]["ReaderState"];
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Error */
+            error: string | null;
+        };
+        /**
+         * ReaderState
+         * @enum {string}
+         */
+        ReaderState: "off" | "idle" | "waiting" | "downloading" | "reading" | "failed";
         /** RegionIn */
         RegionIn: {
             /** Id */
@@ -2862,6 +2918,13 @@ export interface components {
             first_name: string;
             /** Left At */
             left_at: string | null;
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Student Id */
+            student_id: number;
+            /** Sure */
+            sure: boolean;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -6788,6 +6851,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_names_api_exams__exam_id__name_reader_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderOut"];
                 };
             };
             /** @description Not Found */

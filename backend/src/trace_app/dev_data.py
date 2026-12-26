@@ -41,8 +41,9 @@ from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
 
 def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
-    """Delete everything in `data_dir` and fill it with fresh test data. `scan_sets`: where
-    the test scans are (trace_app.dev_scans); missing ones are generated there.
+    """Delete everything in `data_dir` and fill it with fresh test data; downloaded models
+    stay (the name reader is 88 MB). `scan_sets`: where the test scans are
+    (trace_app.dev_scans); missing ones are generated there.
 
     Raises DataDirInUseError (and deletes nothing) if a TRACE is using it.
     Returns the database revision.
@@ -52,7 +53,7 @@ def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
     lock.acquire()
     try:
         for child in data_dir.root.iterdir():
-            if child == data_dir.lock_file:
+            if child in {data_dir.lock_file, data_dir.models}:
                 continue
             if child.is_dir():
                 shutil.rmtree(path=child)

@@ -64,6 +64,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
             exercises_without_region: 1,
             copies_without_student: 0,
             copies_without_variant: 0,
+            students_missing: 0,
         },
         ...changes,
     };

@@ -63,7 +63,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
     worker = JobWorker(
-        context=JobContext(session_factory=session_factory, data_dir=data_dir), handlers=HANDLERS
+        context=JobContext(
+            session_factory=session_factory,
+            data_dir=data_dir,
+            read_names=settings.name_reader,
+        ),
+        handlers=HANDLERS,
     )
 
     @asynccontextmanager

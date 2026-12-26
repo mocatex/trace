@@ -21,6 +21,8 @@ class JobContext:
 
     session_factory: sessionmaker[Session]
     data_dir: DataDir
+    read_names: bool = False
+    """Read the names of new copies once they're split (the `name_reader` setting)."""
 
 
 @dataclass(frozen=True)

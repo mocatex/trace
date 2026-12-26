@@ -23,6 +23,9 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
     (tmp_path / "scans" / "9").mkdir(parents=True)
     (tmp_path / "scans" / "9" / "old.pdf").write_text(data="old")
     data_dir.database.write_text(data="not a database")
+    model: Path = data_dir.models / "reader" / "model.onnx"
+    model.parent.mkdir(parents=True)
+    model.write_text(data="downloaded once")
     for name in ("messy", "clean"):
         scan_sets(name)  # generated once for all tests, not in every rebuild
 
@@ -30,6 +33,7 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
 
     assert revision is not None
     assert not (tmp_path / "scans" / "9").exists()
+    assert model.read_text() == "downloaded once"  # not downloaded again after every reset
     engine: Engine = create_db_engine(path=data_dir.database)
     with Session(bind=engine) as session:
         assert len(classes.list_classes(session)) == 3

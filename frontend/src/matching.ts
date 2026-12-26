@@ -1,18 +1,16 @@
 /** Rules of the Students step: who the picker offers, and where Enter goes next. */
-import type { CopyMatch, StudentMatch } from "@/api/matching";
+import type { CopyMatch, ReaderState, StudentMatch } from "@/api/matching";
 
 /** "Müller Anna", as the class list writes names. */
 export function studentName(student: Pick<StudentMatch, "last_name" | "first_name">): string {
     return `${student.last_name} ${student.first_name}`;
 }
 
-/** One student as the picker offers them. */
+/** One student as the picker offers them (found by studentSearch.ts). */
 export interface StudentOption {
     value: number;
     /** "Müller Anna". */
     label: string;
-    /** "Anna Müller": found whichever way round the name is typed. */
-    alias: string;
     left: boolean;
     /** The number of another copy that has this student: picking them moves them here. */
     elsewhere: number | null;
@@ -28,7 +26,6 @@ export function studentOptions(
     const options: StudentOption[] = students.map((s) => ({
         value: s.id,
         label: studentName(s),
-        alias: `${s.first_name} ${s.last_name}`,
         left: s.left,
         elsewhere:
             s.copy_id !== null && s.copy_id !== forCopy ? (numbers.get(s.copy_id) ?? null) : null,
@@ -50,4 +47,9 @@ export function nextWithout(
 /** Students of the class expected to have a copy but without one: those who left aren't. */
 export function withoutCopy(students: readonly StudentMatch[]): StudentMatch[] {
     return students.filter((s) => s.copy_id === null && !s.left);
+}
+
+/** The name reader is at work: the Students step asks again shortly. */
+export function readerBusy(state: ReaderState | undefined): boolean {
+    return state === "waiting" || state === "downloading" || state === "reading";
 }

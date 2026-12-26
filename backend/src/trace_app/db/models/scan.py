@@ -106,6 +106,9 @@ class Submission(Base):
     )
     """Whose copy it is; None until matched. Each student at most once per exam. A student
     with a copy can't be deleted (they can be marked as left)."""
+    student_by_reader: Mapped[bool] = mapped_column(default=False)
+    """The student was filled in by the name reader, as a sure match, and the teacher hasn't
+    changed it since."""
 
     pages: Mapped[list[Page]] = relationship(
         back_populates="submission", order_by="[Page.position, Page.id]"

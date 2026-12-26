@@ -1,8 +1,9 @@
 """Matching copies to students, and students marked absent: the Students step (spec §4.4).
 
-Names never go to the AI: the name box is cut here only for the teacher (and, later, for
-the name reader on this computer). Copies' students, variants and the absences change only
-while the scans are open (between "Start scans" and grading), like the copies themselves.
+Names never go to the AI: the name box is cut here only for the teacher and for the name
+reader on this computer (services/name_reading.py). Copies' students, variants and the
+absences change only while the scans are open (between "Start scans" and grading), like the
+copies themselves.
 """
 
 import hashlib
@@ -149,15 +150,8 @@ def _name_box(areas: Sequence[Area], pages: Sequence[Page]) -> NameBox | None:
     return NameBox(page=page, rect=area.rect, version=digest[:12])
 
 
-def _class_students(session: Session, exam: Exam) -> Sequence[Student]:
-    return session.scalars(select(Student).where(Student.class_id == exam.course.class_id)).all()
-
-
-def name_picture(session: Session, data_dir: DataDir, copy_id: int) -> Picture:
-    """The copy's name box with a little room around it, for the teacher only (nothing is
-    blacked out). 404 without a name box, or if the copy lacks its page."""
-    copy: Submission = _get_copy(session, copy_id)
-    exam: Exam = get_exam(session, copy.exam_id)
+def copy_name_box(session: Session, exam: Exam, copy: Submission) -> NameBox | None:
+    """Where the copy's name is: its own name box, or its form's."""
     regions: Sequence[Region] = session.scalars(
         select(Region).where(
             Region.form_id == _form_of(exam, copy),
@@ -168,17 +162,33 @@ def name_picture(session: Session, data_dir: DataDir, copy_id: int) -> Picture:
         [r.area() for r in regions if r.submission_id is None],
         [r.area() for r in regions if r.submission_id is not None],
     )
-    name: NameBox | None = _name_box(areas, _pages(copy))
+    return _name_box(areas, _pages(copy))
+
+
+def _class_students(session: Session, exam: Exam) -> Sequence[Student]:
+    return session.scalars(select(Student).where(Student.class_id == exam.course.class_id)).all()
+
+
+def name_picture(session: Session, data_dir: DataDir, copy_id: int) -> Picture:
+    """The copy's name box with a little room around it, for the teacher only (nothing is
+    blacked out). 404 without a name box, or if the copy lacks its page."""
+    copy: Submission = _get_copy(session, copy_id)
+    name: NameBox | None = copy_name_box(session, get_exam(session, copy.exam_id), copy)
     if name is None:
         raise NotFoundError(what="name_box", id=copy.id)
+    image: Image.Image | None = cut_name_box(data_dir, name)
+    if image is None:
+        raise NotFoundError(what="page", id=name.page.id)
+    return Picture(image=image, version=name.version)
+
+
+def cut_name_box(data_dir: DataDir, name: NameBox) -> Image.Image | None:
+    """The name box with `NAME_MARGIN` around it; None if the page's picture is missing."""
     path: Path = data_dir.page_image(name.page.exam_id, name.page.id)
     if not path.is_file():
-        raise NotFoundError(what="page", id=name.page.id)
+        return None
     with Image.open(fp=path) as scanned:
-        image: Image.Image = cut(
-            upright(scanned, name.page.rotation), name.rect, margin=NAME_MARGIN
-        )
-    return Picture(image=image, version=name.version)
+        return cut(upright(scanned, name.page.rotation), name.rect, margin=NAME_MARGIN)
 
 
 def _get_copy(session: Session, copy_id: int) -> Submission:
@@ -244,6 +254,7 @@ def match_copies(session: Session, exam_id: int, matches: Sequence[Match]) -> li
     # students off, then give them to their copies.
     for copy in changed:
         copy.student_id = None
+        copy.student_by_reader = False  # the teacher's choice now
     session.flush()
     for copy in changed:
         copy.student_id = final[copy.id]

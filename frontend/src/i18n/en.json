@@ -848,6 +848,12 @@
         "noCopies": "No copies yet: upload the scans first.",
         "summary": "{done} of {total} copies have a student",
         "missingCount": "{n} student without a copy | {n} students without a copy",
+        "absentCount": "{n} absent | {n} absent",
+        "unaccounted": {
+            "title": "{n} student without a copy | {n} students without a copy",
+            "description": "{names}: mark them absent below, or find their copy. Until then, Students isn't done.",
+            "show": "Show them"
+        },
         "onlyOpen": "Only without a student",
         "noNameBox": {
             "title": "No name box yet",
@@ -861,6 +867,9 @@
         "nameOf": "Name on copy {n}",
         "noName": "No name box",
         "pick": "Pick a student…",
+        "suggested": "Suggested: {name}",
+        "readBy": "Read by TRACE as “{text}”",
+        "readAs": "Read as “{text}”: Enter takes the suggestion",
         "studentOf": "Student of copy {n}",
         "left": "left",
         "onCopy": "copy {n}",
@@ -879,6 +888,14 @@
             "title": "Change the variant of copy {n}?",
             "description": "Its region for this copy only goes: it belongs to the old variant. | Its {n} regions for this copy only go: they belong to the old variant.",
             "confirm": "Change and delete"
+        },
+        "reader": {
+            "waiting": "Reading the names …",
+            "downloading": "Getting the name reader (once, about 88 MB) …",
+            "reading": "Reading the names … {done} / {total}",
+            "failed": "The names couldn't be read",
+            "failedHelp": "{error}. Pick the students by hand, or try again.",
+            "retry": "Try again"
         }
     }
 }
