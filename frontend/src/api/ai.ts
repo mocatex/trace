@@ -2,11 +2,20 @@ import { api } from "./client";
 import { send } from "./errors";
 import type { components } from "./schema";
 
-/** The AI provider TRACE grades with (Settings → AI provider): its connection, the models it
- * uses, what its last call reported, what to fix, and its own options. */
+/** The AI provider TRACE grades with (Settings → AI): its connection, the models it uses,
+ * what its last call reported, what to fix, and its own options. */
 export type Ai = components["schemas"]["AiOut"];
 export type AiIssue = components["schemas"]["ProviderIssue"];
 export type ModelChoice = components["schemas"]["ModelChoice"];
+/** What TRACE uses a model for: grading answers, or preparing exercises (import, rubrics). */
+export type Task = "grading" | "preparing";
+/** A model as the provider lists it, with the effort levels it takes. */
+export type ModelOption = components["schemas"]["ModelOption"];
+/** What the provider offers: current models first, then the older ones. */
+export type Models = Omit<components["schemas"]["ModelsOut"], "newer"> & {
+    /** Per task, a newer model of the kind chosen (Opus 5.7 for Opus 5.6). */
+    newer: Partial<Record<Task, ModelOption>>;
+};
 /** One of the subscription's usage windows, as the last call reported it. */
 export type UsageWindow = components["schemas"]["UsageWindow"];
 export type ClaudeCodeInput = components["schemas"]["ClaudeCodeIn"];
@@ -16,6 +25,22 @@ export type FakeGraderInput = components["schemas"]["FakeGraderIn"];
 
 export function fetchAi(): Promise<Ai> {
     return send(api.GET("/api/settings/ai"));
+}
+
+/** Asks the provider (a few seconds the first time). 409 `models_unavailable` with its words. */
+export function fetchModels(): Promise<Models> {
+    return send(api.GET("/api/settings/ai/models"));
+}
+
+/** The teacher's model and effort for `task`; TRACE keeps it until they change it. 409
+ * `model_not_offered`, `effort_not_offered`, `models_unavailable`. */
+export function chooseModel(task: Task, model: string, effort: string | null): Promise<Ai> {
+    return send(
+        api.PUT("/api/settings/ai/models/{task}", {
+            params: { path: { task } },
+            body: { model, effort },
+        }),
+    );
 }
 
 /** One tiny call with the grading model (a few seconds); picks the models on first use. */

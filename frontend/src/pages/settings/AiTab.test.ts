@@ -3,27 +3,39 @@ import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
-import { createMemoryHistory, createRouter } from "vue-router";
 
-import { checkAi, fetchAi, finishLogin, logout, startLogin, type Ai } from "@/api/ai";
+import {
+    checkAi,
+    fetchAi,
+    fetchModels,
+    finishLogin,
+    logout,
+    saveClaudeCode,
+    startLogin,
+    type Ai,
+    type Models,
+} from "@/api/ai";
+import {
+    accountModels,
+    builtInModels,
+    claudeCodeAi,
+    fakeAi,
+    tokenAi,
+} from "@/components/ai/testing";
 import { i18n } from "@/i18n";
 
-import AiSection from "./AiSection.vue";
-import { claudeCodeAi, fakeAi, tokenAi } from "./testing";
+import AiTab from "./AiTab.vue";
 
 vi.mock("@/api/ai");
 
 let wrapper: VueWrapper | undefined;
 
-async function mountSection(answer: Ai): Promise<void> {
+async function mountTab(answer: Ai, models: Models = accountModels()): Promise<void> {
     vi.mocked(fetchAi).mockResolvedValue(answer);
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
-    });
+    vi.mocked(fetchModels).mockResolvedValue(models);
     wrapper = mount(
-        defineComponent(() => () => h(UApp, () => h(AiSection))),
-        { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
+        defineComponent(() => () => h(UApp, () => h(AiTab))),
+        { global: { plugins: [i18n, ui] }, attachTo: document.body },
     );
     await flushPromises();
 }
@@ -47,9 +59,9 @@ afterEach(() => {
     vi.resetAllMocks();
 });
 
-describe("AiSection", () => {
+describe("Settings → AI", () => {
     it("says where Claude Code runs when TRACE was started without Docker", async () => {
-        await mountSection(
+        await mountTab(
             claudeCodeAi({
                 available: false,
                 version: null,
@@ -63,15 +75,20 @@ describe("AiSection", () => {
         );
         expect(find("[data-check-ai]")).toBeNull();
         expect(find("[data-log-in]")).toBeNull();
+        expect(find("[data-ai-models]")).toBeNull();
+        expect(find("[data-ai-usage]")).toBeNull();
+        expect(fetchModels).not.toHaveBeenCalled();
     });
 
-    it("shows the login, the models and the usage windows", async () => {
-        await mountSection(claudeCodeAi());
+    it("shows the connection, the models and the usage windows", async () => {
+        await mountTab(claudeCodeAi());
         expect(text("[data-provider]")).toBe("Claude Code 2.1.346");
         expect(text("[data-login]")).toBe(
             "logged in with your Claude account · expires on 15.01.2027",
         );
-        expect(text("[data-grading-model]")).toBe("claude-opus-5-6 · effort high");
+        expect(text("[data-task='grading'] [data-model]")).toBe("Opus 5.6");
+        expect(text("[data-task='grading'] [data-effort]")).toBe("High");
+        expect(text("[data-task='preparing'] [data-model]")).toBe("Sonnet 5.6");
         expect(text("[data-last-call]")).toBe("14:02 · answered");
         const [fiveHours, sevenDays] = document.querySelectorAll("[data-usage-bar]");
         expect(fiveHours?.textContent.trim()).toMatch(/^5-hour window\s*37 % used$/);
@@ -83,7 +100,7 @@ describe("AiSection", () => {
     });
 
     it("with the token: its built-in models, logging in instead, and its date", async () => {
-        await mountSection(tokenAi());
+        await mountTab(tokenAi(), builtInModels());
         expect(text("[data-login]")).toBe("logged in with the token from .env");
         expect(find("[data-built-in-models]")).not.toBeNull();
         expect(text("[data-log-in]")).toBe("Log in with Claude");
@@ -97,18 +114,18 @@ describe("AiSection", () => {
             severity: "warning",
             expires_at: "2027-01-15T03:07:08Z",
         } as const;
-        await mountSection(tokenAi({ issue: expiring }));
+        await mountTab(tokenAi({ issue: expiring }), builtInModels());
         expect(text("[data-ai-alert]")).toContain("The token in .env expires on 15.01.2027");
         expect(text("[data-ai-alert]")).toContain("claude setup-token");
         wrapper?.unmount();
 
-        await mountSection(claudeCodeAi({ issue: expiring }));
+        await mountTab(claudeCodeAi({ issue: expiring }));
         expect(text("[data-ai-alert]")).toContain("Claude Code's login expires on 15.01.2027");
         expect(text("[data-ai-alert]")).toContain("Log in again below before then");
     });
 
     it("shows what a check found", async () => {
-        await mountSection(claudeCodeAi());
+        await mountTab(claudeCodeAi());
         const message = "Failed to authenticate. API Error: 401 OAuth access token is invalid.";
         vi.mocked(checkAi).mockResolvedValue(
             claudeCodeAi({
@@ -130,8 +147,8 @@ describe("AiSection", () => {
         expect(find("[data-usage]")).toBeNull();
     });
 
-    it("checks the connection right after logging in", async () => {
-        await mountSection(tokenAi());
+    it("checks the connection right after logging in, and lists the account's models", async () => {
+        await mountTab(tokenAi(), builtInModels());
         const link = {
             url: "https://claude.ai/oauth/authorize?made-up",
             expires_at: "2026-12-27T15:10:00Z",
@@ -152,10 +169,11 @@ describe("AiSection", () => {
         expect(text("[data-login]")).toContain("logged in with your Claude account");
         expect(find("[data-login-panel]")).toBeNull();
         expect(find("[data-usage]")).not.toBeNull();
+        vi.mocked(fetchModels).mockResolvedValue(accountModels());
     });
 
     it("asks before logging out", async () => {
-        await mountSection(claudeCodeAi());
+        await mountTab(claudeCodeAi());
         vi.mocked(logout).mockResolvedValue(tokenAi());
 
         await click("[data-log-out]");
@@ -171,11 +189,43 @@ describe("AiSection", () => {
         expect(text("[data-login]")).toBe("logged in with the token from .env");
     });
 
+    it("allows paid extra usage, keeping the token's date", async () => {
+        await mountTab(
+            tokenAi({
+                claude_code: {
+                    allow_extra_usage: false,
+                    token_created_on: "2026-03-01",
+                    token_expires_at: "2027-03-01",
+                },
+            }),
+            builtInModels(),
+        );
+        expect(text("[data-no-usage]")).toContain("Known after the first call");
+        vi.mocked(saveClaudeCode).mockImplementation((input) =>
+            Promise.resolve(
+                tokenAi({
+                    claude_code: { ...input, token_expires_at: "2027-03-01" },
+                }),
+            ),
+        );
+
+        await click("button[data-allow-extra]");
+
+        expect(saveClaudeCode).toHaveBeenCalledWith({
+            allow_extra_usage: true,
+            token_created_on: "2026-03-01",
+        });
+        expect(find("[data-ai-usage] [data-saved]")).not.toBeNull();
+        expect(find("button[data-allow-extra]")?.getAttribute("aria-checked")).toBe("true");
+    });
+
     it("the fake grader: only its options", async () => {
-        await mountSection(fakeAi());
+        await mountTab(fakeAi());
         expect(text("[data-provider]")).toBe("Fake grader");
         expect(find("[data-fake-grader]")).not.toBeNull();
         expect(find("[data-login]")).toBeNull();
         expect(find("[data-check-ai]")).toBeNull();
+        expect(find("[data-ai-models]")).toBeNull();
+        expect(find("[data-ai-usage]")).toBeNull();
     });
 });

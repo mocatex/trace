@@ -1,6 +1,6 @@
-"""/api/settings/ai: the AI provider TRACE grades with (Settings > AI provider): its connection,
-models and last call, "Check connection", the login from TRACE's web page, and each provider's
-own options.
+"""/api/settings/ai: the AI provider TRACE grades with (Settings > AI): its connection, models
+and last call, the models it offers and the teacher's choice, "Check connection", the login from
+TRACE's web page, and each provider's own options.
 
 Provider-neutral except for the last part: each provider has its own options and its own route
 for them (`/claude-code`, `/fake`); a new provider adds one.
@@ -15,18 +15,21 @@ from sqlalchemy.orm import Session
 
 from trace_app.api.deps import ProviderDep, SessionDep, SessionsDep
 from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.llm.backend import ModelOption
 from trace_app.llm.claude_code_provider import ClaudeCodeOptions
 from trace_app.llm.fake import FakeSettings
 from trace_app.llm.provider import (
     Connection,
     ConnectionReport,
     Credentials,
+    ListedFrom,
     LoginAttempt,
     ModelChoice,
     Provider,
     ProviderId,
     ProviderIssue,
     ProviderSettings,
+    Task,
 )
 from trace_app.services import ai, fake_grader
 from trace_app.services.errors import ConflictError
@@ -105,6 +108,43 @@ def check(sessions: SessionsDep, provider: ProviderDep) -> AiOut:
     the account use the model, how full is the usage window."""
     found: Provider = _provider(provider)
     ai.check(sessions, found, now=_now())
+    with sessions() as session:
+        return _out(session, found)
+
+
+class ModelsOut(BaseModel):
+    models: list[ModelOption]
+    """Current models first, then the older ones (`older`), as the provider lists them."""
+    source: ListedFrom
+    """"built_in": only the list the provider ships with (Claude Code with the token)."""
+    newer: dict[Task, ModelOption]
+    """Per task, a newer model of the kind chosen (Opus 5.7 for Opus 5.6); missing if none."""
+
+
+@router.get(path="/models")
+def list_models(sessions: SessionsDep, provider: ProviderDep) -> ModelsOut:
+    """What the provider offers (asked at most every few minutes; no model is called). 409
+    `models_unavailable` with the provider's words."""
+    found: ai.Models = ai.list_models(sessions, _provider(provider))
+    current: list[ModelOption] = [item for item in found.listing.models if not item.older]
+    older: list[ModelOption] = [item for item in found.listing.models if item.older]
+    return ModelsOut(models=current + older, source=found.listing.source, newer=found.newer)
+
+
+class ModelChoiceIn(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    effort: str | None = Field(max_length=40)
+    """One of the model's effort levels; None for a model without any."""
+
+
+@router.put(path="/models/{task}")
+def choose_model(
+    task: Task, body: ModelChoiceIn, sessions: SessionsDep, provider: ProviderDep
+) -> AiOut:
+    """The teacher's model for `task`, kept until they change it: TRACE never switches by
+    itself. 409 `model_not_offered`, `effort_not_offered`, `models_unavailable`."""
+    found: Provider = _provider(provider)
+    ai.choose_model(sessions, found, task, body.model, body.effort)
     with sessions() as session:
         return _out(session, found)
 

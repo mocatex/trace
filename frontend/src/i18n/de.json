@@ -697,13 +697,18 @@
         "demoNow": "Demo-Auftrag starten",
         "demoScheduled": "Demo in 1 Minute",
         "demoScheduledHint": "Startet in 1 Minute und pausiert 1 Minute später von selbst.",
-        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde"
+        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde",
+        "tabs": {
+            "general": "Allgemein",
+            "ai": "KI",
+            "exams": "Neue Prüfungen",
+            "developer": "Entwicklung"
+        }
     },
     "ai": {
-        "title": "KI-Anbieter",
         "hint": {
             "claude_code": "TRACE bewertet mit Claude Code und deinem Claude-Abo. Jeder Aufruf sagt TRACE auch, wie es um deine Anmeldung und deine Nutzung steht.",
-            "fake": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren. Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang."
+            "fake": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren."
         },
         "name": {
             "claude_code": "Claude Code",
@@ -718,10 +723,7 @@
             "none": "nicht angemeldet"
         },
         "expiresOn": "läuft am {date} ab",
-        "grading": "Bewerten",
-        "preparing": "Aufgaben vorbereiten",
         "notChosen": "wird beim ersten Aufruf gewählt",
-        "withEffort": "{model} · Aufwand {effort}",
         "builtInModels": "Mit dem Token sieht Claude Code nur seine eingebauten Modelle. Melde dich mit deinem Claude-Konto an, um die neuesten Modelle deines Kontos zu nutzen.",
         "lastCall": "Letzter Aufruf",
         "noCallYet": "noch keiner",
@@ -802,7 +804,36 @@
             "broken": "Fehlerhafte Ergebnisse (%)",
             "hitLimit": "Nutzungslimit jetzt erreichen",
             "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Ein laufender Durchgang pausiert und geht von selbst weiter.",
-            "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter."
+            "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter.",
+            "title": "Testgrader",
+            "hint": "Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang."
+        },
+        "connection": "Verbindung",
+        "models": {
+            "title": "Modelle",
+            "hint": "TRACE hat beim ersten Gebrauch die neuesten Modelle gewählt und behält sie, bis du sie hier änderst. So bewerten nicht unbemerkt verschiedene Modelle innerhalb eines Semesters. Der Aufwand bestimmt, wie lange das Modell pro Antwort nachdenkt: Mehr bewertet sorgfältiger, dauert aber länger und braucht dein Nutzungsfenster schneller auf.",
+            "grading": "Antworten bewerten",
+            "preparing": "Aufgaben vorbereiten",
+            "effort": "Aufwand",
+            "older": "Ältere Modelle",
+            "newer": "{model} ist verfügbar.",
+            "useNewer": "{model} verwenden",
+            "picked": "Von TRACE gewählt: das neueste beim ersten Gebrauch.",
+            "logInFirst": "Melde dich zuerst an: Ohne Anmeldung kann Claude Code nicht sagen, welche Modelle dein Konto anbietet."
+        },
+        "effort": {
+            "low": "Niedrig",
+            "medium": "Mittel",
+            "high": "Hoch",
+            "xhigh": "Sehr hoch",
+            "max": "Maximal"
+        },
+        "usage": {
+            "title": "Nutzung",
+            "hint": "Wie voll die Nutzungsfenster deines Claude-Abos sind, laut dem letzten Aufruf. Ist ein Fenster voll, pausiert ein Bewertungsdurchgang und geht von selbst weiter, sobald es zurückgesetzt wird.",
+            "unknown": "Nach dem ersten Aufruf bekannt: Prüfe die Verbindung, um es jetzt zu sehen.",
+            "allowExtra": "Bezahlte Zusatznutzung erlauben",
+            "allowExtraHint": "Ist ein Fenster voll, mit bezahlter Zusatznutzung weitermachen (falls dein Konto das erlaubt), statt bis zum Zurücksetzen zu pausieren. Das kostet zusätzlich Geld."
         }
     },
     "errors": {
@@ -895,7 +926,10 @@
         "logout_failed": "Claude Code hat nicht abgemeldet.",
         "no_login": "Dieser KI-Anbieter hat in TRACE keine Anmeldung.",
         "no_ai_provider": "TRACE hat keinen KI-Anbieter eingerichtet.",
-        "not_claude_code": "TRACE bewertet nicht mit Claude Code."
+        "not_claude_code": "TRACE bewertet nicht mit Claude Code.",
+        "models_unavailable": "Der KI-Anbieter kann seine Modelle gerade nicht auflisten.",
+        "model_not_offered": "Der KI-Anbieter bietet dieses Modell (nicht mehr) an: Wähle ein anderes.",
+        "effort_not_offered": "Dieses Modell kennt diesen Aufwand nicht: Wähle einen anderen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

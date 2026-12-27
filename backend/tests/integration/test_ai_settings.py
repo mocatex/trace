@@ -132,6 +132,116 @@ def test_options_keep_the_models(sessions: sessionmaker[Session], session: Sessi
     )
 
 
+# --- The teacher's choice ------------------------------------------------------------------------
+
+
+def test_the_teacher_chooses_a_model_and_effort(
+    sessions: sessionmaker[Session], session: Session
+) -> None:
+    provider: ClaudeCodeProvider = FakeClaude(stored=True).provider()
+    ai.settings_for_use(sessions, provider)
+
+    ai.choose_model(sessions, provider, "grading", "claude-fable-5-2", "xhigh")
+
+    assert stored(session).grading == ModelChoice(
+        model="claude-fable-5-2", effort="xhigh", by_teacher=True
+    )
+    assert stored(session).preparing == SONNET_5_6  # the other task stays
+
+
+def test_a_model_without_effort_levels(sessions: sessionmaker[Session], session: Session) -> None:
+    provider: ClaudeCodeProvider = FakeClaude(stored=True).provider()
+
+    with pytest.raises(ConflictError, match="none") as refused:
+        ai.choose_model(sessions, provider, "preparing", "claude-haiku-4-5-20251001", "high")
+    ai.choose_model(sessions, provider, "preparing", "claude-haiku-4-5-20251001", None)
+
+    assert refused.value.code == "effort_not_offered"
+    assert stored(session).preparing == ModelChoice(
+        model="claude-haiku-4-5-20251001", effort=None, by_teacher=True
+    )
+
+
+@pytest.mark.parametrize(
+    ("model", "effort", "code"),
+    [
+        ("claude-opus-9", "high", "model_not_offered"),
+        ("claude-opus-5-6", None, "effort_not_offered"),
+        ("claude-opus-4-6", "xhigh", "effort_not_offered"),  # it has low, medium, high, max
+    ],
+)
+def test_what_the_provider_doesnt_offer_is_refused(
+    sessions: sessionmaker[Session], model: str, effort: str | None, code: str
+) -> None:
+    with pytest.raises(ConflictError) as refused:
+        ai.choose_model(sessions, FakeClaude(stored=True).provider(), "grading", model, effort)
+
+    assert refused.value.code == code
+
+
+def test_nothing_can_be_chosen_without_a_login(sessions: sessionmaker[Session]) -> None:
+    with pytest.raises(ConflictError, match="Not logged in") as refused:
+        ai.choose_model(sessions, FakeClaude().provider(), "grading", "claude-opus-5-5", "high")
+
+    assert refused.value.code == "models_unavailable"
+
+
+def test_the_kept_model_stays_choosable_with_the_built_in_list(
+    sessions: sessionmaker[Session], session: Session
+) -> None:
+    claude = FakeClaude(stored=True, token=True)
+    provider: ClaudeCodeProvider = claude.provider()
+    ai.settings_for_use(sessions, provider)
+    ai.logout(provider)  # the token's built-in list has no Opus 5.6
+
+    ai.choose_model(sessions, provider, "grading", "claude-opus-5-6", "max")
+
+    assert stored(session).grading == ModelChoice(
+        model="claude-opus-5-6", effort="max", by_teacher=True
+    )
+    with pytest.raises(ConflictError):
+        ai.choose_model(sessions, provider, "preparing", "claude-opus-5-6", "max")  # not kept
+
+
+def test_logging_in_keeps_the_teachers_choice(
+    sessions: sessionmaker[Session], session: Session
+) -> None:
+    provider: ClaudeCodeProvider = FakeClaude(token=True).provider()
+    ai.settings_for_use(sessions, provider)  # Opus 5.5 and Sonnet 5.5, from the built-in list
+    ai.choose_model(sessions, provider, "grading", "claude-sonnet-5-5", "medium")
+
+    ai.start_login(provider, now=NOW)
+    ai.finish_login(sessions, provider, "good-code#state")
+
+    assert stored(session) == ProviderSettings(
+        grading=ModelChoice(model="claude-sonnet-5-5", effort="medium", by_teacher=True),
+        preparing=SONNET_5_6,  # TRACE's own pick is picked again from the account's list
+        listed_from="account",
+    )
+
+
+def test_the_list_names_newer_models(sessions: sessionmaker[Session]) -> None:
+    claude = FakeClaude(stored=True)
+    provider: ClaudeCodeProvider = claude.provider()
+    ai.settings_for_use(sessions, provider)
+    assert ai.list_models(sessions, provider).newer == {}
+    claude.add_model("claude-opus-5-7", "Opus 5.7")
+
+    found: ai.Models = ai.list_models(sessions, provider)
+
+    assert {task: option.id for task, option in found.newer.items()} == {
+        "grading": "claude-opus-5-7"
+    }
+    assert found.listing.source == "account"
+
+
+def test_the_list_without_claude_code(sessions: sessionmaker[Session]) -> None:
+    with pytest.raises(ConflictError) as refused:
+        ai.list_models(sessions, ClaudeCodeProvider(None))
+
+    assert refused.value.code == "models_unavailable"
+
+
 # --- What the calls report ----------------------------------------------------------------------
 
 

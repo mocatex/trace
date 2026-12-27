@@ -80,7 +80,7 @@ onUnmounted(() => {
                 <span class="text-xs text-muted" data-ai-name>{{ ai.name }}</span>
                 <RouterLink
                     v-if="ai.status === 'issue'"
-                    :to="{ path: '/settings', hash: '#ai' }"
+                    to="/settings/ai"
                     class="flex items-start gap-1 text-xs hover:underline"
                     :class="ai.tone === 'error' ? 'text-error' : 'text-warning'"
                     data-ai-issue

@@ -17,6 +17,10 @@ import ExercisePage from "@/pages/ExercisePage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
 import PlaceholderPage from "@/pages/PlaceholderPage.vue";
+import AiTab from "@/pages/settings/AiTab.vue";
+import DeveloperTab from "@/pages/settings/DeveloperTab.vue";
+import ExamsTab from "@/pages/settings/ExamsTab.vue";
+import GeneralTab from "@/pages/settings/GeneralTab.vue";
 import SettingsPage from "@/pages/SettingsPage.vue";
 
 declare module "vue-router" {
@@ -41,48 +45,59 @@ const examSteps: RouteRecordRaw[] = STEPS.map((step) => ({
     meta: { step: step.key },
 }));
 
-export const router = createRouter({
-    history: createWebHistory(),
-    routes: [
-        { path: "/", redirect: "/classes" },
-        { path: "/classes", component: ClassesPage },
-        {
-            path: "/classes/:id(\\d+)",
-            component: ClassPage,
-            props: (route) => ({ id: Number(route.params.id) }),
-        },
-        { path: "/modules", component: ModulesPage },
-        {
-            path: "/modules/:id(\\d+)",
-            component: ModulePage,
-            props: (route) => ({ id: Number(route.params.id) }),
-        },
-        { path: "/courses", component: CoursesPage },
-        {
-            path: "/courses/:id(\\d+)",
-            component: CoursePage,
-            props: (route) => ({ id: Number(route.params.id) }),
-        },
-        { path: "/exams", component: ExamsPage },
-        {
-            // The bare address opens the exam at its current step (ExamLayout decides).
-            path: "/exams/:id(\\d+)",
-            component: ExamLayout,
-            props: (route) => ({ id: Number(route.params.id) }),
-            children: examSteps,
-        },
-        {
-            path: "/exercises/:id(\\d+)",
-            component: ExercisePage,
-            props: (route) => ({ id: Number(route.params.id) }),
-        },
-        { path: "/settings", component: SettingsPage },
-        // Placeholders until each area gets its real pages in a later milestone.
-        {
-            path: "/trash",
-            component: PlaceholderPage,
-            props: { titleKey: "nav.trash", kind: "trash" },
-        },
-        { path: "/:unknown(.*)*", redirect: "/classes" },
-    ],
-});
+/** Every page's address; exported for tests that mount a part of the app with its routes. */
+export const routes: RouteRecordRaw[] = [
+    { path: "/", redirect: "/classes" },
+    { path: "/classes", component: ClassesPage },
+    {
+        path: "/classes/:id(\\d+)",
+        component: ClassPage,
+        props: (route) => ({ id: Number(route.params.id) }),
+    },
+    { path: "/modules", component: ModulesPage },
+    {
+        path: "/modules/:id(\\d+)",
+        component: ModulePage,
+        props: (route) => ({ id: Number(route.params.id) }),
+    },
+    { path: "/courses", component: CoursesPage },
+    {
+        path: "/courses/:id(\\d+)",
+        component: CoursePage,
+        props: (route) => ({ id: Number(route.params.id) }),
+    },
+    { path: "/exams", component: ExamsPage },
+    {
+        // The bare address opens the exam at its current step (ExamLayout decides).
+        path: "/exams/:id(\\d+)",
+        component: ExamLayout,
+        props: (route) => ({ id: Number(route.params.id) }),
+        children: examSteps,
+    },
+    {
+        path: "/exercises/:id(\\d+)",
+        component: ExercisePage,
+        props: (route) => ({ id: Number(route.params.id) }),
+    },
+    {
+        path: "/settings",
+        component: SettingsPage,
+        children: [
+            { path: "", redirect: "/settings/general" },
+            { path: "general", component: GeneralTab },
+            { path: "ai", component: AiTab },
+            { path: "exams", component: ExamsTab },
+            { path: "developer", component: DeveloperTab },
+            { path: ":unknown(.*)*", redirect: "/settings/general" },
+        ],
+    },
+    // Placeholders until each area gets its real pages in a later milestone.
+    {
+        path: "/trash",
+        component: PlaceholderPage,
+        props: { titleKey: "nav.trash", kind: "trash" },
+    },
+    { path: "/:unknown(.*)*", redirect: "/classes" },
+];
+
+export const router = createRouter({ history: createWebHistory(), routes });

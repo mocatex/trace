@@ -72,7 +72,7 @@ describe("ApiStatus", () => {
         const wrapper = await mountWrapper();
         const link = wrapper.get("[data-ai-issue]");
         expect(link.text()).toBe("token expires 15.01.2027");
-        expect(link.attributes("href")).toBe("/settings#ai");
+        expect(link.attributes("href")).toBe("/settings/ai");
         expect(link.classes()).toContain("text-warning");
     });
 

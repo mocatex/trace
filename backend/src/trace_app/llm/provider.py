@@ -44,6 +44,9 @@ class ModelChoice:
     """The exact model, e.g. "claude-opus-5-6"."""
     effort: str | None = None
     """None for a model without effort levels."""
+    by_teacher: bool = False
+    """Chosen by the teacher in Settings, not picked by TRACE: picking again (after logging in,
+    when the account's own list becomes readable) never replaces it."""
 
 
 @dataclass(frozen=True)
@@ -194,6 +197,11 @@ class Provider(Protocol):
     def default_choice(self, listing: ModelList, task: Task) -> ModelChoice:
         """What it uses for `task` on first use. GraderUnavailableError if the list offers
         nothing for it (e.g. not logged in)."""
+        ...
+
+    def newer(self, listing: ModelList, choice: ModelChoice) -> ModelOption | None:
+        """A newer model of the same kind as `choice` in the list (Opus 5.7 for Opus 5.6), or
+        None. Only shown to the teacher: TRACE never switches by itself."""
         ...
 
     def check(self, settings: ProviderSettings, now: datetime) -> ConnectionReport:

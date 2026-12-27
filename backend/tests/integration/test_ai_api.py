@@ -31,7 +31,7 @@ def test_the_fake_grader(client: TestClient) -> None:
     )
     assert (found["grading"], found["claude_code"]) == (None, None)
     assert found["fake"]["delay_seconds"] == 1.0
-    assert checked["grading"] == {"model": "fake", "effort": None}
+    assert checked["grading"] == {"model": "fake", "effort": None, "by_teacher": False}
     assert checked["report"]["problem"] is None
     assert (login.status_code, login.json()["code"]) == (409, "no_login")
 
@@ -117,7 +117,11 @@ def test_logging_in_from_the_web_page(client: TestClient) -> None:
     assert "wasn't accepted" in refused.json()["detail"]
     assert logged_in["credentials"] == "login"
     assert logged_in["login"] is None
-    assert logged_in["grading"] == {"model": "claude-opus-5-6", "effort": "high"}
+    assert logged_in["grading"] == {
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "by_teacher": False,
+    }
     assert logged_in["models_from"] == "account"
     assert logged_in["expires_at"] is not None  # a stored login says when it ends
 
@@ -153,3 +157,50 @@ def test_the_sidebar_warns_a_week_before_a_stored_login_ends(client: TestClient)
         "login",
     )
     assert (found["issue"]["kind"], found["issue"]["severity"]) == ("expires_soon", "warning")
+
+
+def test_the_models_and_the_teachers_choice(client: TestClient) -> None:
+    claude = FakeClaude(stored=True)
+    with_provider(client, claude.provider())
+    client.post(url=f"{URL}/check")  # first use picks Opus 5.6 and Sonnet 5.6
+    claude.add_model("claude-opus-5-7", "Opus 5.7")
+
+    listed: Any = client.get(url=f"{URL}/models").json()
+    chosen: Any = client.put(
+        url=f"{URL}/models/grading", json={"model": "claude-opus-5-7", "effort": "max"}
+    ).json()
+    refused = client.put(url=f"{URL}/models/preparing", json={"model": "gpt-9", "effort": None})
+    wrong_task = client.put(url=f"{URL}/models/marking", json={"model": "x", "effort": None})
+
+    ids: list[str] = [model["id"] for model in listed["models"]]
+    assert {"claude-opus-5-7", "claude-opus-5-6", "claude-sonnet-5-6"} <= set(ids)
+    assert [model["older"] for model in listed["models"]] == sorted(
+        model["older"] for model in listed["models"]
+    )  # current models first, the older ones after them
+    assert listed["source"] == "account"
+    assert listed["newer"] == {
+        "grading": {
+            "id": "claude-opus-5-7",
+            "label": "Opus 5.7",
+            "description": "",
+            "efforts": ["low", "medium", "high", "xhigh", "max"],
+            "older": False,
+        }
+    }
+    assert chosen["grading"] == {"model": "claude-opus-5-7", "effort": "max", "by_teacher": True}
+    assert chosen["preparing"] == {
+        "model": "claude-sonnet-5-6",
+        "effort": "high",
+        "by_teacher": False,
+    }
+    assert (refused.status_code, refused.json()["code"]) == (409, "model_not_offered")
+    assert wrong_task.status_code == 422
+
+
+def test_the_models_when_claude_code_cant_list_them(client: TestClient) -> None:
+    with_provider(client, ClaudeCodeProvider(None))
+
+    listed = client.get(url=f"{URL}/models")
+
+    assert (listed.status_code, listed.json()["code"]) == (409, "models_unavailable")
+    assert listed.json()["detail"] == "Claude Code runs only in TRACE's Docker container"

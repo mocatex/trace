@@ -13,7 +13,7 @@ from typing import Final
 
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.llm.backend import GraderBackend, GraderUnavailableError, ModelOption
-from trace_app.llm.claude_cli import ClaudeCli, ClaudeCliStatus, newest
+from trace_app.llm.claude_cli import ClaudeCli, ClaudeCliStatus, model_kind, newest
 from trace_app.llm.claude_code import (
     ClaudeCodeBackend,
     CliChoice,
@@ -126,6 +126,17 @@ class ClaudeCodeProvider:
         if option is None:
             raise GraderUnavailableError(f"Claude Code offers no {family.title()} model")
         return ModelChoice(model=option.id, effort=EFFORT if EFFORT in option.efforts else None)
+
+    def newer(self, listing: ModelList, choice: ModelChoice) -> ModelOption | None:
+        chosen: tuple[str, tuple[int, int]] | None = model_kind(choice.model)
+        if chosen is None:
+            return None
+        family, version = chosen
+        candidate: ModelOption | None = newest(listing.models, family)
+        if candidate is None:
+            return None
+        found: tuple[str, tuple[int, int]] | None = model_kind(candidate.id)
+        return candidate if found is not None and found[1] > version else None
 
     def check(self, settings: ProviderSettings, now: datetime) -> ConnectionReport:
         if self.cli is None:

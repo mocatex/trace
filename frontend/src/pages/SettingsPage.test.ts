@@ -4,15 +4,22 @@ import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { createMemoryHistory, createRouter, RouterView, type Router } from "vue-router";
 
-import { fetchAi, hitUsageLimit, saveFakeGrader, type Ai, type FakeGrader } from "@/api/ai";
+import {
+    fetchAi,
+    fetchModels,
+    hitUsageLimit,
+    saveFakeGrader,
+    type Ai,
+    type FakeGrader,
+} from "@/api/ai";
 import { fetchHealth, type Health } from "@/api/health";
+import { fetchActiveJobs } from "@/api/jobs";
 import { fetchExamDefaults } from "@/api/settings";
-import { claudeCodeAi, fakeAi } from "@/components/ai/testing";
+import { accountModels, claudeCodeAi, fakeAi } from "@/components/ai/testing";
 import { i18n } from "@/i18n";
-
-import SettingsPage from "./SettingsPage.vue";
+import { routes } from "@/router";
 
 vi.mock("@/api/ai");
 vi.mock("@/api/health");
@@ -28,14 +35,21 @@ const OPTIONS: FakeGrader = {
 const FAKE: Ai = fakeAi({ fake: OPTIONS });
 
 let wrapper: VueWrapper | undefined;
+let router: Router;
 
-async function mountPage(ai: Ai): Promise<void> {
-    vi.mocked(fetchHealth).mockResolvedValue({ dev_tools: false } as Health);
+async function mountPage(ai: Ai, path: string = "/settings/ai", devTools = false): Promise<void> {
+    vi.mocked(fetchHealth).mockResolvedValue({ dev_tools: devTools } as Health);
     vi.mocked(fetchExamDefaults).mockReturnValue(new Promise(() => undefined)); // not needed here
+    vi.mocked(fetchActiveJobs).mockResolvedValue([]);
     vi.mocked(fetchAi).mockResolvedValue(ai);
-    const router = createRouter({ history: createMemoryHistory(), routes: [] });
+    vi.mocked(fetchModels).mockResolvedValue(accountModels());
+    router = createRouter({
+        history: createMemoryHistory(),
+        routes: routes.filter((route) => route.path === "/settings"),
+    });
+    await router.push(path);
     wrapper = mount(
-        defineComponent(() => () => h(UApp, () => h(UDashboardGroup, () => h(SettingsPage)))),
+        defineComponent(() => () => h(UApp, () => h(UDashboardGroup, () => h(RouterView)))),
         { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
     );
     await flushPromises();
@@ -44,6 +58,48 @@ async function mountPage(ai: Ai): Promise<void> {
 function find(selector: string): HTMLElement | null {
     return document.querySelector<HTMLElement>(selector);
 }
+
+function tabs(): string[] {
+    return [...document.querySelectorAll("[data-settings-tabs] [role='tab']")].map((tab) =>
+        tab.textContent.trim(),
+    );
+}
+
+describe("SettingsPage: tabs", () => {
+    afterEach(() => {
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        vi.clearAllMocks();
+    });
+
+    it("opens General by default, and each tab at its own address", async () => {
+        await mountPage(claudeCodeAi(), "/settings");
+        expect(router.currentRoute.value.path).toBe("/settings/general");
+        expect(tabs()).toEqual(["General", "AI", "New exams"]); // no Developer without data-dev/
+        expect(document.body.textContent).toContain("Appearance");
+
+        const ai = [...document.querySelectorAll<HTMLElement>("[role='tab']")].find(
+            (tab) => tab.textContent.trim() === "AI",
+        );
+        ai?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        ai?.click();
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toBe("/settings/ai");
+        expect(find("[data-ai]")).not.toBeNull();
+        expect(find("[data-ai-models]")).not.toBeNull();
+    });
+
+    it("offers Developer only with data-dev/", async () => {
+        await mountPage(claudeCodeAi(), "/settings/developer", true);
+        expect(tabs()).toEqual(["General", "AI", "New exams", "Developer"]);
+        expect(document.body.textContent).toContain("Start demo job");
+        wrapper?.unmount();
+
+        await mountPage(claudeCodeAi(), "/settings/developer", false);
+        expect(router.currentRoute.value.path).toBe("/settings/general");
+    });
+});
 
 describe("SettingsPage: the fake grader's options", () => {
     afterEach(() => {

@@ -145,6 +145,9 @@ class FakeProvider:
     def default_choice(self, listing: ModelList, task: Task) -> ModelChoice:
         return ModelChoice(model=MODEL)
 
+    def newer(self, listing: ModelList, choice: ModelChoice) -> ModelOption | None:
+        return None  # only ever one model
+
     def check(self, settings: ProviderSettings, now: datetime) -> ConnectionReport:
         return ConnectionReport(checked_at=now)
 

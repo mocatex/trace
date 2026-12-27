@@ -8,7 +8,7 @@ audit log: no exam changes; every AI call stores the model that answered it.
 """
 
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Final
 
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.db.models.setting import Setting
 from trace_app.domain.json import JSONObject, JSONValue
-from trace_app.llm.backend import GraderError, GraderUnavailableError
+from trace_app.llm.backend import GraderError, GraderUnavailableError, ModelOption
 from trace_app.llm.provider import (
     Connection,
     ConnectionReport,
@@ -70,17 +70,18 @@ def settings_for_use(sessions: sessionmaker[Session], provider: Provider) -> Pro
     """The provider's settings with a model for every task, read at every answer. On first
     use the provider picks its defaults (Claude Code: the newest Opus and Sonnet); choices
     picked from a built-in list are picked again from the account's own list once the
-    provider can read it (Claude Code after the web login). Asking the provider for its models
-    takes a few seconds, so no transaction is open meanwhile (build plan §3.5).
-    GraderUnavailableError if no model can be chosen."""
+    provider can read it (Claude Code after the web login), unless the teacher chose them.
+    Asking the provider for its models takes a few seconds, so no transaction is open
+    meanwhile (build plan §3.5). GraderUnavailableError if no model can be chosen."""
     with sessions() as session:
         settings: ProviderSettings = get_settings(session, provider.id)
-    if not _choice_due(provider, settings):
+    due: list[Task] = _due(provider, settings)
+    if not due:
         return settings
     try:
         listing: ModelList = provider.models()
         chosen: dict[Task, ModelChoice] = {
-            task: provider.default_choice(listing, task) for task in TASKS
+            task: provider.default_choice(listing, task) for task in due
         }
     except GraderUnavailableError:
         if _complete(settings):
@@ -90,13 +91,13 @@ def settings_for_use(sessions: sessionmaker[Session], provider: Provider) -> Pro
         return settings  # still only a built-in list
     with sessions() as session:
         current: ProviderSettings = get_settings(session, provider.id)
-        if not _choice_due(provider, current):
+        still_due: list[Task] = [task for task in _due(provider, current) if task in chosen]
+        if not still_due:
             return current  # another answer chose meanwhile
         updated: ProviderSettings = replace(
             current,
-            grading=chosen["grading"],
-            preparing=chosen["preparing"],
             listed_from="built_in" if listing.source == "built_in" else "account",
+            **{task: chosen[task] for task in still_due},
         )
         _store(session, provider.id, updated)
         session.commit()
@@ -113,10 +114,96 @@ def _complete(settings: ProviderSettings) -> bool:
     return all(settings.choice(task) is not None for task in TASKS)
 
 
-def _choice_due(provider: Provider, settings: ProviderSettings) -> bool:
-    if not _complete(settings):
-        return True
-    return settings.listed_from == "built_in" and provider.connection(settings).account_models
+def _due(provider: Provider, settings: ProviderSettings) -> list[Task]:
+    """The tasks TRACE picks a model for now: those without one, and, once the account's own
+    list is readable, those it picked from the built-in list (never the teacher's)."""
+    again: bool = (
+        settings.listed_from == "built_in" and provider.connection(settings).account_models
+    )
+    return [
+        task
+        for task in TASKS
+        if (choice := settings.choice(task)) is None or (again and not choice.by_teacher)
+    ]
+
+
+# --- The teacher's choice (Settings > AI > Models) -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class Models:
+    """What the provider offers, and per task a newer model of the chosen kind, if any."""
+
+    listing: ModelList
+    newer: dict[Task, ModelOption]
+
+
+def list_models(sessions: sessionmaker[Session], provider: Provider) -> Models:
+    """Asks the provider (a few seconds; no transaction is open meanwhile). ConflictError
+    `models_unavailable` with the provider's words if it can't list them."""
+    with sessions() as session:
+        settings: ProviderSettings = get_settings(session, provider.id)
+    listing: ModelList = _listing(provider)
+    newer: dict[Task, ModelOption] = {}
+    for task in TASKS:
+        choice: ModelChoice | None = settings.choice(task)
+        option: ModelOption | None = provider.newer(listing, choice) if choice else None
+        if option is not None:
+            newer[task] = option
+    return Models(listing=listing, newer=newer)
+
+
+def choose_model(
+    sessions: sessionmaker[Session],
+    provider: Provider,
+    task: Task,
+    model: str,
+    effort: str | None,
+) -> ProviderSettings:
+    """The teacher's model and effort for `task`, kept until they change it. ConflictError
+    `model_not_offered` or `effort_not_offered` if the provider doesn't offer them (the list
+    is asked first, outside any transaction). The model already chosen stays allowed when the
+    list doesn't have it (Claude Code's built-in list after logging out lacks newer models,
+    which still work), with any effort level the list knows."""
+    listing: ModelList = _listing(provider)
+    if not listing.signed_in:
+        raise ConflictError(
+            code="models_unavailable", message="Not logged in, so no model can be chosen"
+        )
+    with sessions() as session:
+        current: ModelChoice | None = get_settings(session, provider.id).choice(task)
+    option: ModelOption | None = next((item for item in listing.models if item.id == model), None)
+    if option is None and current is not None and current.model == model:
+        known: tuple[str, ...] = tuple(
+            dict.fromkeys(level for item in listing.models for level in item.efforts)
+        )
+        option = ModelOption(id=model, label=model, efforts=known)
+    if option is None:
+        raise ConflictError(
+            code="model_not_offered", message=f"{provider.id} doesn't offer the model {model}"
+        )
+    # A model with effort levels needs one of them; one without takes none.
+    offered: bool = effort in option.efforts if effort is not None else not option.efforts
+    if not offered:
+        raise ConflictError(
+            code="effort_not_offered",
+            message=f"{option.label} takes the effort levels {', '.join(option.efforts) or 'none'}",
+        )
+    choice = ModelChoice(model=model, effort=effort, by_teacher=True)
+    with sessions() as session:
+        updated: ProviderSettings = _store(
+            session, provider.id, replace(get_settings(session, provider.id), **{task: choice})
+        )
+        session.commit()
+    logger.info("%s: the teacher chose %s (%s) for %s", provider.id, model, effort, task)
+    return updated
+
+
+def _listing(provider: Provider) -> ModelList:
+    try:
+        return provider.models()
+    except GraderUnavailableError as error:
+        raise ConflictError(code="models_unavailable", message=str(error)) from error
 
 
 def _row(session: Session, key: str) -> Setting | None:
@@ -142,7 +229,9 @@ def _store(
 
 
 def _choice_json(choice: ModelChoice | None) -> JSONValue:
-    return {"model": choice.model, "effort": choice.effort} if choice is not None else None
+    if choice is None:
+        return None
+    return {"model": choice.model, "effort": choice.effort, "by_teacher": choice.by_teacher}
 
 
 def _settings_of(value: JSONObject) -> ProviderSettings:
@@ -165,7 +254,9 @@ def _choice_of(value: JSONValue) -> ModelChoice | None:
         return None  # unreadable: chosen again, as on first use
     effort: JSONValue = value.get("effort")
     return ModelChoice(
-        model=str(value["model"]), effort=effort if isinstance(effort, str) else None
+        model=str(value["model"]),
+        effort=effort if isinstance(effort, str) else None,
+        by_teacher=value.get("by_teacher") is True,
     )
 
 

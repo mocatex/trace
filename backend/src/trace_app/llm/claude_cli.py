@@ -398,7 +398,16 @@ def newest(options: Sequence[ModelOption], family: str) -> ModelOption | None:
     claude-opus-5-6 is newer than claude-opus-5-5 and claude-opus-5."""
     found: list[tuple[tuple[int, int], ModelOption]] = []
     for option in options:
-        match: re.Match[str] | None = _CLAUDE_MODEL.match(option.id)
-        if match is not None and match["family"] == family:
-            found.append(((int(match["major"]), int(match["minor"] or 0)), option))
+        kind: tuple[str, tuple[int, int]] | None = model_kind(option.id)
+        if kind is not None and kind[0] == family:
+            found.append((kind[1], option))
     return max(found, key=lambda pair: pair[0])[1] if found else None
+
+
+def model_kind(model: str) -> tuple[str, tuple[int, int]] | None:
+    """A Claude model's family and version: claude-opus-5-6 is ("opus", (5, 6)),
+    claude-haiku-4-5-20251001 is ("haiku", (4, 5)). None for any other name."""
+    match: re.Match[str] | None = _CLAUDE_MODEL.match(model)
+    if match is None:
+        return None
+    return str(match["family"]), (int(match["major"]), int(match["minor"] or 0))

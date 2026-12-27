@@ -999,6 +999,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description What the provider offers (asked at most every few minutes; no model is called). 409
+         *     `models_unavailable` with the provider's words.
+         */
+        get: operations["list_models_api_settings_ai_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/models/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Model
+         * @description The teacher's model for `task`, kept until they change it: TRACE never switches by
+         *     itself. 409 `model_not_offered`, `effort_not_offered`, `models_unavailable`.
+         */
+        put: operations["choose_model_api_settings_ai_models__task__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/ai/login": {
         parameters: {
             query?: never;
@@ -3214,6 +3256,58 @@ export interface components {
             model: string;
             /** Effort */
             effort?: string | null;
+            /**
+             * By Teacher
+             * @default false
+             */
+            by_teacher: boolean;
+        };
+        /** ModelChoiceIn */
+        ModelChoiceIn: {
+            /** Model */
+            model: string;
+            /** Effort */
+            effort: string | null;
+        };
+        /**
+         * ModelOption
+         * @description A model as its backend lists it. Names change with every release, so TRACE never
+         *     hard-codes them: it asks the backend (spec §7.5).
+         */
+        ModelOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Efforts
+             * @default []
+             */
+            efforts: string[];
+            /**
+             * Older
+             * @default false
+             */
+            older: boolean;
+        };
+        /** ModelsOut */
+        ModelsOut: {
+            /** Models */
+            models: components["schemas"]["ModelOption"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "account" | "built_in" | "none";
+            /** Newer */
+            newer: {
+                [key: string]: components["schemas"]["ModelOption"];
+            };
         };
         /** ModuleIn */
         ModuleIn: {
@@ -6739,6 +6833,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_models_api_settings_ai_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    choose_model_api_settings_ai_models__task__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task: "grading" | "preparing";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

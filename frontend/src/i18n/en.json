@@ -697,13 +697,18 @@
         "demoNow": "Start demo job",
         "demoScheduled": "Demo in 1 minute",
         "demoScheduledHint": "Starts in 1 minute and pauses by itself 1 minute later.",
-        "demoTitle": "Demo job: {count} steps of 1 second"
+        "demoTitle": "Demo job: {count} steps of 1 second",
+        "tabs": {
+            "general": "General",
+            "ai": "AI",
+            "exams": "New exams",
+            "developer": "Developer"
+        }
     },
     "ai": {
-        "title": "AI provider",
         "hint": {
             "claude_code": "TRACE grades with Claude Code and your Claude subscription. Every call also tells TRACE how your login and usage are doing.",
-            "fake": "TRACE runs with the fake grader: it grades without an AI, for trying things out. Changes take effect at its next answer, also in a running run."
+            "fake": "TRACE runs with the fake grader: it grades without an AI, for trying things out."
         },
         "name": {
             "claude_code": "Claude Code",
@@ -718,10 +723,7 @@
             "none": "not logged in"
         },
         "expiresOn": "expires on {date}",
-        "grading": "Grading",
-        "preparing": "Preparing exercises",
         "notChosen": "chosen at the first call",
-        "withEffort": "{model} · effort {effort}",
         "builtInModels": "With the token, Claude Code sees only its own built-in models. Log in with your Claude account to use your account's newest ones.",
         "lastCall": "Last call",
         "noCallYet": "none yet",
@@ -802,7 +804,36 @@
             "broken": "Broken results (%)",
             "hitLimit": "Hit the usage limit now",
             "hitLimitHint": "For a minute every answer hits the usage limit: a running run pauses and goes on by itself.",
-            "limitUntil": "Usage limit until {time}: a running run pauses and goes on by itself after that."
+            "limitUntil": "Usage limit until {time}: a running run pauses and goes on by itself after that.",
+            "title": "Fake grader",
+            "hint": "Changes take effect at its next answer, also in a running run."
+        },
+        "connection": "Connection",
+        "models": {
+            "title": "Models",
+            "hint": "TRACE picked the newest models when it was first used and keeps them until you change them here, so the marks of one term aren't made by different models unnoticed. Effort is how long the model thinks per answer: more grades more carefully, but takes longer and uses your usage window faster.",
+            "grading": "Grading answers",
+            "preparing": "Preparing exercises",
+            "effort": "Effort",
+            "older": "Older models",
+            "newer": "{model} is available.",
+            "useNewer": "Use {model}",
+            "picked": "Picked by TRACE: the newest when it was first used.",
+            "logInFirst": "Log in first: without a login, Claude Code can't tell which models your account offers."
+        },
+        "effort": {
+            "low": "Low",
+            "medium": "Medium",
+            "high": "High",
+            "xhigh": "Extra high",
+            "max": "Max"
+        },
+        "usage": {
+            "title": "Usage",
+            "hint": "How full your Claude subscription's usage windows are, as the last call reported. When a window is full, a grading run pauses and goes on by itself when it resets.",
+            "unknown": "Known after the first call: check the connection to see it now.",
+            "allowExtra": "Allow paid extra usage",
+            "allowExtraHint": "When a window is full, go on with paid extra usage (if your account allows it) instead of pausing until the reset. It costs extra money."
         }
     },
     "errors": {
@@ -895,7 +926,10 @@
         "logout_failed": "Claude Code didn't log out.",
         "no_login": "This AI provider has no login in TRACE.",
         "no_ai_provider": "TRACE has no AI provider set up.",
-        "not_claude_code": "TRACE doesn't grade with Claude Code."
+        "not_claude_code": "TRACE doesn't grade with Claude Code.",
+        "models_unavailable": "The AI provider can't list its models right now.",
+        "model_not_offered": "The AI provider doesn't offer this model (any more): pick another one.",
+        "effort_not_offered": "This model doesn't take that effort level: pick another one."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
