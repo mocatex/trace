@@ -6,10 +6,16 @@ mistakes. It grades every criterion with a random multiple of the point step, fl
 answers, sometimes returns a result whose points don't add up (some answers on both attempts),
 and can be slowed down or made to hit a usage limit, so that pausing, schedules and limits can
 be tried in real time.
+
+For the exam import it reads the PDF's own text instead of the pages: every heading like
+"Aufgabe 2 · Methoden (5 Punkte)" or "Exercise 2: Methods (5 points)" starts an exercise, and
+the text up to the next heading is its task. Material without such headings becomes one
+exercise with proposed points.
 """
 
 import json
 import math
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,9 +28,12 @@ from trace_app.domain.exam_settings import Language
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.domain.points import points_text
 from trace_app.llm.backend import (
+    AiRequest,
+    Block,
     GraderBackend,
     GradeReply,
     GradeRequest,
+    GraderError,
     ImageBlock,
     ModelOption,
     TextBlock,
@@ -126,7 +135,25 @@ class FakeBackend:
             time.sleep(settings.delay_seconds)
         output: JSONObject = _grade(request, settings)
         raw: str = json.dumps(output, ensure_ascii=False)
-        return GradeReply(output=output, raw=raw, model=MODEL, usage=_usage(request, raw))
+        blocks: tuple[Block, ...] = (*request.exercise, *request.answer)
+        return GradeReply(
+            output=output, raw=raw, model=MODEL, usage=_usage(request.system, blocks, raw)
+        )
+
+    def ask(self, request: AiRequest) -> GradeReply:
+        settings: FakeSettings = self._settings()
+        now: datetime = datetime.now(tz=UTC)
+        if settings.usage_limit_until is not None and now < settings.usage_limit_until:
+            raise UsageLimitError(resume_after=settings.usage_limit_until)
+        if request.purpose != "exam_import":
+            raise GraderError(f"The fake grader can't do {request.purpose}")
+        if settings.delay_seconds > 0:
+            time.sleep(settings.delay_seconds)
+        output: JSONObject = _import(request.material)
+        raw: str = json.dumps(output, ensure_ascii=False)
+        return GradeReply(
+            output=output, raw=raw, model=MODEL, usage=_usage(request.system, request.blocks, raw)
+        )
 
 
 class FakeProvider:
@@ -156,6 +183,7 @@ class FakeProvider:
         self,
         settings: Callable[[], ProviderSettings],
         report: Callable[[ConnectionReport], None],
+        task: Task = "grading",
     ) -> GraderBackend:
         return FakeBackend(lambda: FakeSettings.of(settings().options))
 
@@ -196,9 +224,58 @@ def _grade(request: GradeRequest, settings: FakeSettings) -> JSONObject:
     }
 
 
-def _usage(request: GradeRequest, raw: str) -> Usage:
+def _usage(system: str, blocks: tuple[Block, ...], raw: str) -> Usage:
     """Roughly what a real model would report."""
-    blocks = (*request.exercise, *request.answer)
-    text: int = len(request.system) + sum(len(b.text) for b in blocks if isinstance(b, TextBlock))
+    text: int = len(system) + sum(len(b.text) for b in blocks if isinstance(b, TextBlock))
     images: int = sum(isinstance(b, ImageBlock) for b in blocks)
     return Usage(input_tokens=text // 4 + images * _IMAGE_TOKENS, output_tokens=len(raw) // 4)
+
+
+_HEADING: Final[re.Pattern[str]] = re.compile(
+    r"^(?:Aufgabe|Exercise|Task)\s+(?P<label>[0-9]+[a-z]?)\s*[·:.\-\u2013]?\s*(?P<title>.*?)\s*"
+    r"\((?P<points>[0-9]+(?:[.,][0-9]+)?)\s*(?:Punkte?|points?|P\.?)\)\s*$",
+    flags=re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _import(material: JSONObject) -> JSONObject:
+    """The exercises found in the pages' own text (see the module's description)."""
+    pages: list[str] = [page for page in _texts(material.get("pages")) if page]
+    exercises: list[JSONValue] = []
+    for number, text in enumerate(pages, start=1):
+        headings: list[re.Match[str]] = list(_HEADING.finditer(text))
+        for index, heading in enumerate(headings):
+            end: int = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+            exercises.append(
+                {
+                    "label": heading["label"],
+                    "title": heading["title"],
+                    "task": text[heading.end() : end].strip() or "(empty)",
+                    "max_points": float(heading["points"].replace(",", ".")),
+                    "points_printed": True,
+                    "sample_solution": "",
+                    "rubric_text": "",
+                    "pages": [number],
+                    "figures": [],
+                }
+            )
+    if not exercises:
+        task: str = "\n\n".join(pages + _texts(material.get("sources"))).strip()
+        exercises.append(
+            {
+                "label": "",
+                "title": "",
+                "task": task[:2000] or "(empty)",
+                "max_points": 4,
+                "points_printed": False,
+                "sample_solution": "",
+                "rubric_text": "",
+                "pages": list(range(1, len(pages) + 1)),
+                "figures": [],
+            }
+        )
+    return {"exercises": exercises, "notes": []}
+
+
+def _texts(value: JSONValue) -> list[str]:
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []

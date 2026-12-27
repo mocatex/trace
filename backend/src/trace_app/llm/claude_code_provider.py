@@ -151,14 +151,17 @@ class ClaudeCodeProvider:
         problem: str | None = version_problem(self.cli.status())  # needs no model yet
         if problem is not None:
             return ConnectionReport(checked_at=now, problem=problem)
-        return check_connection(self.cli, _cli_choice(settings), now)
+        return check_connection(self.cli, _cli_choice(settings, "grading"), now)
 
     def grader(
         self,
         settings: Callable[[], ProviderSettings],
         report: Callable[[ConnectionReport], None],
+        task: Task = "grading",
     ) -> GraderBackend:
-        return ClaudeCodeBackend(self._cli(), choice=lambda: _cli_choice(settings()), report=report)
+        return ClaudeCodeBackend(
+            self._cli(), choice=lambda: _cli_choice(settings(), task), report=report
+        )
 
     def self_test(self, settings: ProviderSettings, with_grading: bool) -> SelfTest | None:
         """On a CLI of its own that keeps what each run printed (and caches nothing)."""
@@ -182,12 +185,13 @@ class ClaudeCodeProvider:
         return self.cli
 
 
-def _cli_choice(settings: ProviderSettings) -> CliChoice:
-    if settings.grading is None:
-        raise GraderUnavailableError("No model is chosen for grading yet")
+def _cli_choice(settings: ProviderSettings, task: Task) -> CliChoice:
+    chosen: ModelChoice | None = settings.grading if task == "grading" else settings.preparing
+    if chosen is None:
+        raise GraderUnavailableError(f"No model is chosen for {task} yet")
     return CliChoice(
-        model=settings.grading.model,
-        effort=settings.grading.effort,
+        model=chosen.model,
+        effort=chosen.effort,
         allow_extra_usage=ClaudeCodeOptions.of(settings.options).allow_extra_usage,
     )
 

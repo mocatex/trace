@@ -49,6 +49,18 @@ class DataDir:
         return self.pages / str(exam_id) / f"{page_id}.thumb.webp"
 
     @property
+    def imports(self) -> Path:
+        """The files of AI imports (blank exam material), one folder per import, each file
+        named by its place in the upload: 1.pdf, 2.tex, …"""
+        return self.root / "imports"
+
+    def import_folder(self, import_id: int) -> Path:
+        return self.imports / str(import_id)
+
+    def import_file(self, import_id: int, number: int, extension: str) -> Path:
+        return self.import_folder(import_id) / f"{number}.{extension}"
+
+    @property
     def models(self) -> Path:
         """Downloaded models: the name reader's, downloaded on first use."""
         return self.root / "models"

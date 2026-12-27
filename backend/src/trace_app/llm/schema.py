@@ -1,9 +1,11 @@
-"""The JSON schema of a grading result (spec §7.3), made from the exercise's rubric.
+"""The JSON schemas of the AI's results: a grade (spec §7.3), made from the exercise's rubric;
+and the exercises found by the exam import (spec §4.1).
 
-It fixes the shape and the criterion ids; the backend lets the AI correct a result that
-doesn't fit it. What a schema can't say (each criterion once, points within its maximum and on
-the point step, the sum) is checked afterwards (`domain/grading.py`). The pseudonym isn't fixed
-here, so the schema is the same for every answer of the exercise.
+A schema fixes the shape (for a grade also the criterion ids); the backend lets the AI correct
+a result that doesn't fit it. What a schema can't say is checked afterwards: for a grade each
+criterion once, points within its maximum and on the point step, the sum (`domain/grading.py`);
+for an import the pages, pictures and areas (`domain/exam_import.py`). The pseudonym isn't
+fixed here, so the grade's schema is the same for every answer of the exercise.
 """
 
 from trace_app.domain.grading import AI_FLAG_TYPES
@@ -49,5 +51,50 @@ def grade_schema(rubric: Rubric) -> JSONObject:
                     }
                 ),
             },
+        }
+    )
+
+
+def import_schema() -> JSONObject:
+    """Pass 1 of the exam import (spec §4.1): the exercises found in blank exam material."""
+    number: JSONObject = {"type": "number"}
+    text: JSONObject = {"type": "string"}
+    return _object(
+        {
+            "exercises": {
+                "type": "array",
+                "items": _object(
+                    {
+                        "label": text,
+                        "title": text,
+                        "task": text,
+                        "max_points": number,
+                        "points_printed": {"type": "boolean"},
+                        "sample_solution": text,
+                        "rubric_text": text,
+                        "pages": {"type": "array", "items": {"type": "integer"}},
+                        "figures": {
+                            "type": "array",
+                            "items": _object(
+                                {
+                                    "name": text,
+                                    "description": text,
+                                    "page": {"type": "integer"},
+                                    "box": _object(
+                                        {
+                                            "left": number,
+                                            "top": number,
+                                            "right": number,
+                                            "bottom": number,
+                                        }
+                                    ),
+                                    "picture": {"type": "integer"},
+                                }
+                            ),
+                        },
+                    }
+                ),
+            },
+            "notes": {"type": "array", "items": text},
         }
     )

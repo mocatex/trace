@@ -830,7 +830,10 @@
             "last": "Last test: {moment} · {outcome}",
             "passed": "passed",
             "failed": "failed",
-            "allPassed": "All checks passed",
+            "allPassed": "All {total} checks passed",
+            "somePassed": "{passed} of {total} checks passed",
+            "showAll": "Show all checks",
+            "hidePassed": "Hide passed checks",
             "checks": {
                 "version": "Claude Code version",
                 "login": "Login",

@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from trace_app.jobs import demo, grade_answers, read_names, render_scans
+from trace_app.jobs import demo, exam_import, grade_answers, read_names, render_scans
 from trace_app.jobs.handler import JobHandler
 
 HANDLERS: Mapping[str, JobHandler] = {
@@ -10,4 +10,5 @@ HANDLERS: Mapping[str, JobHandler] = {
     render_scans.TYPE: render_scans.RenderScans(),
     read_names.TYPE: read_names.ReadNames(),
     grade_answers.TYPE: grade_answers.GradeAnswers(),
+    exam_import.TYPE: exam_import.ImportExercises(),
 }

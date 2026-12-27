@@ -17,6 +17,7 @@ from trace_app.api import (
     classes,
     courses,
     dev,
+    exam_imports,
     exams,
     exercises,
     figures,
@@ -43,9 +44,10 @@ from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend
 from trace_app.llm.claude_cli import ClaudeCli
-from trace_app.llm.provider import Provider
+from trace_app.llm.provider import Provider, Task
 from trace_app.llm.providers import make_provider
 from trace_app.services import ai
+from trace_app.services.exam_import import remove_unused_files as remove_unused_import_files
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.services.self_test import SelfTests
@@ -83,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             data_dir=data_dir,
             read_names=settings.name_reader,
             grader=_grader(provider, session_factory),
+            preparer=_grader(provider, session_factory, task="preparing"),
         ),
         handlers=HANDLERS,
     )
@@ -98,10 +101,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             with session_factory() as session:
                 removed: int = remove_unused_figure_files(session, data_dir)
                 leftovers: int = remove_unused_scan_files(session, data_dir)
+                imports: int = remove_unused_import_files(session, data_dir)
             if removed:
                 logger.info("Removed %d figure pictures no exercise uses any more", removed)
             if leftovers:
                 logger.info("Removed %d scan files of deleted uploads", leftovers)
+            if imports:
+                logger.info("Removed the files of %d deleted imports", imports)
             if settings.run_jobs:
                 worker.start()  # first resumes the jobs the last stop interrupted
             logger.info(
@@ -140,6 +146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(courses.router, prefix="/api")
     app.include_router(exams.router, prefix="/api")
     app.include_router(exercises.router, prefix="/api")
+    app.include_router(exam_imports.router, prefix="/api")
     app.include_router(figures.router, prefix="/api")
     app.include_router(marks.router, prefix="/api")
     app.include_router(markdown.router, prefix="/api")
@@ -160,13 +167,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-def _grader(provider: Provider | None, sessions: sessionmaker[Session]) -> GraderBackend | None:
-    """The provider's grader: it reads the chosen models at every answer (picking them on first
-    use) and stores what each call reports. None while the provider can't run here."""
+def _grader(
+    provider: Provider | None, sessions: sessionmaker[Session], task: Task = "grading"
+) -> GraderBackend | None:
+    """The provider with the model chosen for `task`: it reads the chosen models at every call
+    (picking them on first use) and stores what each call reports. None while the provider
+    can't run here."""
     if provider is None or not provider.available:
         return None
     found: Provider = provider
     return found.grader(
         settings=lambda: ai.settings_for_use(sessions, found),
         report=lambda report: ai.store_report(sessions, found.id, report),
+        task=task,
     )

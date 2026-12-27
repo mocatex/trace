@@ -71,6 +71,36 @@ class GradeRequest:
         }
 
 
+@dataclass(frozen=True)
+class AiRequest:
+    """A request other than grading an answer, e.g. reading a blank exam into exercises (spec
+    §4.1): its blocks in order, and the JSON schema the result must follow."""
+
+    purpose: str
+    """As stored with the call (`LLMCall.purpose`), e.g. "exam_import"."""
+    prompt_version: str
+    system: str
+    blocks: tuple[Block, ...]
+    schema: JSONObject
+    attempt: int = 1
+    """2: the first result failed the checks and is asked for again."""
+    timeout_seconds: float = 600
+    """Reading a whole exam takes longer than grading one answer."""
+    # Not sent: what the fake grader reads instead of the pictures (e.g. each page's text).
+    material: JSONObject = field(default_factory=dict)
+
+    def record(self) -> JSONObject:
+        """As stored with the call: every text in full, each picture by its checksum and size
+        (the pictures can be rendered again from the stored files)."""
+        return {
+            "prompt_version": self.prompt_version,
+            "attempt": self.attempt,
+            "system": self.system,
+            "blocks": [_record(block) for block in self.blocks],
+            "schema": self.schema,
+        }
+
+
 def _record(block: Block) -> JSONObject:
     match block:
         case TextBlock(text=text):
@@ -108,8 +138,10 @@ class Usage:
 
 @dataclass(frozen=True)
 class GradeReply:
+    """What came back for a grade or another request (`AiRequest`)."""
+
     output: JSONValue
-    """The structured result, not checked yet (`domain.grading.check_grade`)."""
+    """The structured result, not checked yet (e.g. `domain.grading.check_grade`)."""
     raw: str
     """The backend's whole response, stored with the call."""
     model: str
@@ -161,4 +193,9 @@ class GraderBackend(Protocol):
 
     def grade(self, request: GradeRequest) -> GradeReply:
         """The AI's result for one answer. GraderError if the call fails."""
+        ...
+
+    def ask(self, request: AiRequest) -> GradeReply:
+        """The AI's result for another request (e.g. an exam import). GraderError if the call
+        fails."""
         ...

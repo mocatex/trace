@@ -7,7 +7,6 @@ draft. Saving a draft writes no audit event (it is saved as you type): starting,
 and discarding one do.
 """
 
-import re
 from collections.abc import Sequence
 from decimal import Decimal
 
@@ -16,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from trace_app.db.base import utc_now
 from trace_app.db.models.exam import ExamForm, Exercise, RubricVersion
+from trace_app.domain.exam_import import next_label
 from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.json import JSONObject, JSONValue, json_of
 from trace_app.domain.names import clean
@@ -95,7 +95,7 @@ def create_exercise(
         payload={"label": label, "max_points": float(max_points)},
     )
     rubric: Rubric = new_rubric(language=as_language(form.exam.language))
-    _start_draft(session, exercise, rubric, origin="structured")
+    start_draft(session, exercise, rubric, origin="structured")
     session.commit()
     return get_exercise(session, exercise.id)
 
@@ -121,8 +121,13 @@ def edit_exercise(
     exercise.label, exercise.title = label, _clean_title(title)
     exercise.task, exercise.sample_solution = task, sample_solution
     exercise.max_points, exercise.point_step = max_points, point_step
+    # Saved, so checked: an imported exercise loses its marks, also without a change.
+    marked: bool = exercise.needs_check or exercise.points_by_ai
+    exercise.needs_check = exercise.points_by_ai = False
     changes: JSONObject = audit.changes(old=old, new=_fields(exercise))
     if not changes:
+        if marked:
+            session.commit()
         return exercise
     # Taken out of the changes, so the long texts aren't copied into the audit log.
     texts: list[JSONValue] = [f for f in TEXT_FIELDS if changes.pop(f, None) is not None]
@@ -133,6 +138,16 @@ def edit_exercise(
         _draft_if_rubric_broke(session, exercise)
     session.commit()
     return get_exercise(session, exercise_id)
+
+
+def mark_checked(session: Session, exercise_id: int) -> Exercise:
+    """The teacher opened an imported exercise: "Imported: check" goes away (the proposed
+    points stay marked until the exercise is saved)."""
+    exercise: Exercise = get_exercise(session, exercise_id)
+    if exercise.needs_check:
+        exercise.needs_check = False
+        session.commit()
+    return exercise
 
 
 def reorder_exercises(session: Session, form_id: int, exercise_ids: Sequence[int]) -> None:
@@ -182,7 +197,7 @@ def save_rubric_draft(session: Session, exercise_id: int, rubric: Rubric) -> Exe
     check_content_changeable(session, exam=exercise.form.exam)
     draft: RubricVersion | None = exercise.rubric_draft
     if draft is None:
-        _start_draft(session, exercise, rubric, origin="structured")
+        start_draft(session, exercise, rubric, origin="structured")
     else:
         draft.rubric = json_of(model=rubric)
     session.commit()
@@ -241,14 +256,7 @@ def _get_form(session: Session, form_id: int) -> ExamForm:
 
 def _suggest_label(form: ExamForm) -> str:
     """The number after the highest leading number: "1", "2a", "2b" → "3"; "Bonus" is skipped."""
-    numbers: list[int] = [
-        int(found.group()) for e in form.exercises if (found := re.match(r"[0-9]+", e.label))
-    ]
-    taken: set[str] = {e.label for e in form.exercises}
-    number: int = max(numbers, default=0) + 1
-    while str(number) in taken:
-        number += 1
-    return str(number)
+    return next_label(taken={e.label for e in form.exercises})
 
 
 def _check_label_free(form: ExamForm, label: str, exercise_id: int | None = None) -> None:
@@ -267,9 +275,8 @@ def _check_fits_step(max_points: Decimal, point_step: Decimal) -> None:
         )
 
 
-def _start_draft(
-    session: Session, exercise: Exercise, rubric: Rubric, origin: str
-) -> RubricVersion:
+def start_draft(session: Session, exercise: Exercise, rubric: Rubric, origin: str) -> RubricVersion:
+    """The exercise's next rubric version, as a draft (the caller commits)."""
     latest: int = max((v.version for v in exercise.rubric_versions), default=0)
     draft = RubricVersion(version=latest + 1, rubric=json_of(model=rubric), origin=origin)
     exercise.rubric_versions.append(draft)
@@ -282,7 +289,7 @@ def _draft_if_rubric_broke(session: Session, exercise: Exercise) -> None:
     confirmed: RubricVersion | None = exercise.confirmed_rubric
     if exercise.rubric_draft is None and confirmed and exercise.problems_of(version=confirmed):
         rubric: Rubric = Rubric.model_validate(obj=confirmed.rubric)
-        _start_draft(session, exercise, rubric, origin=confirmed.origin)
+        start_draft(session, exercise, rubric, origin=confirmed.origin)
 
 
 def _draft(exercise: Exercise) -> RubricVersion:

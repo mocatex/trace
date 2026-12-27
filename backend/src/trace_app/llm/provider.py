@@ -248,9 +248,10 @@ class Provider(Protocol):
         self,
         settings: Callable[[], ProviderSettings],
         report: Callable[[ConnectionReport], None],
+        task: Task = "grading",
     ) -> GraderBackend:
-        """Reads `settings` at every answer (with a grading model chosen) and passes on what
-        each call told about the connection."""
+        """Reads `settings` at every call (with a model chosen for `task`: grading answers, or
+        preparing exercises) and passes on what each call told about the connection."""
         ...
 
     def self_test(self, settings: ProviderSettings, with_grading: bool) -> SelfTest | None:

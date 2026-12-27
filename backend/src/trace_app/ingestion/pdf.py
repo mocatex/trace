@@ -35,13 +35,26 @@ def count_pages(source: Path | BinaryIO) -> int:
             pdf.close()
 
 
-def render_page(path: Path, index: int) -> Image.Image:
-    """Page `index` (from 0) at RENDER_DPI, in colour."""
+def render_page(path: Path, index: int, dpi: int = RENDER_DPI) -> Image.Image:
+    """Page `index` (from 0) at `dpi`, in colour."""
     with _LOCK:
         pdf = pdfium.PdfDocument(path)
         try:
-            image: object = pdf[index].render(scale=RENDER_DPI / _POINTS_PER_INCH).to_pil()
+            image: object = pdf[index].render(scale=dpi / _POINTS_PER_INCH).to_pil()
         finally:
             pdf.close()
     assert isinstance(image, Image.Image)
     return image
+
+
+def page_texts(path: Path) -> list[str]:
+    """The PDF's own text of each page (empty for a scanned page): exact wording and code for
+    the AI import. Hyphens PDFium marks as line-break hyphens are taken out ("da-nach" ->
+    "danach")."""
+    with _LOCK:
+        pdf = pdfium.PdfDocument(path)
+        try:
+            texts: list[str] = [str(page.get_textpage().get_text_range()) for page in pdf]
+        finally:
+            pdf.close()
+    return [text.replace("\ufffe", "").replace("\r\n", "\n").strip() for text in texts]

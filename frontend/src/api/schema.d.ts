@@ -728,6 +728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Exercise Checked
+         * @description The teacher opened an imported exercise: "Imported: check" goes away.
+         */
+        post: operations["mark_exercise_checked_api_exercises__exercise_id__checked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exercises/delete": {
         parameters: {
             query?: never;
@@ -887,6 +907,53 @@ export interface paths {
          */
         post: operations["delete_figures_api_figures_delete_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forms/{form_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Imports
+         * @description The newest first.
+         */
+        get: operations["list_imports_api_forms__form_id__imports_get"];
+        put?: never;
+        /**
+         * Start Import
+         * @description Only in setup; one import per exam at a time. A job reads the material with the AI
+         *     (the model chosen for preparing) and adds the exercises it finds after the form's own.
+         */
+        post: operations["start_import_api_forms__form_id__imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Import */
+        get: operations["get_import_api_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Import
+         * @description The import with its files and the exercises it created. A waiting import is cancelled;
+         *     409 `import_running` while the AI is reading.
+         */
+        delete: operations["remove_import_api_imports__import_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2168,6 +2235,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_start_import_api_forms__form_id__imports_post */
+        Body_start_import_api_forms__form_id__imports_post: {
+            /**
+             * Files
+             * @description Blank exam material: PDF, PNG, JPEG, WebP, .tex, .md, .txt, .docx
+             */
+            files: string[];
+        };
         /** Body_upload_scans_api_exams__exam_id__uploads_post */
         Body_upload_scans_api_exams__exam_id__uploads_post: {
             /**
@@ -2826,6 +2901,12 @@ export interface components {
             rubric_ready: boolean;
             /** Has Draft */
             has_draft: boolean;
+            /** Import Id */
+            import_id: number | null;
+            /** Needs Check */
+            needs_check: boolean;
+            /** Points By Ai */
+            points_by_ai: boolean;
             /** Form Id */
             form_id: number;
             /** Exam Id */
@@ -2900,6 +2981,12 @@ export interface components {
             rubric_ready: boolean;
             /** Has Draft */
             has_draft: boolean;
+            /** Import Id */
+            import_id: number | null;
+            /** Needs Check */
+            needs_check: boolean;
+            /** Points By Ai */
+            points_by_ai: boolean;
         };
         /** ExtraPagesOut */
         ExtraPagesOut: {
@@ -3106,6 +3193,76 @@ export interface components {
         IdsIn: {
             /** Ids */
             ids: number[];
+        };
+        /** ImportFileOut */
+        ImportFileOut: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "text" | "docx";
+            /** Pages */
+            pages: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /**
+         * ImportNoteOut
+         * @description For the teacher, about the whole import. `ai`: the AI's own words (`text`).
+         *     `label_taken`: the printed `label` was taken, the exercise is now `now`.
+         *     `figure_left_out`: figure `name` of exercise `label` couldn't be used.
+         */
+        ImportNoteOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "ai" | "label_taken" | "figure_left_out";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Now
+             * @default
+             */
+            now: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** Id */
+            id: number;
+            /** Form Id */
+            form_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Files */
+            files: components["schemas"]["ImportFileOut"][];
+            job: components["schemas"]["JobOut"] | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Model */
+            model: string | null;
+            /** Exercise Ids */
+            exercise_ids: number[];
+            /** Notes */
+            notes: components["schemas"]["ImportNoteOut"][];
         };
         /**
          * IngestProgressOut
@@ -6255,6 +6412,55 @@ export interface operations {
             };
         };
     };
+    mark_exercise_checked_api_exercises__exercise_id__checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_exercises_api_exercises_delete_post: {
         parameters: {
             query?: never;
@@ -6626,6 +6832,204 @@ export interface operations {
                 "application/json": components["schemas"]["IdsIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_imports_api_forms__form_id__imports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_import_api_forms__form_id__imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_start_import_api_forms__form_id__imports_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_import_api_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_import_api_imports__import_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

@@ -39,6 +39,7 @@ from trace_app.jobs.grade_answers import GradeAnswers
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import (
+    AiRequest,
     GraderBackend,
     GradeReply,
     GradeRequest,
@@ -64,6 +65,9 @@ class Scripted:
     def __init__(self, script: Callable[[GradeRequest], Answer]) -> None:
         self.script: Callable[[GradeRequest], Answer] = script
         self.requests: list[GradeRequest] = []
+
+    def ask(self, request: AiRequest) -> GradeReply:
+        raise GraderError("not for grading")
 
     def grade(self, request: GradeRequest) -> GradeReply:
         self.requests.append(request)

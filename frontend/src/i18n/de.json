@@ -830,7 +830,10 @@
             "last": "Letzter Test: {moment} · {outcome}",
             "passed": "bestanden",
             "failed": "nicht bestanden",
-            "allPassed": "Alle Prüfungen bestanden",
+            "allPassed": "Alle {total} Prüfungen bestanden",
+            "somePassed": "{passed} von {total} Prüfungen bestanden",
+            "showAll": "Alle Prüfungen zeigen",
+            "hidePassed": "Bestandene ausblenden",
             "checks": {
                 "version": "Version von Claude Code",
                 "login": "Anmeldung",

@@ -38,6 +38,30 @@ let stopped = false;
 
 const name = computed<string>(() => t(`ai.name.${props.ai.provider}`));
 const running = computed<boolean>(() => !!test.value && !test.value.finished_at);
+/** Once a test has ended, its passed checks fold away behind the summary unless opened. */
+const showAll = ref<boolean>(false);
+const passedCount = computed<number>(
+    () => test.value?.checks.filter((check) => check.state === "passed").length ?? 0,
+);
+const shown = computed<SelfTestCheck[]>(() => {
+    if (!test.value) {
+        return [];
+    }
+    if (running.value || showAll.value) {
+        return test.value.checks;
+    }
+    return test.value.checks.filter((check) => check.state !== "passed");
+});
+/** "All 9 checks passed", "7 of 9 checks passed"; none while it runs. */
+const summary = computed<string | null>(() => {
+    if (!test.value?.finished_at) {
+        return null;
+    }
+    const total: number = test.value.checks.length;
+    return test.value.passed
+        ? t("ai.selfTest.allPassed", { total })
+        : t("ai.selfTest.somePassed", { passed: passedCount.value, total });
+});
 
 /** "Last test: 27.12.2026, 14:02 · passed", from the stored outcome (also after a restart). */
 const last = computed<string | null>(() => {
@@ -112,6 +136,7 @@ async function start(): Promise<void> {
     starting.value = true;
     try {
         test.value = await startSelfTest(withGrading.value);
+        showAll.value = false;
         void poll();
     } catch (error: unknown) {
         toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
@@ -174,46 +199,58 @@ onBeforeUnmount(() => {
             />
         </div>
 
-        <ul v-if="test" class="flex flex-col gap-2 text-sm" data-checks>
+        <div v-if="summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span
+                class="flex items-center gap-1.5"
+                :class="test?.passed ? 'text-success' : 'text-error'"
+                data-summary
+                :data-all-passed="test?.passed ? '' : undefined"
+            >
+                <UIcon
+                    :name="test?.passed ? 'i-lucide-circle-check' : 'i-lucide-circle-x'"
+                    class="size-4"
+                />
+                {{ summary }}
+            </span>
+            <UButton
+                v-if="passedCount > 0"
+                :label="t(showAll ? 'ai.selfTest.hidePassed' : 'ai.selfTest.showAll')"
+                :trailing-icon="showAll ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                color="neutral"
+                variant="link"
+                size="xs"
+                class="p-0"
+                data-toggle-checks
+                @click="showAll = !showAll"
+            />
+        </div>
+
+        <ul v-if="shown.length" class="flex flex-col gap-1.5 text-sm" data-checks>
             <li
-                v-for="check in test.checks"
+                v-for="check in shown"
                 :key="check.id"
-                class="flex items-start gap-2"
+                class="grid grid-cols-[1rem_minmax(0,11rem)_minmax(0,1fr)] items-center gap-x-2"
                 :data-check="check.id"
                 :data-state="check.state"
             >
-                <UIcon
-                    :name="ICONS[check.state]"
-                    class="mt-0.5 size-4 shrink-0"
-                    :class="COLORS[check.state]"
-                />
-                <div class="min-w-0">
-                    <p :class="check.state === 'waiting' ? 'text-muted' : 'text-default'">
-                        {{ t(`ai.selfTest.checks.${check.id}`) }}
-                    </p>
-                    <p v-if="detail(check)" class="text-xs text-muted" data-detail>
-                        {{ detail(check) }}
-                    </p>
-                    <p
-                        v-if="check.state === 'failed' && check.problem"
-                        class="line-clamp-2 font-mono text-xs break-words text-dimmed"
-                        :title="check.problem"
-                        data-problem
-                    >
-                        {{ check.problem }}
-                    </p>
-                </div>
+                <UIcon :name="ICONS[check.state]" class="size-4" :class="COLORS[check.state]" />
+                <span
+                    class="truncate"
+                    :class="check.state === 'waiting' ? 'text-muted' : 'text-default'"
+                >
+                    {{ t(`ai.selfTest.checks.${check.id}`) }}
+                </span>
+                <span class="text-xs text-muted" data-detail>{{ detail(check) }}</span>
+                <p
+                    v-if="check.state === 'failed' && check.problem"
+                    class="col-start-3 line-clamp-2 font-mono text-xs break-words text-dimmed"
+                    :title="check.problem"
+                    data-problem
+                >
+                    {{ check.problem }}
+                </p>
             </li>
         </ul>
-
-        <p
-            v-if="test?.passed"
-            class="flex items-center gap-1.5 text-sm text-success"
-            data-self-test-passed
-        >
-            <UIcon name="i-lucide-circle-check" class="size-4" />
-            {{ t("ai.selfTest.allPassed") }}
-        </p>
 
         <UAlert
             v-if="test?.needs_update && test.report"

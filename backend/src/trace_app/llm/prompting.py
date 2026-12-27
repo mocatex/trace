@@ -28,7 +28,7 @@ PROMPT_VERSION: Final[str] = "grade_v1"
 _FIGURE: Final[re.Pattern[str]] = re.compile(
     r"!\[([^\]]*)\]\(<?figure:([a-z0-9][a-z0-9_-]*)>?\)", flags=re.IGNORECASE
 )
-_LANGUAGES: Final[dict[Language, str]] = {"de": "German", "en": "English"}
+LANGUAGE_NAMES: Final[dict[Language, str]] = {"de": "German", "en": "English"}
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ class AnswerForGrading:
 
 
 @cache
-def _parts(version: str) -> dict[str, Template]:
+def prompt_parts(version: str) -> dict[str, Template]:
     """The prompt file's parts by name: each starts with a line `<!-- name -->`."""
     text: str = resources.files("trace_app.llm.prompts").joinpath(f"{version}.md").read_text()
     markers: list[re.Match[str]] = list(re.finditer(r"^<!-- (\w+) -->\n", text, re.MULTILINE))
@@ -75,8 +75,8 @@ def _parts(version: str) -> dict[str, Template]:
 
 
 def system_prompt(language: Language, address: Address) -> str:
-    return _parts(PROMPT_VERSION)["system"].substitute(
-        language=_LANGUAGES[language], address=_address(language, address)
+    return prompt_parts(PROMPT_VERSION)["system"].substitute(
+        language=LANGUAGE_NAMES[language], address=_address(language, address)
     )
 
 
@@ -90,7 +90,7 @@ def exercise_blocks(exercise: ExerciseForGrading) -> list[Block]:
     """The exercise as the AI reads it: text, with each placed figure as a picture."""
     title: str = (exercise.title or "").strip()
     label: str = exercise.label + (f": {title}" if title else "")
-    text: str = _parts(PROMPT_VERSION)["exercise"].substitute(
+    text: str = prompt_parts(PROMPT_VERSION)["exercise"].substitute(
         label=label,
         max_points=points_text(exercise.max_points),
         point_step=points_text(exercise.point_step),
@@ -173,7 +173,7 @@ def answer_blocks(answer: AnswerForGrading, problems: Sequence[GradeProblem] = (
     count: int = len(answer.pictures)
     blocks: list[Block] = [
         TextBlock(
-            _parts(PROMPT_VERSION)["answer"].substitute(
+            prompt_parts(PROMPT_VERSION)["answer"].substitute(
                 pseudonym=answer.pseudonym,
                 pictures="1 picture" if count == 1 else f"{count} pictures in order",
             )
@@ -182,7 +182,9 @@ def answer_blocks(answer: AnswerForGrading, problems: Sequence[GradeProblem] = (
     ]
     if problems:
         blocks.append(
-            TextBlock(_parts(PROMPT_VERSION)["retry"].substitute(problems=problems_note(problems)))
+            TextBlock(
+                prompt_parts(PROMPT_VERSION)["retry"].substitute(problems=problems_note(problems))
+            )
         )
     return blocks
 

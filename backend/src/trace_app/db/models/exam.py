@@ -164,6 +164,14 @@ class Exercise(UpdatedAtMixin, Base):
     point_step: Mapped[Decimal]
     """Points are given in multiples of this, e.g. 0.5."""
     sample_solution: Mapped[str] = mapped_column(default="")
+    import_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exercise_import.id", ondelete="SET NULL"), index=True, default=None
+    )
+    """The AI import that created it (spec §4.1); None for one made by hand."""
+    needs_check: Mapped[bool] = mapped_column(default=False)
+    """Imported and not opened since: marked "Imported: check"."""
+    points_by_ai: Mapped[bool] = mapped_column(default=False)
+    """No points were printed, so the AI proposed them: marked until the exercise is edited."""
 
     form: Mapped[ExamForm] = relationship(back_populates="exercises")
     rubric_versions: Mapped[list[RubricVersion]] = relationship(

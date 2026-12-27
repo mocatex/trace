@@ -83,6 +83,12 @@ class ExerciseSummaryOut(BaseModel):
     rubric_ready: bool
     """A confirmed rubric that fits the points: grading can start."""
     has_draft: bool
+    import_id: int | None
+    """The AI import that created it; None for one made by hand."""
+    needs_check: bool
+    """Imported and not opened since: "Imported: check"."""
+    points_by_ai: bool
+    """The AI proposed its points (none were printed): marked until the exercise is saved."""
 
 
 class ExerciseOut(ExerciseSummaryOut):
@@ -159,6 +165,12 @@ def reorder_exercises(form_id: int, body: ExerciseOrderIn, session: SessionDep) 
 @router.get(path="/exercises/{exercise_id}")
 def get_exercise(exercise_id: int, session: SessionDep) -> ExerciseOut:
     return ExerciseOut.model_validate(obj=exercises.get_exercise(session, exercise_id))
+
+
+@router.post(path="/exercises/{exercise_id}/checked")
+def mark_exercise_checked(exercise_id: int, session: SessionDep) -> ExerciseOut:
+    """The teacher opened an imported exercise: "Imported: check" goes away."""
+    return ExerciseOut.model_validate(obj=exercises.mark_checked(session, exercise_id))
 
 
 @router.put(path="/exercises/{exercise_id}")

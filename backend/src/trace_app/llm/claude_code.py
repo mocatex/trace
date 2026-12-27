@@ -18,13 +18,14 @@ What TRACE does with each outcome:
 import contextlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from trace_app.domain.json import JSONObject, JSONValue, parse_json_object
 from trace_app.llm.backend import (
+    AiRequest,
     Block,
     GradeReply,
     GradeRequest,
@@ -196,6 +197,15 @@ class ClaudeCodeBackend:
         """Set after a call used paid extra usage the teacher doesn't allow."""
 
     def grade(self, request: GradeRequest) -> GradeReply:
+        blocks: tuple[Block, ...] = (*request.exercise, *request.answer)
+        return self._call(request.system, request.schema, blocks, TIMEOUT_SECONDS)
+
+    def ask(self, request: AiRequest) -> GradeReply:
+        return self._call(request.system, request.schema, request.blocks, request.timeout_seconds)
+
+    def _call(
+        self, system: str, schema: JSONObject, blocks: Sequence[Block], timeout: float
+    ) -> GradeReply:
         self._check_version()
         choice: CliChoice = self._choice()
         if (
@@ -207,9 +217,9 @@ class ClaudeCodeBackend:
         args: list[str] = [
             *STREAM_JSON,
             "--json-schema",
-            json.dumps(request.schema),
+            json.dumps(schema),
             "--system-prompt",
-            request.system,
+            system,
             *ISOLATION,
             "--model",
             choice.model,
@@ -218,13 +228,13 @@ class ClaudeCodeBackend:
             args += ["--effort", choice.effort]
         stream = Stream()
         try:
-            ran: Ran = self._cli.run(args, _message(request), TIMEOUT_SECONDS, stream.read)
+            ran: Ran = self._cli.run(args, _message(blocks), timeout, stream.read)
         except OSError as error:
             raise GraderUnavailableError(f"Claude Code doesn't start: {error}") from error
         report: ConnectionReport | None = _report(stream, ran, self._now())
         if report is not None:
             self._pass_on(report)
-        reply: GradeReply = self._reply(stream, ran, choice)
+        reply: GradeReply = self._reply(stream, ran, choice, timeout)
         if stream.limit is not None and stream.limit.using_extra_usage:
             self._extra_usage(stream.limit, choice)
         return reply
@@ -240,7 +250,7 @@ class ClaudeCodeBackend:
         except Exception:  # only shown in Settings: never fail a grade over it
             logger.exception("Couldn't store what Claude Code reported")
 
-    def _reply(self, stream: Stream, ran: Ran, choice: CliChoice) -> GradeReply:
+    def _reply(self, stream: Stream, ran: Ran, choice: CliChoice, timeout: float) -> GradeReply:
         raw: str = "".join(ran.lines)
         message: str = _message_text(stream, ran)
         if (stream.limit is not None and stream.limit.status == "rejected") or (
@@ -250,7 +260,7 @@ class ClaudeCodeBackend:
         if stream.error in UNAVAILABLE:
             raise GraderUnavailableError(message)
         if ran.timed_out:
-            raise GraderError(f"No answer within {TIMEOUT_SECONDS:.0f} s", raw=raw)
+            raise GraderError(f"No answer within {timeout:.0f} s", raw=raw)
         result: JSONObject | None = stream.result
         if result is None:
             raise GraderError(f"Claude Code ended without a result: {message}", raw=raw)
@@ -335,10 +345,10 @@ def check_connection(cli: ClaudeCli, choice: CliChoice, now: datetime) -> Connec
     return report
 
 
-def _message(request: GradeRequest) -> str:
-    """The request as one JSON line on Claude Code's input: the exercise's blocks, then the
-    answer's."""
-    content: list[JSONValue] = [_block(block) for block in (*request.exercise, *request.answer)]
+def _message(blocks: Sequence[Block]) -> str:
+    """The request as one JSON line on Claude Code's input, its blocks in order (a grade: the
+    exercise's, then the answer's)."""
+    content: list[JSONValue] = [_block(block) for block in blocks]
     message: JSONObject = {"type": "user", "message": {"role": "user", "content": content}}
     return json.dumps(message, ensure_ascii=False) + "\n"
 

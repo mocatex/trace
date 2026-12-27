@@ -71,7 +71,7 @@ describe("AiSelfTest", () => {
         vi.resetAllMocks();
     });
 
-    it("runs the checks, follows them each second, and says when all passed", async () => {
+    it("runs the checks, follows them each second, then folds the passed ones away", async () => {
         vi.mocked(startSelfTest).mockResolvedValue(
             selfTest([check("version", "running"), check("login", "waiting")]),
         );
@@ -119,10 +119,12 @@ describe("AiSelfTest", () => {
         await vi.advanceTimersByTimeAsync(1000);
         await flushPromises();
 
+        expect(found.get("[data-summary]").text()).toBe("All 2 checks passed");
+        expect(found.find("[data-checks]").exists()).toBe(false); // passed ones fold away
+        await found.get("[data-toggle-checks]").trigger("click");
         expect(found.get('[data-check="login"] [data-detail]').text()).toBe(
             "logged in with your Claude account",
         );
-        expect(found.find("[data-self-test-passed]").exists()).toBe(true);
         expect(fetchAi).toHaveBeenCalledOnce();
         expect(found.get("[data-last-self-test]").text()).toMatch(/^Last test: .* · passed$/);
         expect(found.find("[data-needs-update]").exists()).toBe(false);
@@ -161,6 +163,8 @@ describe("AiSelfTest", () => {
             /^Wait until the usage window resets \(.*16:30\), then test again\.$/,
         );
         expect(found.find("[data-needs-update]").exists()).toBe(false); // the teacher can fix it
+        expect(found.get("[data-summary]").text()).toBe("0 of 2 checks passed");
+        expect(found.find("[data-toggle-checks]").exists()).toBe(false); // nothing folded
     });
 
     it("sends what only an update fixes to GitHub, or copies the report", async () => {

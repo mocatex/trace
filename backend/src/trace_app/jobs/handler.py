@@ -25,7 +25,10 @@ class JobContext:
     read_names: bool = False
     """Read the names of new copies once they're split (the `name_reader` setting)."""
     grader: GraderBackend | None = None
-    """Who grades (the `grader_backend` setting); None while that one isn't built yet."""
+    """Who grades: the AI provider with the model chosen for grading; None while the provider
+    can't run here."""
+    preparer: GraderBackend | None = None
+    """The same provider with the model chosen for preparing exercises (the exam import)."""
 
 
 @dataclass(frozen=True)
