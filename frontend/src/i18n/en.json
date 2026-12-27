@@ -866,7 +866,26 @@
             "failed": "Failed",
             "cancelled": "Cancelled"
         },
-        "keepRunning": "Keep job"
+        "keepRunning": "Keep job",
+        "short": {
+            "pausing": "Pausing …",
+            "cancelling": "Cancelling …",
+            "pausedUntil": "Paused until {time}",
+            "pausedEndTime": "Paused: end time",
+            "pausedMissedWindow": "Paused: time missed"
+        }
+    },
+    "runs": {
+        "label": "Grading runs",
+        "dismiss": "Put away the run of {code}",
+        "tab": {
+            "progress": "{percent} %",
+            "starting": "Grading",
+            "paused": "Paused",
+            "done": "✓ Done",
+            "failed": "Failed",
+            "scheduled": "Starts {time}"
+        }
     },
     "schedule": {
         "open": "Schedule…",

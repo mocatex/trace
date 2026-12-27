@@ -21,15 +21,16 @@ import logging
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Final
 
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from trace_app.db.base import utc_now
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade, LLMCall
@@ -178,6 +179,30 @@ def _runs(session: Session, exam_id: int) -> Sequence[Job]:
 def _latest_run(session: Session, exam_id: int) -> Job | None:
     runs: Sequence[Job] = _runs(session, exam_id)
     return runs[0] if runs else None
+
+
+RECENT: Final[timedelta] = timedelta(days=7)
+"""How long a run that has ended stays in the sidebar's list."""
+
+
+def recent_runs(session: Session) -> list[tuple[Job, Exam]]:
+    """The grading runs for the sidebar, newest first: every unfinished one, and those done or
+    failed in the last 7 days (whether the teacher has looked is kept in the browser). A
+    cancelled run was stopped by the teacher, so it isn't listed."""
+    ended: list[str] = [JobStatus.DONE.value, JobStatus.FAILED.value]
+    rows = session.execute(
+        select(Job, Exam)
+        .join(Exam, Exam.id == Job.exam_id)
+        .where(
+            Job.type == GRADE_JOB,
+            or_(
+                Job.status.not_in([s.value for s in FINISHED]),
+                and_(Job.status.in_(ended), Job.finished_at >= utc_now() - RECENT),
+            ),
+        )
+        .order_by(Job.id.desc())
+    ).all()
+    return [(job, exam) for job, exam in rows]
 
 
 # ---- Starting and stopping a run -------------------------------------------------------------

@@ -1,4 +1,5 @@
-"""The grading run of an exam (Grading step): start it, how far it is, and what it found."""
+"""The grading run of an exam (Grading step): start it, how far it is, and what it found; and
+the recent runs of every exam (the sidebar's run indicator)."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -79,6 +80,32 @@ def start_run(exam_id: int, body: RunIn, session: SessionDep, settings: Settings
         end_at=body.end_at,
     )
     return _out(grading.progress(session, exam_id))
+
+
+class RunExamOut(BaseModel):
+    id: int
+    code: str
+    title: str
+
+
+class RecentRunOut(BaseModel):
+    """A grading run with its exam, for the sidebar and the browser tab's title."""
+
+    job: JobOut
+    exam: RunExamOut
+
+
+@router.get(path="/grading/runs")
+def recent_runs(session: SessionDep) -> list[RecentRunOut]:
+    """Newest first: every unfinished grading run, and those done or failed in the last 7
+    days. Polled by the sidebar (every 2 s while one is unfinished, every 10 s otherwise)."""
+    return [
+        RecentRunOut(
+            job=JobOut.model_validate(obj=job),
+            exam=RunExamOut(id=exam.id, code=exam.exam_code, title=exam.title),
+        )
+        for job, exam in grading.recent_runs(session)
+    ]
 
 
 # ---- Results -------------------------------------------------------------------------------

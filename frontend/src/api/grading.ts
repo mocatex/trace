@@ -54,3 +54,11 @@ export function fetchAnswerDetail(sheetId: number): Promise<AnswerDetail> {
         }),
     );
 }
+
+/** A grading run with its exam: the sidebar's run indicator and the browser tab's title. */
+export type RecentRun = components["schemas"]["RecentRunOut"];
+
+/** Every unfinished grading run, and those done or failed in the last 7 days; newest first. */
+export function fetchRecentRuns(): Promise<RecentRun[]> {
+    return send(api.GET("/api/grading/runs"));
+}

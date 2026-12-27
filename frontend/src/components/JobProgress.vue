@@ -4,14 +4,13 @@
  * and Cancel (and with `schedulable`: Start now, Change time, Schedule…). Updates every second until the job is finished; `finished` is emitted once
  * when it ends (e.g. to reload the pages it rendered).
  */
-import type { BadgeProps } from "@nuxt/ui";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { Job, JobStatus } from "@/api/jobs";
+import type { Job } from "@/api/jobs";
 import { useConfirm } from "@/composables/useConfirm";
-import { useFormat } from "@/composables/useFormat";
 import { useJob } from "@/composables/useJob";
+import { JOB_LOOK, jobPercent, useJobState, type JobLook } from "@/composables/useJobState";
 import { useSchedule } from "@/composables/useSchedule";
 
 const props = defineProps<{
@@ -24,7 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{ finished: [job: Job] }>();
 
 const { t } = useI18n();
-const format = useFormat();
+const jobState = useJobState();
 const confirm = useConfirm();
 const askSchedule = useSchedule();
 const { job, pause, resume, schedule, cancel } = useJob(
@@ -34,72 +33,9 @@ const { job, pause, resume, schedule, cancel } = useJob(
     },
 );
 
-interface Look {
-    icon: string;
-    /** The bar's color. */
-    color: NonNullable<BadgeProps["color"]>;
-    /** The icon's color, written out so Tailwind finds the class. */
-    text: string;
-    spin?: boolean;
-}
-
-const LOOK: Record<JobStatus, Look> = {
-    scheduled: { icon: "i-lucide-calendar-clock", color: "neutral", text: "text-muted" },
-    queued: { icon: "i-lucide-hourglass", color: "neutral", text: "text-muted" },
-    running: { icon: "i-lucide-loader-circle", color: "primary", text: "text-primary", spin: true },
-    pausing: { icon: "i-lucide-loader-circle", color: "warning", text: "text-warning", spin: true },
-    paused: { icon: "i-lucide-circle-pause", color: "warning", text: "text-warning" },
-    cancelling: {
-        icon: "i-lucide-loader-circle",
-        color: "neutral",
-        text: "text-muted",
-        spin: true,
-    },
-    done: { icon: "i-lucide-circle-check", color: "success", text: "text-success" },
-    failed: { icon: "i-lucide-circle-x", color: "error", text: "text-error" },
-    cancelled: { icon: "i-lucide-ban", color: "neutral", text: "text-muted" },
-};
-
-const look = computed<Look>(() => LOOK[job.value?.status ?? "queued"]);
-
-/** "14:30" (today) or "13.01.2027 02:00"; "" if there's no such time. */
-function time(timestamp: string | null): string {
-    return timestamp ? format.moment(timestamp) : "";
-}
-
-/** What's happening, in words: "Paused: usage limit reached; continues at 14:30". */
-const stateLine = computed<string>(() => {
-    const current: Job | undefined = job.value;
-    if (!current) {
-        return "";
-    }
-    let line: string;
-    if (current.status === "paused" && current.pause_reason === "end_time") {
-        line = t("jobs.state.pausedEndTime");
-    } else if (current.status === "paused" && current.pause_reason === "usage_limit") {
-        line = t("jobs.state.pausedUsageLimit", { time: time(current.resume_after) });
-    } else if (current.status === "paused" && current.pause_reason === "missed_window") {
-        line = t("jobs.state.pausedMissedWindow");
-    } else {
-        line = t(`jobs.state.${current.status}`, { time: time(current.start_at) });
-    }
-    const waiting: boolean = ["scheduled", "queued", "running"].includes(current.status);
-    return current.end_at && waiting
-        ? `${line} · ${t("jobs.endsAt", { time: time(current.end_at) })}`
-        : line;
-});
-
-/** 0–100; null (a moving bar) only while it runs and the number of steps isn't known yet. */
-const percent = computed<number | null>(() => {
-    const current: Job | undefined = job.value;
-    if (current?.total) {
-        return Math.round((current.done / current.total) * 100);
-    }
-    if (current?.status === "done") {
-        return 100;
-    }
-    return current?.status === "running" ? null : 0; // waiting: an empty bar, not a busy one
-});
+const look = computed<JobLook>(() => JOB_LOOK[job.value?.status ?? "queued"]);
+const stateLine = computed<string>(() => (job.value ? jobState.line(job.value) : ""));
+const percent = computed<number | null>(() => jobPercent(job.value));
 
 const canPause = computed<boolean>(() => ["queued", "running"].includes(job.value?.status ?? ""));
 const canResume = computed<boolean>(() => job.value?.status === "paused");

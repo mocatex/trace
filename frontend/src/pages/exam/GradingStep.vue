@@ -5,13 +5,14 @@
  * run (GradingRun), its results (GradingResults), and what the AI gets.
  */
 import { useToast } from "@nuxt/ui/composables";
-import { ref } from "vue";
+import { ref, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import { backToScans } from "@/api/pseudonymization";
 import AiSamples from "@/components/AiSamples.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import { useGradingRuns } from "@/composables/useGradingRuns";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
@@ -28,6 +29,15 @@ const exam = useExamOfPage();
 const busy = ref<boolean>(false);
 /** Changes whenever the run has graded more, so the results load again. */
 const resultsVersion = ref<string>("");
+
+// On this step, a run of this exam that has ended counts as seen: the sidebar lets it go.
+const { seeExam } = useGradingRuns();
+watchEffect(() => {
+    const id: number | undefined = exam.data.value?.id;
+    if (id !== undefined) {
+        seeExam(id);
+    }
+});
 
 /** grading → ingest, then on to the Scans step: that's where a late scan goes. */
 async function back(): Promise<void> {

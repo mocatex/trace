@@ -866,7 +866,26 @@
             "failed": "Fehlgeschlagen",
             "cancelled": "Abgebrochen"
         },
-        "keepRunning": "Auftrag behalten"
+        "keepRunning": "Auftrag behalten",
+        "short": {
+            "pausing": "Wird pausiert …",
+            "cancelling": "Wird abgebrochen …",
+            "pausedUntil": "Pausiert bis {time}",
+            "pausedEndTime": "Pausiert: Endzeit",
+            "pausedMissedWindow": "Pausiert: Zeit verpasst"
+        }
+    },
+    "runs": {
+        "label": "Bewertungsdurchgänge",
+        "dismiss": "Durchgang von {code} ausblenden",
+        "tab": {
+            "progress": "{percent} %",
+            "starting": "Bewertung",
+            "paused": "Pausiert",
+            "done": "✓ Fertig",
+            "failed": "Fehlgeschlagen",
+            "scheduled": "Start {time}"
+        }
     },
     "schedule": {
         "open": "Planen…",

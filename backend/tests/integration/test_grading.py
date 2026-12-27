@@ -1,8 +1,9 @@
-"""Grading (M7 steps 2 and 4): a run gives every answer a result, one AI call each, checked against
-the rubric and tried once more; blank answers cost no call; the usage limit pauses the run;
-nothing goes out before the pseudonymization is confirmed; stale grades are graded again;
+"""Grading (M7 steps 2, 4 and 5): a run gives every answer a result, one AI call each, checked
+against the rubric and tried once more; blank answers cost no call; the usage limit pauses the
+run; nothing goes out before the pseudonymization is confirmed; stale grades are graded again;
 grades and calls are never changed, and a graded copy changes only after the teacher agrees
-to lose its grades. The results show per exercise, per answer and in full."""
+to lose its grades. The results show per exercise, per answer and in full; the sidebar lists
+the recent runs."""
 
 import json
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from trace_app.db.base import utc_now
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.grading import AIGrade, LLMCall
+from trace_app.db.models.job import Job
 from trace_app.jobs.grade_answers import GradeAnswers
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.worker import JobWorker
@@ -617,3 +619,51 @@ def test_an_answer_in_full_shows_its_criteria_and_every_ai_call(
 
     missing: Response = client.get(url="/api/answer-sheets/999/result")
     assert missing.status_code == 404
+
+
+# ---- Recent runs for the sidebar (M7 step 5) -------------------------------------------------
+
+
+def recent(client: TestClient) -> list[tuple[int, str]]:
+    response: Response = client.get(url="/api/grading/runs")
+    assert response.status_code == 200, response.json()
+    return [(run["job"]["id"], run["job"]["status"]) for run in response.json()]
+
+
+def ended(sessions: sessionmaker[Session], run: Json, status: str, days_ago: int) -> None:
+    with sessions.begin() as session:
+        session.execute(
+            update(Job)
+            .where(Job.id == run)
+            .values(status=status, finished_at=utc_now() - timedelta(days=days_ago))
+        )
+
+
+def test_the_sidebar_lists_grading_runs_until_a_week_after_they_ended(
+    exam: Ready,
+    client: TestClient,
+    grade_with: Callable[[GraderBackend], None],
+    sessions: sessionmaker[Session],
+) -> None:
+    assert recent(client) == []  # preparing the scans and reading names aren't grading runs
+    run: Json = start(client, exam.id).json()["run"]["id"]
+    shown: Json = client.get(url=f"/api/exams/{exam.id}").json()
+    assert client.get(url="/api/grading/runs").json()[0]["exam"] == {
+        "id": exam.id,
+        "code": shown["exam_code"],
+        "title": shown["title"],
+    }
+    assert recent(client) == [(run, "queued")]
+
+    grade_with(always("ok"))
+    assert recent(client) == [(run, "done")]
+    ended(sessions, run, "failed", days_ago=6)
+    assert recent(client) == [(run, "failed")]
+    ended(sessions, run, "done", days_ago=8)
+    assert recent(client) == []
+
+
+def test_a_cancelled_run_is_not_listed(exam: Ready, client: TestClient) -> None:
+    run: Json = start(client, exam.id).json()["run"]["id"]
+    assert client.post(url=f"/api/jobs/{run}/cancel").status_code == 200
+    assert recent(client) == []

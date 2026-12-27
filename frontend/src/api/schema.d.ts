@@ -1716,6 +1716,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grading/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Runs
+         * @description Newest first: every unfinished grading run, and those done or failed in the last 7
+         *     days. Polled by the sidebar (every 2 s while one is unfinished, every 10 s otherwise).
+         */
+        get: operations["recent_runs_api_grading_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/{exam_id}/grading/results": {
         parameters: {
             query?: never;
@@ -3160,6 +3181,14 @@ export interface components {
          * @enum {string}
          */
         ReaderState: "off" | "idle" | "waiting" | "downloading" | "reading" | "failed";
+        /**
+         * RecentRunOut
+         * @description A grading run with its exam, for the sidebar and the browser tab's title.
+         */
+        RecentRunOut: {
+            job: components["schemas"]["JobOut"];
+            exam: components["schemas"]["RunExamOut"];
+        };
         /** RegionIn */
         RegionIn: {
             /** Id */
@@ -3293,6 +3322,15 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** RunExamOut */
+        RunExamOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
         };
         /** RunIn */
         RunIn: {
@@ -8267,6 +8305,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_runs_api_grading_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentRunOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

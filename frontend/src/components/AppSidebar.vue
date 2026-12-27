@@ -2,6 +2,7 @@
 import { useI18n } from "vue-i18n";
 
 import ApiStatus from "@/components/ApiStatus.vue";
+import RunIndicator from "@/components/RunIndicator.vue";
 import SidebarLink from "@/components/SidebarLink.vue";
 
 const { t } = useI18n();
@@ -40,6 +41,7 @@ const SIDEBAR_UI = {
         </nav>
 
         <template #footer>
+            <RunIndicator />
             <nav class="flex flex-col gap-0.5" :aria-label="t('nav.more')">
                 <SidebarLink kind="settings" to="/settings" :label="t('nav.settings')" />
                 <SidebarLink kind="trash" to="/trash" :label="t('nav.trash')" />

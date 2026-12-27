@@ -12,6 +12,7 @@ import type { Exam } from "@/api/exams";
 import { fetchGrading, startGrading, type Grading } from "@/api/grading";
 import { FINISHED, type Job } from "@/api/jobs";
 import JobProgress from "@/components/JobProgress.vue";
+import { useGradingRuns } from "@/composables/useGradingRuns";
 import { POLL_MS } from "@/composables/useJob";
 import { useSchedule } from "@/composables/useSchedule";
 import { courseArchived } from "@/examState";
@@ -63,6 +64,15 @@ const tiles = computed<Tile[]>(() => {
         { key: "open", count: found.open },
     ];
 });
+
+// A run started, paused or ended here shows in the sidebar at once.
+const runs = useGradingRuns();
+watch(
+    () => `${String(grading.value?.run?.id)} ${String(grading.value?.run?.status)}`,
+    () => {
+        runs.refresh();
+    },
+);
 
 watch(grading, (found) => {
     if (found) {
