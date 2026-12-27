@@ -102,24 +102,19 @@ function limitActive(): boolean {
             {{ t("ai.fake.saved") }}
         </p>
         <div class="flex flex-col gap-1">
-            <div>
+            <UTooltip :text="t('ai.fake.hitLimitHint')">
                 <UButton
                     :label="t('ai.fake.hitLimit')"
                     icon="i-lucide-gauge"
                     color="warning"
                     variant="outline"
+                    class="self-start"
                     data-hit-limit
                     @click="hitLimit"
                 />
-            </div>
-            <p class="text-sm text-muted" data-limit-note>
-                {{
-                    limitActive()
-                        ? t("ai.fake.limitUntil", {
-                              time: format.moment(fake.usage_limit_until ?? ""),
-                          })
-                        : t("ai.fake.hitLimitHint")
-                }}
+            </UTooltip>
+            <p v-if="limitActive()" class="text-sm text-muted" data-limit-note>
+                {{ t("ai.fake.limitUntil", { time: format.moment(fake.usage_limit_until ?? "") }) }}
             </p>
         </div>
     </div>

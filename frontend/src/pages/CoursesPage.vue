@@ -53,7 +53,7 @@ function actions(selected: Course[]): DropdownMenuItem[][] {
 
 <template>
     <AppPage>
-        <PageHeader kind="course" :title="t('nav.courses')" :subtitle="t('courses.subtitle')" />
+        <PageHeader kind="course" :title="t('nav.courses')" />
 
         <ArchiveSwitch
             v-model="tab"

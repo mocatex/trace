@@ -1,7 +1,8 @@
+import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import { nextTick } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 
 import { i18n } from "@/i18n";
 import type { Rubric, RubricProblem } from "@/rubric";
@@ -30,10 +31,15 @@ function rubric(): Rubric {
 
 function mountEditor(model: Rubric, problems: RubricProblem[] = []): VueWrapper {
     i18n.global.locale.value = "en";
-    wrapper = mount(RubricEditor, {
-        props: { modelValue: model, maxPoints: 4, pointStep: 0.5, problems },
-        global: { plugins: [i18n, ui] },
-    });
+    wrapper = mount(
+        defineComponent(
+            () => () =>
+                h(UApp, () =>
+                    h(RubricEditor, { modelValue: model, maxPoints: 4, pointStep: 0.5, problems }),
+                ),
+        ),
+        { global: { plugins: [i18n, ui] } },
+    );
     return wrapper;
 }
 

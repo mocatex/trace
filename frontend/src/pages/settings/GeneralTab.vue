@@ -41,7 +41,7 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
 
 <template>
     <div class="divide-y divide-default rounded-xl border border-default bg-default">
-        <SettingsSection :title="t('settings.appearance')" :hint="t('settings.appearanceHint')">
+        <SettingsSection :title="t('settings.appearance')">
             <URadioGroup
                 v-model="colorMode"
                 :items="appearances"
@@ -51,7 +51,7 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 :ui="CHOICE_UI"
             />
         </SettingsSection>
-        <SettingsSection :title="t('settings.language')" :hint="t('settings.languageHint')">
+        <SettingsSection :title="t('settings.language')" :info="t('settings.languageInfo')">
             <URadioGroup
                 v-model="locale"
                 :items="languages"
@@ -61,7 +61,7 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 :ui="CHOICE_UI"
             />
         </SettingsSection>
-        <SettingsSection :title="t('settings.dateFormat')" :hint="t('settings.dateFormatHint')">
+        <SettingsSection :title="t('settings.dateFormat')" :info="t('settings.dateFormatInfo')">
             <URadioGroup
                 v-model="dateStyle"
                 :items="dateStyles"

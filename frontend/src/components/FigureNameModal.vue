@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 
 import type { Exercise } from "@/api/exercises";
 import { renameFigure, type Figure } from "@/api/figures";
+import InfoLabel from "@/components/InfoLabel.vue";
 import { errorMessage } from "@/i18n";
 
 const props = defineProps<{ figure: Figure }>();
@@ -39,7 +40,10 @@ async function save(): Promise<void> {
     >
         <template #body>
             <form id="figure-name-form" class="flex flex-col gap-4" @submit.prevent="save">
-                <UFormField :label="t('figures.name')" :help="t('figures.nameHelp')" required>
+                <UFormField :help="t('figures.nameRules')" required>
+                    <template #label>
+                        <InfoLabel :label="t('figures.name')" :info="t('figures.nameInfo')" />
+                    </template>
                     <UInput
                         v-model="name"
                         maxlength="40"

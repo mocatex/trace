@@ -16,6 +16,7 @@ import {
     type CutProblems,
 } from "@/api/pseudonymization";
 import AiSamples from "@/components/AiSamples.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import PseudonymizationModal from "@/components/PseudonymizationModal.vue";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
@@ -108,10 +109,10 @@ async function confirm(): Promise<void> {
 <template>
     <div class="flex flex-col gap-10">
         <section class="flex flex-col gap-6 rounded-xl border border-default p-6" data-gate>
-            <div class="flex max-w-3xl flex-col gap-1">
-                <h2 class="text-lg font-semibold text-highlighted">{{ t("gate.title") }}</h2>
-                <p class="text-muted">{{ t("gate.intro") }}</p>
-            </div>
+            <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
+                {{ t("gate.title") }}
+                <InfoTip :text="t('gate.intro')" />
+            </h2>
 
             <ul class="flex flex-col gap-2.5">
                 <li

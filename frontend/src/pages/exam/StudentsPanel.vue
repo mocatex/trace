@@ -167,15 +167,10 @@ function suggestionOf(copy: CopyMatch): { id: number; label: string } | null {
     return student === undefined ? null : { id: student.id, label: studentName(student) };
 }
 
-/** What the reader read, under the picker of a copy it filled in or suggests for. */
+/** What the reader read, under the picker of a copy it only suggests a student for. (For a
+ *  student it filled in, it's the tooltip of the picker's sparkle.) */
 function readNote(copy: CopyMatch): string | null {
-    if (!copy.read_as) {
-        return null;
-    }
-    if (copy.by_reader) {
-        return t("matching.readBy", { text: copy.read_as });
-    }
-    return copy.student_id === null && copy.suggestion !== null
+    return copy.read_as && copy.student_id === null && copy.suggestion !== null
         ? t("matching.readAs", { text: copy.read_as })
         : null;
 }
@@ -600,6 +595,7 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                         :model-value="copy.student_id"
                                         :suggestion="suggestionOf(copy)"
                                         :by-reader="copy.by_reader"
+                                        :read-as="copy.read_as"
                                         :disabled="!changeable"
                                         :label="t('matching.studentOf', { n: copy.number })"
                                         @pick="pick(copy, $event)"
@@ -651,8 +647,9 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                 ref="missingSection"
                 class="flex scroll-mt-4 flex-col gap-3"
             >
-                <SectionTitle :count="missing.length">{{ t("matching.missing") }}</SectionTitle>
-                <p class="text-sm text-muted">{{ t("matching.missingHelp") }}</p>
+                <SectionTitle :count="missing.length" :info="t('matching.missingHelp')">
+                    {{ t("matching.missing") }}
+                </SectionTitle>
                 <ul class="flex flex-col divide-y divide-default rounded-lg ring-1 ring-default">
                     <li
                         v-for="student in missing"

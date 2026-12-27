@@ -49,7 +49,7 @@ watchDebounced(
     <div class="rounded-xl border border-default bg-default">
         <SettingsSection
             :title="t('settings.examDefaults')"
-            :hint="t('settings.examDefaultsHint')"
+            :info="t('settings.examDefaultsInfo')"
             icon="i-lucide-file-text"
         >
             <template #aside><SavedNote v-if="saved" /></template>

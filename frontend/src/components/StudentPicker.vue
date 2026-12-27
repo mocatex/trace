@@ -21,6 +21,8 @@ const props = defineProps<{
     suggestion?: { id: number; label: string } | null;
     /** Filled in by the name reader: shown with a sparkle until changed. */
     byReader?: boolean;
+    /** What the name reader read, for a student it filled in: the sparkle's tooltip. */
+    readAs?: string | null;
     disabled?: boolean;
     /** Read aloud, e.g. "Student of copy 3". */
     label: string;
@@ -97,6 +99,17 @@ defineExpose({
         @keydown.capture="onKeydown"
         @focusin="moved = false"
     >
+        <template v-if="byReader && readAs" #leading="{ ui }">
+            <UTooltip :text="t('matching.readBy', { text: readAs })">
+                <UIcon
+                    name="i-lucide-sparkles"
+                    role="img"
+                    :aria-label="t('matching.readBy', { text: readAs })"
+                    :class="ui.leadingIcon?.({ class: 'text-primary' })"
+                    data-read-by
+                />
+            </UTooltip>
+        </template>
         <template #item-label="{ item }">
             <span :class="item.left ? 'text-muted' : undefined">{{ item.label }}</span>
         </template>

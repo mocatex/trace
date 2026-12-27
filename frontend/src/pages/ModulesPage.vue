@@ -161,7 +161,7 @@ function newModule(): void {
 
 <template>
     <AppPage>
-        <PageHeader kind="module" :title="t('nav.modules')" :subtitle="t('modules.subtitle')">
+        <PageHeader kind="module" :title="t('nav.modules')">
             <template #actions>
                 <UButton icon="i-lucide-plus" :label="t('modules.new')" @click="newModule" />
             </template>

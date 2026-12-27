@@ -513,10 +513,7 @@ function openPage(pageId: number, actions?: ViewerActions): void {
 
         <section v-if="groups.length > 0" class="flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-col">
-                    <SectionTitle :count="copies.length">{{ t("scans.strip.title") }}</SectionTitle>
-                    <p class="text-sm text-muted">{{ t("scans.strip.openHint") }}</p>
-                </div>
+                <SectionTitle :count="copies.length">{{ t("scans.strip.title") }}</SectionTitle>
                 <div class="flex flex-wrap items-center gap-4">
                     <USwitch
                         v-if="setAside > 0"

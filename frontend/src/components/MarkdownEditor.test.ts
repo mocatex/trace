@@ -1,3 +1,4 @@
+import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,13 +53,15 @@ function mountEditor(
     wrapper = mount(
         defineComponent(
             () => () =>
-                h(MarkdownEditor, {
-                    html: `<p>${start}</p>`,
-                    modelValue: text.value,
-                    "onUpdate:modelValue": (v: string) => (text.value = v),
-                    exerciseId: 7,
-                    addPicture,
-                }),
+                h(UApp, () =>
+                    h(MarkdownEditor, {
+                        html: `<p>${start}</p>`,
+                        modelValue: text.value,
+                        "onUpdate:modelValue": (v: string) => (text.value = v),
+                        exerciseId: 7,
+                        addPicture,
+                    }),
+                ),
         ),
         { global: { plugins: [i18n, ui] }, attachTo: document.body },
     );
@@ -82,12 +85,14 @@ describe("MarkdownEditor", () => {
         wrapper = mount(
             defineComponent(
                 () => () =>
-                    h(MarkdownEditor, {
-                        html: "<p>Alt</p>",
-                        modelValue: "![](figure:erd)",
-                        exerciseId: 7,
-                        figures: figures.value,
-                    }),
+                    h(UApp, () =>
+                        h(MarkdownEditor, {
+                            html: "<p>Alt</p>",
+                            modelValue: "![](figure:erd)",
+                            exerciseId: 7,
+                            figures: figures.value,
+                        }),
+                    ),
             ),
             { global: { plugins: [i18n, ui] } },
         );
@@ -152,9 +157,11 @@ describe("MarkdownEditor pictures", () => {
 });
 
 describe("MarkdownEditor help", () => {
-    it("shows the whole help line, | included", () => {
+    it("puts the whole formatting help, | included, into the (i) beside Source", () => {
         mountEditor("");
-        expect(wrapper?.text()).toContain("- [ ] checkboxes");
-        expect(wrapper?.text()).toContain("| tables |, $x^2$");
+        const help: string = wrapper?.get("[data-info]").attributes("aria-label") ?? "";
+        expect(help).toContain("- [ ] checkboxes");
+        expect(help).toContain("| tables |, $x^2$");
+        expect(wrapper?.text()).not.toContain("checkboxes"); // not on the page itself
     });
 });

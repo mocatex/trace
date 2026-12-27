@@ -121,7 +121,7 @@ function newClass(): void {
 
 <template>
     <AppPage>
-        <PageHeader kind="class" :title="t('nav.classes')" :subtitle="t('classes.subtitle')">
+        <PageHeader kind="class" :title="t('nav.classes')">
             <template #actions>
                 <UButton icon="i-lucide-plus" :label="t('classes.new')" @click="newClass" />
             </template>

@@ -135,16 +135,18 @@ async function change(to: (id: number) => Promise<Exam>, done: string): Promise<
             </div>
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <UButton
-                    icon="i-lucide-scan-line"
-                    size="lg"
-                    :label="t('scans.start')"
-                    :disabled="!canStart"
-                    :loading="busy"
-                    @click="change(startScans, t('scans.started'))"
-                />
-                <span class="text-sm text-muted">
-                    {{ archived ? t("exams.archivedReadOnly") : t("scans.startHint") }}
+                <UTooltip :text="t('scans.startHint')" :disabled="archived">
+                    <UButton
+                        icon="i-lucide-scan-line"
+                        size="lg"
+                        :label="t('scans.start')"
+                        :disabled="!canStart"
+                        :loading="busy"
+                        @click="change(startScans, t('scans.started'))"
+                    />
+                </UTooltip>
+                <span v-if="archived" class="text-sm text-muted">
+                    {{ t("exams.archivedReadOnly") }}
                 </span>
             </div>
         </section>

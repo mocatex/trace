@@ -12,6 +12,8 @@ import type { SelectItem } from "@nuxt/ui";
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
+import InfoLabel from "@/components/InfoLabel.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import PointsInput from "@/components/PointsInput.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useSortable } from "@/composables/useSortable";
@@ -184,7 +186,10 @@ function addAlternative(): void {
                     class="w-full"
                 />
                 <div v-if="criterion.levels.length > 0" class="flex flex-col gap-2 ps-2">
-                    <p class="text-xs text-muted">{{ t("rubric.levelsHint") }}</p>
+                    <p class="flex items-center gap-1.5 text-xs text-muted">
+                        {{ t("rubric.levels") }}
+                        <InfoTip :text="t('rubric.levelsHint')" />
+                    </p>
                     <div
                         v-for="(level, levelIndex) in criterion.levels"
                         :key="levelIndex"
@@ -243,8 +248,10 @@ function addAlternative(): void {
 
         <section class="flex flex-col gap-3">
             <div>
-                <h3 class="text-sm font-semibold text-highlighted">{{ t("rubric.mistakes") }}</h3>
-                <p class="text-xs text-muted">{{ t("rubric.mistakesHint") }}</p>
+                <h3 class="flex items-center gap-1.5 text-sm font-semibold text-highlighted">
+                    {{ t("rubric.mistakes") }}
+                    <InfoTip :text="t('rubric.mistakesHint')" />
+                </h3>
             </div>
             <div
                 v-for="(mistake, index) in model.common_mistakes"
@@ -298,10 +305,10 @@ function addAlternative(): void {
 
         <section class="flex flex-col gap-3">
             <div>
-                <h3 class="text-sm font-semibold text-highlighted">
+                <h3 class="flex items-center gap-1.5 text-sm font-semibold text-highlighted">
                     {{ t("rubric.alternatives") }}
+                    <InfoTip :text="t('rubric.alternativesHint')" />
                 </h3>
-                <p class="text-xs text-muted">{{ t("rubric.alternativesHint") }}</p>
             </div>
             <div
                 v-for="(_, index) in model.accepted_alternatives"
@@ -335,10 +342,16 @@ function addAlternative(): void {
             </div>
         </section>
 
-        <UFormField :label="t('rubric.followOn')" :help="t('rubric.followOnHint')">
+        <UFormField>
+            <template #label>
+                <InfoLabel :label="t('rubric.followOn')" :info="t('rubric.followOnHint')" />
+            </template>
             <UTextarea v-model="model.follow_on_errors" autoresize :rows="2" class="w-full" />
         </UFormField>
-        <UFormField :label="t('rubric.notes')" :help="t('rubric.notesHint')">
+        <UFormField>
+            <template #label>
+                <InfoLabel :label="t('rubric.notes')" :info="t('rubric.notesHint')" />
+            </template>
             <UTextarea
                 v-model="model.notes"
                 autoresize

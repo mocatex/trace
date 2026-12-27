@@ -14,6 +14,7 @@ import {
     suggestExerciseLabel,
     type Exercise,
 } from "@/api/exercises";
+import InfoLabel from "@/components/InfoLabel.vue";
 import PointsInput from "@/components/PointsInput.vue";
 import PointStepSelect from "@/components/PointStepSelect.vue";
 import { errorMessage } from "@/i18n";
@@ -96,11 +97,16 @@ async function save(): Promise<void> {
                     <UFormField :label="t('exams.points')" required>
                         <PointsInput v-model="maxPoints" :step="step" :min="step" />
                     </UFormField>
-                    <UFormField :label="t('exams.pointStep')" :help="t('exercises.pointStepHelp')">
+                    <UFormField>
+                        <template #label>
+                            <InfoLabel
+                                :label="t('exams.pointStep')"
+                                :info="t('exercises.pointStepHelp')"
+                            />
+                        </template>
                         <PointStepSelect v-model="step" />
                     </UFormField>
                 </div>
-                <p v-if="!exercise" class="text-sm text-muted">{{ t("exercises.newHint") }}</p>
                 <UAlert v-if="error" color="error" variant="subtle" :title="error" />
             </form>
         </template>

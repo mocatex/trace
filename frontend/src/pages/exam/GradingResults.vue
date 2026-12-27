@@ -79,10 +79,7 @@ function share(result: ExerciseResult): number {
 
 <template>
     <section class="flex flex-col gap-4" data-grading-results>
-        <div class="flex min-w-0 flex-col gap-1">
-            <h2 class="text-lg font-semibold text-highlighted">{{ t("results.title") }}</h2>
-            <p class="max-w-3xl text-pretty text-muted">{{ t("results.intro") }}</p>
-        </div>
+        <h2 class="text-lg font-semibold text-highlighted">{{ t("results.title") }}</h2>
 
         <UAlert
             v-if="results.error.value"

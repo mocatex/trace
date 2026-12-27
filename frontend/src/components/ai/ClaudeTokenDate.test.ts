@@ -1,6 +1,8 @@
+import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
 
 import { saveClaudeCode, type Ai } from "@/api/ai";
 import { i18n } from "@/i18n";
@@ -12,11 +14,21 @@ vi.mock("@/api/ai");
 
 let wrapper: VueWrapper | undefined;
 
+/** In the app frame (its (i) needs it), taking each changed state as the AI tab does. */
 function mountDate(ai: Ai): VueWrapper {
-    wrapper = mount(ClaudeTokenDate, {
-        props: { ai, onChanged: (found: Ai) => wrapper?.setProps({ ai: found }) },
-        global: { plugins: [i18n, ui] },
-    });
+    const current = ref<Ai>(ai);
+    wrapper = mount(
+        defineComponent(
+            () => () =>
+                h(UApp, () =>
+                    h(ClaudeTokenDate, {
+                        ai: current.value,
+                        onChanged: (found: Ai) => (current.value = found),
+                    }),
+                ),
+        ),
+        { global: { plugins: [i18n, ui] } },
+    );
     return wrapper;
 }
 

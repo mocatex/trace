@@ -49,7 +49,7 @@ function changed(found: Ai): void {
         <SettingsSection
             v-if="ai.fake"
             :title="t('ai.fake.title')"
-            :hint="t('ai.fake.hint')"
+            :info="t('ai.fake.info')"
             icon="i-lucide-flask-conical"
         >
             <FakeGraderOptions :fake="ai.fake" @changed="changed" />

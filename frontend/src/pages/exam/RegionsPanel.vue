@@ -28,6 +28,8 @@ import { fetchScans, type ScanPage, type Scans } from "@/api/scans";
 import AnswerGrid from "@/components/AnswerGrid.vue";
 import AnswerPreview from "@/components/AnswerPreview.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import InfoLabel from "@/components/InfoLabel.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import RegionAssignMenu, { type AssignOption } from "@/components/RegionAssignMenu.vue";
 import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import RegionTargetList from "@/components/RegionTargetList.vue";
@@ -970,10 +972,13 @@ const ratio = computed<number>(() => {
                     </div>
 
                     <aside class="flex flex-col gap-5 lg:sticky lg:top-0">
-                        <UFormField
-                            :label="t('regions.shownCopy')"
-                            :help="t('regions.shownCopyHelp')"
-                        >
+                        <UFormField>
+                            <template #label>
+                                <InfoLabel
+                                    :label="t('regions.shownCopy')"
+                                    :info="t('regions.shownCopyHelp')"
+                                />
+                            </template>
                             <USelect v-model="copyId" :items="copyItems" class="w-full" />
                         </UFormField>
                         <p
@@ -992,23 +997,27 @@ const ratio = computed<number>(() => {
                             }}
                         </p>
                         <section class="flex flex-col gap-2" data-scope>
-                            <UTabs
-                                v-model="scopeTab"
-                                :items="scopeTabs"
-                                :content="false"
-                                variant="pill"
-                                color="neutral"
-                                size="sm"
-                                :ui="SWITCH_UI"
-                                :aria-label="t('regions.scope.label')"
-                            />
-                            <p class="text-sm text-muted">
-                                {{
-                                    copyScope
-                                        ? t("regions.scope.copyHelp", { copy: choice?.number ?? 0 })
-                                        : t("regions.scope.templateHelp")
-                                }}
-                            </p>
+                            <div class="flex items-center gap-2">
+                                <UTabs
+                                    v-model="scopeTab"
+                                    :items="scopeTabs"
+                                    :content="false"
+                                    variant="pill"
+                                    color="neutral"
+                                    size="sm"
+                                    :ui="SWITCH_UI"
+                                    :aria-label="t('regions.scope.label')"
+                                />
+                                <InfoTip
+                                    :text="
+                                        copyScope
+                                            ? t('regions.scope.copyHelp', {
+                                                  copy: choice?.number ?? 0,
+                                              })
+                                            : t('regions.scope.templateHelp')
+                                    "
+                                />
+                            </div>
                             <UButton
                                 v-if="copyScope && changeable && ownRegions.length > 0"
                                 icon="i-lucide-rotate-ccw"

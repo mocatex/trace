@@ -19,6 +19,7 @@ import {
     type Task,
 } from "@/api/ai";
 import { ApiError } from "@/api/errors";
+import InfoTip from "@/components/InfoTip.vue";
 import SavedNote from "@/components/SavedNote.vue";
 import SettingsSection from "@/components/SettingsSection.vue";
 import { errorMessage } from "@/i18n";
@@ -169,12 +170,7 @@ function useNewer(task: Task, model: ModelOption): void {
 </script>
 
 <template>
-    <SettingsSection
-        :title="t('ai.models.title')"
-        :hint="t('ai.models.hint')"
-        icon="i-lucide-cpu"
-        data-ai-models
-    >
+    <SettingsSection :title="t('ai.models.title')" icon="i-lucide-cpu" data-ai-models>
         <template #aside><SavedNote v-if="saved" /></template>
 
         <UAlert
@@ -219,6 +215,10 @@ function useNewer(task: Task, model: ModelOption): void {
                     data-effort
                     @update:model-value="(value) => pickEffort(task, value)"
                 />
+                <InfoTip
+                    v-if="task === 'grading' && choice(task) && efforts(task).length > 0"
+                    :text="t('ai.models.effortInfo')"
+                />
             </div>
             <p
                 v-if="models?.newer[task]"
@@ -237,13 +237,6 @@ function useNewer(task: Task, model: ModelOption): void {
                     data-use-newer
                     @click="useNewer(task, models.newer[task])"
                 />
-            </p>
-            <p
-                v-else-if="choice(task) && !choice(task)?.by_teacher"
-                class="text-xs text-muted"
-                data-picked
-            >
-                {{ t("ai.models.picked") }}
             </p>
         </div>
 

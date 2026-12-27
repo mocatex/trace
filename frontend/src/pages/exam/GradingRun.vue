@@ -11,6 +11,7 @@ import { useI18n } from "vue-i18n";
 import type { Exam } from "@/api/exams";
 import { fetchGrading, startGrading, type Grading } from "@/api/grading";
 import { FINISHED, type Job } from "@/api/jobs";
+import InfoTip from "@/components/InfoTip.vue";
 import JobProgress from "@/components/JobProgress.vue";
 import { useGradingRuns } from "@/composables/useGradingRuns";
 import { POLL_MS } from "@/composables/useJob";
@@ -151,11 +152,11 @@ async function ended(): Promise<void> {
 
 <template>
     <section class="flex flex-col gap-4" data-grading-run>
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex min-w-0 flex-col gap-1">
-                <h2 class="text-lg font-semibold text-highlighted">{{ t("grading.title") }}</h2>
-                <p class="max-w-3xl text-pretty text-muted">{{ t("grading.intro") }}</p>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
+                {{ t("grading.title") }}
+                <InfoTip :text="t('grading.intro')" />
+            </h2>
             <div v-if="canStart" class="flex flex-wrap gap-2">
                 <UButton
                     :label="t('schedule.open')"

@@ -16,6 +16,7 @@ import { fetchCheck, type CopyAnswer, type ExerciseCheck } from "@/api/answerShe
 import type { ExerciseSummary } from "@/api/exams";
 import BlankBadge from "@/components/BlankBadge.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import { useBlankChoice } from "@/composables/useBlankChoice";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
@@ -188,15 +189,16 @@ function menu(answer: CopyAnswer): DropdownMenuItem[][] {
                 :aria-label="t('regions.check.size')"
             />
         </div>
-        <p v-if="exercise" class="text-sm text-muted">
-            <span class="font-semibold text-highlighted">{{
-                t("regions.check.exercise", { label: exercise.label })
-            }}</span>
-            <span v-if="exercise.title ?? exercise.task_start">
-                · {{ exercise.title ?? exercise.task_start }}</span
-            >
-            <br />
-            {{ t("regions.check.intro") }}
+        <p v-if="exercise" class="flex items-center gap-1.5 text-sm text-muted">
+            <span class="min-w-0 truncate">
+                <span class="font-semibold text-highlighted">{{
+                    t("regions.check.exercise", { label: exercise.label })
+                }}</span>
+                <span v-if="exercise.title ?? exercise.task_start">
+                    · {{ exercise.title ?? exercise.task_start }}</span
+                >
+            </span>
+            <InfoTip :text="t('regions.check.intro')" />
         </p>
         <p v-if="check.data.value && answers.length > 0" class="flex items-center gap-1.5 text-sm">
             <UIcon
@@ -209,14 +211,7 @@ function menu(answer: CopyAnswer): DropdownMenuItem[][] {
                     ? t("regions.blank.count", { n: blanks }, blanks)
                     : t("regions.blank.none")
             }}</span>
-            <UTooltip :text="t('regions.blank.how')">
-                <UIcon
-                    name="i-lucide-info"
-                    class="size-4 shrink-0 text-muted"
-                    tabindex="0"
-                    :aria-label="t('regions.blank.how')"
-                />
-            </UTooltip>
+            <InfoTip :text="t('regions.blank.how')" />
         </p>
 
         <UAlert

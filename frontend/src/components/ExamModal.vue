@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { fetchCourses, type Course } from "@/api/courses";
 import { copyExam, createExam, suggestExamCode, type Exam, type ExamSummary } from "@/api/exams";
 import DateInput from "@/components/DateInput.vue";
+import InfoLabel from "@/components/InfoLabel.vue";
 import { todayIso } from "@/format";
 import { errorMessage } from "@/i18n";
 
@@ -148,7 +149,10 @@ async function save(): Promise<void> {
                 <UFormField :label="t('exams.date')" required>
                     <DateInput v-model="examDate" />
                 </UFormField>
-                <UFormField :label="t('exams.code')" :help="t('exams.codeHelp')" required>
+                <UFormField :help="t('exams.codeRules')" required>
+                    <template #label>
+                        <InfoLabel :label="t('exams.code')" :info="t('exams.codeInfo')" />
+                    </template>
                     <UInput
                         v-model="code"
                         maxlength="20"

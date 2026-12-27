@@ -13,6 +13,7 @@ import { useI18n } from "vue-i18n";
 import { editExam, type Exam, type ExamSettings } from "@/api/exams";
 import DateInput from "@/components/DateInput.vue";
 import ExamGradingFields from "@/components/ExamGradingFields.vue";
+import InfoLabel from "@/components/InfoLabel.vue";
 import MarkScale from "@/components/MarkScale.vue";
 import PointsInput from "@/components/PointsInput.vue";
 import { useConfirm } from "@/composables/useConfirm";
@@ -146,10 +147,7 @@ async function save(): Promise<void> {
                         <UFormField :label="t('exams.date')" required>
                             <DateInput v-model="form.examDate" :disabled="readOnly" />
                         </UFormField>
-                        <UFormField
-                            :label="t('examSettings.language')"
-                            :help="t('examSettings.languageHint')"
-                        >
+                        <UFormField :label="t('examSettings.language')">
                             <USelect
                                 v-model="form.language"
                                 :items="languages"
@@ -159,12 +157,15 @@ async function save(): Promise<void> {
                         </UFormField>
                     </div>
                     <UFormField
-                        :label="t('exams.code')"
-                        :help="
-                            codeLocked ? t('examSettings.codeLocked') : t('examSettings.codeHelp')
-                        "
+                        :help="codeLocked ? t('examSettings.codeLocked') : t('exams.codeRules')"
                         required
                     >
+                        <template #label>
+                            <InfoLabel
+                                :label="t('exams.code')"
+                                :info="t('examSettings.codeInfo')"
+                            />
+                        </template>
                         <UInput
                             v-model="form.examCode"
                             maxlength="20"

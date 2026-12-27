@@ -30,7 +30,7 @@ FROM docker.io/library/python:${PYTHON_VERSION}-slim
 
 # Pinned on purpose: a future release is announced to make --bare the default for -p, and
 # bare mode ignores subscription logins. Bump only as described in build plan §3.9.
-ARG CLAUDE_VERSION=2.1.346
+ARG CLAUDE_VERSION=2.1.358
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \

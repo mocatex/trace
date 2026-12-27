@@ -118,7 +118,7 @@ function changed(found: Ai): void {
 <template>
     <SettingsSection
         :title="t('ai.connection')"
-        :hint="t(`ai.hint.${ai.provider}`)"
+        :info="isFake ? t('ai.fakeInfo') : undefined"
         :icon="isFake ? 'i-lucide-flask-conical' : 'i-lucide-plug'"
         data-ai
     >
@@ -190,18 +190,18 @@ function changed(found: Ai): void {
                 @changed="changed"
             />
 
-            <div class="flex flex-wrap items-center gap-3">
+            <UTooltip :text="t('ai.checkHint')">
                 <UButton
                     :label="t('ai.check')"
                     icon="i-lucide-plug-zap"
                     color="neutral"
                     variant="outline"
+                    class="self-start"
                     :loading="checking"
                     data-check-ai
                     @click="check()"
                 />
-                <span class="text-xs text-muted">{{ t("ai.checkHint") }}</span>
-            </div>
+            </UTooltip>
         </template>
     </SettingsSection>
 </template>

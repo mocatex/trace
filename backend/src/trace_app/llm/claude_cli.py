@@ -207,8 +207,8 @@ class ClaudeCli:
 
     Its model list (tested 27.12.2026): with a stored login it names the account's models by
     their full ids ("account"). With a token (`claude setup-token`) Claude Code can't see the
-    account and lists only its built-in short names ("opus" = Opus 5.5 in 2.1.346), although
-    newer models work too ("built_in"). Not logged in, the same short names ("none")."""
+    account and lists only the models built into its version ("built_in"; Opus and Sonnet 5.6
+    since 2.1.354), although newer ones work too. Not logged in, the same models ("none")."""
 
     def __init__(
         self,
@@ -296,7 +296,7 @@ class ClaudeCli:
         return "".join(ran.lines) or None
 
     def _read_status(self) -> ClaudeCliStatus:
-        answer: str = self._text(["--version"]) or ""  # "2.1.346 (Claude Code)"
+        answer: str = self._text(["--version"]) or ""  # "2.1.358 (Claude Code)"
         version: str | None = answer.split()[0] if answer.strip() else None
         auth: AuthStatus = AuthStatus()
         credentials: Literal["login", "token", "none"] = "none"

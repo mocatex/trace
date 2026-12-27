@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 
 import type { Figure, PictureOrigin } from "@/api/figures";
 import { renderMarkdown } from "@/api/markdown";
+import InfoTip from "@/components/InfoTip.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
 import { draggingFiles } from "@/composables/useFileDropGuard";
 import { pictureIn, placeFigure } from "@/figures";
@@ -117,8 +118,20 @@ function allowDrop(event: DragEvent): void {
 <template>
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="flex min-w-0 flex-col gap-1.5">
-            <span class="text-xs font-medium tracking-wide text-muted uppercase">
+            <span
+                class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted uppercase"
+            >
                 {{ t("markdown.source") }}
+                <InfoTip
+                    :text="
+                        addPicture
+                            ? `${t('markdown.help')} ${t('figures.pasteHelp')}`
+                            : t('markdown.help')
+                    "
+                />
+                <span v-if="adding" class="text-primary normal-case">{{
+                    t("figures.adding")
+                }}</span>
             </span>
             <UTextarea
                 v-model="text"
@@ -134,11 +147,6 @@ function allowDrop(event: DragEvent): void {
                 @dragover="allowDrop"
                 @drop="takePicture($event, $event.dataTransfer?.files)"
             />
-            <p class="text-xs text-muted">
-                <span v-if="adding" class="text-primary">{{ t("figures.adding") }} </span>
-                {{ t("markdown.help") }}
-                <template v-if="addPicture">{{ t("figures.pasteHelp") }}</template>
-            </p>
         </div>
         <div class="flex min-w-0 flex-col gap-1.5">
             <span class="text-xs font-medium tracking-wide text-muted uppercase">

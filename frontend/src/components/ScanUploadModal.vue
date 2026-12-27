@@ -9,6 +9,7 @@ import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { PDF_TYPE, uploadScans, type Scans, type UploadInput, type UploadKind } from "@/api/scans";
+import InfoLabel from "@/components/InfoLabel.vue";
 import PointsInput from "@/components/PointsInput.vue";
 import { useFewerPages } from "@/composables/useFewerPages";
 import { draggingFiles } from "@/composables/useFileDropGuard";
@@ -244,12 +245,13 @@ async function upload(): Promise<void> {
                     />
                 </UFormField>
 
-                <UFormField
-                    v-if="variants.length > 0"
-                    :label="t('scans.modal.variant')"
-                    :help="t('scans.modal.variantHint')"
-                    required
-                >
+                <UFormField v-if="variants.length > 0" required>
+                    <template #label>
+                        <InfoLabel
+                            :label="t('scans.modal.variant')"
+                            :info="t('scans.modal.variantHint')"
+                        />
+                    </template>
                     <URadioGroup
                         v-model="variant"
                         :items="variantChoices"
@@ -258,12 +260,13 @@ async function upload(): Promise<void> {
                     />
                 </UFormField>
 
-                <UFormField
-                    v-if="askPagesPerCopy"
-                    :label="t('scans.modal.pagesPerCopy')"
-                    :help="t('scans.modal.pagesPerCopyHint')"
-                    required
-                >
+                <UFormField v-if="askPagesPerCopy" required>
+                    <template #label>
+                        <InfoLabel
+                            :label="t('scans.modal.pagesPerCopy')"
+                            :info="t('scans.modal.pagesPerCopyHint')"
+                        />
+                    </template>
                     <PointsInput
                         v-model="pagesPerCopy"
                         :step="1"

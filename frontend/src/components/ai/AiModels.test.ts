@@ -92,9 +92,6 @@ describe("AiModels", () => {
             "Haiku 4.5",
             "Opus 4.6",
         ]);
-        expect(text("[data-task='grading'] [data-picked]")).toBe(
-            "Picked by TRACE: the newest when it was first used.",
-        );
     });
 
     it("saves a new model with the effort kept, or the usual one if the model lacks it", async () => {
@@ -116,7 +113,6 @@ describe("AiModels", () => {
         await pick("[data-task='grading'] [data-model]", "Haiku 4.5"); // no levels at all
         expect(chooseModel).toHaveBeenLastCalledWith("grading", "claude-haiku-4-5-20251001", null);
         expect(find("[data-task='grading'] [data-effort]")).toBeNull();
-        expect(find("[data-task='grading'] [data-picked]")).toBeNull(); // chosen by the teacher
         expect(find("[data-saved]")).not.toBeNull();
     });
 

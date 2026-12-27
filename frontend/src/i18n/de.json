@@ -57,14 +57,13 @@
         "created": "Klasse {name} erstellt",
         "renamed": "Klasse umbenannt in {name}",
         "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst.",
-        "open": "Klasse öffnen",
-        "subtitle": "Deine Klassen und ihre Lernenden. Doppelklick öffnet eine Klasse."
+        "open": "Klasse öffnen"
     },
     "modules": {
         "new": "Neues Modul",
         "editTitle": "Modul bearbeiten",
         "code": "Kürzel",
-        "codeHelp": "Kurz, ohne Leerzeichen: Buchstaben, Ziffern, . - _ (z. B. m319)",
+        "codeHelp": "Buchstaben, Ziffern, . - _ (ohne Leerzeichen)",
         "codeInvalid": "Nur Buchstaben, Ziffern, . - _ (ohne Leerzeichen), höchstens 20 Zeichen",
         "name": "Name",
         "nameHelp": "Optional",
@@ -81,8 +80,7 @@
         "archived": "{n} Modul archiviert | {n} Module archiviert",
         "unarchived": "{n} Modul wiederhergestellt | {n} Module wiederhergestellt",
         "isArchived": "Dieses Modul ist archiviert: nur lesbar, und es kann nicht für neue Kurse gewählt werden. Seine Kurse bleiben, wie sie sind.",
-        "noCourses": "Noch keine Klasse besucht dieses Modul. Kurse werden auf der Seite einer Klasse hinzugefügt (nächster Schritt, M1.7).",
-        "subtitle": "Der Modulkatalog. Jede Klasse belegt Module als Kurse."
+        "noCourses": "Noch keine Klasse besucht dieses Modul. Kurse werden auf der Seite einer Klasse hinzugefügt."
     },
     "courses": {
         "term": "Zeitraum",
@@ -92,18 +90,15 @@
         "empty": "Noch keine Kurse.",
         "emptyArchived": "Keine Kurse archivierter Klassen.",
         "none": "Noch keine Kurse.",
-        "subtitle": "Jede Klasse in jedem Modul und Zeitraum, neueste zuerst.",
         "new": "Neuer Kurs",
         "editTitle": "Kurs bearbeiten",
         "forClass": "Für die Klasse {name}",
         "forModule": "Für das Modul {code}",
-        "moduleHelp": "Nach Code oder Name suchen, oder den Code eines neuen Moduls eingeben.",
         "moduleSearch": "Code oder Name …",
         "createModule": "Modul {code} erstellen",
         "newModuleBadge": "neues Modul",
         "newModuleName": "Name des neuen Moduls",
         "otherModule": "Anderes wählen",
-        "termHelp": "Ein Schuljahr, ein Semester oder ein anderer Text.",
         "created": "Kurs {code} erstellt",
         "saved": "Kurs {code} gespeichert",
         "confirmTitle": "Diesen Kurs löschen? | {n} Kurse löschen?",
@@ -114,7 +109,6 @@
         "chooseModule": "Modul wählen"
     },
     "exams": {
-        "subtitle": "Alle Prüfungen der aktiven Klassen, die neusten zuerst.",
         "empty": "Noch keine Prüfungen.",
         "emptyArchived": "Keine Prüfungen archivierter Klassen.",
         "none": "Noch keine Prüfungen.",
@@ -126,7 +120,6 @@
         "titlePlaceholder": "z. B. Test 1: Grundlagen",
         "date": "Datum",
         "code": "Prüfungscode",
-        "codeHelp": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte. Buchstaben, Ziffern und Bindestriche.",
         "status": {
             "readOnly": "Nur lesen",
             "archived": "Ihre Klasse oder ihr Modul ist archiviert.",
@@ -139,7 +132,7 @@
         "copyTitle": "{code} kopieren",
         "copyDescription": "Eine neue Prüfung in Vorbereitung, aus {title}",
         "copyInto": "In den Kurs",
-        "copyInfo": "Kopiert werden die Varianten, die Aufgaben mit Aufgabenstellung, Musterlösung, Punkten und Abbildungen, die Sprache, die Einstellungen und die Notenskala. Die Bewertungsraster kommen als Entwürfe: Bestätige jedes vor dem Korrigieren noch einmal.",
+        "copyInfo": "Kopiert Varianten, Aufgaben, Abbildungen, Einstellungen und Notenskala. Bewertungsraster kommen als Entwürfe: Bestätige jedes vor dem Korrigieren noch einmal.",
         "copyButton": "Kopieren",
         "copied": "Prüfung {title} kopiert",
         "copiedHint": "Ihre Bewertungsraster sind Entwürfe: Bestätige jedes noch einmal.",
@@ -195,7 +188,9 @@
             "open": "Nicht bestätigt"
         },
         "beforeGrading": "Vor der Bewertung: {issues}",
-        "structureLocked": "Die Scans sind gestartet"
+        "structureLocked": "Die Scans sind gestartet",
+        "codeRules": "Buchstaben, Ziffern und Bindestriche",
+        "codeInfo": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte."
     },
     "steps": {
         "label": "Schritte der Prüfung",
@@ -251,18 +246,18 @@
             "filesHint": "Hierher ziehen oder auswählen",
             "kind": "Was ist in den Dateien?",
             "stack": "Klassenstapel",
-            "stackHint": "Alle Arbeiten in einem PDF, in einem Durchgang gescannt. TRACE teilt es in Arbeiten auf.",
+            "stackHint": "Alle Arbeiten in einem PDF; TRACE teilt es in Arbeiten auf.",
             "perStudent": "Ein PDF pro Person",
             "perStudentHint": "Jede Datei ist die Arbeit einer Person.",
             "digital": "Digitale Prüfung",
             "digitalHint": "Bald verfügbar: die Antworten einer digitalen Prüfung (JSON).",
             "variant": "Variante",
-            "variantHint": "Gemischt: Die Variante wird pro Arbeit gewählt, wenn die Lernenden zugeordnet werden.",
+            "variantHint": "Gemischt: Die Variante jeder Arbeit wird beim Zuordnen der Lernenden gewählt.",
             "variantLabel": "Variante {label}",
             "mixed": "Gemischt (später pro Arbeit gewählt)",
             "choose": "Wählen …",
             "pagesPerCopy": "Seiten pro Arbeit",
-            "pagesPerCopyHint": "Wie gedruckt: wie viele Seiten die Prüfung einer Person hat. Gefragt, solange die Prüfung keine Scans hat.",
+            "pagesPerCopyHint": "Wie viele Seiten die Prüfung einer Person hat, wie gedruckt.",
             "submit": "{n} Datei hochladen | {n} Dateien hochladen",
             "uploaded": "{n} Datei hochgeladen: TRACE bereitet die Seiten vor | {n} Dateien hochgeladen: TRACE bereitet die Seiten vor"
         },
@@ -375,7 +370,7 @@
         "toScans": "Zu den Scans",
         "readOnly": "Nur lesen: Bereiche lassen sich ändern, solange die Scans hereinkommen (Status «Scans») und Klasse und Modul aktiv sind.",
         "shownCopy": "Angezeigte Kopie",
-        "shownCopyHelp": "Jede beliebige Kopie: um zu sehen, ob die Bereiche auch dort passen.",
+        "shownCopyHelp": "Jede Kopie, um zu sehen, ob die Bereiche auch dort passen.",
         "copy": "Kopie {n}",
         "copyUnknownVariant": "Kopie {n} · Variante noch unbekannt",
         "copyPages": "{n} Seite | {n} Seiten",
@@ -386,13 +381,12 @@
         "exercises": "Aufgaben",
         "missing": "{n} ohne Bereich | {n} ohne Bereich",
         "allDrawn": "Alle haben einen Bereich",
-        "pickHelp": "Ziehe auf der Seite, um einen Bereich zu zeichnen, und wähle dann, wofür er ist. Oder wähle hier eine Aufgabe, Name oder Maske: Jedes Ziehen zeichnet dann einen Bereich dafür, auch über anderen Bereichen (das Namensfeld erneut zeichnen verschiebt es). Klicke erneut darauf oder drücke Esc, um sie abzuwählen.",
-        "listHelp": "Die Antwort jeder Aufgabe wird aus ihren Bereichen ausgeschnitten.",
+        "pickHelp": "Ziehe auf der Seite, um einen Bereich zu zeichnen, und wähle dann, wofür er ist. Oder wähle hier zuerst: Jedes Ziehen zeichnet dann einen dafür. Esc wählt ab.",
         "noRegion": "noch keiner",
         "name": "Name",
-        "nameDetail": "das Namensfeld: für die KI abgedeckt, zum Zuordnen der Lernenden",
+        "nameDetail": "ordnet die Arbeit zu",
         "mask": "Maske",
-        "maskDetail": "für die KI abgedeckt, z. B. die Klasse",
+        "maskDetail": "deckt z. B. die Klasse ab",
         "describe": "Aufgabe {label}",
         "describePart": "Aufgabe {label}, Teil {part} von {total}",
         "assignTitle": "Wofür ist dieser Bereich?",
@@ -402,8 +396,8 @@
         "onePage": "Eine Seite pro Aufgabe",
         "onePageHelp": "Jede Aufgabe bekommt ihre ganze Seite, die erste auf Seite {first}. Masken bleiben; vorher gezeichnete Antwortbereiche werden ersetzt.",
         "onePageNotPossible": "Braucht so viele Seiten pro Kopie wie Aufgaben oder eine mehr (ein Deckblatt): {pages} Seiten, {exercises} Aufgaben.",
-        "marginHelp": "Gestrichelt: die 5 mm, die TRACE beim Ausschneiden um jeden Bereich ergänzt, für kleine Verschiebungen des Scans: Eine Antwort bekommt etwas mehr Platz, eine Maske deckt etwas mehr ab.",
-        "keysHelp": "Klicke einen Bereich an, um ihn auszuwählen: ziehen verschiebt ihn, die Griffe ändern die Grösse, ⌫ löscht ihn, ↵ ändert seine Aufgabe. ← → wechseln die Seite, ⌘Z macht rückgängig.",
+        "marginHelp": "Gestrichelt: die 5 mm, die TRACE um jeden Bereich ergänzt, für kleine Verschiebungen des Scans.",
+        "keysHelp": "Klicke einen Bereich an, dann: ziehen verschiebt, ⌫ löscht, ↵ ändert die Aufgabe. ← → Seiten, ⌘Z rückgängig.",
         "drawn": "Bereich gezeichnet: {what}",
         "maskDrawn": "Maske gezeichnet",
         "nameDrawn": "Namensfeld gezeichnet",
@@ -430,7 +424,7 @@
             "open": "Was die KI sieht",
             "openHelp": "Die Antworten dieser Kopie, genau so ausgeschnitten, wie sie gesendet werden",
             "title": "Was die KI sieht",
-            "description": "Kopie {copy}: jede Antwort, wie sie gesendet wird: aufrecht, mit 5 mm Rand, Masken geschwärzt.",
+            "description": "Kopie {copy}: jede Antwort genau so, wie die KI sie bekommt.",
             "pseudonym": "Pseudonym {pseudonym}",
             "pseudonymHelp": "Der einzige Name der Antwort in einer KI-Anfrage. Zu welcher Person sie gehört, bleibt in TRACE.",
             "part": "Teil {n} · Seite {page}",
@@ -449,7 +443,7 @@
             "all": "Alle Kopien",
             "copy": "Nur Kopie {copy}",
             "templateHelp": "Änderungen gelten für jede Kopie.",
-            "copyHelp": "Änderungen gelten nur für Kopie {copy}: Verschiebe einen Bereich, um ihn für diese Kopie anzupassen, oder ziehe, um einen hinzuzufügen (ein Zusatzblatt, ein Name am Rand). Ihre eigenen Bereiche haben eine Stecknadel.",
+            "copyHelp": "Änderungen gelten nur für Kopie {copy}: Verschiebe einen Bereich, um ihn anzupassen, oder ziehe, um einen hinzuzufügen (ein Zusatzblatt, ein Name am Rand). Ihre eigenen Bereiche haben eine Stecknadel.",
             "hasOwn": "eigene Bereiche",
             "changedForCopy": "Bereich für Kopie {copy} geändert",
             "fromTemplate": "Dieser Bereich gilt für alle Kopien: Verschiebe ihn, um ihn für diese Kopie zu ändern, oder wechsle zu «Alle Kopien».",
@@ -462,7 +456,7 @@
             "exercises": "Aufgaben",
             "size": "Bildgrösse",
             "exercise": "Aufgabe {label}",
-            "intro": "Die Antwort jeder Kopie, so ausgeschnitten, wie die KI sie bekommt. Der gestrichelte Rahmen ist dein Bereich; darum herum liegt der Rand von 5 mm, den TRACE dazugibt. Klicke eine Kopie an, um ihre Bereiche anzupassen.",
+            "intro": "So ausgeschnitten, wie die KI es bekommt: Der gestrichelte Rahmen ist dein Bereich, darum der Rand von 5 mm. Klicke eine Kopie an, um ihre Bereiche anzupassen.",
             "extraPages": "Kopie {copy}: Seite {pages} hat keinen Antwortbereich, was dort steht, erreicht die KI also nicht. | Kopie {copy}: Die Seiten {pages} haben keinen Antwortbereich, was dort steht, erreicht die KI also nicht.",
             "openCopy": "Kopie {copy} öffnen",
             "unknown": "{n} Kopie fehlt hier: Ihre Variante ist noch nicht bekannt (wird im Schritt Lernende gewählt). | {n} Kopien fehlen hier: Ihre Variante ist noch nicht bekannt (wird im Schritt Lernende gewählt).",
@@ -486,7 +480,7 @@
             "markNotBlank": "Nicht leer: an die KI senden",
             "count": "{n} leere Antwort: wird nicht an die KI gesendet, 0 Punkte. | {n} leere Antworten: werden nicht an die KI gesendet, 0 Punkte.",
             "none": "Keine leeren Antworten.",
-            "how": "Eine Antwort ist leer, wenn in ihrem Bereich weniger als etwa ein geschriebener Buchstabe steht; gedruckte Linien (Rahmen, Schreiblinien) zählen nicht. Wo im Bereich Text gedruckt ist, kann TRACE es nicht erkennen, und die KI entscheidet. Klicke auf ein Abzeichen oder klicke eine Antwort mit der rechten Maustaste an, um es zu ändern.",
+            "how": "Leer: weniger als etwa ein geschriebener Buchstabe im Bereich; gedruckte Linien zählen nicht. Wo im Bereich Text gedruckt ist, entscheidet die KI. Klicke auf ein Abzeichen, um es zu ändern.",
             "failed": "Konnte nicht ändern, ob die Antwort leer ist"
         }
     },
@@ -496,8 +490,6 @@
         "readOnly": "Die Einstellungen ändern sich nicht mehr: die Bewertung hat begonnen, oder Klasse oder Modul sind archiviert.",
         "exam": "Prüfung",
         "language": "Sprache",
-        "languageHint": "Die KI schreibt ihr Feedback in dieser Sprache.",
-        "codeHelp": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte. Ein neuer Code benennt auch die Codes der Varianten um.",
         "marks": "Noten",
         "pointsForSix": "Punkte für eine 6",
         "ofTotal": "von {total}",
@@ -512,21 +504,19 @@
         "lookupPlaceholder": "Punkte",
         "grading": "Bewertung und Berichte",
         "reviewSample": "Stichprobe zur Durchsicht",
-        "reviewSampleHint": "Anteil der nicht markierten Antworten, die du zufällig prüfst (aufgerundet, mindestens eine).",
+        "reviewSampleHint": "Anteil der nicht markierten Antworten, die du zufällig prüfst.",
         "showSampleSolution": "Musterlösung in den Berichten",
-        "showSampleSolutionHint": "Die Lernenden sehen die Musterlösung unter jeder Aufgabe.",
         "address": "Anrede im Feedback",
-        "addressHint": "Wie das Feedback der KI die Lernenden anspricht. Englisches Feedback sagt immer «you».",
         "addresses": {
             "sie": "Sie (förmlich)",
             "du": "du (persönlich)"
         },
         "cohortPass": "Klassenvergleich",
-        "cohortPassHint": "Ein zweiter KI-Schritt pro Aufgabe vergleicht alle Antworten und warnt bei uneinheitlicher Bewertung. Er ändert nie Punkte.",
+        "cohortPassHint": "Ein zweiter KI-Schritt vergleicht alle Antworten einer Aufgabe und markiert uneinheitliche Bewertungen. Er ändert nie Punkte.",
         "calibration": "Kalibrierungsbeispiele",
-        "calibrationHint": "Du bewertest zuerst 2–3 Antworten pro Aufgabe von Hand; die KI erhält sie als Beispiele.",
+        "calibrationHint": "Du bewertest zuerst 2–3 Antworten pro Aufgabe; die KI erhält sie als Beispiele.",
         "doubleGrading": "Doppelte Bewertung",
-        "doubleGradingHint": "Jede Antwort wird zweimal bewertet; ein grösserer Unterschied als die Grenze wird dir zur Durchsicht markiert.",
+        "doubleGradingHint": "Jede Antwort wird zweimal bewertet; ein grösserer Unterschied als die Grenze wird markiert.",
         "threshold": "Markieren bei Unterschied über",
         "pointsUnit": "Punkte",
         "pointStep": "Punkteschritt für neue Aufgaben",
@@ -535,11 +525,11 @@
         "discardTitle": "Änderungen verwerfen?",
         "discardText": "Die geänderten Einstellungen sind noch nicht gespeichert.",
         "discard": "Änderungen verwerfen",
-        "codeLocked": "Gesperrt, seit die Scans gestartet sind: Scans und Bereiche kennen die Prüfung unter ihrem Code."
+        "codeLocked": "Gesperrt, seit die Scans gestartet sind: Scans und Bereiche kennen die Prüfung unter ihrem Code.",
+        "codeInfo": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte. Die Codes der Varianten folgen ihm."
     },
     "exercises": {
         "new": "Neue Aufgabe",
-        "newHint": "Aufgabenstellung und Musterlösung schreibst du auf der Seite der Aufgabe, die sich danach öffnet.",
         "editDetails": "Details bearbeiten",
         "heading": "Aufgabe {label}",
         "label": "Nummer",
@@ -579,10 +569,10 @@
     },
     "figures": {
         "title": "Abbildungen",
-        "caption": "Diagramme und Bilder, die Aufgabe und Musterlösung zeigen",
+        "caption": "Bilder für Aufgabe und Musterlösung",
         "add": "Abbildung hinzufügen",
         "adding": "Bild wird hinzugefügt …",
-        "empty": "Noch keine Abbildungen. Füge PNG-, JPG- oder WebP-Bilder mit dem Knopf hinzu, lege sie hier ab, oder füge beim Bearbeiten eines Textes einen Screenshot ein.",
+        "empty": "Noch keine Abbildungen: Bilder hinzufügen, ablegen oder einfügen (PNG, JPG, WebP).",
         "dropHere": "Lege die Bilder ab, um sie hinzuzufügen",
         "pasteHelp": "Ein eingefügtes oder abgelegtes Bild wird zur Abbildung: ![](figure:name).",
         "placed": "in einem Text platziert",
@@ -597,14 +587,15 @@
         "remove": "Entfernen",
         "renameTitle": "Abbildung {name} umbenennen",
         "name": "Name",
-        "nameHelp": "Kleinbuchstaben, Ziffern, - und _. Texte, die die Abbildung zeigen, übernehmen den neuen Namen.",
         "reference": "In einem Text platziert mit ![](figure:{name})",
         "size": "{width} × {height} Pixel",
         "retina": "Retina-Screenshot, in halber Grösse angezeigt",
         "removeConfirmTitle": "Abbildung {name} entfernen?",
         "removeConfirmText": "Wo ein Text sie zeigt, erscheint stattdessen ein roter Hinweis.",
         "removed": "Abbildung {name} entfernt",
-        "failed": "{file} wurde nicht hinzugefügt"
+        "failed": "{file} wurde nicht hinzugefügt",
+        "nameRules": "Kleinbuchstaben, Ziffern, - und _",
+        "nameInfo": "Texte, die die Abbildung zeigen, übernehmen den neuen Namen."
     },
     "rubric": {
         "title": "Bewertungsraster",
@@ -634,6 +625,7 @@
         "description": "Wofür es die Punkte gibt",
         "descriptionPlaceholder": "Wofür es die Punkte gibt, z. B. Schleife läuft von 2 bis 20",
         "maxPoints": "Punkte des Kriteriums",
+        "levels": "Stufen",
         "levelsHint": "Stufen beschreiben typische Fälle; die KI darf auch Punkte dazwischen geben.",
         "levelPoints": "Punkte der Stufe",
         "when": "Wann",
@@ -679,21 +671,15 @@
         "caption": "Wie die KI Punkte vergibt"
     },
     "settings": {
-        "subtitle": "Wie TRACE aussieht, welche KI bewertet und womit neue Prüfungen starten.",
         "appearance": "Darstellung",
-        "appearanceHint": "Hell, dunkel oder wie dein Computer.",
         "system": "System",
         "light": "Hell",
         "dark": "Dunkel",
         "language": "Sprache",
-        "languageHint": "Von TRACE selbst. Berichte an Lernende folgen der Sprache der Prüfung.",
         "dateFormat": "Datumsformat",
-        "dateFormatHint": "Wie Daten in TRACE erscheinen, unabhängig von der Sprache. Datumsfelder nehmen immer Tag, Monat, Jahr.",
         "examDefaults": "Vorgaben für neue Prüfungen",
-        "examDefaultsHint": "Jede neue Prüfung startet damit; du kannst sie pro Prüfung ändern. Änderungen hier ändern nie bestehende Prüfungen.",
         "savedNote": "Gespeichert",
         "devTools": "Entwicklerwerkzeuge",
-        "devToolsHint": "Nur mit dem Entwicklungs-Datenordner (data-dev/). Probiere aus, wie Hintergrundaufträge pausieren, fortsetzen und abbrechen.",
         "demoNow": "Demo-Auftrag starten",
         "demoScheduled": "Demo in 1 Minute",
         "demoScheduledHint": "Startet in 1 Minute und pausiert 1 Minute später von selbst.",
@@ -703,13 +689,13 @@
             "ai": "KI",
             "exams": "Neue Prüfungen",
             "developer": "Entwicklung"
-        }
+        },
+        "languageInfo": "Von TRACE selbst; Berichte an Lernende folgen der Sprache der Prüfung.",
+        "dateFormatInfo": "Datumsfelder nehmen immer Tag, Monat, Jahr.",
+        "examDefaultsInfo": "Neue Prüfungen starten damit. Änderungen hier ändern nie bestehende Prüfungen.",
+        "devToolsInfo": "Nur mit data-dev/: Probiere aus, wie Hintergrundaufträge pausieren, fortsetzen und abbrechen."
     },
     "ai": {
-        "hint": {
-            "claude_code": "TRACE bewertet mit Claude Code und deinem Claude-Abo. Jeder Aufruf sagt TRACE auch, wie es um deine Anmeldung und deine Nutzung steht.",
-            "fake": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren."
-        },
         "name": {
             "claude_code": "Claude Code",
             "fake": "Testgrader"
@@ -792,7 +778,7 @@
         },
         "token": {
             "createdOn": "Token erstellt am",
-            "hint": "Ein Token von \"claude setup-token\" gilt ein Jahr. Gib ein, wann du es erstellt hast, und TRACE warnt dich 30 Tage vor dem Ablauf.",
+            "hint": "Ein Token von «claude setup-token» gilt ein Jahr; TRACE warnt 30 Tage vor dem Ablauf.",
             "expires": "läuft am {date} ab",
             "saved": "Gespeichert",
             "future": "Ein Token kann nicht in der Zukunft erstellt worden sein."
@@ -803,23 +789,22 @@
             "flags": "Markierte Antworten (%)",
             "broken": "Fehlerhafte Ergebnisse (%)",
             "hitLimit": "Nutzungslimit jetzt erreichen",
-            "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Ein laufender Durchgang pausiert und geht von selbst weiter.",
+            "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Durchgänge pausieren und gehen von selbst weiter.",
             "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter.",
             "title": "Testgrader",
-            "hint": "Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang."
+            "info": "Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang."
         },
         "connection": "Verbindung",
         "models": {
             "title": "Modelle",
-            "hint": "TRACE hat beim ersten Gebrauch die neuesten Modelle gewählt und behält sie, bis du sie hier änderst. So bewerten nicht unbemerkt verschiedene Modelle innerhalb eines Semesters. Der Aufwand bestimmt, wie lange das Modell pro Antwort nachdenkt: Mehr bewertet sorgfältiger, dauert aber länger und braucht dein Nutzungsfenster schneller auf.",
             "grading": "Antworten bewerten",
             "preparing": "Aufgaben vorbereiten",
             "effort": "Aufwand",
             "older": "Ältere Modelle",
             "newer": "{model} ist verfügbar.",
             "useNewer": "{model} verwenden",
-            "picked": "Von TRACE gewählt: das neueste beim ersten Gebrauch.",
-            "logInFirst": "Melde dich zuerst an: Ohne Anmeldung kann Claude Code nicht sagen, welche Modelle dein Konto anbietet."
+            "logInFirst": "Melde dich zuerst an: Ohne Anmeldung kann Claude Code nicht sagen, welche Modelle dein Konto anbietet.",
+            "effortInfo": "Wie lange das Modell pro Antwort nachdenkt. Höher ist sorgfältiger, aber langsamer und braucht mehr von deiner Nutzung."
         },
         "effort": {
             "low": "Niedrig",
@@ -830,11 +815,12 @@
         },
         "usage": {
             "title": "Nutzung",
-            "hint": "Wie voll die Nutzungsfenster deines Claude-Abos sind, laut dem letzten Aufruf. Ist ein Fenster voll, pausiert ein Bewertungsdurchgang und geht von selbst weiter, sobald es zurückgesetzt wird.",
-            "unknown": "Nach dem ersten Aufruf bekannt: Prüfe die Verbindung, um es jetzt zu sehen.",
+            "unknown": "Nach dem ersten Aufruf bekannt.",
             "allowExtra": "Bezahlte Zusatznutzung erlauben",
-            "allowExtraHint": "Ist ein Fenster voll, mit bezahlter Zusatznutzung weitermachen (falls dein Konto das erlaubt), statt bis zum Zurücksetzen zu pausieren. Das kostet zusätzlich Geld."
-        }
+            "allowExtraHint": "Bewertet bei vollem Fenster gegen Aufpreis weiter, statt zu pausieren.",
+            "info": "Ist ein Fenster voll, pausiert die Bewertung bis zum Zurücksetzen."
+        },
+        "fakeInfo": "Bewertet ohne KI, zum Ausprobieren."
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -957,7 +943,6 @@
     "students": {
         "add": "Lernende hinzufügen",
         "addOne": "Hinzufügen",
-        "addHint": "Der Dialog bleibt offen, so kannst du mehrere Lernende nacheinander hinzufügen.",
         "editTitle": "Lernende bearbeiten",
         "lastName": "Nachname",
         "firstName": "Vorname",
@@ -965,7 +950,7 @@
         "added": "Niemand hinzugefügt | {n} Person hinzugefügt | {n} Personen hinzugefügt",
         "saved": "Gespeichert",
         "import": "Liste einfügen",
-        "importHint": "Eine Person pro Zeile: «Nachname, Vorname», oder Zeilen aus Excel oder Numbers (zwei Spalten: Nachname, Vorname).",
+        "importHint": "Eine Person pro Zeile: «Nachname, Vorname», oder zwei Spalten aus Excel oder Numbers.",
         "importList": "Liste",
         "preview": "Vorschau",
         "previewEmpty": "Füge links eine Liste ein oder tippe sie; die Vorschau zeigt, was hinzugefügt wird.",
@@ -1069,7 +1054,7 @@
         "onlyOpen": "Nur ohne Person",
         "noNameBox": {
             "title": "Noch kein Namensfeld",
-            "description": "Zeichne das Namensfeld unter Bereiche, um hier den Namen jeder Arbeit zu sehen. Die KI sieht es nie.",
+            "description": "Zeichne das Namensfeld unter Bereiche, um hier den Namen jeder Arbeit zu sehen.",
             "action": "Unter Bereiche zeichnen"
         },
         "allMatched": "Jede Arbeit hat ihre Person.",
@@ -1093,7 +1078,7 @@
         "notAStudentsCopy": "Keine Arbeit einer Person",
         "setAside": "Arbeit {n} beiseitegelegt: ihre Seiten sind im Seitenstreifen grau",
         "missing": "Lernende ohne Arbeit",
-        "missingHelp": "Markiere, wer abwesend war: Diese Personen fehlen dann nicht mehr, und bei ihrer Note steht «abwesend». Kommt ihre Arbeit später doch, wird die Markierung beim Zuordnen entfernt.",
+        "missingHelp": "Abwesende fehlen nicht mehr, und bei ihrer Note steht «abwesend». Wird eine Arbeit später zugeordnet, fällt das weg.",
         "absent": "Abwesend",
         "undone": "Rückgängig gemacht",
         "variantRegions": {
@@ -1113,7 +1098,7 @@
     },
     "gate": {
         "title": "Bevor die KI bewertet",
-        "intro": "Bestätige, dass die KI nur Pseudonyme bekommt. Vorher muss alles unten bereit sein; die Bestätigung sperrt Scans, Bereiche, Lernende und Aufgaben.",
+        "intro": "Die KI bekommt nur Pseudonyme. Die Bestätigung sperrt Scans, Bereiche, Lernende und Aufgaben.",
         "notStarted": "Die Bewertung braucht die gescannten Arbeiten: Starte zuerst die Scans.",
         "checks": {
             "noCopies": "Noch keine Kopien",
@@ -1138,7 +1123,7 @@
         "goTo": "Zu {step}",
         "warnings": {
             "title": "Antworten, die nicht wie gezeichnet zur KI kommen",
-            "description": "Nur eine Warnung: Du kannst trotzdem bestätigen. Eine Antwort, deren Seite fehlt, wird nicht gesendet, sondern kommt in deine Durchsicht.",
+            "description": "Du kannst trotzdem bestätigen: Eine Antwort, deren Seite fehlt, kommt in deine Durchsicht statt zur KI.",
             "missing": "Kopie {copy}: Aufgabe {label} liegt auf Seite {page}, die diese Kopie nicht hat.",
             "extra": "Kopie {copy}: Seite {pages} hat keinen Antwortbereich; was dort steht, kommt nicht zur KI. | Kopie {copy}: Seiten {pages} haben keinen Antwortbereich; was dort steht, kommt nicht zur KI.",
             "check": "Prüfen"
@@ -1172,7 +1157,7 @@
         },
         "samples": {
             "title": "Was die KI bekommt",
-            "description": "Eine zufällige Antwort pro Aufgabe, genau so, wie sie gesendet wird: das Bild mit geschwärztem Namensfeld und Masken, nur mit ihrem Pseudonym benannt.",
+            "description": "Eine zufällige Antwort pro Aufgabe, genau so, wie die KI sie bekommt.",
             "other": "Andere Stichproben",
             "copy": "Kopie {copy}",
             "copyHelp": "Die Antworten aller Kopien zu dieser Aufgabe öffnen",
@@ -1182,7 +1167,7 @@
     },
     "grading": {
         "title": "Bewertung",
-        "intro": "Die KI bewertet jede Antwort einzeln, nur mit ihrem Pseudonym, und TRACE prüft jedes Ergebnis am Bewertungsraster. Leere Antworten bekommen 0 Punkte, ohne die KI zu fragen.",
+        "intro": "Jede Antwort wird einzeln bewertet, nur mit Pseudonym, und am Bewertungsraster geprüft. Leere Antworten bekommen 0 Punkte ohne die KI.",
         "start": "{n} Antwort bewerten | {n} Antworten bewerten",
         "startAgain": "{n} weitere Antwort bewerten | {n} weitere Antworten bewerten",
         "runTitle": "Die Antworten werden bewertet",
@@ -1195,11 +1180,10 @@
             "stale": "Veraltet",
             "open": "Noch nicht bewertet"
         },
-        "done": "Jede Antwort hat ein Ergebnis, darum ist die Prüfung jetzt in der Durchsicht. Der Schritt Durchsicht kommt in einer späteren Version von TRACE; bis dahin sind die Ergebnisse hier zu sehen."
+        "done": "Jede Antwort hat ein Ergebnis: Die Prüfung ist jetzt in der Durchsicht. Bis es den Schritt Durchsicht gibt, sind die Ergebnisse hier zu sehen."
     },
     "results": {
         "title": "Ergebnisse",
-        "intro": "Pro Aufgabe: die durchschnittlichen Punkte und wie ihre Antworten bewertet wurden. Wähle eine Aufgabe, um ihre Antworten mit den Punkten zu sehen; klicke auf eine, um zu sehen, was die KI daraus gemacht hat.",
         "exercise": "Aufgabe",
         "average": "Durchschnitt",
         "points": "{points} / {max}",
@@ -1232,7 +1216,7 @@
             "partial": "Eine Seite dieser Antwort fehlt"
         },
         "transcription": "Abschrift",
-        "transcriptionHint": "Was die KI im Bild gelesen hat: Vergleiche es mit dem Bild, um Lesefehler zu finden.",
+        "transcriptionHint": "Was die KI gelesen hat: Vergleiche es mit dem Bild, um Lesefehler zu finden.",
         "breakdown": "Punkte pro Kriterium",
         "rubricVersion": "Bewertungsraster Version {n}",
         "feedback": "Rückmeldung",

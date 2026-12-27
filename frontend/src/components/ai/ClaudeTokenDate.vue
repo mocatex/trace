@@ -10,6 +10,7 @@ import { useI18n } from "vue-i18n";
 
 import { saveClaudeCode, type Ai } from "@/api/ai";
 import DateInput from "@/components/DateInput.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import { useFormat } from "@/composables/useFormat";
 import { todayIso } from "@/format";
 import { errorMessage } from "@/i18n";
@@ -55,8 +56,14 @@ watchDebounced(
 </script>
 
 <template>
-    <div class="flex flex-col gap-1.5" data-token-date>
-        <UFormField :label="t('ai.token.createdOn')" :error="error">
+    <div data-token-date>
+        <UFormField :error="error">
+            <template #label>
+                <span class="inline-flex items-center gap-1.5">
+                    {{ t("ai.token.createdOn") }}
+                    <InfoTip :text="t('ai.token.hint')" />
+                </span>
+            </template>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <DateInput v-model="created" class="w-44" />
                 <span
@@ -74,6 +81,5 @@ watchDebounced(
                 </span>
             </div>
         </UFormField>
-        <p class="text-xs text-muted">{{ t("ai.token.hint") }}</p>
     </div>
 </template>

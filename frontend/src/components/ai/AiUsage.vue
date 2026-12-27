@@ -49,7 +49,7 @@ async function allowExtraUsage(allow: boolean): Promise<void> {
 <template>
     <SettingsSection
         :title="t('ai.usage.title')"
-        :hint="t('ai.usage.hint')"
+        :info="t('ai.usage.info')"
         icon="i-lucide-gauge"
         data-ai-usage
     >

@@ -15,6 +15,7 @@ import {
     type AnswerDetail,
     type AnswerResult,
 } from "@/api/grading";
+import InfoTip from "@/components/InfoTip.vue";
 import InlineCode from "@/components/InlineCode.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -302,10 +303,10 @@ function seconds(ms: number): string {
                             v-if="detail.data.value.grade.transcription"
                             class="flex flex-col gap-2"
                         >
-                            <h3 class="font-semibold text-highlighted">
+                            <h3 class="flex items-center gap-1.5 font-semibold text-highlighted">
                                 {{ t("results.transcription") }}
+                                <InfoTip :text="t('results.transcriptionHint')" />
                             </h3>
-                            <p class="text-sm text-muted">{{ t("results.transcriptionHint") }}</p>
                             <pre
                                 class="overflow-x-auto rounded-lg bg-elevated p-3 font-mono text-sm whitespace-pre-wrap text-highlighted"
                                 data-transcription
@@ -373,10 +374,10 @@ function seconds(ms: number): string {
                             v-if="detail.data.value.grade.feedback"
                             class="flex flex-col gap-2"
                         >
-                            <h3 class="font-semibold text-highlighted">
+                            <h3 class="flex items-center gap-1.5 font-semibold text-highlighted">
                                 {{ t("results.feedback") }}
+                                <InfoTip :text="t('results.feedbackHint')" />
                             </h3>
-                            <p class="text-sm text-muted">{{ t("results.feedbackHint") }}</p>
                             <p
                                 class="rounded-lg p-3 text-sm whitespace-pre-wrap text-highlighted ring-1 ring-default"
                                 data-feedback

@@ -57,14 +57,13 @@
         "created": "Class {name} created",
         "renamed": "Class renamed to {name}",
         "isArchived": "This class is archived: read-only until you unarchive it.",
-        "open": "Open class",
-        "subtitle": "Your classes and their students. Double-click a class to open it."
+        "open": "Open class"
     },
     "modules": {
         "new": "New module",
         "editTitle": "Edit module",
         "code": "Code",
-        "codeHelp": "Short, without spaces: letters, digits, . - _ (e.g. m319)",
+        "codeHelp": "Letters, digits, . - _ (no spaces)",
         "codeInvalid": "Only letters, digits, . - _ (no spaces), up to 20 characters",
         "name": "Name",
         "nameHelp": "Optional",
@@ -81,8 +80,7 @@
         "archived": "{n} module archived | {n} modules archived",
         "unarchived": "{n} module unarchived | {n} modules unarchived",
         "isArchived": "This module is archived: read-only, and it can't be chosen for new courses. Its courses stay as they are.",
-        "noCourses": "No class takes this module yet. Courses are added on a class's page (next step, M1.7).",
-        "subtitle": "The module catalog. Each class takes modules as courses."
+        "noCourses": "No class takes this module yet. Courses are added on a class's page."
     },
     "courses": {
         "term": "Term",
@@ -92,18 +90,15 @@
         "empty": "No courses yet.",
         "emptyArchived": "No courses of archived classes.",
         "none": "No courses yet.",
-        "subtitle": "Every class in every module and term, newest first.",
         "new": "New course",
         "editTitle": "Edit course",
         "forClass": "For class {name}",
         "forModule": "For module {code}",
-        "moduleHelp": "Search by code or name, or type the code of a new module.",
         "moduleSearch": "Code or name …",
         "createModule": "Create module {code}",
         "newModuleBadge": "new module",
         "newModuleName": "Name of the new module",
         "otherModule": "Choose another",
-        "termHelp": "A school year, a semester or any other text.",
         "created": "Course {code} created",
         "saved": "Course {code} saved",
         "confirmTitle": "Delete this course? | Delete {n} courses?",
@@ -114,7 +109,6 @@
         "chooseModule": "Choose a module"
     },
     "exams": {
-        "subtitle": "Every exam of the active classes, newest first.",
         "empty": "No exams yet.",
         "emptyArchived": "No exams of archived classes.",
         "none": "No exams yet.",
@@ -126,7 +120,6 @@
         "titlePlaceholder": "e.g. Test 1: Basics",
         "date": "Date",
         "code": "Exam code",
-        "codeHelp": "Identifies the exam, e.g. in the file names of the reports. Letters, digits and hyphens.",
         "status": {
             "readOnly": "Read-only",
             "archived": "Its class or module is archived.",
@@ -139,7 +132,7 @@
         "copyTitle": "Copy {code}",
         "copyDescription": "A new exam in setup, made from {title}",
         "copyInto": "Into course",
-        "copyInfo": "Copied: the variants, exercises with task, sample solution, points and figures, the language, settings and grade scale. The rubrics arrive as drafts: confirm each one again before grading.",
+        "copyInfo": "Copies the variants, exercises, figures, settings and grade scale. Rubrics arrive as drafts: confirm each again before grading.",
         "copyButton": "Copy",
         "copied": "Exam {title} copied",
         "copiedHint": "Its rubrics are drafts: confirm each one again.",
@@ -195,7 +188,9 @@
             "open": "Not confirmed"
         },
         "beforeGrading": "Before grading: {issues}",
-        "structureLocked": "The scans have started"
+        "structureLocked": "The scans have started",
+        "codeRules": "Letters, digits and hyphens",
+        "codeInfo": "Names the exam, e.g. in the reports' file names."
     },
     "steps": {
         "label": "Steps of the exam",
@@ -233,7 +228,7 @@
         "stillOpen": "Can still change until grading",
         "stillOpenWhat": "Tasks, sample solutions, points, rubrics, figures and settings",
         "start": "Start scans",
-        "startHint": "You can go back to setup as long as no scan is uploaded.",
+        "startHint": "You can go back to setup while no scan is uploaded.",
         "started": "The scans have started",
         "uploads": "Scans",
         "backToSetup": "Back to setup",
@@ -251,18 +246,18 @@
             "filesHint": "Drop them here or choose them",
             "kind": "What's in the files?",
             "stack": "Class stack",
-            "stackHint": "All copies in one PDF, as scanned in one go. TRACE splits it into copies.",
+            "stackHint": "All copies in one PDF; TRACE splits it into copies.",
             "perStudent": "One PDF per student",
             "perStudentHint": "Each file is one student's copy.",
             "digital": "Digital exam",
             "digitalHint": "Coming soon: the answers of a digital exam (JSON).",
             "variant": "Variant",
-            "variantHint": "Mixed: the variant is chosen per copy when the students are assigned.",
+            "variantHint": "Mixed: each copy's variant is chosen when the students are assigned.",
             "variantLabel": "Variant {label}",
             "mixed": "Mixed (chosen per copy later)",
             "choose": "Choose …",
             "pagesPerCopy": "Pages per copy",
-            "pagesPerCopyHint": "As printed: how many pages one student's exam has. Asked while the exam has no scans.",
+            "pagesPerCopyHint": "How many pages one student's exam has, as printed.",
             "submit": "Upload {n} file | Upload {n} files",
             "uploaded": "{n} file uploaded: TRACE prepares its pages | {n} files uploaded: TRACE prepares their pages"
         },
@@ -375,7 +370,7 @@
         "toScans": "Go to Scans",
         "readOnly": "Read-only: regions change while the scans come in (status \"Scans\"), and while the class and module are active.",
         "shownCopy": "Shown copy",
-        "shownCopyHelp": "Any copy: to see whether the regions fit it too.",
+        "shownCopyHelp": "Any copy, to see whether the regions fit it too.",
         "copy": "Copy {n}",
         "copyUnknownVariant": "Copy {n} · variant not known yet",
         "copyPages": "{n} page | {n} pages",
@@ -386,13 +381,12 @@
         "exercises": "Exercises",
         "missing": "{n} without a region | {n} without a region",
         "allDrawn": "All have a region",
-        "pickHelp": "Drag on the page to draw a region, then choose what it's for. Or pick an exercise, Name or Mask here: every drag then draws one for it, also over other regions (drawing the name box again moves it). Click it again or press Esc to unpick.",
-        "listHelp": "Each exercise's answer is cut from its regions.",
+        "pickHelp": "Drag on the page to draw a region, then choose what it's for. Or pick one here first: every drag then draws one for it. Esc unpicks.",
         "noRegion": "none yet",
         "name": "Name",
-        "nameDetail": "the name field: hidden from the AI, used to find the student",
+        "nameDetail": "finds the student",
         "mask": "Mask",
-        "maskDetail": "hidden from the AI, e.g. the class",
+        "maskDetail": "covers e.g. the class",
         "describe": "Exercise {label}",
         "describePart": "Exercise {label}, part {part} of {total}",
         "assignTitle": "What is this region for?",
@@ -402,8 +396,8 @@
         "onePage": "One page per exercise",
         "onePageHelp": "Each exercise gets its whole page, the first on page {first}. Masks stay; answer regions drawn before are replaced.",
         "onePageNotPossible": "Needs as many pages per copy as exercises, or one more (a cover page): {pages} pages, {exercises} exercises.",
-        "marginHelp": "Dashed: the 5 mm TRACE adds around each region when it cuts an answer out, for small shifts of the scan: an answer gets a little more room, a mask covers a little more.",
-        "keysHelp": "Click a region to select it: drag to move, the handles to resize, ⌫ deletes it, ↵ changes its exercise. ← → switch pages, ⌘Z undoes.",
+        "marginHelp": "Dashed: the 5 mm TRACE adds around each region for small shifts of the scan.",
+        "keysHelp": "Click a region, then drag to move it, ⌫ deletes, ↵ changes its exercise. ← → pages, ⌘Z undoes.",
         "drawn": "Region drawn: {what}",
         "maskDrawn": "Mask drawn",
         "nameDrawn": "Name box drawn",
@@ -430,7 +424,7 @@
             "open": "What the AI sees",
             "openHelp": "This copy's answers, cut exactly as they're sent",
             "title": "What the AI sees",
-            "description": "Copy {copy}: each answer as it's sent, upright, with the 5 mm margin and the masks blacked out.",
+            "description": "Copy {copy}: each answer exactly as the AI gets it.",
             "pseudonym": "Pseudonym {pseudonym}",
             "pseudonymHelp": "The answer's only name in an AI request. Which student it belongs to stays in TRACE.",
             "part": "Part {n} · page {page}",
@@ -449,7 +443,7 @@
             "all": "All copies",
             "copy": "Only copy {copy}",
             "templateHelp": "Changes apply to every copy.",
-            "copyHelp": "Changes apply to copy {copy} only: move a region to fix it for this copy, or drag to add one (an extra sheet, a name in the margin). Its own regions have a pin.",
+            "copyHelp": "Changes apply to copy {copy} only: move a region to fix it, or drag to add one (an extra sheet, a name in the margin). Its own regions have a pin.",
             "hasOwn": "own regions",
             "changedForCopy": "Region changed for copy {copy}",
             "fromTemplate": "This region is for all copies: move it to change it for this copy, or switch to \"All copies\".",
@@ -462,7 +456,7 @@
             "exercises": "Exercises",
             "size": "Picture size",
             "exercise": "Exercise {label}",
-            "intro": "Every copy's answer, cut as the AI gets it. The dashed frame is your region; around it is the 5 mm margin TRACE adds. Click a copy to fix its regions.",
+            "intro": "Cut as the AI gets it: the dashed frame is your region, around it the 5 mm margin. Click a copy to fix its regions.",
             "extraPages": "Copy {copy}: page {pages} has no answer region, so what's written there doesn't reach the AI. | Copy {copy}: pages {pages} have no answer region, so what's written there doesn't reach the AI.",
             "openCopy": "Open copy {copy}",
             "unknown": "{n} copy isn't shown: its variant isn't known yet (chosen in the Students step). | {n} copies aren't shown: their variant isn't known yet (chosen in the Students step).",
@@ -486,7 +480,7 @@
             "markNotBlank": "Not blank: send to the AI",
             "count": "{n} blank answer: not sent to the AI, 0 points. | {n} blank answers: not sent to the AI, 0 points.",
             "none": "No blank answers.",
-            "how": "An answer is blank when less than about one written letter is inside its region; printed lines (box borders, ruled lines) don't count. Where text is printed inside the region, TRACE can't tell, and the AI decides. Click a badge or right-click an answer to change it.",
+            "how": "Blank: less than about one written letter inside the region; printed lines don't count. Where text is printed inside, the AI decides. Click a badge to change it.",
             "failed": "Couldn't change whether the answer is blank"
         }
     },
@@ -496,8 +490,6 @@
         "readOnly": "Settings can't change any more: grading has started, or the class or module is archived.",
         "exam": "Exam",
         "language": "Language",
-        "languageHint": "The AI writes its feedback in it.",
-        "codeHelp": "Identifies the exam, e.g. in the file names of the reports. A new code renames the variants' codes too.",
         "marks": "Marks",
         "pointsForSix": "Points for a 6",
         "ofTotal": "of {total}",
@@ -512,21 +504,19 @@
         "lookupPlaceholder": "Points",
         "grading": "Grading and reports",
         "reviewSample": "Review sample",
-        "reviewSampleHint": "Share of the unflagged answers you check at random (rounded up, at least one).",
+        "reviewSampleHint": "Share of the unflagged answers you check at random.",
         "showSampleSolution": "Sample solution in reports",
-        "showSampleSolutionHint": "Students see the sample solution under each exercise.",
         "address": "Address in German feedback",
-        "addressHint": "How the AI's feedback speaks to the students. English feedback always says “you”.",
         "addresses": {
             "sie": "Sie (formal)",
             "du": "du (informal)"
         },
         "cohortPass": "Cohort pass",
-        "cohortPassHint": "A second AI step per exercise compares all answers and warns about inconsistent grades. It never changes points.",
+        "cohortPassHint": "A second AI step compares all answers of an exercise and flags inconsistent grades. It never changes points.",
         "calibration": "Calibration examples",
-        "calibrationHint": "You grade 2–3 answers per exercise by hand first; the AI gets them as worked examples.",
+        "calibrationHint": "You grade 2–3 answers per exercise first; the AI gets them as examples.",
         "doubleGrading": "Double grading",
-        "doubleGradingHint": "Every answer is graded twice; a bigger difference than the limit is flagged for your review.",
+        "doubleGradingHint": "Each answer is graded twice; a bigger difference than the limit is flagged.",
         "threshold": "Flag differences of more than",
         "pointsUnit": "points",
         "pointStep": "Point step for new exercises",
@@ -535,11 +525,11 @@
         "discardTitle": "Discard your changes?",
         "discardText": "The settings you changed are not saved yet.",
         "discard": "Discard changes",
-        "codeLocked": "Locked since the scans started: scans and regions know the exam by its code."
+        "codeLocked": "Locked since the scans started: scans and regions know the exam by its code.",
+        "codeInfo": "Names the exam, e.g. in the reports' file names. Its variants' codes follow it."
     },
     "exercises": {
         "new": "New exercise",
-        "newHint": "You write the task and the sample solution on the exercise's page, which opens next.",
         "editDetails": "Edit details",
         "heading": "Exercise {label}",
         "label": "Number",
@@ -579,10 +569,10 @@
     },
     "figures": {
         "title": "Figures",
-        "caption": "Diagrams and pictures that task and sample solution show",
+        "caption": "Pictures for task and sample solution",
         "add": "Add figure",
         "adding": "Adding picture …",
-        "empty": "No figures yet. Add PNG, JPG or WebP pictures with the button, drop them here, or paste a screenshot into a text while you edit it.",
+        "empty": "No figures yet: add, drop or paste pictures (PNG, JPG, WebP).",
         "dropHere": "Drop the pictures to add them",
         "pasteHelp": "Paste or drop a picture to add it as a figure: ![](figure:name).",
         "placed": "placed in a text",
@@ -597,14 +587,15 @@
         "remove": "Remove",
         "renameTitle": "Rename figure {name}",
         "name": "Name",
-        "nameHelp": "Lowercase letters, digits, - and _. Texts that show the figure follow the new name.",
         "reference": "Placed in a text with ![](figure:{name})",
         "size": "{width} × {height} pixels",
         "retina": "Retina screenshot, shown at half its size",
         "removeConfirmTitle": "Remove figure {name}?",
         "removeConfirmText": "Where a text shows it, a red note appears instead.",
         "removed": "Figure {name} removed",
-        "failed": "{file} wasn't added"
+        "failed": "{file} wasn't added",
+        "nameRules": "Lowercase letters, digits, - and _",
+        "nameInfo": "Texts that show the figure follow its new name."
     },
     "rubric": {
         "title": "Rubric",
@@ -634,6 +625,7 @@
         "description": "What earns the points",
         "descriptionPlaceholder": "What earns the points, e.g. Loop runs from 2 to 20",
         "maxPoints": "Points of the criterion",
+        "levels": "Levels",
         "levelsHint": "Levels describe typical cases; the AI may also give points in between.",
         "levelPoints": "Points of the level",
         "when": "When",
@@ -679,21 +671,15 @@
         "caption": "How the AI gives points"
     },
     "settings": {
-        "subtitle": "How TRACE looks, which AI grades, and what new exams start with.",
         "appearance": "Appearance",
-        "appearanceHint": "Light, dark, or like your computer.",
         "system": "System",
         "light": "Light",
         "dark": "Dark",
         "language": "Language",
-        "languageHint": "Of TRACE itself. Student reports use each exam's language.",
         "dateFormat": "Date format",
-        "dateFormatHint": "How dates appear in TRACE, whatever the language. Date fields always take day, month, year.",
         "examDefaults": "Defaults for new exams",
-        "examDefaultsHint": "Every new exam starts with these; you can change them per exam. Changing them here never changes existing exams.",
         "savedNote": "Saved",
         "devTools": "Developer tools",
-        "devToolsHint": "Only with the development data folder (data-dev/). Try how background jobs pause, resume and cancel.",
         "demoNow": "Start demo job",
         "demoScheduled": "Demo in 1 minute",
         "demoScheduledHint": "Starts in 1 minute and pauses by itself 1 minute later.",
@@ -703,13 +689,13 @@
             "ai": "AI",
             "exams": "New exams",
             "developer": "Developer"
-        }
+        },
+        "languageInfo": "Of TRACE itself; student reports use each exam's language.",
+        "dateFormatInfo": "Date fields always take day, month, year.",
+        "examDefaultsInfo": "New exams start with these. Changing them never changes existing exams.",
+        "devToolsInfo": "Only with data-dev/: try how background jobs pause, resume and cancel."
     },
     "ai": {
-        "hint": {
-            "claude_code": "TRACE grades with Claude Code and your Claude subscription. Every call also tells TRACE how your login and usage are doing.",
-            "fake": "TRACE runs with the fake grader: it grades without an AI, for trying things out."
-        },
         "name": {
             "claude_code": "Claude Code",
             "fake": "Fake grader"
@@ -792,7 +778,7 @@
         },
         "token": {
             "createdOn": "Token created on",
-            "hint": "A token from \"claude setup-token\" lasts one year. Enter when you created it, and TRACE warns you 30 days before it ends.",
+            "hint": "A token from “claude setup-token” lasts a year; TRACE warns 30 days before it ends.",
             "expires": "expires on {date}",
             "saved": "Saved",
             "future": "A token can't be created in the future."
@@ -803,23 +789,22 @@
             "flags": "Flagged answers (%)",
             "broken": "Broken results (%)",
             "hitLimit": "Hit the usage limit now",
-            "hitLimitHint": "For a minute every answer hits the usage limit: a running run pauses and goes on by itself.",
+            "hitLimitHint": "For a minute, every answer hits the usage limit: runs pause and go on by themselves.",
             "limitUntil": "Usage limit until {time}: a running run pauses and goes on by itself after that.",
             "title": "Fake grader",
-            "hint": "Changes take effect at its next answer, also in a running run."
+            "info": "Changes apply from its next answer, also in a running run."
         },
         "connection": "Connection",
         "models": {
             "title": "Models",
-            "hint": "TRACE picked the newest models when it was first used and keeps them until you change them here, so the marks of one term aren't made by different models unnoticed. Effort is how long the model thinks per answer: more grades more carefully, but takes longer and uses your usage window faster.",
             "grading": "Grading answers",
             "preparing": "Preparing exercises",
             "effort": "Effort",
             "older": "Older models",
             "newer": "{model} is available.",
             "useNewer": "Use {model}",
-            "picked": "Picked by TRACE: the newest when it was first used.",
-            "logInFirst": "Log in first: without a login, Claude Code can't tell which models your account offers."
+            "logInFirst": "Log in first: without a login, Claude Code can't tell which models your account offers.",
+            "effortInfo": "How long the model thinks per answer. Higher is more careful, but slower and uses more of your usage."
         },
         "effort": {
             "low": "Low",
@@ -830,11 +815,12 @@
         },
         "usage": {
             "title": "Usage",
-            "hint": "How full your Claude subscription's usage windows are, as the last call reported. When a window is full, a grading run pauses and goes on by itself when it resets.",
-            "unknown": "Known after the first call: check the connection to see it now.",
+            "unknown": "Known after the first call.",
             "allowExtra": "Allow paid extra usage",
-            "allowExtraHint": "When a window is full, go on with paid extra usage (if your account allows it) instead of pausing until the reset. It costs extra money."
-        }
+            "allowExtraHint": "Keeps grading at extra cost when a window is full, instead of pausing.",
+            "info": "When a window is full, grading pauses until it resets."
+        },
+        "fakeInfo": "Grades without an AI, for trying things out."
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
@@ -957,7 +943,6 @@
     "students": {
         "add": "Add student",
         "addOne": "Add",
-        "addHint": "The dialog stays open, so you can add several students one after the other.",
         "editTitle": "Edit student",
         "lastName": "Last name",
         "firstName": "First name",
@@ -965,7 +950,7 @@
         "added": "No student added | {n} student added | {n} students added",
         "saved": "Student saved",
         "import": "Paste list",
-        "importHint": "One student per line: \"Lastname, Firstname\", or rows copied from Excel or Numbers (two columns: last name, first name).",
+        "importHint": "One student per line: “Lastname, Firstname”, or two columns copied from Excel or Numbers.",
         "importList": "List",
         "preview": "Preview",
         "previewEmpty": "Paste or type a list on the left; the preview shows what will be added.",
@@ -1069,7 +1054,7 @@
         "onlyOpen": "Only without a student",
         "noNameBox": {
             "title": "No name box yet",
-            "description": "Draw the name box on Regions to see each copy's name here. The AI never sees it.",
+            "description": "Draw the name box on Regions to see each copy's name here.",
             "action": "Draw it on Regions"
         },
         "allMatched": "Every copy has its student.",
@@ -1093,7 +1078,7 @@
         "notAStudentsCopy": "Not a student's copy",
         "setAside": "Copy {n} set aside: its pages are greyed in the page strip",
         "missing": "Students without a copy",
-        "missingHelp": "Mark those who were absent: they no longer count as missing, and their mark will say \"absent\". If their copy comes in later, matching it takes the mark away.",
+        "missingHelp": "Absent students no longer count as missing, and their mark says “absent”. Matching a late copy undoes it.",
         "absent": "Absent",
         "undone": "Undone",
         "variantRegions": {
@@ -1113,7 +1098,7 @@
     },
     "gate": {
         "title": "Before the AI grades",
-        "intro": "Confirm that the AI only ever gets pseudonyms. Everything below must be ready first; confirming locks the scans, regions, students and exercises.",
+        "intro": "The AI only ever gets pseudonyms. Confirming locks the scans, regions, students and exercises.",
         "notStarted": "Grading needs the scanned copies: start the scans first.",
         "checks": {
             "noCopies": "No copies yet",
@@ -1138,7 +1123,7 @@
         "goTo": "Go to {step}",
         "warnings": {
             "title": "Answers that don't reach the AI as drawn",
-            "description": "Only a warning: you can confirm anyway. An answer whose page is missing isn't sent; it goes to your review instead.",
+            "description": "You can confirm anyway: an answer whose page is missing goes to your review instead of the AI.",
             "missing": "Copy {copy}: exercise {label} is on page {page}, which this copy doesn't have.",
             "extra": "Copy {copy}: page {pages} has no answer region, so what's written there doesn't reach the AI. | Copy {copy}: pages {pages} have no answer region, so what's written there doesn't reach the AI.",
             "check": "Check"
@@ -1172,7 +1157,7 @@
         },
         "samples": {
             "title": "What the AI gets",
-            "description": "One random answer per exercise, exactly as it's sent: the picture with the name box and masks blacked out, named only by its pseudonym.",
+            "description": "One random answer per exercise, exactly as the AI gets it.",
             "other": "Other samples",
             "copy": "Copy {copy}",
             "copyHelp": "Open this exercise's answers from every copy",
@@ -1182,7 +1167,7 @@
     },
     "grading": {
         "title": "Grading run",
-        "intro": "The AI grades each answer on its own, named only by its pseudonym, and TRACE checks every result against the rubric. Blank answers get 0 points without asking the AI.",
+        "intro": "Each answer is graded on its own, by pseudonym, and checked against the rubric. Blank answers get 0 points without the AI.",
         "start": "Grade {n} answer | Grade {n} answers",
         "startAgain": "Grade {n} more answer | Grade {n} more answers",
         "runTitle": "Grading the answers",
@@ -1195,11 +1180,10 @@
             "stale": "Out of date",
             "open": "Not graded yet"
         },
-        "done": "Every answer has a result, so the exam has moved on to the review. The Review step comes in a later version of TRACE; until then the results are shown here."
+        "done": "Every answer has a result: the exam has moved on to the review. Until the Review step exists, the results are shown here."
     },
     "results": {
         "title": "Results",
-        "intro": "Per exercise: the average points and how its answers were graded. Choose an exercise to see its answers with their points; click one to see what the AI made of it.",
         "exercise": "Exercise",
         "average": "Average",
         "points": "{points} / {max}",
@@ -1232,7 +1216,7 @@
             "partial": "A page of this answer is missing"
         },
         "transcription": "Transcription",
-        "transcriptionHint": "What the AI read in the picture: compare it with the picture to spot misreadings.",
+        "transcriptionHint": "What the AI read: compare it with the picture to spot misreadings.",
         "breakdown": "Points per criterion",
         "rubricVersion": "rubric version {n}",
         "feedback": "Feedback",

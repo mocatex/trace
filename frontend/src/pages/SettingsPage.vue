@@ -56,7 +56,7 @@ function leaveHiddenTab(): void {
 
 <template>
     <AppPage>
-        <PageHeader kind="settings" :title="t('nav.settings')" :subtitle="t('settings.subtitle')" />
+        <PageHeader kind="settings" :title="t('nav.settings')" />
         <UTabs v-model="tab" :items="items" :content="false" variant="link" data-settings-tabs />
         <RouterView />
     </AppPage>

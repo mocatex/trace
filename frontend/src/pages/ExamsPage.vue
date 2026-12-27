@@ -83,7 +83,7 @@ function remove(selected: ExamSummary[]): void {
 
 <template>
     <AppPage>
-        <PageHeader kind="exam" :title="t('nav.exams')" :subtitle="t('exams.subtitle')">
+        <PageHeader kind="exam" :title="t('nav.exams')">
             <template #actions>
                 <UButton icon="i-lucide-plus" :label="t('exams.new')" @click="openExamModal()" />
             </template>

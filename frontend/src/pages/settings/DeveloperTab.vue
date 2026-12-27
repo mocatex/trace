@@ -45,16 +45,16 @@ async function startDemo(scheduled: boolean): Promise<void> {
     <div class="rounded-xl border border-default bg-default">
         <SettingsSection
             :title="t('settings.devTools')"
-            :hint="t('settings.devToolsHint')"
+            :info="t('settings.devToolsInfo')"
             icon="i-lucide-wrench"
         >
-            <div class="flex flex-col gap-1">
-                <div class="flex flex-wrap gap-2">
-                    <UButton
-                        :label="t('settings.demoNow')"
-                        icon="i-lucide-play"
-                        @click="startDemo(false)"
-                    />
+            <div class="flex flex-wrap gap-2">
+                <UButton
+                    :label="t('settings.demoNow')"
+                    icon="i-lucide-play"
+                    @click="startDemo(false)"
+                />
+                <UTooltip :text="t('settings.demoScheduledHint')">
                     <UButton
                         :label="t('settings.demoScheduled')"
                         icon="i-lucide-calendar-clock"
@@ -62,8 +62,7 @@ async function startDemo(scheduled: boolean): Promise<void> {
                         variant="outline"
                         @click="startDemo(true)"
                     />
-                </div>
-                <p class="text-sm text-muted">{{ t("settings.demoScheduledHint") }}</p>
+                </UTooltip>
             </div>
             <JobProgress
                 v-if="demoJobId !== undefined"

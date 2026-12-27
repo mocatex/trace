@@ -104,7 +104,7 @@ describe("ExamModal, copying", () => {
         const dialog = await openCopyDialog();
 
         expect(document.body.textContent).toContain("Copy M319-INF21A-01");
-        expect(document.body.textContent).toContain("The rubrics arrive as drafts");
+        expect(document.body.textContent).toContain("Rubrics arrive as drafts");
         expect(inputs().some((input) => input.value === "Schlussprüfung")).toBe(true);
         const { items } = courseSelect(dialog).props() as { items: { value: number }[] };
         expect(items.map((c) => c.value)).toEqual([7]); // not the course of an archived module

@@ -28,7 +28,9 @@ const { t } = useI18n();
 <template>
     <section class="flex flex-col gap-2">
         <div class="flex items-baseline justify-between gap-2">
-            <SectionTitle>{{ t("regions.exercises") }}</SectionTitle>
+            <SectionTitle :info="changeable ? t('regions.pickHelp') : undefined">
+                {{ t("regions.exercises") }}
+            </SectionTitle>
             <span
                 class="text-sm"
                 :class="missing > 0 ? 'text-warning' : 'text-success'"
@@ -41,9 +43,6 @@ const { t } = useI18n();
                 }}
             </span>
         </div>
-        <p class="text-sm text-muted">
-            {{ changeable ? t("regions.pickHelp") : t("regions.listHelp") }}
-        </p>
         <ul class="flex flex-col gap-1">
             <li
                 v-for="option in options"

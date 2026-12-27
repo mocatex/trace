@@ -12,6 +12,7 @@ import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Scans } from "@/api/scans";
+import InfoTip from "@/components/InfoTip.vue";
 import type { ViewerActions } from "@/components/ScanPageViewer.vue";
 import ScanStrip, { type StripSize } from "@/components/ScanStrip.vue";
 import type { Resource } from "@/composables/useResource";
@@ -442,7 +443,6 @@ const offerUpload = computed<string>(() => {
                     />
                 </template>
                 <template v-else>
-                    <p class="text-sm text-muted">{{ t("scans.edit.hint") }}</p>
                     <UButton
                         :label="t('scans.edit.selectAll')"
                         icon="i-lucide-square-check-big"
@@ -451,6 +451,7 @@ const offerUpload = computed<string>(() => {
                         size="sm"
                         @click="selection.selectAll()"
                     />
+                    <InfoTip :text="t('scans.edit.hint')" />
                 </template>
                 <UTooltip :text="t('common.undo')" :kbds="['meta', 'z']">
                     <UButton

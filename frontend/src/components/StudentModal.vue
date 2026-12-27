@@ -62,7 +62,6 @@ function close(): void {
 <template>
     <UModal
         :title="student ? t('students.editTitle') : t('students.add')"
-        :description="student ? undefined : t('students.addHint')"
         :close="{ onClick: close }"
         @update:open="(open: boolean) => !open && close()"
     >

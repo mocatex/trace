@@ -386,9 +386,11 @@ describe("StudentsPanel", () => {
         vi.mocked(matchCopies).mockResolvedValue([]);
         const panel = await mountPanel();
 
-        expect(row(panel, 11).get("[data-read]").text()).toBe(
-            "Read by TRACE as \u201cKeller Kim\u201d",
+        expect(row(panel, 11).find("[data-read]").exists()).toBe(false); // not a line any more:
+        expect(row(panel, 11).get("[data-read-by]").attributes("aria-label")).toBe(
+            "Read by TRACE as \u201cKeller Kim\u201d", // the sparkle's tooltip
         );
+        expect(row(panel, 10).find("[data-read-by]").exists()).toBe(false);
         const input = row(panel, 10).get("input");
         expect(input.attributes("placeholder")).toBe("Suggested: Müller Kim");
         expect(row(panel, 10).get("[data-read]").text()).toContain("Read as \u201cMul1er\u201d");

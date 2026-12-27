@@ -160,12 +160,7 @@ async function save(): Promise<void> {
                     />
                 </UFormField>
 
-                <UFormField
-                    v-if="chooseModule"
-                    :label="t('courses.module')"
-                    :help="newModule ? undefined : t('courses.moduleHelp')"
-                    required
-                >
+                <UFormField v-if="chooseModule" :label="t('courses.module')" required>
                     <div
                         v-if="newModule"
                         class="flex flex-col gap-3 rounded-lg border border-default bg-elevated/40 p-3"
@@ -221,7 +216,7 @@ async function save(): Promise<void> {
                     </USelectMenu>
                 </UFormField>
 
-                <UFormField :label="t('courses.term')" :help="t('courses.termHelp')" required>
+                <UFormField :label="t('courses.term')" required>
                     <UInput v-model="term" placeholder="2026/27" :maxlength="20" class="w-full" />
                     <div class="mt-2 flex flex-wrap gap-1.5">
                         <UButton

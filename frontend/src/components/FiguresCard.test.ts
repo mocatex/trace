@@ -121,7 +121,7 @@ describe("FiguresCard", () => {
     it("explains how to add figures while there are none", async () => {
         const card = mountCard([]);
         await unfold(card);
-        expect(card.text()).toContain("No figures yet.");
+        expect(card.text()).toContain("No figures yet:");
     });
 
     it("adds dropped pictures one after the other", async () => {

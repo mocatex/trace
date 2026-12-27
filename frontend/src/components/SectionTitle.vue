@@ -1,6 +1,9 @@
 <script setup lang="ts">
-/** The heading of a section on a page, e.g. "Courses", with an optional count. */
-defineProps<{ count?: number }>();
+/** The heading of a section on a page, e.g. "Courses", with an optional count and an (i) with
+ *  a short explanation. */
+import InfoTip from "@/components/InfoTip.vue";
+
+defineProps<{ count?: number; info?: string }>();
 </script>
 
 <template>
@@ -13,5 +16,6 @@ defineProps<{ count?: number }>();
             variant="soft"
             size="sm"
         />
+        <InfoTip v-if="info" :text="info" />
     </h2>
 </template>
