@@ -19,7 +19,11 @@ import { errorMessage } from "@/i18n";
 import type { Schedule } from "@/schedule";
 
 const props = defineProps<{ exam: Exam }>();
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{
+    changed: [];
+    /** The counts changed (the run graded more): results shown elsewhere load again. */
+    progress: [version: string];
+}>();
 
 const { t } = useI18n();
 const toast = useToast();
@@ -58,6 +62,13 @@ const tiles = computed<Tile[]>(() => {
         { key: "stale", count: found.stale },
         { key: "open", count: found.open },
     ];
+});
+
+watch(grading, (found) => {
+    if (found) {
+        const { graded, blank, by_hand, flagged, stale, open } = found;
+        emit("progress", [graded, blank, by_hand, flagged, stale, open].join("-"));
+    }
 });
 
 async function load(): Promise<void> {

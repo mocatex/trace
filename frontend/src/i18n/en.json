@@ -1023,7 +1023,62 @@
             "stale": "Out of date",
             "open": "Not graded yet"
         },
-        "done": "Every answer has a result, so the exam has moved on to the review. The Review step comes in a later version of TRACE; until then the results are counted here."
+        "done": "Every answer has a result, so the exam has moved on to the review. The Review step comes in a later version of TRACE; until then the results are shown here."
+    },
+    "results": {
+        "title": "Results",
+        "intro": "Per exercise: the average points and how its answers were graded. Choose an exercise to see its answers with their points; click one to see what the AI made of it.",
+        "exercise": "Exercise",
+        "average": "Average",
+        "points": "{points} / {max}",
+        "byHand": "By hand",
+        "open": "Not graded yet",
+        "showNames": "Show names",
+        "noAnswers": "No answers to this exercise yet.",
+        "openAnswer": "Open the answer of copy {copy}",
+        "staleShort": "Out of date: graded again by the next run",
+        "answerTitle": "Copy {copy} · Exercise {label}",
+        "loading": "Answer",
+        "position": "{n} of {of}",
+        "previous": "Previous answer",
+        "next": "Next answer",
+        "state": {
+            "graded": "Graded by the AI",
+            "blank": "Blank",
+            "failed": "To grade by hand",
+            "stale": "Out of date",
+            "open": "Not graded yet"
+        },
+        "stale": "Graded with rubric version {version} or an older picture: the next run grades it again.",
+        "notGradedYet": "Not graded yet: the next run grades it.",
+        "flags": {
+            "unreadable": "Hard to read",
+            "ambiguous": "Unclear how to grade",
+            "off_rubric": "Not covered by the rubric",
+            "blank": "Blank: 0 points, not sent to the AI",
+            "invalid_output": "No usable result from the AI",
+            "partial": "A page of this answer is missing"
+        },
+        "transcription": "Transcription",
+        "transcriptionHint": "What the AI read in the picture: compare it with the picture to spot misreadings.",
+        "breakdown": "Points per criterion",
+        "rubricVersion": "rubric version {n}",
+        "feedback": "Feedback",
+        "feedbackHint": "What the student reads in the report.",
+        "calls": {
+            "title": "AI calls ({n})",
+            "attempt": "Attempt {n}",
+            "status": {
+                "ok": "Accepted",
+                "invalid": "Rejected by TRACE",
+                "error": "Failed"
+            },
+            "ofGrade": "This grade",
+            "tokens": "{input} tokens in, {output} out",
+            "seconds": "{s} s",
+            "showRaw": "Show the AI's raw answer",
+            "hideRaw": "Hide the raw answer"
+        }
     },
     "gradeLoss": {
         "title": "Delete the AI grades of copy {copies}? | Delete the AI grades of copies {copies}?",

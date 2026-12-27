@@ -1716,6 +1716,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/grading/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exercise Results
+         * @description Every exercise, form by form, with how its answers were graded.
+         */
+        get: operations["exercise_results_api_exams__exam_id__grading_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exercise Answers
+         * @description Every copy's answer to the exercise with its latest result.
+         */
+        get: operations["exercise_answers_api_exercises__exercise_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/answer-sheets/{sheet_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Result
+         * @description One answer's result in full, with the AI calls behind it.
+         */
+        get: operations["answer_result_api_answer_sheets__sheet_id__result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -1745,6 +1805,21 @@ export interface components {
             /** Absent */
             absent: boolean;
         };
+        /** AnswerDetailOut */
+        AnswerDetailOut: {
+            answer: components["schemas"]["AnswerResultOut"];
+            /** Exercise Id */
+            exercise_id: number;
+            /** Label */
+            label: string;
+            /** Title */
+            title: string | null;
+            /** Max Points */
+            max_points: number;
+            grade: components["schemas"]["GradeOut"] | null;
+            /** Calls */
+            calls: components["schemas"]["CallOut"][];
+        };
         /** AnswerPartOut */
         AnswerPartOut: {
             /** Page */
@@ -1756,6 +1831,29 @@ export interface components {
             /** Grid Url */
             grid_url: string | null;
             frame: components["schemas"]["FrameOut"] | null;
+        };
+        /** AnswerResultOut */
+        AnswerResultOut: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Copy Id */
+            copy_id: number;
+            /** Copy Number */
+            copy_number: number;
+            /** Pseudonym */
+            pseudonym: string;
+            student: components["schemas"]["StudentNameOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "graded" | "blank" | "failed" | "stale" | "open";
+            /** Points */
+            points: number | null;
+            /** Flags */
+            flags: components["schemas"]["FlagOut"][];
+            /** Parts */
+            parts: components["schemas"]["AnswerPartOut"][];
         };
         /** AnswerSheetOut */
         AnswerSheetOut: {
@@ -1843,6 +1941,38 @@ export interface components {
             form_id: number | null;
             /** Student Id */
             student_id: number | null;
+        };
+        /** CallOut */
+        CallOut: {
+            /** Id */
+            id: number;
+            /** Attempt */
+            attempt: number;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /** Backend */
+            backend: string;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Input Tokens */
+            input_tokens: number | null;
+            /** Output Tokens */
+            output_tokens: number | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Response Raw */
+            response_raw: string | null;
+            /** Of Grade */
+            of_grade: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ClassIn */
         ClassIn: {
@@ -2042,6 +2172,19 @@ export interface components {
              * @default []
              */
             levels: components["schemas"]["Level-Output"][];
+        };
+        /** CriterionResultOut */
+        CriterionResultOut: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Description */
+            description: string;
+            /** Max Points */
+            max_points: number | null;
+            /** Points */
+            points: number;
+            /** Comment */
+            comment: string;
         };
         /**
          * CutProblemsOut
@@ -2302,6 +2445,19 @@ export interface components {
             /** Totals Differ */
             totals_differ: boolean;
         };
+        /** ExerciseAnswersOut */
+        ExerciseAnswersOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Label */
+            label: string;
+            /** Title */
+            title: string | null;
+            /** Max Points */
+            max_points: number;
+            /** Answers */
+            answers: components["schemas"]["AnswerResultOut"][];
+        };
         /** ExerciseCheckOut */
         ExerciseCheckOut: {
             /** Answers */
@@ -2370,6 +2526,35 @@ export interface components {
             readonly task_html: string;
             /** Sample Solution Html */
             readonly sample_solution_html: string;
+        };
+        /** ExerciseResultOut */
+        ExerciseResultOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Form Id */
+            form_id: number;
+            /** Label */
+            label: string;
+            /** Title */
+            title: string | null;
+            /** Max Points */
+            max_points: number;
+            /** Answers */
+            answers: number;
+            /** Graded */
+            graded: number;
+            /** Flagged */
+            flagged: number;
+            /** By Hand */
+            by_hand: number;
+            /** Blank */
+            blank: number;
+            /** Stale */
+            stale: number;
+            /** Open */
+            open: number;
+            /** Mean Points */
+            mean_points: number | null;
         };
         /**
          * ExerciseSummaryOut
@@ -2466,6 +2651,15 @@ export interface components {
             /** Url */
             readonly url: string;
         };
+        /** FlagOut */
+        FlagOut: {
+            /** Type */
+            type: string;
+            /** Reason */
+            reason: string;
+            /** Region Hint */
+            region_hint: string;
+        };
         /** FormOut */
         FormOut: {
             /** Id */
@@ -2497,6 +2691,28 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+        };
+        /** GradeOut */
+        GradeOut: {
+            /** Outcome */
+            outcome: string;
+            /** Points */
+            points: number | null;
+            /** Transcription */
+            transcription: string;
+            /** Breakdown */
+            breakdown: components["schemas"]["CriterionResultOut"][];
+            /** Feedback */
+            feedback: string;
+            /** Flags */
+            flags: components["schemas"]["FlagOut"][];
+            /** Rubric Version */
+            rubric_version: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** GradeScaleSettings */
         "GradeScaleSettings-Input": {
@@ -3209,6 +3425,15 @@ export interface components {
             copy_id: number | null;
             /** Absent */
             absent: boolean;
+        };
+        /** StudentNameOut */
+        StudentNameOut: {
+            /** Id */
+            id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
         };
         /** StudentOut */
         StudentOut: {
@@ -8015,6 +8240,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GradingOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exercise_results_api_exams__exam_id__grading_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseResultOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exercise_answers_api_exercises__exercise_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseAnswersOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_result_api_answer_sheets__sheet_id__result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerDetailOut"];
                 };
             };
             /** @description Not Found */

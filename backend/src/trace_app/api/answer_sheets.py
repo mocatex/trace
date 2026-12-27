@@ -120,7 +120,7 @@ def check_exercise(exercise_id: int, session: SessionDep, data_dir: DataDirDep) 
             CopyAnswerOut(
                 copy_id=copy.copy_id,
                 sheet_id=copy.answer.sheet.id,
-                parts=_parts(copy.answer),
+                parts=parts_out(copy.answer),
                 own_regions=copy.own_regions,
                 page_missing=copy.page_missing,
                 is_blank=copy.answer.sheet.is_blank,
@@ -180,14 +180,15 @@ def sheet_out(answer: Answer) -> AnswerSheetOut:
         exercise_id=sheet.exercise_id,
         pseudonym=sheet.pseudonym,
         content_type="text" if sheet.content_type == "text" else "image",
-        parts=_parts(answer),
+        parts=parts_out(answer),
         is_blank=sheet.is_blank,
         blank_by_teacher=sheet.blank_choice is not None,
         ink=sheet.ink,
     )
 
 
-def _parts(answer: Answer) -> list[AnswerPartOut]:
+def parts_out(answer: Answer) -> list[AnswerPartOut]:
+    """The answer's pictures as the AI gets them, with their links."""
     out: list[AnswerPartOut] = []
     for number, part in enumerate(answer.parts, start=1):
         url: str | None = _url(answer, number, part)

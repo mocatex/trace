@@ -1,8 +1,8 @@
-"""Grading (M7 step 2): a run gives every answer a result, one AI call each, checked against
+"""Grading (M7 steps 2 and 4): a run gives every answer a result, one AI call each, checked against
 the rubric and tried once more; blank answers cost no call; the usage limit pauses the run;
 nothing goes out before the pseudonymization is confirmed; stale grades are graded again;
 grades and calls are never changed, and a graded copy changes only after the teacher agrees
-to lose its grades."""
+to lose its grades. The results show per exercise, per answer and in full."""
 
 import json
 from collections.abc import Callable
@@ -508,3 +508,112 @@ def test_deleting_the_upload_of_a_graded_copy_asks_first(
     assert done.status_code == 204
     assert graded_copies(session) == set(graded.copies) - {copy["id"]}
     assert len(calls(session)) == 5
+
+
+# ---- Results (M7 step 4) ---------------------------------------------------------------------
+
+
+def results(client: TestClient, exam_id: int) -> Json:
+    response: Response = client.get(url=f"/api/exams/{exam_id}/grading/results")
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_the_results_count_each_exercises_answers_and_average_their_points(
+    exam: Ready, client: TestClient, grade_with: Callable[[GraderBackend], None], session: Session
+) -> None:
+    before: Json = results(client, exam.id)
+    assert [(r["exercise_id"], r["answers"], r["open"], r["mean_points"]) for r in before] == [
+        (exam.exercises[0], 3, 3, None),
+        (exam.exercises[1], 3, 3, None),
+    ]
+
+    assert start(client, exam.id).status_code == 201
+    grade_with(always("ok"))
+    found: list[AIGrade] = grades(session)
+    points: dict[int, list[float]] = {}
+    with Session(bind=session.get_bind()) as reading:
+        for grade in found:
+            sheet: AnswerSheet = reading.get_one(entity=AnswerSheet, ident=grade.answer_sheet_id)
+            points.setdefault(sheet.exercise_id, []).append(float(grade.points or 0))
+    first, second = results(client, exam.id)
+    assert (first["graded"], first["blank"], first["open"], first["max_points"]) == (2, 1, 0, 4)
+    flagged: int = sum(g.outcome == "graded" and bool(g.flags) for g in found)
+    assert first["flagged"] + second["flagged"] == flagged
+    assert first["mean_points"] == round(sum(points[exam.exercises[0]]) / 3, 2)
+    assert (second["graded"], second["blank"]) == (3, 0)
+    assert second["mean_points"] == round(sum(points[exam.exercises[1]]) / 3, 2)
+
+
+def test_answers_the_ai_could_not_grade_are_left_out_of_the_average(
+    exam: Ready, client: TestClient, grade_with: Callable[[GraderBackend], None]
+) -> None:
+    assert start(client, exam.id).status_code == 201
+    grade_with(always("broken"))
+    first, second = results(client, exam.id)
+    assert (first["by_hand"], first["blank"], first["mean_points"]) == (2, 1, 0)
+    assert (second["by_hand"], second["mean_points"]) == (3, None)
+
+
+def test_an_exercises_answers_come_by_copy_with_points_flags_and_pictures(
+    exam: Ready, client: TestClient, grade_with: Callable[[GraderBackend], None]
+) -> None:
+    assert start(client, exam.id).status_code == 201
+    grade_with(always("ok"))
+    found: Json = client.get(url=f"/api/exercises/{exam.exercises[0]}/results").json()
+    answers: Json = found["answers"]
+    assert (found["exercise_id"], found["max_points"]) == (exam.exercises[0], 4)
+    assert [a["copy_number"] for a in answers] == [1, 2, 3]
+    assert [a["state"] for a in answers] == ["blank", "graded", "graded"]
+    assert (answers[0]["points"], answers[0]["flags"][0]["type"]) == (0, "blank")
+    assert all(a["parts"][0]["picture_url"] for a in answers)
+    matching: Json = client.get(url=f"/api/exams/{exam.id}/matching").json()
+    owners: dict[int, int] = {c["id"]: c["student_id"] for c in matching["copies"]}
+    assert all(a["student"]["id"] == owners[a["copy_id"]] for a in answers)
+
+    missing: Response = client.get(url="/api/exercises/999/results")
+    assert (missing.status_code, missing.json()["code"]) == (404, "exercise_not_found")
+
+
+def test_an_answer_in_full_shows_its_criteria_and_every_ai_call(
+    exam: Ready, client: TestClient, grade_with: Callable[[GraderBackend], None]
+) -> None:
+    sheet_id: Json = sheets(client, exam.copies[1])[0]["id"]
+    url: str = f"/api/answer-sheets/{sheet_id}/result"
+    before: Json = client.get(url=url).json()
+    assert (before["answer"]["state"], before["grade"], before["calls"]) == ("open", None, [])
+
+    assert start(client, exam.id).status_code == 201
+    grade_with(first_then("broken", "ok"))
+    found: Json = client.get(url=url).json()
+    grade: Json = found["grade"]
+    assert (found["answer"]["state"], grade["outcome"], grade["rubric_version"]) == (
+        "graded",
+        "graded",
+        1,
+    )
+    assert [(c["criterion_id"], c["description"], c["max_points"]) for c in grade["breakdown"]] == [
+        ("setup", "Set up correctly", 3),
+        ("result", "Correct result", 1),
+    ]
+    assert grade["points"] == sum(c["points"] for c in grade["breakdown"])
+    assert grade["transcription"]
+    assert grade["feedback"]
+    retried, first = found["calls"]  # newest first
+    assert (retried["attempt"], retried["status"], retried["of_grade"]) == (2, "ok", True)
+    assert (first["attempt"], first["status"], first["of_grade"]) == (1, "invalid", False)
+    assert first["error"]
+    assert isinstance(retried["input_tokens"], int)
+    assert retried["response_raw"]
+
+    # A new rubric version: the old grade is shown, marked stale.
+    assert client.post(url=f"/api/exams/{exam.id}/back-to-scans").status_code == 200
+    draft_url: str = f"/api/exercises/{exam.exercises[0]}/rubric-draft"
+    draft: Json = rubric_for(points=4) | {"notes": "Be generous."}
+    assert client.put(url=draft_url, json=draft).status_code == 200
+    assert client.post(url=f"{draft_url}/confirm").status_code == 200
+    stale: Json = client.get(url=url).json()
+    assert (stale["answer"]["state"], stale["grade"]["rubric_version"]) == ("stale", 1)
+
+    missing: Response = client.get(url="/api/answer-sheets/999/result")
+    assert missing.status_code == 404

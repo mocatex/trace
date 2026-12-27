@@ -1,0 +1,193 @@
+import UApp from "@nuxt/ui/components/App.vue";
+import ui from "@nuxt/ui/vue-plugin";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
+
+import { fetchAnswerDetail, type AnswerDetail } from "@/api/grading";
+import { i18n } from "@/i18n";
+
+import AnswerResultPanel from "./AnswerResultPanel.vue";
+
+vi.mock("@/api/grading");
+
+function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDetail {
+    return {
+        answer: {
+            sheet_id: sheetId,
+            copy_id: 1,
+            copy_number: 7,
+            pseudonym: "K7M2-Q9XD",
+            student: { id: 1, last_name: "Keller", first_name: "Ben" },
+            state: "graded",
+            points: 3,
+            flags: [{ type: "ambiguous", reason: "Two results given", region_hint: "" }],
+            parts: [{ page: 1, on_copy: true, picture_url: "/p/1", grid_url: "/g/1", frame: null }],
+        },
+        exercise_id: 5,
+        label: "2",
+        title: null,
+        max_points: 4,
+        grade: {
+            outcome: "graded",
+            points: 3,
+            transcription: "int x = 5;",
+            breakdown: [
+                {
+                    criterion_id: "setup",
+                    description: "Set up correctly",
+                    max_points: 3,
+                    points: 2,
+                    comment: "The loop starts at 1.",
+                },
+                {
+                    criterion_id: "result",
+                    description: "Correct result",
+                    max_points: 1,
+                    points: 1,
+                    comment: "",
+                },
+            ],
+            feedback: "Good start. Check where the loop begins.",
+            flags: [{ type: "ambiguous", reason: "Two results given", region_hint: "" }],
+            rubric_version: 1,
+            created_at: "2026-12-27T10:00:00Z",
+        },
+        calls: [
+            {
+                id: 2,
+                attempt: 2,
+                status: "ok",
+                error: null,
+                backend: "fake",
+                model: "fake-grader",
+                prompt_version: "grade_v1",
+                input_tokens: 1200,
+                output_tokens: 140,
+                duration_ms: 1500,
+                response_raw: '{"points": 3}',
+                of_grade: true,
+                created_at: "2026-12-27T10:00:00Z",
+            },
+            {
+                id: 1,
+                attempt: 1,
+                status: "invalid",
+                error: "The points don't add up",
+                backend: "fake",
+                model: "fake-grader",
+                prompt_version: "grade_v1",
+                input_tokens: 1200,
+                output_tokens: 140,
+                duration_ms: 1400,
+                response_raw: '{"points": 9}',
+                of_grade: false,
+                created_at: "2026-12-27T09:59:58Z",
+            },
+        ],
+        ...changes,
+    };
+}
+
+let wrapper: VueWrapper | undefined;
+const sheetId = ref<number | undefined>();
+
+async function mountPanel(open: number): Promise<void> {
+    vi.mocked(fetchAnswerDetail).mockImplementation((id) => Promise.resolve(detail(id)));
+    sheetId.value = open;
+    wrapper = mount(
+        defineComponent(
+            () => () =>
+                h(UApp, () =>
+                    h(AnswerResultPanel, {
+                        order: [10, 20, 30],
+                        sheetId: sheetId.value,
+                        "onUpdate:sheetId": (id: number | undefined) => (sheetId.value = id),
+                    }),
+                ),
+        ),
+        { global: { plugins: [i18n, ui] }, attachTo: document.body },
+    );
+    await flushPromises();
+}
+
+function find(selector: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(selector);
+}
+
+function texts(selector: string): string[] {
+    return [...document.querySelectorAll<HTMLElement>(selector)].map((e) =>
+        e.textContent.replaceAll(/\s+/g, " ").trim(),
+    );
+}
+
+describe("AnswerResultPanel", () => {
+    afterEach(() => {
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        vi.clearAllMocks();
+    });
+
+    it("shows what the AI made of the answer", async () => {
+        await mountPanel(20);
+        expect(find("[data-total]")?.textContent.trim()).toBe("3 / 4");
+        expect(texts("[data-flag]")[0]).toContain("Unclear how to grade");
+        expect(texts("[data-flag]")[0]).toContain("Two results given");
+        expect(find("[data-transcription]")?.textContent).toBe("int x = 5;");
+        const criteria = [...document.querySelectorAll("[data-criterion]")].map((row) =>
+            [...row.querySelectorAll("span")].map((span) => span.textContent.trim()),
+        );
+        expect(criteria).toEqual([
+            ["Set up correctly", "The loop starts at 1.", "2 / 3"],
+            ["Correct result", "1 / 1"],
+        ]);
+        expect(find("[data-feedback]")?.textContent.trim()).toBe(
+            "Good start. Check where the loop begins.",
+        );
+    });
+
+    it("keeps the AI calls folded, with the raw answer on request", async () => {
+        await mountPanel(20);
+        expect(find("[data-call]")).toBeNull();
+        find("[data-calls-toggle]")?.click();
+        await flushPromises();
+        expect(texts("[data-call]")[0]).toContain("Attempt 2");
+        expect(texts("[data-call]")[1]).toContain("Rejected by TRACE");
+        expect(texts("[data-call]")[1]).toContain("The points don't add up");
+        expect(find("[data-raw]")).toBeNull();
+        document.querySelectorAll<HTMLElement>("[data-raw-toggle]")[1]?.click();
+        await flushPromises();
+        expect(find("[data-raw]")?.textContent).toBe('{\n  "points": 9\n}'); // laid out
+    });
+
+    it("goes to the previous and next answer with the arrow keys", async () => {
+        await mountPanel(20);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+        await flushPromises();
+        expect(sheetId.value).toBe(30);
+        expect(fetchAnswerDetail).toHaveBeenLastCalledWith(30);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+        await flushPromises();
+        expect(sheetId.value).toBe(30); // the last one
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+        await flushPromises();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+        await flushPromises();
+        expect(sheetId.value).toBe(10);
+    });
+
+    it("says when an answer hasn't been graded yet", async () => {
+        vi.mocked(fetchAnswerDetail).mockResolvedValue(detail(10, { grade: null, calls: [] }));
+        sheetId.value = 10;
+        wrapper = mount(
+            defineComponent(
+                () => () =>
+                    h(UApp, () => h(AnswerResultPanel, { order: [10], sheetId: sheetId.value })),
+            ),
+            { global: { plugins: [i18n, ui] }, attachTo: document.body },
+        );
+        await flushPromises();
+        expect(find("[data-not-graded]")).not.toBeNull();
+        expect(find("[data-calls]")).toBeNull();
+    });
+});

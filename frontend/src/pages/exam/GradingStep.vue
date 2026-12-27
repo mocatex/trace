@@ -2,7 +2,7 @@
 /**
  * The Grading step. While the scans come in: the gate before grading (GatePanel). Once the
  * pseudonymization is confirmed: that it is, "Back to the scans" for a late scan, the grading
- * run (GradingRun), and what the AI gets.
+ * run (GradingRun), its results (GradingResults), and what the AI gets.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { ref } from "vue";
@@ -18,6 +18,7 @@ import { paths } from "@/router/paths";
 
 import { useExamOfPage } from "./examContext";
 import GatePanel from "./GatePanel.vue";
+import GradingResults from "./GradingResults.vue";
 import GradingRun from "./GradingRun.vue";
 
 const { t } = useI18n();
@@ -25,6 +26,8 @@ const toast = useToast();
 const router = useRouter();
 const exam = useExamOfPage();
 const busy = ref<boolean>(false);
+/** Changes whenever the run has graded more, so the results load again. */
+const resultsVersion = ref<string>("");
 
 /** grading → ingest, then on to the Scans step: that's where a late scan goes. */
 async function back(): Promise<void> {
@@ -101,7 +104,13 @@ async function back(): Promise<void> {
                 </div>
             </section>
 
-            <GradingRun :exam="exam.data.value" @changed="void exam.reload()" />
+            <GradingRun
+                :exam="exam.data.value"
+                @changed="void exam.reload()"
+                @progress="(version) => (resultsVersion = version)"
+            />
+
+            <GradingResults :exam="exam.data.value" :version="resultsVersion" />
 
             <AiSamples :exam="exam.data.value" />
         </div>

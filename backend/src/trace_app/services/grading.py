@@ -85,8 +85,8 @@ def input_version(answer: Answer) -> str:
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()[:12]
 
 
-def _latest(session: Session, sheet_ids: Sequence[int]) -> dict[int, AIGrade]:
-    """Each answer's latest grade of pass 1."""
+def latest_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, AIGrade]:
+    """Each answer's latest grade of pass 1 (current or stale)."""
     latest: dict[int, AIGrade] = {}
     for grade in session.scalars(
         select(AIGrade)
@@ -97,7 +97,7 @@ def _latest(session: Session, sheet_ids: Sequence[int]) -> dict[int, AIGrade]:
     return latest
 
 
-def _rubric_ids(exam: Exam) -> dict[int, int | None]:
+def confirmed_rubrics(exam: Exam) -> dict[int, int | None]:
     """Each exercise's confirmed rubric version: what grading uses."""
     return {
         exercise.id: rubric.id if (rubric := exercise.confirmed_rubric) is not None else None
@@ -106,7 +106,7 @@ def _rubric_ids(exam: Exam) -> dict[int, int | None]:
     }
 
 
-def _is_current(grade: AIGrade | None, answer: Answer, rubric_ids: dict[int, int | None]) -> bool:
+def is_current(grade: AIGrade | None, answer: Answer, rubric_ids: dict[int, int | None]) -> bool:
     return (
         grade is not None
         and grade.rubric_version_id == rubric_ids.get(answer.sheet.exercise_id)
@@ -117,9 +117,9 @@ def _is_current(grade: AIGrade | None, answer: Answer, rubric_ids: dict[int, int
 def to_grade(session: Session, exam: Exam) -> list[int]:
     """The answer sheets without a current result, by copy and exercise."""
     answers: list[Answer] = answers_of_exam(session, exam)
-    latest: dict[int, AIGrade] = _latest(session, [a.sheet.id for a in answers])
-    rubric_ids: dict[int, int | None] = _rubric_ids(exam)
-    return [a.sheet.id for a in answers if not _is_current(latest.get(a.sheet.id), a, rubric_ids)]
+    latest: dict[int, AIGrade] = latest_grades(session, [a.sheet.id for a in answers])
+    rubric_ids: dict[int, int | None] = confirmed_rubrics(exam)
+    return [a.sheet.id for a in answers if not is_current(latest.get(a.sheet.id), a, rubric_ids)]
 
 
 # ---- Progress -------------------------------------------------------------------------------
@@ -146,13 +146,13 @@ class GradingProgress:
 def progress(session: Session, exam_id: int) -> GradingProgress:
     exam: Exam = get_exam(session, exam_id)
     answers: list[Answer] = answers_of_exam(session, exam)
-    latest: dict[int, AIGrade] = _latest(session, [a.sheet.id for a in answers])
-    rubric_ids: dict[int, int | None] = _rubric_ids(exam)
+    latest: dict[int, AIGrade] = latest_grades(session, [a.sheet.id for a in answers])
+    rubric_ids: dict[int, int | None] = confirmed_rubrics(exam)
     current: list[AIGrade] = []
     stale: int = 0
     for answer in answers:
         grade: AIGrade | None = latest.get(answer.sheet.id)
-        if grade is not None and _is_current(grade, answer, rubric_ids):
+        if grade is not None and is_current(grade, answer, rubric_ids):
             current.append(grade)
         elif grade is not None:
             stale += 1
@@ -318,8 +318,8 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
             message=f"Exercise {exercise.label} has no confirmed rubric or no region",
             ids=[exercise.id],
         )
-    if _is_current(
-        _latest(session, [sheet_id]).get(sheet_id), answer, {exercise.id: rubric_version.id}
+    if is_current(
+        latest_grades(session, [sheet_id]).get(sheet_id), answer, {exercise.id: rubric_version.id}
     ):
         return None
     rubric: Rubric = Rubric.model_validate(obj=rubric_version.rubric)

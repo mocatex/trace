@@ -22,3 +22,35 @@ export function startGrading(examId: number, schedule?: Schedule): Promise<Gradi
         }),
     );
 }
+
+/** Per exercise: how its answers were graded, and their average points. */
+export type ExerciseResult = components["schemas"]["ExerciseResultOut"];
+/** One exercise's answers with their latest results. */
+export type ExerciseAnswers = components["schemas"]["ExerciseAnswersOut"];
+export type AnswerResult = components["schemas"]["AnswerResultOut"];
+export type AnswerState = AnswerResult["state"];
+/** One answer in full: its grade (points per criterion, feedback, flags) and the AI calls. */
+export type AnswerDetail = components["schemas"]["AnswerDetailOut"];
+export type AnswerCall = AnswerDetail["calls"][number];
+
+export function fetchResults(examId: number): Promise<ExerciseResult[]> {
+    return send(
+        api.GET("/api/exams/{exam_id}/grading/results", { params: { path: { exam_id: examId } } }),
+    );
+}
+
+export function fetchExerciseAnswers(exerciseId: number): Promise<ExerciseAnswers> {
+    return send(
+        api.GET("/api/exercises/{exercise_id}/results", {
+            params: { path: { exercise_id: exerciseId } },
+        }),
+    );
+}
+
+export function fetchAnswerDetail(sheetId: number): Promise<AnswerDetail> {
+    return send(
+        api.GET("/api/answer-sheets/{sheet_id}/result", {
+            params: { path: { sheet_id: sheetId } },
+        }),
+    );
+}

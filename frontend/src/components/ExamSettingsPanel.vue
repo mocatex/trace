@@ -119,7 +119,7 @@ async function save(): Promise<void> {
         :description="exam.title"
         :dismissible="false"
         :close="{ onClick: () => void close() }"
-        :ui="{ content: 'max-w-xl' }"
+        :ui="{ content: 'sm:max-w-xl' }"
         @close:prevent="close"
     >
         <template #body>

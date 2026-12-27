@@ -1023,7 +1023,62 @@
             "stale": "Veraltet",
             "open": "Noch nicht bewertet"
         },
-        "done": "Jede Antwort hat ein Ergebnis, darum ist die Prüfung jetzt in der Durchsicht. Der Schritt Durchsicht kommt in einer späteren Version von TRACE; bis dahin sind die Ergebnisse hier gezählt."
+        "done": "Jede Antwort hat ein Ergebnis, darum ist die Prüfung jetzt in der Durchsicht. Der Schritt Durchsicht kommt in einer späteren Version von TRACE; bis dahin sind die Ergebnisse hier zu sehen."
+    },
+    "results": {
+        "title": "Ergebnisse",
+        "intro": "Pro Aufgabe: die durchschnittlichen Punkte und wie ihre Antworten bewertet wurden. Wähle eine Aufgabe, um ihre Antworten mit den Punkten zu sehen; klicke auf eine, um zu sehen, was die KI daraus gemacht hat.",
+        "exercise": "Aufgabe",
+        "average": "Durchschnitt",
+        "points": "{points} / {max}",
+        "byHand": "Von Hand",
+        "open": "Noch nicht bewertet",
+        "showNames": "Namen zeigen",
+        "noAnswers": "Zu dieser Aufgabe gibt es noch keine Antworten.",
+        "openAnswer": "Antwort von Kopie {copy} öffnen",
+        "staleShort": "Veraltet: Der nächste Durchgang bewertet sie neu",
+        "answerTitle": "Kopie {copy} · Aufgabe {label}",
+        "loading": "Antwort",
+        "position": "{n} von {of}",
+        "previous": "Vorherige Antwort",
+        "next": "Nächste Antwort",
+        "state": {
+            "graded": "Von der KI bewertet",
+            "blank": "Leer",
+            "failed": "Von Hand zu bewerten",
+            "stale": "Veraltet",
+            "open": "Noch nicht bewertet"
+        },
+        "stale": "Mit Bewertungsraster Version {version} oder einem älteren Bild bewertet: Der nächste Durchgang bewertet sie neu.",
+        "notGradedYet": "Noch nicht bewertet: Der nächste Durchgang bewertet sie.",
+        "flags": {
+            "unreadable": "Schwer lesbar",
+            "ambiguous": "Unklar, wie zu bewerten",
+            "off_rubric": "Vom Bewertungsraster nicht abgedeckt",
+            "blank": "Leer: 0 Punkte, nicht an die KI geschickt",
+            "invalid_output": "Kein brauchbares Ergebnis der KI",
+            "partial": "Eine Seite dieser Antwort fehlt"
+        },
+        "transcription": "Abschrift",
+        "transcriptionHint": "Was die KI im Bild gelesen hat: Vergleiche es mit dem Bild, um Lesefehler zu finden.",
+        "breakdown": "Punkte pro Kriterium",
+        "rubricVersion": "Bewertungsraster Version {n}",
+        "feedback": "Rückmeldung",
+        "feedbackHint": "Was die Lernenden im Bericht lesen.",
+        "calls": {
+            "title": "KI-Aufrufe ({n})",
+            "attempt": "Versuch {n}",
+            "status": {
+                "ok": "Angenommen",
+                "invalid": "Von TRACE abgelehnt",
+                "error": "Fehlgeschlagen"
+            },
+            "ofGrade": "Diese Bewertung",
+            "tokens": "{input} Tokens hinein, {output} heraus",
+            "seconds": "{s} s",
+            "showRaw": "Rohe Antwort der KI zeigen",
+            "hideRaw": "Rohe Antwort ausblenden"
+        }
     },
     "gradeLoss": {
         "title": "Bewertungen der KI von Kopie {copies} löschen? | Bewertungen der KI von den Kopien {copies} löschen?",
