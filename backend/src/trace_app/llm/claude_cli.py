@@ -92,8 +92,15 @@ def run_claude(
     timeout: float,
     on_line: OnLine,
     hide: frozenset[str] = frozenset(),
+    environment: Mapping[str, str] | None = None,
 ) -> Ran:
-    environment: dict[str, str] = claude_environment(hide)
+    """`Runner`; with an `environment` of its own instead of TRACE's (the API keys are left
+    out all the same)."""
+    environment = (
+        claude_environment(hide)
+        if environment is None
+        else {name: value for name, value in environment.items() if name not in API_KEYS}
+    )
     with tempfile.TemporaryDirectory(prefix="trace-claude-") as empty:
         process: subprocess.Popen[str] = subprocess.Popen(
             args=["claude", *args],
@@ -225,6 +232,14 @@ class ClaudeCli:
         self._environ: Mapping[str, str] = os.environ if environ is None else environ
         self._cached: tuple[float, ClaudeCliStatus] | None = None
         self._cached_models: tuple[float, ModelList] | None = None
+
+    @property
+    def runner(self) -> Runner:
+        return self._runner
+
+    @property
+    def environ(self) -> Mapping[str, str]:
+        return self._environ
 
     def run(self, args: Sequence[str], stdin: str, timeout: float, on_line: OnLine) -> Ran:
         """Runs `claude` (see `Runner`), with the token hidden while there is a stored login."""

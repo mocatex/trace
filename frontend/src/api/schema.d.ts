@@ -1165,6 +1165,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/ai/self-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Self Test
+         * @description The running or last self-test since TRACE started; None if there was none.
+         */
+        get: operations["get_self_test_api_settings_ai_self_test_get"];
+        put?: never;
+        /**
+         * Start Self Test
+         * @description Starts it in the background; GET shows each check as it finishes. 409
+         *     `self_test_running` while one runs, `no_self_test` for a provider without one.
+         */
+        post: operations["start_self_test_api_settings_ai_self_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -2040,6 +2065,9 @@ export interface components {
             issue: components["schemas"]["ProviderIssue"] | null;
             claude_code: components["schemas"]["ClaudeCodeOut"] | null;
             fake: components["schemas"]["FakeGraderOut"] | null;
+            /** Can Self Test */
+            can_self_test: boolean;
+            last_self_test: components["schemas"]["SelfTestSummary"] | null;
         };
         /** AnswerDetailOut */
         AnswerDetailOut: {
@@ -2209,6 +2237,26 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "passed" | "failed";
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /** Problem */
+            problem: string;
+            /** Remedy */
+            remedy: ("start_container" | "log_in" | "wait" | "choose_model" | "subscription" | "update") | null;
+            /** Resume At */
+            resume_at: string | null;
         };
         /** ClassIn */
         ClassIn: {
@@ -3717,6 +3765,51 @@ export interface components {
             start_at?: string | null;
             /** End At */
             end_at?: string | null;
+        };
+        /** SelfTestIn */
+        SelfTestIn: {
+            /**
+             * With Grading
+             * @default false
+             */
+            with_grading: boolean;
+        };
+        /** SelfTestOut */
+        SelfTestOut: {
+            /** With Grading */
+            with_grading: boolean;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Passed */
+            passed: boolean | null;
+            /** Needs Update */
+            needs_update: boolean;
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+            /** Report */
+            report: string | null;
+        };
+        /**
+         * SelfTestSummary
+         * @description The last self-test's outcome, as stored.
+         */
+        SelfTestSummary: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Passed */
+            passed: boolean;
+            /** With Grading */
+            with_grading: boolean;
+            /** Version */
+            version: string | null;
         };
         /**
          * SetAsideOut
@@ -7229,6 +7322,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_self_test_api_settings_ai_self_test_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfTestOut"] | null;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_self_test_api_settings_ai_self_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfTestOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

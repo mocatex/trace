@@ -48,6 +48,7 @@ from trace_app.llm.providers import make_provider
 from trace_app.services import ai
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
+from trace_app.services.self_test import SelfTests
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirLock
 
@@ -130,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.data_dir = data_dir
     app.state.session_factory = session_factory
     app.state.ai_provider = provider
+    app.state.self_tests = SelfTests()
     register_error_handlers(app)
     app.include_router(health.router, prefix="/api")
     app.include_router(classes.router, prefix="/api")

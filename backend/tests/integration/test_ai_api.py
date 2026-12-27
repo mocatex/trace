@@ -77,6 +77,8 @@ def test_claude_code_with_the_token_before_its_first_call(client: TestClient) ->
             "token_expires_at": None,
         },
         "fake": None,
+        "can_self_test": True,
+        "last_self_test": None,
     }
 
 

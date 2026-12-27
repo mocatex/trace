@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from trace_app.api.deps import ProviderDep, SessionDep, SessionsDep
+from trace_app.api.deps import ProviderDep, SelfTestsDep, SessionDep, SessionsDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.llm.backend import ModelOption
 from trace_app.llm.claude_code_provider import ClaudeCodeOptions
@@ -29,10 +29,12 @@ from trace_app.llm.provider import (
     ProviderId,
     ProviderIssue,
     ProviderSettings,
+    Remedy,
     Task,
 )
-from trace_app.services import ai, fake_grader
+from trace_app.services import ai, fake_grader, self_test
 from trace_app.services.errors import ConflictError
+from trace_app.services.self_test import SelfTestRun, SelfTestSummary
 
 router = APIRouter(prefix="/settings/ai", tags=["ai"], responses=ERROR_RESPONSES)
 
@@ -93,6 +95,10 @@ class AiOut(BaseModel):
     """Only for Claude Code."""
     fake: FakeGraderOut | None
     """Only for the fake grader."""
+    can_self_test: bool
+    """It has a self-test (Claude Code in TRACE's container)."""
+    last_self_test: SelfTestSummary | None
+    """When the last self-test ran and whether it passed; None before the first."""
 
 
 @router.get(path="")
@@ -238,6 +244,84 @@ def hit_usage_limit(session: SessionDep, provider: ProviderDep) -> AiOut:
     return _out(session, found)
 
 
+class SelfTestIn(BaseModel):
+    with_grading: bool = False
+    """Also the three small paid calls (about 8k tokens)."""
+
+
+class CheckOut(BaseModel):
+    id: str
+    """e.g. "version", "grade"."""
+    state: Literal["waiting", "running", "passed", "failed"]
+    values: dict[str, str]
+    """What it found (e.g. points and tokens), for the sentence Settings shows."""
+    problem: str
+    """What went wrong, in the provider's own words where it gave any."""
+    remedy: Remedy | None
+    resume_at: datetime | None
+    """For "wait": when the usage window resets."""
+
+
+class SelfTestOut(BaseModel):
+    with_grading: bool
+    started_at: datetime
+    finished_at: datetime | None
+    passed: bool | None
+    """None while it runs."""
+    needs_update: bool
+    """Something failed that only a TRACE update fixes."""
+    checks: list[CheckOut]
+    report: str | None
+    """Once it failed: versions and outcomes in Markdown, for an issue on GitHub."""
+
+
+@router.get(path="/self-test")
+def get_self_test(self_tests: SelfTestsDep, provider: ProviderDep) -> SelfTestOut | None:
+    """The running or last self-test since TRACE started; None if there was none."""
+    run: SelfTestRun | None = self_tests.current(_provider(provider).id)
+    return _self_test_out(run) if run is not None else None
+
+
+@router.post(path="/self-test")
+def start_self_test(
+    body: SelfTestIn, sessions: SessionsDep, self_tests: SelfTestsDep, provider: ProviderDep
+) -> SelfTestOut:
+    """Starts it in the background; GET shows each check as it finishes. 409
+    `self_test_running` while one runs, `no_self_test` for a provider without one."""
+    run: SelfTestRun = self_tests.start(sessions, _provider(provider), body.with_grading)
+    return _self_test_out(run)
+
+
+def _self_test_out(run: SelfTestRun) -> SelfTestOut:
+    checks: list[CheckOut] = []
+    for check in run.checks:
+        result = check.result
+        state: Literal["waiting", "running", "passed", "failed"] = (
+            "running" if check.running else "waiting"
+        )
+        if result is not None:
+            state = "passed" if result.passed else "failed"
+        checks.append(
+            CheckOut(
+                id=check.id,
+                state=state,
+                values=result.values if result is not None else {},
+                problem=result.problem if result is not None else "",
+                remedy=result.remedy if result is not None else None,
+                resume_at=result.resume_at if result is not None else None,
+            )
+        )
+    return SelfTestOut(
+        with_grading=run.with_grading,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        passed=run.passed,
+        needs_update=run.needs_update,
+        checks=checks,
+        report=run.report() if run.passed is False else None,
+    )
+
+
 def _now() -> datetime:
     return datetime.now(tz=UTC)
 
@@ -285,6 +369,8 @@ def _out(session: Session, provider: Provider) -> AiOut:
         issue=ai.issue(connection, report, now),
         claude_code=_claude_code(settings) if provider.id == "claude_code" else None,
         fake=_fake_out(FakeSettings.of(settings.options)) if provider.id == "fake" else None,
+        can_self_test=provider.self_test(settings, with_grading=False) is not None,
+        last_self_test=self_test.get_summary(session, provider.id),
     )
 
 

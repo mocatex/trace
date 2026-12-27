@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import Settings
 from trace_app.llm.provider import Provider
+from trace_app.services.self_test import SelfTests
 from trace_app.storage.data_dir import DataDir
 
 
@@ -38,6 +39,16 @@ def get_provider(request: Request) -> Provider | None:
 
 
 ProviderDep = Annotated[Provider | None, Depends(get_provider)]
+
+
+def get_self_tests(request: Request) -> SelfTests:
+    """The self-test from Settings > AI: one at a time in TRACE."""
+    self_tests = request.app.state.self_tests
+    assert isinstance(self_tests, SelfTests)
+    return self_tests
+
+
+SelfTestsDep = Annotated[SelfTests, Depends(get_self_tests)]
 
 
 def get_session(request: Request) -> Iterator[Session]:

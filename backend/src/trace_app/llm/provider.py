@@ -179,6 +179,42 @@ class LoginFlow(Protocol):
         ...
 
 
+Remedy = Literal["start_container", "log_in", "wait", "choose_model", "subscription", "update"]
+"""What fixes a failed self-test check: start TRACE in its container, log in again, wait for
+the usage window's reset, choose another model, look at the subscription, or (nothing the
+teacher can do) a TRACE update."""
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """One self-test check (M8 step 4b)."""
+
+    id: str
+    """e.g. "version", "grade": the Settings page names it."""
+    passed: bool
+    values: dict[str, str] = field(default_factory=dict)
+    """What it found, for the Settings page's sentence (e.g. points and tokens)."""
+    problem: str = ""
+    """What went wrong, in the provider's own words where it gave any."""
+    remedy: Remedy | None = None
+    resume_at: datetime | None = None
+    """For "wait": when the usage window resets."""
+    report: ConnectionReport | None = None
+    """What a call told about the connection, stored like after "Check connection"."""
+    output: tuple[str, ...] = ()
+    """The call's raw output, for the contract test (never shown)."""
+
+
+class SelfTest(Protocol):
+    """Checks that a provider still behaves the way TRACE relies on (the contract test's checks,
+    from Settings); one check at a time, so Settings can show each as it finishes."""
+
+    checks: tuple[str, ...]
+    """In order; the paid ones only when asked for."""
+
+    def run(self, check: str) -> CheckResult: ...
+
+
 class Provider(Protocol):
     id: ProviderId
     available: bool
@@ -215,4 +251,9 @@ class Provider(Protocol):
     ) -> GraderBackend:
         """Reads `settings` at every answer (with a grading model chosen) and passes on what
         each call told about the connection."""
+        ...
+
+    def self_test(self, settings: ProviderSettings, with_grading: bool) -> SelfTest | None:
+        """Its self-test (free checks, plus a few small paid calls `with_grading`, which then
+        use `settings.grading`); None if it has none."""
         ...

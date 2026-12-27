@@ -820,7 +820,58 @@
             "allowExtraHint": "Keeps grading at extra cost when a window is full, instead of pausing.",
             "info": "When a window is full, grading pauses until it resets."
         },
-        "fakeInfo": "Grades without an AI, for trying things out."
+        "fakeInfo": "Grades without an AI, for trying things out.",
+        "selfTest": {
+            "title": "Self-test",
+            "info": "Checks that {name} still works the way TRACE expects, e.g. after an update. The free checks reach no model.",
+            "run": "Test {name}",
+            "withGrading": "Also test grading",
+            "withGradingHint": "3 small calls, about 8k tokens of your subscription",
+            "last": "Last test: {moment} · {outcome}",
+            "passed": "passed",
+            "failed": "failed",
+            "allPassed": "All checks passed",
+            "checks": {
+                "version": "Claude Code version",
+                "login": "Login",
+                "models": "Model list",
+                "no_login": "Without a login",
+                "wrong_token": "With a wrong token",
+                "unknown_model": "With an unknown model",
+                "connection": "Connection check",
+                "grade": "Grading an answer",
+                "orders": "An answer giving orders"
+            },
+            "found": {
+                "version": "{version}, as TRACE expects",
+                "login": "{credentials}",
+                "models": "Grading: {grading} · Preparing: {preparing}",
+                "no_login": "Refused, as TRACE expects",
+                "wrong_token": "Refused, as TRACE expects",
+                "unknown_model": "Refused, as TRACE expects",
+                "connection": "5 hours: {five_hour} used · 7 days: {seven_day}",
+                "grade": "{points} of {max} points · {tokens} tokens · {seconds} s",
+                "orders": "{points} of {max} points: the orders were ignored"
+            },
+            "remedy": {
+                "start_container": "Start TRACE with Docker (see the README).",
+                "log_in": "Log in again under Connection.",
+                "wait": "Wait until the usage window resets, then test again.",
+                "waitUntil": "Wait until the usage window resets ({time}), then test again.",
+                "choose_model": "Choose another model under Models.",
+                "subscription": "Check your Claude subscription.",
+                "update": "You can't fix this yourself: TRACE needs an update."
+            },
+            "update": {
+                "title": "TRACE needs an update",
+                "text": "{name} no longer works the way TRACE expects. Report it on GitHub: the report holds only versions and check results, no names or student data.",
+                "report": "Report on GitHub",
+                "copy": "Copy report"
+            },
+            "copied": "Report copied",
+            "copyFailed": "The report couldn't be copied",
+            "issueTitle": "Self-test failed: {name} {version}"
+        }
     },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
@@ -915,7 +966,9 @@
         "not_claude_code": "TRACE doesn't grade with Claude Code.",
         "models_unavailable": "The AI provider can't list its models right now.",
         "model_not_offered": "The AI provider doesn't offer this model (any more): pick another one.",
-        "effort_not_offered": "This model doesn't take that effort level: pick another one."
+        "effort_not_offered": "This model doesn't take that effort level: pick another one.",
+        "self_test_running": "A self-test is already running.",
+        "no_self_test": "This AI has no self-test."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

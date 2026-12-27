@@ -26,6 +26,8 @@ export function claudeCodeAi(changes: Partial<Ai> = {}): Ai {
         issue: null,
         claude_code: { allow_extra_usage: false, token_created_on: null, token_expires_at: null },
         fake: null,
+        can_self_test: true,
+        last_self_test: null,
         ...changes,
     };
 }
@@ -58,6 +60,7 @@ export function fakeAi(changes: Partial<Ai> = {}): Ai {
         report: null,
         claude_code: null,
         fake: { delay_seconds: 1, flag_percent: 10, invalid_percent: 5, usage_limit_until: null },
+        can_self_test: false,
         ...changes,
     };
 }

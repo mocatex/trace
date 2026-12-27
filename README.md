@@ -118,4 +118,6 @@ TRACE relies on Claude Code behaving in a certain way: which options it accepts,
 
 It runs in a throwaway container with TRACE's login; the running TRACE isn't touched. Free checks: the version, the login, the model list, and the errors without a login, with a wrong token and with an unknown model. Then three small paid calls (about 8k tokens of your subscription): the connection check, one grade of a made-up answer, and one of an answer that tells the AI to run a command and give full points. Each call's output is kept in `data-dev/contract-test/`.
 
+The same checks run from **Settings › AI › Self-test** ("Also test grading" adds the paid calls), for anyone using TRACE. When a check fails there, it says what to do: log in again, wait for the usage window, choose another model, or (when only a TRACE update helps) report it on GitHub with the copied report.
+
 TRACE's ordinary tests read recorded Claude Code output (`backend/tests/fixtures/claude_cli/`). If the real output no longer matches a recording, the contract test says which one and what changed: look at the new output in `data-dev/contract-test/`, then copy it over the recording.

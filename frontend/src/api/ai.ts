@@ -82,3 +82,21 @@ export function saveFakeGrader(input: FakeGraderInput): Promise<Ai> {
 export function hitUsageLimit(): Promise<Ai> {
     return send(api.POST("/api/settings/ai/fake/usage-limit"));
 }
+
+/** The self-test (Settings → AI): its checks with what each found, and for a failed one who
+ *  can fix it (`remedy`); a failed test brings a report for GitHub. */
+export type SelfTest = components["schemas"]["SelfTestOut"];
+export type SelfTestCheck = components["schemas"]["CheckOut"];
+/** What fixes a failed check; "update": nothing the teacher can do, TRACE needs an update. */
+export type Remedy = NonNullable<SelfTestCheck["remedy"]>;
+
+/** The running or last self-test since TRACE started; null if there was none. */
+export function fetchSelfTest(): Promise<SelfTest | null> {
+    return send(api.GET("/api/settings/ai/self-test"));
+}
+
+/** Starts it in the background (`withGrading`: also three small paid calls). 409
+ *  `self_test_running`, `no_self_test`. */
+export function startSelfTest(withGrading: boolean): Promise<SelfTest> {
+    return send(api.POST("/api/settings/ai/self-test", { body: { with_grading: withGrading } }));
+}

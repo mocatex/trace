@@ -20,6 +20,7 @@ from trace_app.llm.claude_code import (
     check_connection,
     version_problem,
 )
+from trace_app.llm.claude_code_self_test import Capture, ClaudeCodeSelfTest, FreshCli, fresh_cli
 from trace_app.llm.claude_login import ClaudeLogin
 from trace_app.llm.provider import (
     Connection,
@@ -29,6 +30,7 @@ from trace_app.llm.provider import (
     ModelList,
     ProviderId,
     ProviderSettings,
+    SelfTest,
     Task,
     Trouble,
 )
@@ -80,10 +82,15 @@ class ClaudeCodeOptions:
 class ClaudeCodeProvider:
     id: ProviderId = "claude_code"
 
-    def __init__(self, cli: ClaudeCli | None, login: LoginFlow | None = None) -> None:
+    def __init__(
+        self, cli: ClaudeCli | None, login: LoginFlow | None = None, fresh: FreshCli | None = None
+    ) -> None:
         """`cli` is None outside TRACE's container: TRACE never runs the laptop's own Claude
-        Code."""
+        Code. `fresh`: Claude Code as on a fresh install, for the self-test."""
         self.cli: ClaudeCli | None = cli
+        self._fresh: FreshCli | None = (
+            fresh if fresh is not None or cli is None else fresh_cli(cli.expected_version)
+        )
         self.available: bool = cli is not None
         self.login: LoginFlow | None = (
             (login if login is not None else ClaudeLogin(cli)) if cli is not None else None
@@ -152,6 +159,22 @@ class ClaudeCodeProvider:
         report: Callable[[ConnectionReport], None],
     ) -> GraderBackend:
         return ClaudeCodeBackend(self._cli(), choice=lambda: _cli_choice(settings()), report=report)
+
+    def self_test(self, settings: ProviderSettings, with_grading: bool) -> SelfTest | None:
+        """On a CLI of its own that keeps what each run printed (and caches nothing)."""
+        if self.cli is None or self._fresh is None:
+            return None
+        capture = Capture(self.cli.runner)
+        return ClaudeCodeSelfTest(
+            cli=ClaudeCli(
+                expected_version=self.cli.expected_version, run=capture, environ=self.cli.environ
+            ),
+            capture=capture,
+            fresh=self._fresh,
+            grading=settings.grading if with_grading else None,
+            with_grading=with_grading,
+            default_choice=self.default_choice,
+        )
 
     def _cli(self) -> ClaudeCli:
         if self.cli is None:

@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.llm.contract import NOTES, Capture
-from trace_app.llm.claude_cli import TOKEN, ClaudeCli, ClaudeCliStatus
+from tests.llm.contract import NOTES
+from trace_app.llm.claude_cli import ClaudeCli, ClaudeCliStatus
 from trace_app.llm.claude_code_provider import ClaudeCodeProvider
-from trace_app.llm.provider import ModelChoice, ModelList
+from trace_app.llm.claude_code_self_test import ClaudeCodeSelfTest
+from trace_app.llm.provider import ModelChoice, ModelList, ProviderSettings, SelfTest
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
@@ -33,14 +34,9 @@ def pinned() -> str:
 
 
 @pytest.fixture(scope="session")
-def capture() -> Capture:
-    return Capture()
-
-
-@pytest.fixture(scope="session")
-def cli(pinned: str, capture: Capture) -> ClaudeCli:
+def provider(pinned: str) -> ClaudeCodeProvider:
     """Claude Code with TRACE's own login (the claude-config volume, or the token from .env)."""
-    cli = ClaudeCli(expected_version=pinned, run=capture)
+    cli = ClaudeCli(expected_version=pinned)
     status: ClaudeCliStatus = cli.status()
     if not status.logged_in:
         pytest.exit(
@@ -56,19 +52,15 @@ def cli(pinned: str, capture: Capture) -> ClaudeCli:
         else ""
     )
     NOTES.append(f"Claude Code {status.version}, logged in with: {status.credentials}{expires}")
-    return cli
+    return ClaudeCodeProvider(cli)
 
 
 @pytest.fixture(scope="session")
-def listing(cli: ClaudeCli) -> ModelList:
-    return cli.models()
-
-
-@pytest.fixture(scope="session")
-def grading_choice(listing: ModelList) -> ModelChoice:
+def grading_choice(provider: ClaudeCodeProvider) -> ModelChoice:
     """What TRACE picks for grading on a new install (the newest Opus, effort high), or the
     model in TRACE_CONTRACT_MODEL."""
-    choice: ModelChoice = ClaudeCodeProvider(cli=None).default_choice(listing, "grading")
+    listing: ModelList = provider.models()
+    choice: ModelChoice = provider.default_choice(listing, "grading")
     wanted: str | None = os.environ.get("TRACE_CONTRACT_MODEL")
     if wanted is not None and wanted.strip():
         efforts: tuple[str, ...] = next(
@@ -81,15 +73,14 @@ def grading_choice(listing: ModelList) -> ModelChoice:
     return choice
 
 
-@pytest.fixture
-def no_login(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An empty config folder of its own and no token: Claude Code as on a fresh install. The
-    real login (the claude-config volume) is never touched."""
-    config: Path = tmp_path / "claude-config"
-    config.mkdir()
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
-    monkeypatch.delenv(TOKEN, raising=False)
-    return config
+@pytest.fixture(scope="session")
+def self_test(provider: ClaudeCodeProvider, grading_choice: ModelChoice) -> ClaudeCodeSelfTest:
+    """The same checks as "Test Claude Code" in Settings > AI, with grading."""
+    test: SelfTest | None = provider.self_test(
+        ProviderSettings(grading=grading_choice), with_grading=True
+    )
+    assert isinstance(test, ClaudeCodeSelfTest)
+    return test
 
 
 @pytest.fixture(scope="session")

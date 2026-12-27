@@ -9,6 +9,7 @@ from pathlib import Path
 from tests.helpers import write_lock_free
 from trace_app.llm.claude_cli import TOKEN, ClaudeCli, OnLine, Ran
 from trace_app.llm.claude_code_provider import ClaudeCodeProvider
+from trace_app.llm.claude_code_self_test import Capture
 from trace_app.llm.provider import LoginAttempt, LoginError
 from trace_app.storage.data_dir import DataDir
 
@@ -49,6 +50,7 @@ class FakeClaude:
         call: str = "grade_ok.jsonl",
         login_expires_at: datetime = LOGIN_EXPIRES,
         data_dir: DataDir | None = None,
+        answers: dict[str, list[str]] | None = None,
     ) -> None:
         self.stored: bool = stored
         self.token: bool = token
@@ -57,6 +59,11 @@ class FakeClaude:
         self.login_expires_at: datetime = login_expires_at
         self.data_dir: DataDir | None = data_dir
         self.account_models: list[str] = lines("models.jsonl")
+        self.answers: dict[str, list[str]] = answers or {}
+        """Per model, its own answer instead of `call` (e.g. model_not_found)."""
+        self.no_login_call: list[str] = lines("not_logged_in.jsonl")
+        self.wrong_token_call: list[str] = lines("token_invalid.jsonl")
+        """How a fresh install answers a call (`fresh`): without a login, with a wrong token."""
         self.calls: list[list[str]] = []
         """The model calls (not the status or the model list)."""
         self.lock_free: list[bool] = []
@@ -94,9 +101,7 @@ class FakeClaude:
                 return _ran(BUILT_IN)
             return _ran(self.account_models if self.stored else lines("models_not_logged_in.jsonl"))
         self.calls.append(list(args))
-        for line in self.call:
-            on_line(line)
-        return _ran(self.call)
+        return _printed(self.answers.get(_model(args), self.call), on_line)
 
     def add_model(self, model: str, label: str) -> None:
         """A newer model comes out for the account."""
@@ -122,7 +127,16 @@ class FakeClaude:
 
     def provider(self) -> ClaudeCodeProvider:
         cli: ClaudeCli = self.cli()
-        return ClaudeCodeProvider(cli, login=FakeLogin(self, cli))
+        return ClaudeCodeProvider(cli, login=FakeLogin(self, cli), fresh=self.fresh)
+
+    def fresh(self, token: str | None) -> tuple[ClaudeCli, Capture]:
+        """Claude Code as on a fresh install (the self-test): not logged in, or with only this
+        token, which it can't check by itself."""
+        claude = FakeClaude(token=token is not None, version=self.version)
+        claude.call = self.wrong_token_call if token is not None else self.no_login_call
+        capture = Capture(claude)
+        environ: dict[str, str] = {TOKEN: token} if token is not None else {}
+        return ClaudeCli(expected_version="2.1.346", run=capture, environ=environ), capture
 
 
 class FakeLogin:
@@ -156,6 +170,18 @@ class FakeLogin:
 
     def logout(self) -> None:
         self.cli.logout()
+
+
+def _model(args: Sequence[str]) -> str:
+    return args[list(args).index("--model") + 1] if "--model" in args else ""
+
+
+def _printed(answer: list[str], on_line: OnLine) -> Ran:
+    """Line by line, stopped where TRACE stops reading (e.g. at the usage limit)."""
+    for index, line in enumerate(answer):
+        if on_line(line):
+            return _ran(answer[: index + 1])
+    return _ran(answer)
 
 
 def _ran(output: list[str]) -> Ran:

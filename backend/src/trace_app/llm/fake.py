@@ -39,6 +39,7 @@ from trace_app.llm.provider import (
     ModelList,
     ProviderId,
     ProviderSettings,
+    SelfTest,
     Task,
 )
 
@@ -157,6 +158,9 @@ class FakeProvider:
         report: Callable[[ConnectionReport], None],
     ) -> GraderBackend:
         return FakeBackend(lambda: FakeSettings.of(settings().options))
+
+    def self_test(self, settings: ProviderSettings, with_grading: bool) -> SelfTest | None:
+        return None  # nothing outside TRACE to check
 
 
 def _grade(request: GradeRequest, settings: FakeSettings) -> JSONObject:

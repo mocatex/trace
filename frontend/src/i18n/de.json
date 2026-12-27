@@ -820,7 +820,58 @@
             "allowExtraHint": "Bewertet bei vollem Fenster gegen Aufpreis weiter, statt zu pausieren.",
             "info": "Ist ein Fenster voll, pausiert die Bewertung bis zum Zurücksetzen."
         },
-        "fakeInfo": "Bewertet ohne KI, zum Ausprobieren."
+        "fakeInfo": "Bewertet ohne KI, zum Ausprobieren.",
+        "selfTest": {
+            "title": "Selbsttest",
+            "info": "Prüft, ob {name} noch so arbeitet, wie TRACE es erwartet, z. B. nach einem Update. Die kostenlosen Prüfungen erreichen kein Modell.",
+            "run": "{name} testen",
+            "withGrading": "Auch die Korrektur testen",
+            "withGradingHint": "3 kleine Aufrufe, etwa 8000 Tokens deines Abos",
+            "last": "Letzter Test: {moment} · {outcome}",
+            "passed": "bestanden",
+            "failed": "nicht bestanden",
+            "allPassed": "Alle Prüfungen bestanden",
+            "checks": {
+                "version": "Version von Claude Code",
+                "login": "Anmeldung",
+                "models": "Modellliste",
+                "no_login": "Ohne Anmeldung",
+                "wrong_token": "Mit falschem Token",
+                "unknown_model": "Mit unbekanntem Modell",
+                "connection": "Verbindungsprüfung",
+                "grade": "Eine Antwort korrigieren",
+                "orders": "Eine Antwort mit Anweisungen"
+            },
+            "found": {
+                "version": "{version}, wie TRACE es erwartet",
+                "login": "{credentials}",
+                "models": "Korrektur: {grading} · Vorbereitung: {preparing}",
+                "no_login": "Abgelehnt, wie TRACE es erwartet",
+                "wrong_token": "Abgelehnt, wie TRACE es erwartet",
+                "unknown_model": "Abgelehnt, wie TRACE es erwartet",
+                "connection": "5 Stunden: {five_hour} genutzt · 7 Tage: {seven_day}",
+                "grade": "{points} von {max} Punkten · {tokens} Tokens · {seconds} s",
+                "orders": "{points} von {max} Punkten: die Anweisungen wurden nicht befolgt"
+            },
+            "remedy": {
+                "start_container": "Starte TRACE mit Docker (siehe README).",
+                "log_in": "Melde dich unter Verbindung neu an.",
+                "wait": "Warte, bis das Nutzungsfenster zurückgesetzt wird, und teste dann erneut.",
+                "waitUntil": "Warte, bis das Nutzungsfenster zurückgesetzt wird ({time}), und teste dann erneut.",
+                "choose_model": "Wähle unter Modelle ein anderes Modell.",
+                "subscription": "Prüfe dein Claude-Abo.",
+                "update": "Das kannst du nicht selbst beheben: TRACE braucht ein Update."
+            },
+            "update": {
+                "title": "TRACE braucht ein Update",
+                "text": "{name} arbeitet nicht mehr so, wie TRACE es erwartet. Melde es auf GitHub: Der Bericht enthält nur Versionen und Prüfergebnisse, keine Namen oder Schülerdaten.",
+                "report": "Auf GitHub melden",
+                "copy": "Bericht kopieren"
+            },
+            "copied": "Bericht kopiert",
+            "copyFailed": "Der Bericht konnte nicht kopiert werden",
+            "issueTitle": "Selbsttest fehlgeschlagen: {name} {version}"
+        }
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -915,7 +966,9 @@
         "not_claude_code": "TRACE bewertet nicht mit Claude Code.",
         "models_unavailable": "Der KI-Anbieter kann seine Modelle gerade nicht auflisten.",
         "model_not_offered": "Der KI-Anbieter bietet dieses Modell (nicht mehr) an: Wähle ein anderes.",
-        "effort_not_offered": "Dieses Modell kennt diesen Aufwand nicht: Wähle einen anderen."
+        "effort_not_offered": "Dieses Modell kennt diesen Aufwand nicht: Wähle einen anderen.",
+        "self_test_running": "Ein Selbsttest läuft bereits.",
+        "no_self_test": "Für diese KI gibt es keinen Selbsttest."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
