@@ -4,16 +4,31 @@ from collections.abc import Callable
 
 from trace_app.config import GraderBackendName
 from trace_app.llm.backend import GraderBackend
+from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.llm.claude_code import ClaudeCodeBackend, CliChoice
 from trace_app.llm.fake import FakeBackend, FakeSettings
 
 
 def make_grader(
-    name: GraderBackendName, fake_settings: Callable[[], FakeSettings]
+    name: GraderBackendName,
+    fake_settings: Callable[[], FakeSettings],
+    claude_cli: ClaudeCli | None,
+    cli_choice: Callable[[ClaudeCli], CliChoice],
 ) -> GraderBackend | None:
-    """None while that grader isn't built yet: Claude Code comes with M8, the API later.
-    `fake_settings` is read at every answer (the Settings page's "Fake grader" card)."""
-    return FakeBackend(fake_settings) if name == "fake" else None
+    """None while that grader isn't available: Claude Code runs only in TRACE's container
+    (`claude_cli` is None elsewhere), the API comes later. `fake_settings` and `cli_choice`
+    are read at every answer (the Settings page)."""
+    match name:
+        case "fake":
+            return FakeBackend(fake_settings)
+        case "cli":
+            if claude_cli is None:
+                return None
+            cli: ClaudeCli = claude_cli
+            return ClaudeCodeBackend(cli, choice=lambda: cli_choice(cli))
+        case "api":
+            return None
 
 
-def grader_available(name: GraderBackendName) -> bool:
-    return name == "fake"
+def grader_available(name: GraderBackendName, claude_cli: ClaudeCli | None) -> bool:
+    return name == "fake" or (name == "cli" and claude_cli is not None)

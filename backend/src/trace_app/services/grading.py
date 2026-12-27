@@ -442,7 +442,9 @@ def _ask(sessions: sessionmaker[Session], grader: GraderBackend, task: _Task) ->
             raise
         except GraderError as error:
             trouble = str(error) or type(error).__name__
-            last_call = _store_call(sessions, grader, task, request, started, error=trouble)
+            last_call = _store_call(
+                sessions, grader, task, request, started, error=trouble, raw=error.raw
+            )
             request = replace(request, attempt=attempt + 1)
             continue
         checked: Checked = check_grade(
@@ -489,8 +491,10 @@ def _store_call(
     reply: GradeReply | None = None,
     problems: str | None = None,
     error: str | None = None,
+    raw: str | None = None,
 ) -> int:
-    """Stored at once, in its own transaction: a call made is never lost."""
+    """Stored at once, in its own transaction: a call made is never lost. A failed call keeps
+    what the backend answered (`raw`), if anything."""
     call = LLMCall(
         exam_id=task.exam_id,
         exercise_id=task.exercise_id,
@@ -502,7 +506,7 @@ def _store_call(
         attempt=request.attempt,
         pseudonyms=[request.pseudonym],
         request=request.record(),
-        response_raw=reply.raw if reply is not None else None,
+        response_raw=reply.raw if reply is not None else raw,
         usage=reply.usage.record() if reply is not None else None,
         status="error" if reply is None else ("invalid" if problems is not None else "ok"),
         error=error or problems,

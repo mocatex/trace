@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from trace_app.api.answer_sheets import AnswerPartOut, parts_out
-from trace_app.api.deps import SessionDep, SettingsDep
+from trace_app.api.deps import ClaudeCliDep, SessionDep, SettingsDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
 from trace_app.db.models.grading import AIGrade, LLMCall
@@ -69,13 +69,19 @@ def get_grading(exam_id: int, session: SessionDep) -> GradingOut:
 
 
 @router.post(path="/exams/{exam_id}/grading/run", status_code=status.HTTP_201_CREATED)
-def start_run(exam_id: int, body: RunIn, session: SessionDep, settings: SettingsDep) -> GradingOut:
+def start_run(
+    exam_id: int,
+    body: RunIn,
+    session: SessionDep,
+    settings: SettingsDep,
+    claude_cli: ClaudeCliDep,
+) -> GradingOut:
     """Grades every answer without a current result. 409 `exam_not_grading`,
     `grading_running`, `grader_unavailable`, `not_pseudonymized`, `job_end_before_start`."""
     grading.start(
         session,
         exam_id,
-        grader_ready=grader_available(settings.grader_backend),
+        grader_ready=grader_available(settings.grader_backend, claude_cli),
         start_at=body.start_at,
         end_at=body.end_at,
     )

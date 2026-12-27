@@ -73,7 +73,7 @@ class Scripted:
             case "broken":
                 return FakeBackend(lambda: FakeSettings(invalid_percent=100)).grade(request)
             case "error":
-                raise GraderError("The call timed out")
+                raise GraderError("The call timed out", raw='{"type": "system"}')
             case "unavailable":
                 raise GraderUnavailableError("Claude Code isn't logged in")
             case "limit":
@@ -259,7 +259,8 @@ def test_twice_no_usable_result_leaves_the_answer_to_the_teacher(
         last: LLMCall = next(c for c in made if c.id == grade.llm_call_id)
         assert last.attempt == 2
     if failure == "error":
-        assert all(c.response_raw is None and c.model is None for c in made)
+        # What the backend printed before it failed is kept with the call.
+        assert all(c.response_raw == '{"type": "system"}' and c.model is None for c in made)
         assert {c.error for c in made} == {"The call timed out"}
 
 

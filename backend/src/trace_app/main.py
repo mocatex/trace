@@ -42,7 +42,7 @@ from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.claude_cli import ClaudeCli
 from trace_app.llm.graders import make_grader
-from trace_app.services import fake_grader
+from trace_app.services import claude_code, fake_grader
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.storage.data_dir import DataDir
@@ -66,6 +66,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     data_dir = DataDir(root=settings.data_dir)
     engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
+    # Claude Code exists only in TRACE's image, which sets the version it pins.
+    claude_cli: ClaudeCli | None = (
+        ClaudeCli(expected_version=settings.claude_version)
+        if settings.claude_version is not None
+        else None
+    )
     worker = JobWorker(
         context=JobContext(
             session_factory=session_factory,
@@ -74,6 +80,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             grader=make_grader(
                 settings.grader_backend,
                 fake_settings=lambda: fake_grader.read_fake_grader(session_factory),
+                claude_cli=claude_cli,
+                cli_choice=lambda cli: claude_code.grading_choice(session_factory, cli),
             ),
         ),
         handlers=HANDLERS,
@@ -122,11 +130,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.data_dir = data_dir
     app.state.session_factory = session_factory
-    app.state.claude_cli = (
-        ClaudeCli(expected_version=settings.claude_version)
-        if settings.claude_version is not None
-        else None
-    )
+    app.state.claude_cli = claude_cli
     register_error_handlers(app)
     app.include_router(health.router, prefix="/api")
     app.include_router(classes.router, prefix="/api")

@@ -120,6 +120,11 @@ class GraderError(Exception):
     """The call failed (timeout, refusal, broken response): the answer is tried again later or
     graded by hand."""
 
+    def __init__(self, message: str = "", raw: str | None = None) -> None:
+        super().__init__(message)
+        self.raw: str | None = raw
+        """What the backend answered, if anything: stored with the call."""
+
 
 class GraderUnavailableError(GraderError):
     """The grader can't work at all (not installed, not logged in): no answer can be graded,
@@ -132,6 +137,22 @@ class UsageLimitError(GraderError):
     def __init__(self, resume_after: datetime) -> None:
         super().__init__(f"Usage limit reached until {resume_after.isoformat()}")
         self.resume_after: datetime = resume_after
+
+
+@dataclass(frozen=True)
+class ModelOption:
+    """A model as its backend lists it. Names change with every release, so TRACE never
+    hard-codes them: it asks the backend (spec §7.5)."""
+
+    id: str
+    """The exact model, e.g. "claude-opus-5-6": what a setting stores."""
+    label: str
+    """e.g. "Opus 5.6"."""
+    description: str = ""
+    efforts: tuple[str, ...] = ()
+    """The effort levels it accepts ("low" … "max"); empty if it has none."""
+    older: bool = False
+    """The backend lists it among its older models."""
 
 
 class GraderBackend(Protocol):
