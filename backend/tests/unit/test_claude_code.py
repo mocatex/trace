@@ -20,7 +20,14 @@ from trace_app.llm.backend import (
     UsageLimitError,
 )
 from trace_app.llm.claude_cli import ClaudeCli, OnLine, Ran
-from trace_app.llm.claude_code import ClaudeCodeBackend, CliChoice
+from trace_app.llm.claude_code import (
+    ISOLATION,
+    ClaudeCodeBackend,
+    CliChoice,
+    CliReport,
+    UsageWindow,
+    check_connection,
+)
 
 FIXTURES: Path = Path(__file__).parents[1] / "fixtures" / "claude_cli"
 RESETS: int = 1798378200  # in the recording: 27.12.2026, 16:30 Swiss time
@@ -95,10 +102,11 @@ def grader(
     claude: FakeClaude,
     choice: CliChoice | None = None,
     now: Callable[[], datetime] = lambda: NOW,
+    report: Callable[[CliReport], None] = lambda _report: None,
 ) -> ClaudeCodeBackend:
     chosen: CliChoice = choice or CliChoice(model="claude-opus-5-6", effort="high")
     cli = ClaudeCli(expected_version="2.1.346", run=claude)
-    return ClaudeCodeBackend(cli, choice=lambda: chosen, now=now)
+    return ClaudeCodeBackend(cli, choice=lambda: chosen, report=report, now=now)
 
 
 def test_grades_an_answer() -> None:
@@ -318,3 +326,114 @@ def test_no_answer_in_time() -> None:
 
     with pytest.raises(GraderError, match="No answer within 300 s"):
         grader(claude).grade(request())
+
+
+# --- What each call tells about the connection (Settings) ---------------------------------------
+
+RECORDED_REPORT = CliReport(
+    checked_at=NOW,
+    credential_expires_at=datetime(2027, 1, 15, 3, 7, 8, 222000, tzinfo=UTC),
+    five_hour=UsageWindow(used=0.37, resets_at=datetime.fromtimestamp(RESETS, tz=UTC)),
+    seven_day=UsageWindow(used=0.15, resets_at=datetime.fromtimestamp(1798891200, tz=UTC)),
+)
+
+
+def test_each_call_reports_the_login_expiry_and_the_usage_windows() -> None:
+    reports: list[CliReport] = []
+
+    grader(FakeClaude(events("grade_ok.jsonl")), report=reports.append).grade(request())
+
+    assert reports == [RECORDED_REPORT]
+
+
+def test_a_failed_login_is_reported() -> None:
+    reports: list[CliReport] = []
+
+    with pytest.raises(GraderUnavailableError):
+        grader(FakeClaude(events("not_logged_in.jsonl")), report=reports.append).grade(request())
+
+    assert reports == [CliReport(checked_at=NOW, problem="Not logged in · Please run /login")]
+
+
+def test_a_call_that_told_nothing_reports_nothing() -> None:
+    reports: list[CliReport] = []
+
+    with pytest.raises(GraderError, match="No answer"):
+        grader(FakeClaude([], timed_out=True), report=reports.append).grade(request())
+
+    assert reports == []
+
+
+def test_storing_the_report_never_fails_a_grade(caplog: pytest.LogCaptureFixture) -> None:
+    def broken(_report: CliReport) -> None:
+        raise RuntimeError("database is locked")
+
+    reply: GradeReply = grader(FakeClaude(events("grade_ok.jsonl")), report=broken).grade(request())
+
+    assert reply.output == of_type(events("grade_ok.jsonl"), "result")["structured_output"]
+    assert "Couldn't store what Claude Code reported" in caplog.text
+
+
+def check(claude: FakeClaude) -> CliReport:
+    cli = ClaudeCli(expected_version="2.1.346", run=claude)
+    return check_connection(cli, CliChoice(model="claude-opus-5-6", effort="high"), now=NOW)
+
+
+def test_the_check_is_one_tiny_call_with_the_grading_model() -> None:
+    claude = FakeClaude(events("grade_ok.jsonl"))
+
+    report: CliReport = check(claude)
+
+    assert report == RECORDED_REPORT
+    [(args, stdin)] = claude.runs
+    assert args[args.index("--model") + 1] == "claude-opus-5-6"
+    assert args[args.index("--effort") + 1] == "low"  # a few dozen tokens, not a grading call
+    assert "--json-schema" not in args
+    assert all(option in args for option in ISOLATION)
+    assert json.loads(stdin)["message"]["content"] == [{"type": "text", "text": "OK?"}]
+
+
+@pytest.mark.parametrize(
+    "recording", ["not_logged_in.jsonl", "token_invalid.jsonl", "model_not_found.jsonl"]
+)
+def test_the_check_reports_claude_codes_own_words(recording: str) -> None:
+    report: CliReport = check(FakeClaude(events(recording)))
+
+    assert report.problem == of_type(events(recording), "result")["result"]
+
+
+def test_the_check_with_a_full_usage_window_is_no_problem() -> None:
+    found: list[Event] = events("grade_ok.jsonl")
+    limit: Event = of_type(found, "rate_limit_event")
+    limit["rate_limit_info"]["status"] = "rejected"
+    limit["rate_limit_info"]["unifiedWindows"]["five_hour"]["utilization"] = 1.0
+
+    report: CliReport = check(FakeClaude(found))
+
+    assert report.problem is None  # the login works; the window shows when grading goes on
+    assert report.five_hour == UsageWindow(
+        used=1.0, resets_at=datetime.fromtimestamp(RESETS, tz=UTC)
+    )
+
+
+def test_the_check_reports_a_server_error() -> None:
+    found: list[Event] = events("grade_ok.jsonl")
+    result: Event = of_type(found, "result")
+    result.update(is_error=True, result="API Error: 529 Overloaded", structured_output=None)
+
+    assert check(FakeClaude(found)).problem == "API Error: 529 Overloaded"
+
+
+def test_the_check_without_an_answer() -> None:
+    assert check(FakeClaude([], timed_out=True)).problem == "No answer within 60 s"
+
+
+def test_the_check_with_the_wrong_version_calls_nothing() -> None:
+    claude = FakeClaude(events("grade_ok.jsonl"), version="2.1.300")
+
+    report: CliReport = check(claude)
+
+    assert report.problem == (
+        "Claude Code 2.1.300 is installed, but TRACE was built and tested with 2.1.346"
+    )
+    assert claude.runs == []

@@ -82,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 fake_settings=lambda: fake_grader.read_fake_grader(session_factory),
                 claude_cli=claude_cli,
                 cli_choice=lambda cli: claude_code.grading_choice(session_factory, cli),
+                cli_report=lambda report: claude_code.store_report(session_factory, report),
             ),
         ),
         handlers=HANDLERS,

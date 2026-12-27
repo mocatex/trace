@@ -18,6 +18,7 @@ import {
     type FakeGraderInput,
 } from "@/api/settings";
 import AppPage from "@/components/AppPage.vue";
+import ClaudeCodeSection from "@/components/ClaudeCodeSection.vue";
 import ExamGradingFields from "@/components/ExamGradingFields.vue";
 import JobProgress from "@/components/JobProgress.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -224,6 +225,8 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                     :ui="CHOICE_UI"
                 />
             </section>
+            <!-- Above the exam defaults, which load later: the sidebar's link scrolls here. -->
+            <ClaudeCodeSection />
             <section class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]">
                 <div class="flex flex-col gap-2">
                     <h2 class="font-semibold text-highlighted">{{ t("settings.examDefaults") }}</h2>

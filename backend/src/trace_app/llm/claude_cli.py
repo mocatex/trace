@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import IO, Final
+from typing import IO, Final, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -179,13 +179,22 @@ class ClaudeCliStatus(BaseModel):
     login_expires_at: datetime | None
 
 
+ListedFrom = Literal["account", "built_in", "none"]
+
+
 @dataclass(frozen=True)
 class ModelList:
     models: list[ModelOption]
-    signed_in: bool
-    """Listed for a logged-in account: it has a plan, or the list names models by their full
-    ids. Without a login Claude Code lists only its short names ("opus", "sonnet"), not every
-    model the account may use."""
+    source: ListedFrom
+    """"account": the models the logged-in account may use (a login with a plan; the list names
+    them by their full ids). "built_in": logged in with a token (`claude setup-token`), which
+    can't see the account, so Claude Code lists only its built-in short names ("opus" = Opus
+    5.5 in 2.1.346), although newer models work too. "none": not logged in, the same short
+    names (tested 27.12.2026)."""
+
+    @property
+    def signed_in(self) -> bool:
+        return self.source != "none"
 
 
 class ClaudeCli:
@@ -277,7 +286,8 @@ is called."""
 
 def read_models(lines: Sequence[str]) -> ModelList | None:
     """The model list from Claude Code's answer to `_INITIALIZE`; None if there is none. Of the
-    account it keeps only whether it has a plan: email and organization are dropped unread."""
+    account it keeps only whether it has a plan or a token: email and organization are dropped
+    unread."""
     for line in lines:
         event: dict[str, JSONValue] | None = parse_json_object(line)
         if event is None or event.get("type") != "control_response":
@@ -291,14 +301,23 @@ def read_models(lines: Sequence[str]) -> ModelList | None:
         entries: JSONValue = inner.get("models")
         if not isinstance(entries, list):
             return None
-        account: JSONValue = inner.get("account")
-        full_ids: bool = any(
-            isinstance(entry, dict) and str(entry.get("value", "")).startswith("claude-")
-            for entry in entries
-        )
-        has_plan: bool = isinstance(account, dict) and account.get("subscriptionType") is not None
-        return ModelList(models=_options(entries), signed_in=has_plan or full_ids)
+        return ModelList(models=_options(entries), source=_listed_from(inner, entries))
     return None
+
+
+def _listed_from(answer: dict[str, JSONValue], entries: list[JSONValue]) -> ListedFrom:
+    account: JSONValue = answer.get("account")
+    if not isinstance(account, dict):
+        account = {}
+    full_ids: bool = any(
+        isinstance(entry, dict) and str(entry.get("value", "")).startswith("claude-")
+        for entry in entries
+    )
+    if account.get("subscriptionType") is not None or full_ids:
+        return "account"
+    if account.get("tokenSource") not in {None, "none"}:  # e.g. "CLAUDE_CODE_OAUTH_TOKEN"
+        return "built_in"
+    return "none"
 
 
 def _options(entries: JSONValue) -> list[ModelOption]:

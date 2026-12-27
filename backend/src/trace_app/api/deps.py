@@ -52,3 +52,14 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_sessions(request: Request) -> sessionmaker[Session]:
+    """For a route that does slow work (an AI call) between short sessions of its own, so no
+    transaction stays open while it waits (build plan §3.5)."""
+    session_factory = request.app.state.session_factory
+    assert isinstance(session_factory, sessionmaker)
+    return session_factory  # ty: ignore[unsound-return]  # main.create_app stores a sessionmaker[Session]
+
+
+SessionsDep = Annotated[sessionmaker[Session], Depends(get_sessions)]

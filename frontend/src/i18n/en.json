@@ -710,6 +710,63 @@
             "limitUntil": "Usage limit until {time}: a running run pauses and goes on by itself after that."
         }
     },
+    "claudeCode": {
+        "title": "Claude Code",
+        "hint": "Grades the answers with your Claude subscription. Every call also tells TRACE how your login and usage are doing.",
+        "native": "Claude Code runs only in TRACE's Docker container. Started like this, TRACE grades with the fake grader.",
+        "version": "Version",
+        "login": "Login",
+        "loggedIn": "logged in",
+        "notLoggedIn": "not logged in",
+        "expiresOn": "expires on {date}",
+        "grading": "Grading",
+        "preparing": "Preparing exercises",
+        "notChosen": "chosen at the first call",
+        "withEffort": "{model} · effort {effort}",
+        "lastCall": "Last call",
+        "noCallYet": "none yet",
+        "answered": "{moment} · answered",
+        "failedAt": "{moment} · failed",
+        "fiveHours": "5-hour window",
+        "sevenDays": "7-day window",
+        "fiveHourWindow": "Claude usage, 5-hour window",
+        "used": "{percent} % used",
+        "resets": "resets {moment}",
+        "usageAsOf": "As of the last call, {moment}.",
+        "extraUsage": "That call used paid extra usage.",
+        "check": "Check connection",
+        "checkHint": "One tiny call with the grading model.",
+        "checkOk": "Claude Code answered: the connection works.",
+        "issue": {
+            "missing": {
+                "title": "Claude Code doesn't run in TRACE's container",
+                "action": "Build TRACE's image again (docker compose build), then start it."
+            },
+            "wrong_version": {
+                "title": "Claude Code {version} is installed, but TRACE expects {expected}",
+                "action": "Build TRACE's image again (docker compose build), then start it."
+            },
+            "not_logged_in": {
+                "title": "Claude Code isn't logged in",
+                "action": "Create a token on your computer with \"claude setup-token\", put it into .env as CLAUDE_CODE_OAUTH_TOKEN and restart TRACE."
+            },
+            "failed": {
+                "title": "The last call to Claude Code failed",
+                "action": "Fix what it says (for a login problem: a new token in .env, then restart TRACE), then check the connection again."
+            },
+            "expired": {
+                "title": "Claude Code's login expired on {date}",
+                "action": "Create a new token on your computer with \"claude setup-token\", put it into .env as CLAUDE_CODE_OAUTH_TOKEN and restart TRACE."
+            },
+            "expires_soon": {
+                "title": "Claude Code's login expires on {date}",
+                "action": "Before then, create a new token on your computer with \"claude setup-token\", put it into .env as CLAUDE_CODE_OAUTH_TOKEN and restart TRACE."
+            }
+        },
+        "loggedInAccount": "logged in with your Claude account",
+        "loggedInToken": "logged in with the token from .env",
+        "builtInModels": "With a token, Claude Code can't see your account's models, only its own built-in list."
+    },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
         "unreachable": "The backend can't be reached. Is TRACE running?",
@@ -795,7 +852,8 @@
         "name_box_twice": "There's one name box: move it instead of drawing a second one.",
         "region_replacement_differs": "A copy's own region that replaces a template region keeps that region's exercise.",
         "strip_changed": "The pages have changed meanwhile (an upload was added or deleted): reload the page.",
-        "strip_invalid": "The pages can't be arranged like this: reload the page."
+        "strip_invalid": "The pages can't be arranged like this: reload the page.",
+        "not_in_container": "Claude Code runs only in TRACE's Docker container."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -805,10 +863,17 @@
         "ok": "Connected",
         "unreachable": "Backend not reachable",
         "details": "v{version} · grader: {backend}",
-        "cli": "Claude Code {version} · {login}",
         "loggedIn": "logged in",
-        "notLoggedIn": "not logged in",
-        "cliMissing": "Claude Code: not found"
+        "issue": {
+            "missing": "not found",
+            "wrong_version": "wrong version",
+            "not_logged_in": "not logged in",
+            "failed": "last call failed",
+            "expired": "login expired",
+            "expires_soon": "login expires {date}"
+        },
+        "cliName": "Claude Code",
+        "cliVersion": "Claude Code {version}"
     },
     "students": {
         "add": "Add student",

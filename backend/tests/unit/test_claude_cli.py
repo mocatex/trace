@@ -125,7 +125,7 @@ def test_models_as_claude_code_lists_them() -> None:
     listing: ModelList | None = read_models(fixture_lines("models.jsonl"))
 
     assert listing is not None
-    assert listing.signed_in
+    assert listing.source == "account"
     ids: list[str] = [option.id for option in listing.models]
     assert len(ids) == len(set(ids))  # "opus" and its model are one option; "default" left out
     assert ids[:6] == [
@@ -150,6 +150,7 @@ def test_without_a_login_only_the_short_names_are_listed() -> None:
     listing: ModelList | None = read_models(fixture_lines("models_not_logged_in.jsonl"))
 
     assert listing is not None
+    assert listing.source == "none"
     assert not listing.signed_in
     assert [option.id for option in listing.models] == [
         "claude-opus-5-5",
@@ -167,7 +168,24 @@ def test_a_list_with_full_model_ids_is_the_accounts() -> None:
     listing: ModelList | None = read_models([json.dumps(answer)])
 
     assert listing is not None
+    assert listing.source == "account"
+
+
+def test_a_token_sees_only_claude_codes_built_in_list() -> None:
+    # As in TRACE's container with the token from `claude setup-token` (27.12.2026): the
+    # account part names only where the token comes from, the list only the short names.
+    answer = json.loads(fixture_lines("models_not_logged_in.jsonl")[0])
+    answer["response"]["response"]["account"] = {
+        "apiProvider": "firstParty",
+        "tokenSource": "CLAUDE_CODE_OAUTH_TOKEN",
+    }
+
+    listing: ModelList | None = read_models([json.dumps(answer)])
+
+    assert listing is not None
+    assert listing.source == "built_in"
     assert listing.signed_in
+    assert newest(listing.models, "opus") is not None
 
 
 def test_no_model_list_in_other_output() -> None:

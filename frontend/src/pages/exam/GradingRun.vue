@@ -17,6 +17,7 @@ import { POLL_MS } from "@/composables/useJob";
 import { useSchedule } from "@/composables/useSchedule";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
+import RunUsage from "@/pages/exam/RunUsage.vue";
 import type { Schedule } from "@/schedule";
 
 const props = defineProps<{ exam: Exam }>();
@@ -187,6 +188,7 @@ async function ended(): Promise<void> {
             schedulable
             @finished="ended"
         />
+        <RunUsage v-if="running" />
 
         <dl
             v-if="grading && grading.answers > 0"

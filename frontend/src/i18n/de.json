@@ -710,6 +710,63 @@
             "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter."
         }
     },
+    "claudeCode": {
+        "title": "Claude Code",
+        "hint": "Bewertet die Antworten mit deinem Claude-Abo. Jeder Aufruf sagt TRACE auch, wie es um deine Anmeldung und deine Nutzung steht.",
+        "native": "Claude Code läuft nur in TRACEs Docker-Container. So gestartet, bewertet TRACE mit dem Testgrader.",
+        "version": "Version",
+        "login": "Anmeldung",
+        "loggedIn": "angemeldet",
+        "notLoggedIn": "nicht angemeldet",
+        "expiresOn": "läuft am {date} ab",
+        "grading": "Bewerten",
+        "preparing": "Aufgaben vorbereiten",
+        "notChosen": "wird beim ersten Aufruf gewählt",
+        "withEffort": "{model} · Aufwand {effort}",
+        "lastCall": "Letzter Aufruf",
+        "noCallYet": "noch keiner",
+        "answered": "{moment} · hat geantwortet",
+        "failedAt": "{moment} · fehlgeschlagen",
+        "fiveHours": "5-Stunden-Fenster",
+        "sevenDays": "7-Tage-Fenster",
+        "fiveHourWindow": "Claude-Nutzung, 5-Stunden-Fenster",
+        "used": "{percent} % genutzt",
+        "resets": "neu ab {moment}",
+        "usageAsOf": "Stand des letzten Aufrufs, {moment}.",
+        "extraUsage": "Dieser Aufruf hat bezahlte Zusatznutzung gebraucht.",
+        "check": "Verbindung prüfen",
+        "checkHint": "Ein winziger Aufruf mit dem Modell zum Bewerten.",
+        "checkOk": "Claude Code hat geantwortet: Die Verbindung funktioniert.",
+        "issue": {
+            "missing": {
+                "title": "Claude Code läuft nicht in TRACEs Container",
+                "action": "Baue TRACEs Image neu (docker compose build) und starte es."
+            },
+            "wrong_version": {
+                "title": "Claude Code {version} ist installiert, TRACE erwartet {expected}",
+                "action": "Baue TRACEs Image neu (docker compose build) und starte es."
+            },
+            "not_logged_in": {
+                "title": "Claude Code ist nicht angemeldet",
+                "action": "Erstelle auf deinem Computer mit \"claude setup-token\" ein Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+            },
+            "failed": {
+                "title": "Der letzte Aufruf von Claude Code ist fehlgeschlagen",
+                "action": "Behebe, was dort steht (bei einem Anmeldeproblem: ein neues Token in .env, dann TRACE neu starten), und prüfe danach die Verbindung."
+            },
+            "expired": {
+                "title": "Die Anmeldung von Claude Code ist am {date} abgelaufen",
+                "action": "Erstelle auf deinem Computer mit \"claude setup-token\" ein neues Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+            },
+            "expires_soon": {
+                "title": "Die Anmeldung von Claude Code läuft am {date} ab",
+                "action": "Erstelle vorher auf deinem Computer mit \"claude setup-token\" ein neues Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+            }
+        },
+        "loggedInAccount": "mit deinem Claude-Konto angemeldet",
+        "loggedInToken": "mit dem Token aus .env angemeldet",
+        "builtInModels": "Mit einem Token sieht Claude Code die Modelle deines Kontos nicht, nur seine eingebaute Liste."
+    },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
         "unreachable": "Das Backend ist nicht erreichbar. Läuft TRACE?",
@@ -795,7 +852,8 @@
         "name_box_twice": "Es gibt ein Namensfeld: Verschiebe es, statt ein zweites zu zeichnen.",
         "region_replacement_differs": "Ein eigener Bereich einer Arbeit, der einen Bereich der Vorlage ersetzt, behält dessen Aufgabe.",
         "strip_changed": "Die Seiten haben sich inzwischen geändert (ein Upload kam dazu oder wurde gelöscht): Lade die Seite neu.",
-        "strip_invalid": "So lassen sich die Seiten nicht anordnen: Lade die Seite neu."
+        "strip_invalid": "So lassen sich die Seiten nicht anordnen: Lade die Seite neu.",
+        "not_in_container": "Claude Code läuft nur in TRACEs Docker-Container."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -805,10 +863,17 @@
         "ok": "Verbunden",
         "unreachable": "Backend nicht erreichbar",
         "details": "v{version} · Korrektur: {backend}",
-        "cli": "Claude Code {version} · {login}",
         "loggedIn": "angemeldet",
-        "notLoggedIn": "nicht angemeldet",
-        "cliMissing": "Claude Code: nicht gefunden"
+        "issue": {
+            "missing": "nicht gefunden",
+            "wrong_version": "falsche Version",
+            "not_logged_in": "nicht angemeldet",
+            "failed": "letzter Aufruf fehlgeschlagen",
+            "expired": "Anmeldung abgelaufen",
+            "expires_soon": "Anmeldung läuft am {date} ab"
+        },
+        "cliName": "Claude Code",
+        "cliVersion": "Claude Code {version}"
     },
     "students": {
         "add": "Lernende hinzufügen",

@@ -1001,6 +1001,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/claude-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Claude Code
+         * @description Claude Code's state for Settings. Asks Claude Code itself at most once a minute.
+         */
+        get: operations["get_claude_code_api_settings_claude_code_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/claude-code/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Claude Code
+         * @description One tiny call with the grading model (a few dozen tokens): does the login work, may the
+         *     account use the model, when does the login expire, how full is the usage window. 409
+         *     `not_in_container` when TRACE runs natively.
+         */
+        post: operations["check_claude_code_api_settings_claude_code_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -2054,6 +2096,71 @@ export interface components {
             /** Login Expires At */
             login_expires_at: string | null;
         };
+        /**
+         * ClaudeCodeIssue
+         * @description The most important thing to fix about Claude Code, for the sidebar and Settings.
+         */
+        ClaudeCodeIssue: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "missing" | "wrong_version" | "not_logged_in" | "failed" | "expired" | "expires_soon";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+            /** Message */
+            message?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
+        /** ClaudeCodeOut */
+        ClaudeCodeOut: {
+            /** In Container */
+            in_container: boolean;
+            /** In Use */
+            in_use: boolean;
+            /** Version */
+            version: string | null;
+            /** Expected Version */
+            expected_version: string | null;
+            /** Logged In */
+            logged_in: boolean;
+            /** Auth Method */
+            auth_method: string | null;
+            grading: components["schemas"]["ModelSetting"] | null;
+            preparing: components["schemas"]["ModelSetting"] | null;
+            /** Models From */
+            models_from: ("account" | "built_in") | null;
+            report: components["schemas"]["CliReport"] | null;
+            issue: components["schemas"]["ClaudeCodeIssue"] | null;
+        };
+        /**
+         * CliReport
+         * @description What the last call told about the connection: stored after every grading call and
+         *     every check, and shown in Settings (spec §7.5). A token login can't be checked without a
+         *     call: `claude auth status` says "logged in" for any token and knows no expiry date.
+         */
+        CliReport: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Problem */
+            problem?: string | null;
+            /** Credential Expires At */
+            credential_expires_at?: string | null;
+            five_hour?: components["schemas"]["UsageWindow"] | null;
+            seven_day?: components["schemas"]["UsageWindow"] | null;
+            /**
+             * Using Extra Usage
+             * @default false
+             */
+            using_extra_usage: boolean;
+        };
         /** CopyAnswerOut */
         CopyAnswerOut: {
             /** Is Blank */
@@ -2796,6 +2903,7 @@ export interface components {
             version: string;
             grader_backend: components["schemas"]["GraderBackendName"];
             claude_cli: components["schemas"]["ClaudeCliStatus"] | null;
+            claude_issue: components["schemas"]["ClaudeCodeIssue"] | null;
             /** Dev Tools */
             dev_tools: boolean;
         };
@@ -2987,6 +3095,13 @@ export interface components {
             criterion: string;
             /** Deduction */
             deduction: number;
+        };
+        /** ModelSetting */
+        ModelSetting: {
+            /** Model */
+            model: string;
+            /** Effort */
+            effort: string | null;
         };
         /** ModuleIn */
         ModuleIn: {
@@ -3540,6 +3655,16 @@ export interface components {
              * @default false
              */
             delete_grades: boolean;
+        };
+        /**
+         * UsageWindow
+         * @description One of the subscription's usage windows, as a call reported it.
+         */
+        UsageWindow: {
+            /** Used */
+            used: number;
+            /** Resets At */
+            resets_at?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -6515,6 +6640,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FakeGraderOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_claude_code_api_settings_claude_code_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaudeCodeOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_claude_code_api_settings_claude_code_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaudeCodeOut"];
                 };
             };
             /** @description Not Found */

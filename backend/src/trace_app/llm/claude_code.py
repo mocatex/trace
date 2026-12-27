@@ -15,10 +15,11 @@ What TRACE does with each outcome:
   answer is tried once more, then graded by hand.
 """
 
+import contextlib
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
@@ -63,12 +64,40 @@ class CliChoice:
 
 
 @dataclass(frozen=True)
+class UsageWindow:
+    """One of the subscription's usage windows, as a call reported it."""
+
+    used: float
+    """The share used: 0.37 is 37 %; above 1 when usage legitimately ran past it."""
+    resets_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class Limit:
-    """Claude Code's last report on the subscription's usage window."""
+    """Claude Code's last report on the subscription's usage."""
 
     status: str
     """"allowed", "allowed_warning" or "rejected" (calls are refused)."""
     resets_at: datetime | None = None
+    """When the limiting window resets."""
+    using_extra_usage: bool = False
+    five_hour: UsageWindow | None = None
+    seven_day: UsageWindow | None = None
+
+
+@dataclass(frozen=True)
+class CliReport:
+    """What the last call told about the connection: stored after every grading call and
+    every check, and shown in Settings (spec §7.5). A token login can't be checked without a
+    call: `claude auth status` says "logged in" for any token and knows no expiry date."""
+
+    checked_at: datetime
+    problem: str | None = None
+    """Why no answer could be graded (not logged in, an invalid token, a model the account
+    can't use, the wrong version); None if Claude Code answered."""
+    credential_expires_at: datetime | None = None
+    five_hour: UsageWindow | None = None
+    seven_day: UsageWindow | None = None
     using_extra_usage: bool = False
 
 
@@ -122,13 +151,52 @@ class Stream:
 def _limit(info: JSONValue) -> Limit | None:
     if not isinstance(info, dict):
         return None
-    resets: JSONValue = info.get("resetsAt")  # Unix seconds
+    windows: JSONValue = info.get("unifiedWindows")
     return Limit(
         status=str(info.get("status") or ""),
-        resets_at=datetime.fromtimestamp(resets, tz=UTC)
-        if isinstance(resets, int | float)
-        else None,
+        resets_at=_unix_time(info.get("resetsAt")),
         using_extra_usage=info.get("isUsingOverage") is True,
+        five_hour=_window(windows.get("five_hour")) if isinstance(windows, dict) else None,
+        seven_day=_window(windows.get("seven_day")) if isinstance(windows, dict) else None,
+    )
+
+
+def _window(value: JSONValue) -> UsageWindow | None:
+    if not isinstance(value, dict) or not isinstance(value.get("utilization"), int | float):
+        return None
+    used: JSONValue = value["utilization"]
+    assert isinstance(used, int | float)
+    return UsageWindow(used=float(used), resets_at=_unix_time(value.get("resetsAt")))
+
+
+def _unix_time(value: JSONValue) -> datetime | None:
+    return datetime.fromtimestamp(value, tz=UTC) if isinstance(value, int | float) else None
+
+
+def _iso_time(value: JSONValue) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    with contextlib.suppress(ValueError):
+        return datetime.fromisoformat(value)
+    return None
+
+
+def _report(stream: Stream, ran: Ran, now: datetime) -> CliReport | None:
+    """What a call told about the connection; None if it told nothing (e.g. no answer in
+    time)."""
+    if stream.error in UNAVAILABLE:
+        return CliReport(checked_at=now, problem=_message_text(stream, ran))
+    if stream.result is None and stream.limit is None:
+        return None
+    limit: Limit | None = stream.limit
+    return CliReport(
+        checked_at=now,
+        credential_expires_at=_iso_time(stream.result.get("credential_expires_at"))
+        if stream.result is not None
+        else None,
+        five_hour=limit.five_hour if limit is not None else None,
+        seven_day=limit.seven_day if limit is not None else None,
+        using_extra_usage=limit is not None and limit.using_extra_usage,
     )
 
 
@@ -139,11 +207,14 @@ class ClaudeCodeBackend:
         self,
         cli: ClaudeCli,
         choice: Callable[[], CliChoice],
+        report: Callable[[CliReport], None] = lambda _report: None,
         now: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
     ) -> None:
         self._cli: ClaudeCli = cli
         self._choice: Callable[[], CliChoice] = choice
         """Read at every answer, so a change in Settings counts from the next answer on."""
+        self._report: Callable[[CliReport], None] = report
+        """Gets what each call told about the connection (Settings)."""
         self._now: Callable[[], datetime] = now
         self._paused_until: datetime | None = None
         """Set after a call used paid extra usage the teacher doesn't allow."""
@@ -174,21 +245,24 @@ class ClaudeCodeBackend:
             ran: Ran = self._cli.run(args, _message(request), TIMEOUT_SECONDS, stream.read)
         except OSError as error:
             raise GraderUnavailableError(f"Claude Code doesn't start: {error}") from error
+        report: CliReport | None = _report(stream, ran, self._now())
+        if report is not None:
+            self._pass_on(report)
         reply: GradeReply = self._reply(stream, ran, choice)
         if stream.limit is not None and stream.limit.using_extra_usage:
             self._extra_usage(stream.limit, choice)
         return reply
 
     def _check_version(self) -> None:
-        """Runs only the CLI version pinned in TRACE's image (build plan §3.9)."""
-        status: ClaudeCliStatus = self._cli.status()
-        if status.version is None:
-            raise GraderUnavailableError("Claude Code doesn't run in TRACE's container")
-        if status.version != status.expected_version:
-            raise GraderUnavailableError(
-                f"Claude Code {status.version} is installed, but TRACE was built and tested "
-                f"with {status.expected_version}"
-            )
+        problem: str | None = version_problem(self._cli.status())
+        if problem is not None:
+            raise GraderUnavailableError(problem)
+
+    def _pass_on(self, report: CliReport) -> None:
+        try:
+            self._report(report)
+        except Exception:  # only shown in Settings: never fail a grade over it
+            logger.exception("Couldn't store what Claude Code reported")
 
     def _reply(self, stream: Stream, ran: Ran, choice: CliChoice) -> GradeReply:
         raw: str = "".join(ran.lines)
@@ -231,6 +305,56 @@ class ClaudeCodeBackend:
             "Claude Code used paid extra usage: grading pauses until %s",
             self._paused_until.isoformat(),
         )
+
+
+def version_problem(status: ClaudeCliStatus) -> str | None:
+    """TRACE runs only the CLI version pinned in its image (build plan §3.9)."""
+    if status.version is None:
+        return "Claude Code doesn't run in TRACE's container"
+    if status.version != status.expected_version:
+        return (
+            f"Claude Code {status.version} is installed, but TRACE was built and tested with "
+            f"{status.expected_version}"
+        )
+    return None
+
+
+CHECK_TIMEOUT_SECONDS: Final[float] = 60
+_CHECK_PROMPT: Final[str] = "Answer with the single word OK."
+_CHECK_MESSAGE: Final[str] = (
+    '{"type":"user","message":{"role":"user","content":[{"type":"text","text":"OK?"}]}}\n'
+)
+
+
+def check_connection(cli: ClaudeCli, choice: CliChoice, now: datetime) -> CliReport:
+    """One tiny call (a few dozen tokens, effort low) with the grading model: does the login
+    work, may the account use the model, when does the login expire, how full is the usage
+    window."""
+    problem: str | None = version_problem(cli.status())
+    if problem is not None:
+        return CliReport(checked_at=now, problem=problem)
+    args: list[str] = [*STREAM_JSON, "--system-prompt", _CHECK_PROMPT, *ISOLATION]
+    args += ["--model", choice.model]
+    if choice.effort is not None:
+        args += ["--effort", "low"]
+    stream = Stream()
+    try:
+        ran: Ran = cli.run(args, _CHECK_MESSAGE, CHECK_TIMEOUT_SECONDS, stream.read)
+    except OSError as error:
+        return CliReport(checked_at=now, problem=f"Claude Code doesn't start: {error}")
+    report: CliReport | None = _report(stream, ran, now)
+    if ran.timed_out:
+        return CliReport(checked_at=now, problem=f"No answer within {CHECK_TIMEOUT_SECONDS:.0f} s")
+    if report is None:
+        return CliReport(
+            checked_at=now,
+            problem=f"Claude Code ended without a result: {_message_text(stream, ran)}",
+        )
+    refused: bool = stream.limit is not None and stream.limit.status == "rejected"
+    failed: bool = stream.result is not None and stream.result.get("is_error") is True
+    if report.problem is None and failed and not refused and stream.error != USAGE_LIMIT:
+        return replace(report, problem=_message_text(stream, ran))
+    return report
 
 
 def _message(request: GradeRequest) -> str:

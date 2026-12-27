@@ -31,3 +31,18 @@ export function saveFakeGrader(input: FakeGraderInput): Promise<FakeGrader> {
 export function hitUsageLimit(): Promise<FakeGrader> {
     return send(api.POST("/api/settings/fake-grader/usage-limit"));
 }
+
+/** Claude Code's state (Settings → Claude Code); only in TRACE's Docker container. */
+export type ClaudeCode = components["schemas"]["ClaudeCodeOut"];
+export type ClaudeCodeIssue = components["schemas"]["ClaudeCodeIssue"];
+/** One of the subscription's usage windows, as the last call reported it. */
+export type UsageWindow = components["schemas"]["UsageWindow"];
+
+export function fetchClaudeCode(): Promise<ClaudeCode> {
+    return send(api.GET("/api/settings/claude-code"));
+}
+
+/** One tiny call with the grading model (a few seconds). 409 `not_in_container` natively. */
+export function checkClaudeCode(): Promise<ClaudeCode> {
+    return send(api.POST("/api/settings/claude-code/check"));
+}
