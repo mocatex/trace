@@ -22,12 +22,24 @@ from trace_app.domain.exam_settings import Language
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.domain.points import points_text
 from trace_app.llm.backend import (
+    GraderBackend,
     GradeReply,
     GradeRequest,
     ImageBlock,
+    ModelOption,
     TextBlock,
     Usage,
     UsageLimitError,
+)
+from trace_app.llm.provider import (
+    Connection,
+    ConnectionReport,
+    LoginFlow,
+    ModelChoice,
+    ModelList,
+    ProviderId,
+    ProviderSettings,
+    Task,
 )
 
 MODEL: Final[str] = "fake"
@@ -45,6 +57,38 @@ class FakeSettings:
     """Share of the attempts whose points don't add up (rejected, then tried once more)."""
     usage_limit_until: datetime | None = None
     """Until then every call hits the usage limit."""
+
+    @classmethod
+    def of(cls, options: JSONObject) -> FakeSettings:
+        """From its stored options; what's missing is taken from `IN_TRACE`."""
+        until: JSONValue = options.get("usage_limit_until")
+        return cls(
+            delay_seconds=_number(options.get("delay_seconds"), IN_TRACE.delay_seconds),
+            flag_percent=int(_number(options.get("flag_percent"), IN_TRACE.flag_percent)),
+            invalid_percent=int(_number(options.get("invalid_percent"), IN_TRACE.invalid_percent)),
+            usage_limit_until=datetime.fromisoformat(until) if isinstance(until, str) else None,
+        )
+
+    def json(self) -> JSONObject:
+        return {
+            "delay_seconds": self.delay_seconds,
+            "flag_percent": self.flag_percent,
+            "invalid_percent": self.invalid_percent,
+            "usage_limit_until": self.usage_limit_until.isoformat()
+            if self.usage_limit_until is not None
+            else None,
+        }
+
+
+IN_TRACE: Final[FakeSettings] = FakeSettings(delay_seconds=1.0)
+"""In TRACE (not in tests): 1 s per answer, so a run can be watched; 10 % flags, 5 % broken
+results."""
+
+
+def _number(value: JSONValue, default: float) -> float:
+    return (
+        float(value) if isinstance(value, int | float) and not isinstance(value, bool) else default
+    )
 
 
 _TEXTS: Final[dict[Language, dict[str, str]]] = {
@@ -82,6 +126,34 @@ class FakeBackend:
         output: JSONObject = _grade(request, settings)
         raw: str = json.dumps(output, ensure_ascii=False)
         return GradeReply(output=output, raw=raw, model=MODEL, usage=_usage(request, raw))
+
+
+class FakeProvider:
+    """The fake grader as a provider: one model, nothing to log in to; its options are how it
+    behaves (Settings, only while TRACE runs with it)."""
+
+    id: ProviderId = "fake"
+    available: bool = True
+    login: LoginFlow | None = None
+
+    def connection(self, settings: ProviderSettings) -> Connection:
+        return Connection(credentials="not_needed", account_models=True)
+
+    def models(self) -> ModelList:
+        return ModelList(models=[ModelOption(id=MODEL, label="Fake grader")], source="account")
+
+    def default_choice(self, listing: ModelList, task: Task) -> ModelChoice:
+        return ModelChoice(model=MODEL)
+
+    def check(self, settings: ProviderSettings, now: datetime) -> ConnectionReport:
+        return ConnectionReport(checked_at=now)
+
+    def grader(
+        self,
+        settings: Callable[[], ProviderSettings],
+        report: Callable[[ConnectionReport], None],
+    ) -> GraderBackend:
+        return FakeBackend(lambda: FakeSettings.of(settings().options))
 
 
 def _grade(request: GradeRequest, settings: FakeSettings) -> JSONObject:

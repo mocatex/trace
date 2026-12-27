@@ -7,17 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from trace_app.llm.backend import GraderUnavailableError, ModelOption
+from trace_app.llm.backend import GraderError, GraderUnavailableError, ModelOption
 from trace_app.llm.claude_cli import (
+    TOKEN,
     ClaudeCli,
     ClaudeCliStatus,
-    ModelList,
     OnLine,
     Ran,
     newest,
     read_models,
     run_claude,
 )
+from trace_app.llm.provider import ModelList
 
 FIXTURES: Path = Path(__file__).parents[1] / "fixtures" / "claude_cli"
 
@@ -29,7 +30,13 @@ def fixture_lines(name: str) -> list[str]:
 def answering(answer: Callable[[Sequence[str]], str | None]) -> Callable[..., Ran]:
     """A runner whose `claude` prints `answer(args)`, or fails if that is None."""
 
-    def run(args: Sequence[str], _stdin: str, _timeout: float, _on_line: OnLine) -> Ran:
+    def run(
+        args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
         text: str | None = answer(args)
         if text is None:
             return Ran(lines=[], stderr="error", returncode=1)
@@ -86,7 +93,13 @@ def test_cli_missing() -> None:
 
 
 def test_cli_that_does_not_start() -> None:
-    def run(_args: Sequence[str], _stdin: str, _timeout: float, _on_line: OnLine) -> Ran:
+    def run(
+        _args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
         raise FileNotFoundError("claude")
 
     status: ClaudeCliStatus = ClaudeCli(expected_version="2.1.346", run=run).status()
@@ -116,6 +129,114 @@ def test_status_is_cached() -> None:
     claude_cli.status()
 
     assert len(calls) == 2  # --version and auth status, once each
+
+
+# ---- A stored login and the token ----------------------------------------------------------
+
+
+class Credentials:
+    """A `claude` with a stored login or not, and with the token in its environment or not:
+    `auth status` answers as Claude Code does (the token wins unless it's hidden)."""
+
+    def __init__(self, stored: bool, token: bool) -> None:
+        self.stored: bool = stored
+        self.token: bool = token
+        self.runs: list[tuple[list[str], frozenset[str]]] = []
+
+    def __call__(
+        self,
+        args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        hide: frozenset[str] = frozenset(),
+    ) -> Ran:
+        self.runs.append((list(args), hide))
+        if list(args) == ["--version"]:
+            return Ran(lines=["2.1.346 (Claude Code)\n"], stderr="", returncode=0)
+        if list(args) == ["auth", "status", "--json"]:
+            answer: dict[str, object] = {"loggedIn": False, "authMethod": "none"}
+            if self.token and TOKEN not in hide:
+                answer = {"loggedIn": True, "authMethod": "oauth_token", "loginExpiresAt": None}
+            elif self.stored:
+                answer = {
+                    "loggedIn": True,
+                    "authMethod": "claude.ai",
+                    "loginExpiresAt": "2027-01-15T03:07:08.222Z",
+                }
+            return Ran(lines=[json.dumps(answer)], stderr="", returncode=0)
+        if list(args) == ["auth", "logout"]:
+            self.stored = False
+            return Ran(lines=["Successfully logged out.\n"], stderr="", returncode=0)
+        return Ran(lines=[], stderr="", returncode=0)
+
+    def cli(self) -> ClaudeCli:
+        return ClaudeCli(
+            expected_version="2.1.346",
+            run=self,
+            environ={TOKEN: "made-up"} if self.token else {},
+        )
+
+    def hidden_in_calls(self) -> list[frozenset[str]]:
+        return [hide for args, hide in self.runs if args[:1] == ["-p"]]
+
+
+def test_a_stored_login_wins_over_the_token() -> None:
+    claude = Credentials(stored=True, token=True)
+    claude_cli: ClaudeCli = claude.cli()
+
+    status: ClaudeCliStatus = claude_cli.status()
+    claude_cli.run(["-p"], "", 10, lambda _line: False)
+
+    assert (status.credentials, status.auth_method) == ("login", "claude.ai")
+    assert status.login_expires_at is not None
+    assert claude.hidden_in_calls() == [frozenset({TOKEN})]  # Claude Code would prefer it
+
+
+def test_without_a_stored_login_the_token_is_used() -> None:
+    claude = Credentials(stored=False, token=True)
+    claude_cli: ClaudeCli = claude.cli()
+
+    status: ClaudeCliStatus = claude_cli.status()
+    claude_cli.run(["-p"], "", 10, lambda _line: False)
+
+    assert (status.credentials, status.auth_method) == ("token", "oauth_token")
+    assert status.login_expires_at is None
+    assert claude.hidden_in_calls() == [frozenset()]
+
+
+def test_neither_a_login_nor_a_token() -> None:
+    claude = Credentials(stored=False, token=False)
+
+    status: ClaudeCliStatus = claude.cli().status()
+
+    assert (status.credentials, status.logged_in) == ("none", False)
+    assert sum(args[:2] == ["auth", "status"] for args, _hide in claude.runs) == 1
+
+
+def test_logging_out_goes_back_to_the_token() -> None:
+    claude = Credentials(stored=True, token=True)
+    claude_cli: ClaudeCli = claude.cli()
+    assert claude_cli.status().credentials == "login"
+
+    claude_cli.logout()
+
+    assert (["auth", "logout"], frozenset({TOKEN})) in claude.runs
+    assert claude_cli.status().credentials == "token"  # asked again, not remembered
+
+
+def test_a_refused_logout() -> None:
+    def run(
+        args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
+        return Ran(lines=[], stderr="Error: something", returncode=1)
+
+    with pytest.raises(GraderError, match="didn't log out: Error: something"):
+        ClaudeCli(expected_version="2.1.346", run=run).logout()
 
 
 # ---- The models Claude Code offers ------------------------------------------------------------
@@ -210,7 +331,15 @@ def test_newest_of_a_family() -> None:
 def test_models_asks_claude_code_without_calling_a_model() -> None:
     asked: list[tuple[list[str], str]] = []
 
-    def run(args: Sequence[str], stdin: str, _timeout: float, _on_line: OnLine) -> Ran:
+    def run(
+        args: Sequence[str],
+        stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
+        if "-p" not in args:
+            return Ran(lines=[], stderr="", returncode=1)  # its status, asked first
         asked.append((list(args), stdin))
         return Ran(lines=fixture_lines("models.jsonl"), stderr="", returncode=0)
 
@@ -228,7 +357,15 @@ def test_models_asks_claude_code_without_calling_a_model() -> None:
 def test_a_list_without_login_is_not_remembered() -> None:
     asked: list[int] = []
 
-    def run(_args: Sequence[str], _stdin: str, _timeout: float, _on_line: OnLine) -> Ran:
+    def run(
+        args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
+        if "-p" not in args:
+            return Ran(lines=[], stderr="", returncode=1)  # its status, asked first
         asked.append(1)
         return Ran(lines=fixture_lines("models_not_logged_in.jsonl"), stderr="", returncode=0)
 
@@ -241,7 +378,13 @@ def test_a_list_without_login_is_not_remembered() -> None:
 
 @pytest.mark.parametrize("failure", ["no list", "does not start"])
 def test_models_when_claude_code_does_not_answer(failure: str) -> None:
-    def run(_args: Sequence[str], _stdin: str, _timeout: float, _on_line: OnLine) -> Ran:
+    def run(
+        _args: Sequence[str],
+        _stdin: str,
+        _timeout: float,
+        _on_line: OnLine,
+        _hide: frozenset[str] = frozenset(),
+    ) -> Ran:
         if failure == "does not start":
             raise FileNotFoundError("claude")
         return Ran(lines=[], stderr="Error: unknown option", returncode=1)

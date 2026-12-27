@@ -1,0 +1,175 @@
+"""Claude Code as TRACE's AI provider (spec §7.5): grading with the teacher's own Claude
+subscription, through the CLI in TRACE's Docker container.
+
+It's logged in either from TRACE's web page (stored in its config volume; the main path) or
+with the token from .env (`claude setup-token`; the fallback). A stored login wins: the token
+is then hidden from Claude Code (decided with the teacher, 27.12.2026).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Final
+
+from trace_app.domain.json import JSONObject, JSONValue
+from trace_app.llm.backend import GraderBackend, GraderUnavailableError, ModelOption
+from trace_app.llm.claude_cli import ClaudeCli, ClaudeCliStatus, newest
+from trace_app.llm.claude_code import (
+    ClaudeCodeBackend,
+    CliChoice,
+    check_connection,
+    version_problem,
+)
+from trace_app.llm.claude_login import ClaudeLogin
+from trace_app.llm.provider import (
+    Connection,
+    ConnectionReport,
+    LoginFlow,
+    ModelChoice,
+    ModelList,
+    ProviderId,
+    ProviderSettings,
+    Task,
+    Trouble,
+)
+
+FAMILIES: Final[dict[Task, str]] = {"grading": "opus", "preparing": "sonnet"}
+"""On first use: the newest Opus grades, the newest Sonnet prepares exercises."""
+EFFORT: Final[str] = "high"
+TOKEN_LIFETIME: Final[timedelta] = timedelta(days=365)
+"""A token from `claude setup-token` is valid for one year."""
+TOKEN_WARNING: Final[timedelta] = timedelta(days=30)
+"""Warn a month before the token runs out (decided with the teacher, 27.12.2026)."""
+LOGIN_WARNING: Final[timedelta] = timedelta(days=7)
+"""A stored login runs out sooner and is renewed from TRACE's web page in a minute."""
+NOT_HERE: Final[str] = "Claude Code runs only in TRACE's Docker container"
+
+
+@dataclass(frozen=True)
+class ClaudeCodeOptions:
+    allow_extra_usage: bool = False
+    """Go on with paid extra usage once the subscription's usage window is full. Off: the run
+    pauses until the window resets (decided with the teacher, 27.12.2026)."""
+    token_created_on: date | None = None
+    """When the teacher created the token in .env (entered once in Settings): Claude Code
+    knows no expiry date for a token, so TRACE warns a month before its year is up."""
+
+    @classmethod
+    def of(cls, options: JSONObject) -> ClaudeCodeOptions:
+        created: JSONValue = options.get("token_created_on")
+        return cls(
+            allow_extra_usage=options.get("allow_extra_usage") is True,
+            token_created_on=_day(created),
+        )
+
+    def json(self) -> JSONObject:
+        return {
+            "allow_extra_usage": self.allow_extra_usage,
+            "token_created_on": self.token_created_on.isoformat()
+            if self.token_created_on is not None
+            else None,
+        }
+
+    @property
+    def token_expires_at(self) -> datetime | None:
+        if self.token_created_on is None:
+            return None
+        return datetime.combine(self.token_created_on, time(), tzinfo=UTC) + TOKEN_LIFETIME
+
+
+class ClaudeCodeProvider:
+    id: ProviderId = "claude_code"
+
+    def __init__(self, cli: ClaudeCli | None, login: LoginFlow | None = None) -> None:
+        """`cli` is None outside TRACE's container: TRACE never runs the laptop's own Claude
+        Code."""
+        self.cli: ClaudeCli | None = cli
+        self.available: bool = cli is not None
+        self.login: LoginFlow | None = (
+            (login if login is not None else ClaudeLogin(cli)) if cli is not None else None
+        )
+
+    def connection(self, settings: ProviderSettings) -> Connection:
+        if self.cli is None:
+            return Connection(credentials="none", trouble="unavailable")
+        status: ClaudeCliStatus = self.cli.status()
+        if status.credentials == "login":
+            expires_at: datetime | None = status.login_expires_at
+            warn_before: timedelta = LOGIN_WARNING
+        else:
+            expires_at = (
+                ClaudeCodeOptions.of(settings.options).token_expires_at
+                if status.credentials == "token"
+                else None
+            )
+            warn_before = TOKEN_WARNING
+        return Connection(
+            credentials=status.credentials,
+            trouble=_trouble(status),
+            version=status.version,
+            expected_version=status.expected_version,
+            expires_at=expires_at,
+            warn_before=warn_before,
+            account_models=status.credentials == "login",
+        )
+
+    def models(self) -> ModelList:
+        return self._cli().models()
+
+    def default_choice(self, listing: ModelList, task: Task) -> ModelChoice:
+        if listing.source == "none":
+            raise GraderUnavailableError(
+                "Claude Code isn't logged in, so it can't tell which models your account offers"
+            )
+        family: str = FAMILIES[task]
+        option: ModelOption | None = newest(listing.models, family)
+        if option is None:
+            raise GraderUnavailableError(f"Claude Code offers no {family.title()} model")
+        return ModelChoice(model=option.id, effort=EFFORT if EFFORT in option.efforts else None)
+
+    def check(self, settings: ProviderSettings, now: datetime) -> ConnectionReport:
+        if self.cli is None:
+            return ConnectionReport(checked_at=now, problem=NOT_HERE)
+        problem: str | None = version_problem(self.cli.status())  # needs no model yet
+        if problem is not None:
+            return ConnectionReport(checked_at=now, problem=problem)
+        return check_connection(self.cli, _cli_choice(settings), now)
+
+    def grader(
+        self,
+        settings: Callable[[], ProviderSettings],
+        report: Callable[[ConnectionReport], None],
+    ) -> GraderBackend:
+        return ClaudeCodeBackend(self._cli(), choice=lambda: _cli_choice(settings()), report=report)
+
+    def _cli(self) -> ClaudeCli:
+        if self.cli is None:
+            raise GraderUnavailableError(NOT_HERE)
+        return self.cli
+
+
+def _cli_choice(settings: ProviderSettings) -> CliChoice:
+    if settings.grading is None:
+        raise GraderUnavailableError("No model is chosen for grading yet")
+    return CliChoice(
+        model=settings.grading.model,
+        effort=settings.grading.effort,
+        allow_extra_usage=ClaudeCodeOptions.of(settings.options).allow_extra_usage,
+    )
+
+
+def _trouble(status: ClaudeCliStatus) -> Trouble | None:
+    if status.version is None:
+        return "missing"
+    if status.version != status.expected_version:
+        return "wrong_version"
+    return None
+
+
+def _day(value: JSONValue) -> date | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None

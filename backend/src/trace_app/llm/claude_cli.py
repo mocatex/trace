@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import IO, Final, Literal
@@ -20,7 +20,8 @@ from typing import IO, Final, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from trace_app.domain.json import JSONValue, parse_json_object
-from trace_app.llm.backend import GraderUnavailableError, ModelOption
+from trace_app.llm.backend import GraderError, GraderUnavailableError, ModelOption
+from trace_app.llm.provider import ListedFrom, ModelList
 
 STATUS_TIMEOUT_SECONDS: Final[float] = 20
 LIST_TIMEOUT_SECONDS: Final[float] = 30
@@ -51,6 +52,16 @@ API_KEYS: Final[frozenset[str]] = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUT
 """Never passed on: with one of them, Claude Code would bill the API instead of the teacher's
 subscription (spec §7.5). The API is a backend of its own."""
 
+TOKEN: Final[str] = "CLAUDE_CODE_OAUTH_TOKEN"
+"""The token from `claude setup-token` in .env. Claude Code prefers it to a stored login, so
+TRACE hides it while there is one: the login from TRACE's web page wins (decided with the
+teacher, 27.12.2026)."""
+
+
+def claude_environment(hide: frozenset[str] = frozenset()) -> dict[str, str]:
+    """TRACE's environment for `claude`, without the API keys and the names in `hide`."""
+    return {name: value for name, value in os.environ.items() if name not in API_KEYS | hide}
+
 
 @dataclass(frozen=True)
 class Ran:
@@ -68,16 +79,21 @@ class Ran:
 type OnLine = Callable[[str], bool]
 """Gets each output line as it's printed; True stops the run there."""
 
-type Runner = Callable[[Sequence[str], str, float, OnLine], Ran]
+type Runner = Callable[[Sequence[str], str, float, OnLine, frozenset[str]], Ran]
 """Runs `claude` with these arguments in an empty temporary folder, writes the text to its
-input, hands each output line to `on_line`, and ends it after the timeout (seconds). OSError
-if `claude` doesn't start."""
+input, hands each output line to `on_line`, and ends it after the timeout (seconds); the
+environment variables named last are left out (besides the API keys). OSError if `claude`
+doesn't start."""
 
 
-def run_claude(args: Sequence[str], stdin: str, timeout: float, on_line: OnLine) -> Ran:
-    environment: dict[str, str] = {
-        name: value for name, value in os.environ.items() if name not in API_KEYS
-    }
+def run_claude(
+    args: Sequence[str],
+    stdin: str,
+    timeout: float,
+    on_line: OnLine,
+    hide: frozenset[str] = frozenset(),
+) -> Ran:
+    environment: dict[str, str] = claude_environment(hide)
     with tempfile.TemporaryDirectory(prefix="trace-claude-") as empty:
         process: subprocess.Popen[str] = subprocess.Popen(
             args=["claude", *args],
@@ -174,32 +190,25 @@ class ClaudeCliStatus(BaseModel):
     expected_version: str
     """Version pinned in the Dockerfile."""
     logged_in: bool
+    """What Claude Code says. With a token it says so for any token, even an invalid one:
+    only a call shows whether it works."""
+    credentials: Literal["login", "token", "none"]
+    """"login": a stored login (from TRACE's web page), which wins over the token; "token":
+    the token from .env."""
     auth_method: str | None
     """How the CLI is logged in (e.g. "claude.ai"). Never the account's email or organization."""
     login_expires_at: datetime | None
-
-
-ListedFrom = Literal["account", "built_in", "none"]
-
-
-@dataclass(frozen=True)
-class ModelList:
-    models: list[ModelOption]
-    source: ListedFrom
-    """"account": the models the logged-in account may use (a login with a plan; the list names
-    them by their full ids). "built_in": logged in with a token (`claude setup-token`), which
-    can't see the account, so Claude Code lists only its built-in short names ("opus" = Opus
-    5.5 in 2.1.346), although newer models work too. "none": not logged in, the same short
-    names (tested 27.12.2026)."""
-
-    @property
-    def signed_in(self) -> bool:
-        return self.source != "none"
+    """Only for a stored login; a token's expiry is known to nobody but the teacher."""
 
 
 class ClaudeCli:
     """The installed CLI. Its status is remembered for a minute (the frontend asks every
-    10 s), a logged-in model list for ten."""
+    10 s), a logged-in model list for ten; a login or logout forgets both.
+
+    Its model list (tested 27.12.2026): with a stored login it names the account's models by
+    their full ids ("account"). With a token (`claude setup-token`) Claude Code can't see the
+    account and lists only its built-in short names ("opus" = Opus 5.5 in 2.1.346), although
+    newer models work too ("built_in"). Not logged in, the same short names ("none")."""
 
     def __init__(
         self,
@@ -207,13 +216,43 @@ class ClaudeCli:
         run: Runner = run_claude,
         cache_seconds: float = 60,
         models_cache_seconds: float = 600,
+        environ: Mapping[str, str] | None = None,
     ) -> None:
         self.expected_version: str = expected_version
-        self.run: Runner = run
+        self._runner: Runner = run
         self._cache_seconds: float = cache_seconds
         self._models_cache_seconds: float = models_cache_seconds
+        self._environ: Mapping[str, str] = os.environ if environ is None else environ
         self._cached: tuple[float, ClaudeCliStatus] | None = None
         self._cached_models: tuple[float, ModelList] | None = None
+
+    def run(self, args: Sequence[str], stdin: str, timeout: float, on_line: OnLine) -> Ran:
+        """Runs `claude` (see `Runner`), with the token hidden while there is a stored login."""
+        hide: frozenset[str] = (
+            frozenset({TOKEN}) if self.status().credentials == "login" else frozenset()
+        )
+        return self._runner(args, stdin, timeout, on_line, hide)
+
+    def forget(self) -> None:
+        """After a login or logout: the next status and model list are asked again."""
+        self._cached = None
+        self._cached_models = None
+
+    def logout(self) -> None:
+        """Ends the stored login; the token from .env (if any) is used again. GraderError if
+        Claude Code refuses."""
+        try:
+            ran: Ran = self._runner(
+                ["auth", "logout"], "", STATUS_TIMEOUT_SECONDS, _all_lines, frozenset({TOKEN})
+            )
+        except OSError as error:
+            raise GraderUnavailableError(f"Claude Code doesn't start: {error}") from error
+        finally:
+            self.forget()
+        if ran.returncode != 0 or ran.timed_out:
+            raise GraderError(
+                "Claude Code didn't log out: " + ("".join(ran.lines) + ran.stderr).strip()[-300:]
+            )
 
     def status(self) -> ClaudeCliStatus:
         now: float = time.monotonic()
@@ -247,9 +286,9 @@ class ClaudeCli:
             self._cached_models = (now, listing)
         return listing
 
-    def _text(self, args: list[str]) -> str | None:
+    def _text(self, args: list[str], hide: frozenset[str] = frozenset()) -> str | None:
         try:
-            ran: Ran = self.run(args, "", STATUS_TIMEOUT_SECONDS, _all_lines)
+            ran: Ran = self._runner(args, "", STATUS_TIMEOUT_SECONDS, _all_lines, hide)
         except OSError:
             return None
         if ran.returncode != 0 or ran.timed_out:
@@ -259,19 +298,29 @@ class ClaudeCli:
     def _read_status(self) -> ClaudeCliStatus:
         answer: str = self._text(["--version"]) or ""  # "2.1.346 (Claude Code)"
         version: str | None = answer.split()[0] if answer.strip() else None
-        auth: AuthStatus = self._read_auth() if version is not None else AuthStatus()
+        auth: AuthStatus = AuthStatus()
+        credentials: Literal["login", "token", "none"] = "none"
+        if version is not None:
+            # A stored login first: asked without the token, which would hide it.
+            auth = self._read_auth(hide=frozenset({TOKEN}))
+            if auth.logged_in:
+                credentials = "login"
+            elif bool(self._environ.get(TOKEN)):  # set, and not empty
+                auth = self._read_auth()
+                credentials = "token" if auth.logged_in else "none"
         return ClaudeCliStatus(
             version=version,
             expected_version=self.expected_version,
             logged_in=auth.logged_in,
+            credentials=credentials,
             auth_method=auth.auth_method,
             login_expires_at=auth.login_expires_at,
         )
 
-    def _read_auth(self) -> AuthStatus:
+    def _read_auth(self, hide: frozenset[str] = frozenset()) -> AuthStatus:
         try:
             return AuthStatus.model_validate_json(
-                json_data=self._text(["auth", "status", "--json"]) or ""
+                json_data=self._text(["auth", "status", "--json"], hide) or ""
             )
         except ValidationError:
             return AuthStatus()  # no or unreadable answer: treat as not logged in

@@ -5,40 +5,61 @@ from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from trace_app import __version__
-from trace_app.api.deps import ClaudeCliDep, SessionDep, SettingsDep
+from trace_app.api.deps import ProviderDep, SessionDep, SettingsDep
 from trace_app.config import GraderBackendName
-from trace_app.llm.claude_cli import ClaudeCliStatus
-from trace_app.services import claude_code
-from trace_app.services.claude_code import ClaudeCodeIssue
+from trace_app.llm.provider import (
+    Connection,
+    Credentials,
+    Provider,
+    ProviderId,
+    ProviderIssue,
+    ProviderSettings,
+)
+from trace_app.services import ai
 
 router = APIRouter(tags=["health"])
+
+
+class AiHealth(BaseModel):
+    """The AI provider in a few words, for the sidebar; details in Settings."""
+
+    provider: ProviderId
+    version: str | None
+    credentials: Credentials
+    issue: ProviderIssue | None
+    """What to fix, if anything."""
 
 
 class Health(BaseModel):
     status: Literal["ok"]
     version: str
     grader_backend: GraderBackendName
-    claude_cli: ClaudeCliStatus | None
-    """None when TRACE runs natively (the CLI exists only in the Docker image)."""
-    claude_issue: ClaudeCodeIssue | None
-    """What to fix about Claude Code, for the sidebar; details in Settings."""
+    ai: AiHealth | None
+    """None for a provider TRACE doesn't have yet (the API, M16)."""
     dev_tools: bool
     """Developer helpers are on (`/api/dev/...`), e.g. the demo job on the Settings page."""
 
 
 @router.get(path="/health")
-def get_health(settings: SettingsDep, claude_cli: ClaudeCliDep, session: SessionDep) -> Health:
+def get_health(settings: SettingsDep, provider: ProviderDep, session: SessionDep) -> Health:
     return Health(
         status="ok",
         version=__version__,
         grader_backend=settings.grader_backend,
-        claude_cli=claude_cli.status() if claude_cli else None,
-        claude_issue=claude_code.issue(
-            claude_cli.status(), claude_code.get_report(session), now=datetime.now(tz=UTC)
-        )
-        if claude_cli
-        else None,
+        ai=_ai(session, provider) if provider is not None else None,
         dev_tools=settings.dev_tools_on,
+    )
+
+
+def _ai(session: Session, provider: Provider) -> AiHealth:
+    chosen: ProviderSettings = ai.get_settings(session, provider.id)
+    connection: Connection = provider.connection(chosen)
+    return AiHealth(
+        provider=provider.id,
+        version=connection.version,
+        credentials=connection.credentials,
+        issue=ai.issue(connection, ai.get_report(session, provider.id), now=datetime.now(tz=UTC)),
     )

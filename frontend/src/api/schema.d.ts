@@ -957,7 +957,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings/fake-grader": {
+    "/api/settings/ai": {
         parameters: {
             query?: never;
             header?: never;
@@ -965,15 +965,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Fake Grader
-         * @description Only while TRACE runs with the fake grader: 409 `fake_grader_off` otherwise.
+         * Get Ai
+         * @description The provider's state for Settings. Asks its software at most once a minute. 409
+         *     `no_ai_provider` for a provider TRACE doesn't have yet.
          */
-        get: operations["get_fake_grader_api_settings_fake_grader_get"];
-        /**
-         * Set Fake Grader
-         * @description Takes effect at the next answer, also in a running run.
-         */
-        put: operations["set_fake_grader_api_settings_fake_grader_put"];
+        get: operations["get_ai_api_settings_ai_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -981,7 +978,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings/fake-grader/usage-limit": {
+    "/api/settings/ai/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description One tiny call with the grading model (a few dozen tokens): do the credentials work, may
+         *     the account use the model, how full is the usage window.
+         */
+        post: operations["check_api_settings_ai_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Login
+         * @description Starts a login from TRACE's web page (ending one in progress): `login.url` is the link
+         *     to open. 409 `no_login`, `login_failed`.
+         */
+        post: operations["start_login_api_settings_ai_login_post"];
+        /** Cancel Login */
+        delete: operations["cancel_login_api_settings_ai_login_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/login/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Login
+         * @description Hands over the pasted code. 409 `login_failed` with the provider's words; the attempt is
+         *     over either way.
+         */
+        post: operations["finish_login_api_settings_ai_login_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Ends the stored login; the token from .env (if any) is used again. 409 `logout_failed`.
+         */
+        post: operations["logout_api_settings_ai_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/claude-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Claude Code
+         * @description 409 `not_claude_code` unless TRACE grades with Claude Code.
+         */
+        put: operations["set_claude_code_api_settings_ai_claude_code_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/fake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Fake Grader
+         * @description Takes effect at the next answer, also in a running run. 409 `fake_grader_off` unless
+         *     TRACE runs with the fake grader.
+         */
+        put: operations["set_fake_grader_api_settings_ai_fake_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/ai/fake/usage-limit": {
         parameters: {
             query?: never;
             header?: never;
@@ -994,49 +1116,7 @@ export interface paths {
          * Hit Usage Limit
          * @description For a minute every call hits the usage limit: a running run pauses, then goes on.
          */
-        post: operations["hit_usage_limit_api_settings_fake_grader_usage_limit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/settings/claude-code": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Claude Code
-         * @description Claude Code's state for Settings. Asks Claude Code itself at most once a minute.
-         */
-        get: operations["get_claude_code_api_settings_claude_code_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/settings/claude-code/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check Claude Code
-         * @description One tiny call with the grading model (a few dozen tokens): does the login work, may the
-         *     account use the model, when does the login expire, how full is the usage window. 409
-         *     `not_in_container` when TRACE runs natively.
-         */
-        post: operations["check_claude_code_api_settings_claude_code_check_post"];
+        post: operations["hit_usage_limit_api_settings_ai_fake_usage_limit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1868,6 +1948,57 @@ export interface components {
             /** Absent */
             absent: boolean;
         };
+        /**
+         * AiHealth
+         * @description The AI provider in a few words, for the sidebar; details in Settings.
+         */
+        AiHealth: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude_code" | "fake";
+            /** Version */
+            version: string | null;
+            /**
+             * Credentials
+             * @enum {string}
+             */
+            credentials: "login" | "token" | "none" | "not_needed";
+            issue: components["schemas"]["ProviderIssue"] | null;
+        };
+        /** AiOut */
+        AiOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude_code" | "fake";
+            /** Available */
+            available: boolean;
+            /** Version */
+            version: string | null;
+            /** Expected Version */
+            expected_version: string | null;
+            /**
+             * Credentials
+             * @enum {string}
+             */
+            credentials: "login" | "token" | "none" | "not_needed";
+            /** Expires At */
+            expires_at: string | null;
+            /** Can Log In */
+            can_log_in: boolean;
+            login: components["schemas"]["LoginOut"] | null;
+            grading: components["schemas"]["ModelChoice"] | null;
+            preparing: components["schemas"]["ModelChoice"] | null;
+            /** Models From */
+            models_from: ("account" | "built_in") | null;
+            report: components["schemas"]["ConnectionReport"] | null;
+            issue: components["schemas"]["ProviderIssue"] | null;
+            claude_code: components["schemas"]["ClaudeCodeOut"] | null;
+            fake: components["schemas"]["FakeGraderOut"] | null;
+        };
         /** AnswerDetailOut */
         AnswerDetailOut: {
             answer: components["schemas"]["AnswerResultOut"];
@@ -2083,67 +2214,39 @@ export interface components {
             /** Archived At */
             archived_at: string | null;
         };
-        /** ClaudeCliStatus */
-        ClaudeCliStatus: {
-            /** Version */
-            version: string | null;
-            /** Expected Version */
-            expected_version: string;
-            /** Logged In */
-            logged_in: boolean;
-            /** Auth Method */
-            auth_method: string | null;
-            /** Login Expires At */
-            login_expires_at: string | null;
+        /**
+         * ClaudeCodeIn
+         * @description All of Claude Code's options: a PUT replaces them, so none has a default.
+         */
+        ClaudeCodeIn: {
+            /** Token Created On */
+            token_created_on: string | null;
+            /** Allow Extra Usage */
+            allow_extra_usage: boolean;
         };
         /**
-         * ClaudeCodeIssue
-         * @description The most important thing to fix about Claude Code, for the sidebar and Settings.
+         * ClaudeCodeOut
+         * @description Claude Code's own options.
          */
-        ClaudeCodeIssue: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "missing" | "wrong_version" | "not_logged_in" | "failed" | "expired" | "expires_soon";
-            /**
-             * Severity
-             * @enum {string}
-             */
-            severity: "error" | "warning";
-            /** Message */
-            message?: string | null;
-            /** Expires At */
-            expires_at?: string | null;
-        };
-        /** ClaudeCodeOut */
         ClaudeCodeOut: {
-            /** In Container */
-            in_container: boolean;
-            /** In Use */
-            in_use: boolean;
-            /** Version */
-            version: string | null;
-            /** Expected Version */
-            expected_version: string | null;
-            /** Logged In */
-            logged_in: boolean;
-            /** Auth Method */
-            auth_method: string | null;
-            grading: components["schemas"]["ModelSetting"] | null;
-            preparing: components["schemas"]["ModelSetting"] | null;
-            /** Models From */
-            models_from: ("account" | "built_in") | null;
-            report: components["schemas"]["CliReport"] | null;
-            issue: components["schemas"]["ClaudeCodeIssue"] | null;
+            /** Allow Extra Usage */
+            allow_extra_usage: boolean;
+            /** Token Created On */
+            token_created_on: string | null;
+            /** Token Expires At */
+            token_expires_at: string | null;
+        };
+        /** CodeIn */
+        CodeIn: {
+            /** Code */
+            code: string;
         };
         /**
-         * CliReport
-         * @description What the last call told about the connection: stored after every grading call and
-         *     every check, and shown in Settings (spec §7.5). A token login can't be checked without a
-         *     call: `claude auth status` says "logged in" for any token and knows no expiry date.
+         * ConnectionReport
+         * @description What the last call told about the connection: stored after every grading call and every
+         *     check, shown in Settings (spec §7.5).
          */
-        CliReport: {
+        ConnectionReport: {
             /**
              * Checked At
              * Format: date-time
@@ -2902,8 +3005,7 @@ export interface components {
             /** Version */
             version: string;
             grader_backend: components["schemas"]["GraderBackendName"];
-            claude_cli: components["schemas"]["ClaudeCliStatus"] | null;
-            claude_issue: components["schemas"]["ClaudeCodeIssue"] | null;
+            ai: components["schemas"]["AiHealth"] | null;
             /** Dev Tools */
             dev_tools: boolean;
         };
@@ -3019,6 +3121,16 @@ export interface components {
             /** First Name */
             first_name: string;
         };
+        /** LoginOut */
+        LoginOut: {
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** MarkScaleOut */
         MarkScaleOut: {
             /** Points Needed */
@@ -3096,12 +3208,12 @@ export interface components {
             /** Deduction */
             deduction: number;
         };
-        /** ModelSetting */
-        ModelSetting: {
+        /** ModelChoice */
+        ModelChoice: {
             /** Model */
             model: string;
             /** Effort */
-            effort: string | null;
+            effort?: string | null;
         };
         /** ModuleIn */
         ModuleIn: {
@@ -3270,6 +3382,26 @@ export interface components {
         };
         /** @enum {string} */
         ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
+        /**
+         * ProviderIssue
+         * @description The most important thing to fix about the provider, for the sidebar and Settings.
+         */
+        ProviderIssue: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "unavailable" | "missing" | "wrong_version" | "not_logged_in" | "failed" | "expired" | "expires_soon";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+            /** Message */
+            message?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+        };
         /** ReadIn */
         ReadIn: {
             /**
@@ -3658,7 +3790,7 @@ export interface components {
         };
         /**
          * UsageWindow
-         * @description One of the subscription's usage windows, as a call reported it.
+         * @description One of a subscription's usage windows, as a call reported it.
          */
         UsageWindow: {
             /** Used */
@@ -6535,7 +6667,7 @@ export interface operations {
             };
         };
     };
-    get_fake_grader_api_settings_fake_grader_get: {
+    get_ai_api_settings_ai_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -6550,7 +6682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FakeGraderOut"];
+                    "application/json": components["schemas"]["AiOut"];
                 };
             };
             /** @description Not Found */
@@ -6573,7 +6705,121 @@ export interface operations {
             };
         };
     };
-    set_fake_grader_api_settings_fake_grader_put: {
+    check_api_settings_ai_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_login_api_settings_ai_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cancel_login_api_settings_ai_login_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    finish_login_api_settings_ai_login_code_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -6582,7 +6828,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FakeGraderIn"];
+                "application/json": components["schemas"]["CodeIn"];
             };
         };
         responses: {
@@ -6592,7 +6838,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FakeGraderOut"];
+                    "application/json": components["schemas"]["AiOut"];
                 };
             };
             /** @description Not Found */
@@ -6624,7 +6870,7 @@ export interface operations {
             };
         };
     };
-    hit_usage_limit_api_settings_fake_grader_usage_limit_post: {
+    logout_api_settings_ai_logout_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -6639,7 +6885,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FakeGraderOut"];
+                    "application/json": components["schemas"]["AiOut"];
                 };
             };
             /** @description Not Found */
@@ -6662,14 +6908,18 @@ export interface operations {
             };
         };
     };
-    get_claude_code_api_settings_claude_code_get: {
+    set_claude_code_api_settings_ai_claude_code_put: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaudeCodeIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6677,7 +6927,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClaudeCodeOut"];
+                    "application/json": components["schemas"]["AiOut"];
                 };
             };
             /** @description Not Found */
@@ -6698,9 +6948,69 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    check_claude_code_api_settings_claude_code_check_post: {
+    set_fake_grader_api_settings_ai_fake_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FakeGraderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hit_usage_limit_api_settings_ai_fake_usage_limit_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -6715,7 +7025,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClaudeCodeOut"];
+                    "application/json": components["schemas"]["AiOut"];
                 };
             };
             /** @description Not Found */

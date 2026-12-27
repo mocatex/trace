@@ -4,10 +4,11 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, type Component } from "vue";
 
+import { fetchAi } from "@/api/ai";
 import type { Exam } from "@/api/exams";
 import { fetchGrading, startGrading, type Grading } from "@/api/grading";
 import { fetchJob, type Job } from "@/api/jobs";
-import { fetchClaudeCode, type ClaudeCode } from "@/api/settings";
+import { claudeCodeAi, fakeAi } from "@/components/ai/testing";
 import JobProgress from "@/components/JobProgress.vue";
 import { i18n } from "@/i18n";
 
@@ -16,7 +17,7 @@ import GradingRun from "./GradingRun.vue";
 vi.mock("@/api/grading", () => ({ fetchGrading: vi.fn(), startGrading: vi.fn() }));
 const askSchedule = vi.fn();
 vi.mock("@/composables/useSchedule", () => ({ useSchedule: () => askSchedule }));
-vi.mock("@/api/settings", () => ({ fetchClaudeCode: vi.fn() }));
+vi.mock("@/api/ai", () => ({ fetchAi: vi.fn() }));
 vi.mock("@/api/jobs", async (original) => ({
     ...(await original<typeof import("@/api/jobs")>()),
     fetchJob: vi.fn(),
@@ -93,26 +94,6 @@ function tile(key: string): HTMLElement | null {
     return document.querySelector<HTMLElement>(`[data-tile="${key}"]`);
 }
 
-function claudeCode(inUse: boolean): ClaudeCode {
-    return {
-        in_container: true,
-        in_use: inUse,
-        version: "2.1.346",
-        expected_version: "2.1.346",
-        logged_in: true,
-        auth_method: "oauth_token",
-        grading: { model: "claude-opus-5-6", effort: "high" },
-        preparing: null,
-        models_from: "account",
-        report: {
-            checked_at: "2026-12-27T10:00:00Z",
-            five_hour: { used: 0.62, resets_at: null },
-            using_extra_usage: false,
-        },
-        issue: null,
-    };
-}
-
 function usage(): string | undefined {
     return document.querySelector("[data-run-usage] [data-usage-bar]")?.textContent;
 }
@@ -120,7 +101,7 @@ function usage(): string | undefined {
 describe("GradingRun", () => {
     beforeEach(() => {
         vi.mocked(fetchJob).mockResolvedValue(job("queued"));
-        vi.mocked(fetchClaudeCode).mockResolvedValue(claudeCode(false));
+        vi.mocked(fetchAi).mockResolvedValue(fakeAi());
     });
     afterEach(() => {
         wrapper?.unmount();
@@ -142,24 +123,24 @@ describe("GradingRun", () => {
     });
 
     it("shows how full the 5-hour window is while Claude Code grades", async () => {
-        vi.mocked(fetchClaudeCode).mockResolvedValue(claudeCode(true));
+        vi.mocked(fetchAi).mockResolvedValue(claudeCodeAi());
         vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6, run: job("running") }));
         await mountRun();
-        expect(usage()).toContain("62 % used");
+        expect(usage()).toContain("37 % used");
     });
 
     it("shows no usage window with the fake grader or without a run", async () => {
         vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6, run: job("running") }));
         await mountRun();
         expect(usage()).toBeUndefined();
-        expect(fetchClaudeCode).toHaveBeenCalled();
+        expect(fetchAi).toHaveBeenCalled();
         wrapper?.unmount();
 
-        vi.mocked(fetchClaudeCode).mockClear().mockResolvedValue(claudeCode(true));
+        vi.mocked(fetchAi).mockClear().mockResolvedValue(claudeCodeAi());
         vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6 }));
         await mountRun();
         expect(usage()).toBeUndefined();
-        expect(fetchClaudeCode).not.toHaveBeenCalled();
+        expect(fetchAi).not.toHaveBeenCalled();
     });
 
     it("starts a run at a set time", async () => {

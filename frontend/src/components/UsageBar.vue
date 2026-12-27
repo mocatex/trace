@@ -1,9 +1,10 @@
 <script setup lang="ts">
-/** One of the Claude subscription's usage windows: how full it is and when it resets. */
+/** One of the subscription's usage windows, as the last call reported it: how full it is
+ * and when it resets. */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import type { UsageWindow } from "@/api/settings";
+import type { UsageWindow } from "@/api/ai";
 import { useFormat } from "@/composables/useFormat";
 
 const props = defineProps<{ label: string; window: UsageWindow }>();
@@ -25,9 +26,9 @@ const color = computed<"error" | "warning" | "primary">(() => {
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span class="text-default">{{ label }}</span>
             <span class="text-muted tabular-nums">
-                {{ t("claudeCode.used", { percent }) }}
+                {{ t("ai.used", { percent }) }}
                 <template v-if="window.resets_at">
-                    · {{ t("claudeCode.resets", { moment: format.moment(window.resets_at) }) }}
+                    · {{ t("ai.resets", { moment: format.moment(window.resets_at) }) }}
                 </template>
             </span>
         </div>

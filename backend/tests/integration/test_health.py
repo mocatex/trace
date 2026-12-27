@@ -9,17 +9,15 @@ from trace_app.main import create_app
 
 
 def test_health_reports_version_and_backend(settings: Settings) -> None:
-    client = TestClient(create_app(settings))
-
-    response: Response = client.get(url="/api/health")
+    with TestClient(create_app(settings)) as client:  # started: the AI part reads the database
+        response: Response = client.get(url="/api/health")
 
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
         "version": __version__,
         "grader_backend": "fake",
-        "claude_cli": None,  # natively, TRACE never looks at the laptop's Claude Code
-        "claude_issue": None,
+        "ai": {"provider": "fake", "version": None, "credentials": "not_needed", "issue": None},
         "dev_tools": False,  # off unless the data folder is data-dev/
     }
 

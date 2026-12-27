@@ -11,6 +11,7 @@ from sqlalchemy.engine.base import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app import __version__
+from trace_app.api import ai as ai_routes  # "ai" is the service here
 from trace_app.api import (
     answer_sheets,
     classes,
@@ -40,9 +41,11 @@ from trace_app.frontend import serve_frontend
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
+from trace_app.llm.backend import GraderBackend
 from trace_app.llm.claude_cli import ClaudeCli
-from trace_app.llm.graders import make_grader
-from trace_app.services import claude_code, fake_grader
+from trace_app.llm.provider import Provider
+from trace_app.llm.providers import make_provider
+from trace_app.services import ai
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.storage.data_dir import DataDir
@@ -72,18 +75,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.claude_version is not None
         else None
     )
+    provider: Provider | None = make_provider(settings.grader_backend, claude_cli)
     worker = JobWorker(
         context=JobContext(
             session_factory=session_factory,
             data_dir=data_dir,
             read_names=settings.name_reader,
-            grader=make_grader(
-                settings.grader_backend,
-                fake_settings=lambda: fake_grader.read_fake_grader(session_factory),
-                claude_cli=claude_cli,
-                cli_choice=lambda cli: claude_code.grading_choice(session_factory, cli),
-                cli_report=lambda report: claude_code.store_report(session_factory, report),
-            ),
+            grader=_grader(provider, session_factory),
         ),
         handlers=HANDLERS,
     )
@@ -131,7 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.data_dir = data_dir
     app.state.session_factory = session_factory
-    app.state.claude_cli = claude_cli
+    app.state.ai_provider = provider
     register_error_handlers(app)
     app.include_router(health.router, prefix="/api")
     app.include_router(classes.router, prefix="/api")
@@ -144,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(marks.router, prefix="/api")
     app.include_router(markdown.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")
+    app.include_router(ai_routes.router, prefix="/api")
     app.include_router(jobs.router, prefix="/api")
     app.include_router(scans.router, prefix="/api")
     app.include_router(regions.router, prefix="/api")
@@ -157,3 +156,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 
     return app
+
+
+def _grader(provider: Provider | None, sessions: sessionmaker[Session]) -> GraderBackend | None:
+    """The provider's grader: it reads the chosen models at every answer (picking them on first
+    use) and stores what each call reports. None while the provider can't run here."""
+    if provider is None or not provider.available:
+        return None
+    found: Provider = provider
+    return found.grader(
+        settings=lambda: ai.settings_for_use(sessions, found),
+        report=lambda report: ai.store_report(sessions, found.id, report),
+    )

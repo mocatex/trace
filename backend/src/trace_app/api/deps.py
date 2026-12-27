@@ -7,7 +7,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.config import Settings
-from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.llm.provider import Provider
 from trace_app.storage.data_dir import DataDir
 
 
@@ -31,14 +31,13 @@ def get_data_dir(request: Request) -> DataDir:
 DataDirDep = Annotated[DataDir, Depends(get_data_dir)]
 
 
-def get_claude_cli(request: Request) -> ClaudeCli | None:
-    """The Claude Code CLI of the Docker image, or None when TRACE runs natively."""
-    claude_cli = request.app.state.claude_cli
-    assert isinstance(claude_cli, ClaudeCli | None)
-    return claude_cli
+def get_provider(request: Request) -> Provider | None:
+    """The AI provider TRACE grades with (`TRACE_GRADER_BACKEND`); None for one that doesn't
+    exist yet (the API, M16)."""
+    return request.app.state.ai_provider  # ty: ignore[unsound-return]
 
 
-ClaudeCliDep = Annotated[ClaudeCli | None, Depends(get_claude_cli)]
+ProviderDep = Annotated[Provider | None, Depends(get_provider)]
 
 
 def get_session(request: Request) -> Iterator[Session]:

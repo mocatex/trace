@@ -8,14 +8,13 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from trace_app.api.answer_sheets import AnswerPartOut, parts_out
-from trace_app.api.deps import ClaudeCliDep, SessionDep, SettingsDep
+from trace_app.api.deps import ProviderDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Rubric
-from trace_app.llm.graders import grader_available
 from trace_app.services import grading, grading_results
 from trace_app.services.grading import GradingProgress
 from trace_app.services.grading_results import AnswerDetail, AnswerResult, AnswerState
@@ -73,15 +72,14 @@ def start_run(
     exam_id: int,
     body: RunIn,
     session: SessionDep,
-    settings: SettingsDep,
-    claude_cli: ClaudeCliDep,
+    provider: ProviderDep,
 ) -> GradingOut:
     """Grades every answer without a current result. 409 `exam_not_grading`,
     `grading_running`, `grader_unavailable`, `not_pseudonymized`, `job_end_before_start`."""
     grading.start(
         session,
         exam_id,
-        grader_ready=grader_available(settings.grader_backend, claude_cli),
+        grader_ready=provider is not None and provider.available,
         start_at=body.start_at,
         end_at=body.end_at,
     )

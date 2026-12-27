@@ -8,7 +8,8 @@ import { useFormat } from "@/composables/useFormat";
 /** Check again every 10 s, so a (re)started backend shows up without reloading the page. */
 const REFRESH_MS = 10_000;
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const format = useFormat();
 const checked = ref(false);
 const health = ref<Health | null>(null);
@@ -23,25 +24,34 @@ const state = computed(() => {
         : { dot: "bg-error", text: t("apiStatus.unreachable") };
 });
 
-/** Claude Code in two short lines (its version; logged in, or what to fix, linking to its
- *  settings); only in Docker, where TRACE ships its own CLI. */
-const claude = computed<{ name: string; issue: string | null; tone: "warning" | "error" } | null>(
-    () => {
-        const cli = health.value?.claude_cli;
-        if (!cli) {
-            return null;
-        }
-        const name: string = cli.version
-            ? t("apiStatus.cliVersion", { version: cli.version })
-            : t("apiStatus.cliName");
-        const issue = health.value?.claude_issue;
-        if (!issue) {
-            return { name, issue: null, tone: "warning" };
-        }
-        const date: string = issue.expires_at ? format.day(issue.expires_at) : "";
-        return { name, issue: t(`apiStatus.issue.${issue.kind}`, { date }), tone: issue.severity };
-    },
-);
+/** The AI provider in one or two short lines: its name and version, then logged in or what to
+ *  fix (linking to its settings). The fake grader needs no login: its name is enough. */
+const ai = computed<{
+    name: string;
+    status: "ok" | "issue" | null;
+    issue: string;
+    tone: "warning" | "error";
+} | null>(() => {
+    const found = health.value?.ai;
+    if (!found) {
+        return null;
+    }
+    const provider: string = t(`ai.name.${found.provider}`);
+    const name: string = found.version
+        ? t("ai.withVersion", { name: provider, version: found.version })
+        : provider;
+    if (found.issue) {
+        const date: string = found.issue.expires_at ? format.day(found.issue.expires_at) : "";
+        const forToken = `apiStatus.issueToken.${found.issue.kind}`;
+        const key: string =
+            found.credentials === "token" && i18n.te(forToken)
+                ? forToken
+                : `apiStatus.issue.${found.issue.kind}`;
+        return { name, status: "issue", issue: t(key, { date }), tone: found.issue.severity };
+    }
+    const status = found.credentials === "not_needed" ? null : "ok";
+    return { name, status, issue: "", tone: "warning" };
+});
 
 async function check(): Promise<void> {
     health.value = await fetchHealth();
@@ -64,29 +74,28 @@ onUnmounted(() => {
         <div class="flex min-w-0 flex-col gap-0.5">
             <span class="text-sm font-medium text-default">{{ state.text }}</span>
             <span v-if="health" class="text-xs text-muted">
-                {{
-                    t("apiStatus.details", {
-                        version: health.version,
-                        backend: health.grader_backend,
-                    })
-                }}
+                {{ t("apiStatus.details", { version: health.version }) }}
             </span>
-            <template v-if="claude">
-                <span class="text-xs text-muted" data-claude-name>{{ claude.name }}</span>
+            <template v-if="ai">
+                <span class="text-xs text-muted" data-ai-name>{{ ai.name }}</span>
                 <RouterLink
-                    v-if="claude.issue"
-                    :to="{ path: '/settings', hash: '#claude-code' }"
+                    v-if="ai.status === 'issue'"
+                    :to="{ path: '/settings', hash: '#ai' }"
                     class="flex items-start gap-1 text-xs hover:underline"
-                    :class="claude.tone === 'error' ? 'text-error' : 'text-warning'"
-                    data-claude-issue
+                    :class="ai.tone === 'error' ? 'text-error' : 'text-warning'"
+                    data-ai-issue
                 >
                     <UIcon
-                        :name="claude.tone === 'error' ? 'i-lucide-circle-alert' : 'i-lucide-clock'"
+                        :name="ai.tone === 'error' ? 'i-lucide-circle-alert' : 'i-lucide-clock'"
                         class="mt-px size-3.5 shrink-0"
                     />
-                    {{ claude.issue }}
+                    {{ ai.issue }}
                 </RouterLink>
-                <span v-else class="flex items-center gap-1 text-xs text-muted" data-claude-ok>
+                <span
+                    v-else-if="ai.status === 'ok'"
+                    class="flex items-center gap-1 text-xs text-muted"
+                    data-ai-ok
+                >
                     <UIcon name="i-lucide-check" class="size-3.5 shrink-0 text-success" />
                     {{ t("apiStatus.loggedIn") }}
                 </span>

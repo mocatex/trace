@@ -8,26 +8,18 @@ import { useI18n } from "vue-i18n";
 import type { ExamSettings } from "@/api/exams";
 import { fetchHealth } from "@/api/health";
 import { fetchActiveJobs, startDemoJob, type Job } from "@/api/jobs";
-import {
-    fetchExamDefaults,
-    fetchFakeGrader,
-    hitUsageLimit,
-    saveExamDefaults,
-    saveFakeGrader,
-    type FakeGrader,
-    type FakeGraderInput,
-} from "@/api/settings";
+import { fetchExamDefaults, saveExamDefaults } from "@/api/settings";
+import AiSection from "@/components/ai/AiSection.vue";
 import AppPage from "@/components/AppPage.vue";
-import ClaudeCodeSection from "@/components/ClaudeCodeSection.vue";
 import ExamGradingFields from "@/components/ExamGradingFields.vue";
 import JobProgress from "@/components/JobProgress.vue";
 import PageHeader from "@/components/PageHeader.vue";
-import { dateStyle, useFormat } from "@/composables/useFormat";
+import { dateStyle } from "@/composables/useFormat";
 import { formatDate, todayIso, type DateStyle } from "@/format";
 import { errorMessage } from "@/i18n";
 
-/** TRACE's settings: how it looks, and what new exams start with. Grading settings follow
- * in M8; then the page gets tidied up into groups. */
+/** TRACE's settings: how it looks, which AI grades, and what new exams start with. The page
+ * gets tidied up into groups in M8 step 3. */
 const { t, locale } = useI18n();
 
 /** Light, dark or like the computer ("auto"); remembered in this browser, as Nuxt UI does. */
@@ -84,62 +76,6 @@ watchDebounced(
     },
     { debounce: 400 },
 );
-
-/** "Fake grader", only while TRACE runs with it: how it behaves, saved on every change and
- * read at its next answer, so a running run can be watched pausing, flagging, retrying. */
-const format = useFormat();
-const fake = ref<FakeGraderInput>();
-const fakeState = ref<"idle" | "saving" | "saved">("idle");
-const fakeError = ref<string>();
-const limitUntil = ref<string | null>(null);
-
-function showFake(found: FakeGrader): void {
-    limitUntil.value = found.usage_limit_until;
-}
-
-onMounted(async () => {
-    if ((await fetchHealth())?.grader_backend !== "fake") {
-        return;
-    }
-    try {
-        const found: FakeGrader = await fetchFakeGrader();
-        fake.value = {
-            delay_seconds: found.delay_seconds,
-            flag_percent: found.flag_percent,
-            invalid_percent: found.invalid_percent,
-        };
-        showFake(found);
-    } catch (caught: unknown) {
-        fakeError.value = errorMessage(caught);
-    }
-});
-
-watchDebounced(
-    fake,
-    async (value, previous) => {
-        if (!value || !previous) {
-            return; // the first load is no change
-        }
-        fakeState.value = "saving";
-        try {
-            showFake(await saveFakeGrader(value));
-            fakeState.value = "saved";
-            fakeError.value = undefined;
-        } catch (caught: unknown) {
-            fakeState.value = "idle";
-            fakeError.value = errorMessage(caught);
-        }
-    },
-    { debounce: 400, deep: true },
-);
-
-async function hitLimit(): Promise<void> {
-    try {
-        showFake(await hitUsageLimit());
-    } catch (caught: unknown) {
-        toast.add({ title: errorMessage(caught), color: "error", icon: "i-lucide-circle-alert" });
-    }
-}
 
 /** Developer tools (only with data-dev/): a demo job, to try pause, resume and cancel. */
 const devTools = ref<boolean>(false);
@@ -226,7 +162,7 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 />
             </section>
             <!-- Above the exam defaults, which load later: the sidebar's link scrolls here. -->
-            <ClaudeCodeSection />
+            <AiSection />
             <section class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]">
                 <div class="flex flex-col gap-2">
                     <h2 class="font-semibold text-highlighted">{{ t("settings.examDefaults") }}</h2>
@@ -247,79 +183,6 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                         :title="defaultsError"
                     />
                     <ExamGradingFields v-if="defaults" v-model="defaults" />
-                </div>
-            </section>
-            <section
-                v-if="fake"
-                class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]"
-                data-fake-grader
-            >
-                <div class="flex flex-col gap-2">
-                    <h2 class="flex items-center gap-2 font-semibold text-highlighted">
-                        <UIcon name="i-lucide-flask-conical" class="size-4 text-muted" />
-                        {{ t("settings.fake.title") }}
-                    </h2>
-                    <p class="text-sm text-muted">{{ t("settings.fake.hint") }}</p>
-                    <p
-                        v-if="fakeState === 'saved'"
-                        class="flex items-center gap-1 text-sm text-success"
-                    >
-                        <UIcon name="i-lucide-check" class="size-4" />
-                        {{ t("settings.fake.saved") }}
-                    </p>
-                </div>
-                <div class="flex max-w-xl flex-col gap-4">
-                    <UAlert v-if="fakeError" color="error" variant="subtle" :title="fakeError" />
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <UFormField :label="t('settings.fake.delay')">
-                            <UInputNumber
-                                v-model="fake.delay_seconds"
-                                :min="0"
-                                :max="30"
-                                :step="0.5"
-                                data-fake-delay
-                            />
-                        </UFormField>
-                        <UFormField :label="t('settings.fake.flags')">
-                            <UInputNumber
-                                v-model="fake.flag_percent"
-                                :min="0"
-                                :max="100"
-                                :step="5"
-                                data-fake-flags
-                            />
-                        </UFormField>
-                        <UFormField :label="t('settings.fake.broken')">
-                            <UInputNumber
-                                v-model="fake.invalid_percent"
-                                :min="0"
-                                :max="100"
-                                :step="5"
-                                data-fake-broken
-                            />
-                        </UFormField>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <div>
-                            <UButton
-                                :label="t('settings.fake.hitLimit')"
-                                icon="i-lucide-gauge"
-                                color="warning"
-                                variant="outline"
-                                data-hit-limit
-                                @click="hitLimit"
-                            />
-                        </div>
-                        <p class="text-sm text-muted" data-limit-note>
-                            {{
-                                limitUntil && new Date(limitUntil) > new Date()
-                                    ? t("settings.fake.limitUntil", {
-                                          time: format.moment(limitUntil),
-                                      })
-                                    : t("settings.fake.hitLimitHint")
-                            }}
-                        </p>
-                    </div>
                 </div>
             </section>
             <section v-if="devTools" class="grid gap-4 p-6 md:grid-cols-[minmax(0,20rem)_1fr]">

@@ -679,7 +679,7 @@
         "caption": "Wie die KI Punkte vergibt"
     },
     "settings": {
-        "subtitle": "Wie TRACE aussieht und womit neue Prüfungen starten. Einstellungen zur Korrektur folgen später.",
+        "subtitle": "Wie TRACE aussieht, welche KI bewertet und womit neue Prüfungen starten.",
         "appearance": "Darstellung",
         "appearanceHint": "Hell, dunkel oder wie dein Computer.",
         "system": "System",
@@ -697,32 +697,32 @@
         "demoNow": "Demo-Auftrag starten",
         "demoScheduled": "Demo in 1 Minute",
         "demoScheduledHint": "Startet in 1 Minute und pausiert 1 Minute später von selbst.",
-        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde",
-        "fake": {
-            "title": "Testgrader",
-            "hint": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren. Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang.",
-            "saved": "Gespeichert",
-            "delay": "Sekunden pro Antwort",
-            "flags": "Markierte Antworten (%)",
-            "broken": "Fehlerhafte Ergebnisse (%)",
-            "hitLimit": "Nutzungslimit jetzt erreichen",
-            "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Ein laufender Durchgang pausiert und geht von selbst weiter.",
-            "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter."
-        }
+        "demoTitle": "Demo-Auftrag: {count} Schritte zu 1 Sekunde"
     },
-    "claudeCode": {
-        "title": "Claude Code",
-        "hint": "Bewertet die Antworten mit deinem Claude-Abo. Jeder Aufruf sagt TRACE auch, wie es um deine Anmeldung und deine Nutzung steht.",
-        "native": "Claude Code läuft nur in TRACEs Docker-Container. So gestartet, bewertet TRACE mit dem Testgrader.",
-        "version": "Version",
+    "ai": {
+        "title": "KI-Anbieter",
+        "hint": {
+            "claude_code": "TRACE bewertet mit Claude Code und deinem Claude-Abo. Jeder Aufruf sagt TRACE auch, wie es um deine Anmeldung und deine Nutzung steht.",
+            "fake": "TRACE läuft mit dem Testgrader: Er bewertet ohne KI, zum Ausprobieren. Änderungen gelten ab seiner nächsten Antwort, auch in einem laufenden Durchgang."
+        },
+        "name": {
+            "claude_code": "Claude Code",
+            "fake": "Testgrader"
+        },
+        "provider": "Anbieter",
+        "withVersion": "{name} {version}",
         "login": "Anmeldung",
-        "loggedIn": "angemeldet",
-        "notLoggedIn": "nicht angemeldet",
+        "credentials": {
+            "login": "mit deinem Claude-Konto angemeldet",
+            "token": "mit dem Token aus .env angemeldet",
+            "none": "nicht angemeldet"
+        },
         "expiresOn": "läuft am {date} ab",
         "grading": "Bewerten",
         "preparing": "Aufgaben vorbereiten",
         "notChosen": "wird beim ersten Aufruf gewählt",
         "withEffort": "{model} · Aufwand {effort}",
+        "builtInModels": "Mit dem Token sieht Claude Code nur seine eingebauten Modelle. Melde dich mit deinem Claude-Konto an, um die neuesten Modelle deines Kontos zu nutzen.",
         "lastCall": "Letzter Aufruf",
         "noCallYet": "noch keiner",
         "answered": "{moment} · hat geantwortet",
@@ -736,8 +736,12 @@
         "extraUsage": "Dieser Aufruf hat bezahlte Zusatznutzung gebraucht.",
         "check": "Verbindung prüfen",
         "checkHint": "Ein winziger Aufruf mit dem Modell zum Bewerten.",
-        "checkOk": "Claude Code hat geantwortet: Die Verbindung funktioniert.",
+        "checkOk": "{name} hat geantwortet: Die Verbindung funktioniert.",
         "issue": {
+            "unavailable": {
+                "title": "Claude Code läuft nur in TRACEs Docker-Container",
+                "action": "Starte TRACE mit Docker (docker compose up). Um TRACE ohne KI auszuprobieren, starte es mit TRACE_GRADER_BACKEND=fake."
+            },
             "missing": {
                 "title": "Claude Code läuft nicht in TRACEs Container",
                 "action": "Baue TRACEs Image neu (docker compose build) und starte es."
@@ -748,24 +752,58 @@
             },
             "not_logged_in": {
                 "title": "Claude Code ist nicht angemeldet",
-                "action": "Erstelle auf deinem Computer mit \"claude setup-token\" ein Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+                "action": "Melde dich unten mit deinem Claude-Konto an."
             },
             "failed": {
                 "title": "Der letzte Aufruf von Claude Code ist fehlgeschlagen",
-                "action": "Behebe, was dort steht (bei einem Anmeldeproblem: ein neues Token in .env, dann TRACE neu starten), und prüfe danach die Verbindung."
+                "action": "Behebe, was dort steht, und prüfe danach die Verbindung. Bei einem Anmeldeproblem: Melde dich unten neu an."
             },
             "expired": {
                 "title": "Die Anmeldung von Claude Code ist am {date} abgelaufen",
-                "action": "Erstelle auf deinem Computer mit \"claude setup-token\" ein neues Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+                "titleToken": "Das Token in .env ist am {date} abgelaufen",
+                "action": "Melde dich unten neu an.",
+                "actionToken": "Melde dich unten mit deinem Claude-Konto an, oder erstelle mit \"claude setup-token\" ein neues Token, trage es in .env ein, starte TRACE neu und gib unten sein Datum ein."
             },
             "expires_soon": {
                 "title": "Die Anmeldung von Claude Code läuft am {date} ab",
-                "action": "Erstelle vorher auf deinem Computer mit \"claude setup-token\" ein neues Token, trage es in .env als CLAUDE_CODE_OAUTH_TOKEN ein und starte TRACE neu."
+                "titleToken": "Das Token in .env läuft am {date} ab",
+                "action": "Melde dich vorher unten neu an; deine Einstellungen bleiben.",
+                "actionToken": "Melde dich vorher unten mit deinem Claude-Konto an, oder erstelle mit \"claude setup-token\" ein neues Token, trage es in .env ein, starte TRACE neu und gib unten sein Datum ein."
             }
         },
-        "loggedInAccount": "mit deinem Claude-Konto angemeldet",
-        "loggedInToken": "mit dem Token aus .env angemeldet",
-        "builtInModels": "Mit einem Token sieht Claude Code die Modelle deines Kontos nicht, nur seine eingebaute Liste."
+        "loginFlow": {
+            "logIn": "Mit Claude anmelden",
+            "step1": "Öffne claude.ai, melde dich falls nötig an und erlaube den Zugriff.",
+            "open": "claude.ai öffnen",
+            "step2": "Kopiere den Code, den claude.ai zeigt, und füge ihn hier ein.",
+            "code": "Code von claude.ai",
+            "submit": "Anmelden",
+            "cancel": "Abbrechen",
+            "validUntil": "Der Link gilt bis {time}.",
+            "failed": "Claude Code hat die Anmeldung nicht angenommen",
+            "startAgain": "Neu beginnen",
+            "done": "Mit deinem Claude-Konto angemeldet.",
+            "logOut": "Abmelden",
+            "logOutTitle": "Von Claude abmelden?",
+            "logOutText": "Claude Code vergisst deine Anmeldung in TRACE. Steht in .env ein Token, bewertet TRACE wieder damit; sonst wartet das Bewerten, bis du dich neu anmeldest.",
+            "loggedOut": "Von Claude abgemeldet."
+        },
+        "token": {
+            "createdOn": "Token erstellt am",
+            "hint": "Ein Token von \"claude setup-token\" gilt ein Jahr. Gib ein, wann du es erstellt hast, und TRACE warnt dich 30 Tage vor dem Ablauf.",
+            "expires": "läuft am {date} ab",
+            "saved": "Gespeichert",
+            "future": "Ein Token kann nicht in der Zukunft erstellt worden sein."
+        },
+        "fake": {
+            "saved": "Gespeichert",
+            "delay": "Sekunden pro Antwort",
+            "flags": "Markierte Antworten (%)",
+            "broken": "Fehlerhafte Ergebnisse (%)",
+            "hitLimit": "Nutzungslimit jetzt erreichen",
+            "hitLimitHint": "Eine Minute lang erreicht jede Antwort das Nutzungslimit: Ein laufender Durchgang pausiert und geht von selbst weiter.",
+            "limitUntil": "Nutzungslimit bis {time}: Ein laufender Durchgang pausiert und geht danach von selbst weiter."
+        }
     },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
@@ -853,7 +891,11 @@
         "region_replacement_differs": "Ein eigener Bereich einer Arbeit, der einen Bereich der Vorlage ersetzt, behält dessen Aufgabe.",
         "strip_changed": "Die Seiten haben sich inzwischen geändert (ein Upload kam dazu oder wurde gelöscht): Lade die Seite neu.",
         "strip_invalid": "So lassen sich die Seiten nicht anordnen: Lade die Seite neu.",
-        "not_in_container": "Claude Code läuft nur in TRACEs Docker-Container."
+        "login_failed": "Claude Code hat die Anmeldung nicht angenommen: Beginne neu.",
+        "logout_failed": "Claude Code hat nicht abgemeldet.",
+        "no_login": "Dieser KI-Anbieter hat in TRACE keine Anmeldung.",
+        "no_ai_provider": "TRACE hat keinen KI-Anbieter eingerichtet.",
+        "not_claude_code": "TRACE bewertet nicht mit Claude Code."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -862,9 +904,10 @@
         "checking": "Verbinde …",
         "ok": "Verbunden",
         "unreachable": "Backend nicht erreichbar",
-        "details": "v{version} · Korrektur: {backend}",
+        "details": "v{version}",
         "loggedIn": "angemeldet",
         "issue": {
+            "unavailable": "nur in Docker",
             "missing": "nicht gefunden",
             "wrong_version": "falsche Version",
             "not_logged_in": "nicht angemeldet",
@@ -872,8 +915,10 @@
             "expired": "Anmeldung abgelaufen",
             "expires_soon": "Anmeldung läuft am {date} ab"
         },
-        "cliName": "Claude Code",
-        "cliVersion": "Claude Code {version}"
+        "issueToken": {
+            "expired": "Token abgelaufen",
+            "expires_soon": "Token läuft am {date} ab"
+        }
     },
     "students": {
         "add": "Lernende hinzufügen",

@@ -36,6 +36,7 @@ from trace_app.llm.backend import (
     UsageLimitError,
 )
 from trace_app.llm.claude_cli import ISOLATION, STREAM_JSON, ClaudeCli, ClaudeCliStatus, Ran
+from trace_app.llm.provider import ConnectionReport, UsageWindow
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
@@ -64,15 +65,6 @@ class CliChoice:
 
 
 @dataclass(frozen=True)
-class UsageWindow:
-    """One of the subscription's usage windows, as a call reported it."""
-
-    used: float
-    """The share used: 0.37 is 37 %; above 1 when usage legitimately ran past it."""
-    resets_at: datetime | None = None
-
-
-@dataclass(frozen=True)
 class Limit:
     """Claude Code's last report on the subscription's usage."""
 
@@ -83,22 +75,6 @@ class Limit:
     using_extra_usage: bool = False
     five_hour: UsageWindow | None = None
     seven_day: UsageWindow | None = None
-
-
-@dataclass(frozen=True)
-class CliReport:
-    """What the last call told about the connection: stored after every grading call and
-    every check, and shown in Settings (spec §7.5). A token login can't be checked without a
-    call: `claude auth status` says "logged in" for any token and knows no expiry date."""
-
-    checked_at: datetime
-    problem: str | None = None
-    """Why no answer could be graded (not logged in, an invalid token, a model the account
-    can't use, the wrong version); None if Claude Code answered."""
-    credential_expires_at: datetime | None = None
-    five_hour: UsageWindow | None = None
-    seven_day: UsageWindow | None = None
-    using_extra_usage: bool = False
 
 
 @dataclass
@@ -181,15 +157,15 @@ def _iso_time(value: JSONValue) -> datetime | None:
     return None
 
 
-def _report(stream: Stream, ran: Ran, now: datetime) -> CliReport | None:
+def _report(stream: Stream, ran: Ran, now: datetime) -> ConnectionReport | None:
     """What a call told about the connection; None if it told nothing (e.g. no answer in
     time)."""
     if stream.error in UNAVAILABLE:
-        return CliReport(checked_at=now, problem=_message_text(stream, ran))
+        return ConnectionReport(checked_at=now, problem=_message_text(stream, ran))
     if stream.result is None and stream.limit is None:
         return None
     limit: Limit | None = stream.limit
-    return CliReport(
+    return ConnectionReport(
         checked_at=now,
         credential_expires_at=_iso_time(stream.result.get("credential_expires_at"))
         if stream.result is not None
@@ -207,13 +183,13 @@ class ClaudeCodeBackend:
         self,
         cli: ClaudeCli,
         choice: Callable[[], CliChoice],
-        report: Callable[[CliReport], None] = lambda _report: None,
+        report: Callable[[ConnectionReport], None] = lambda _report: None,
         now: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
     ) -> None:
         self._cli: ClaudeCli = cli
         self._choice: Callable[[], CliChoice] = choice
         """Read at every answer, so a change in Settings counts from the next answer on."""
-        self._report: Callable[[CliReport], None] = report
+        self._report: Callable[[ConnectionReport], None] = report
         """Gets what each call told about the connection (Settings)."""
         self._now: Callable[[], datetime] = now
         self._paused_until: datetime | None = None
@@ -245,7 +221,7 @@ class ClaudeCodeBackend:
             ran: Ran = self._cli.run(args, _message(request), TIMEOUT_SECONDS, stream.read)
         except OSError as error:
             raise GraderUnavailableError(f"Claude Code doesn't start: {error}") from error
-        report: CliReport | None = _report(stream, ran, self._now())
+        report: ConnectionReport | None = _report(stream, ran, self._now())
         if report is not None:
             self._pass_on(report)
         reply: GradeReply = self._reply(stream, ran, choice)
@@ -258,7 +234,7 @@ class ClaudeCodeBackend:
         if problem is not None:
             raise GraderUnavailableError(problem)
 
-    def _pass_on(self, report: CliReport) -> None:
+    def _pass_on(self, report: ConnectionReport) -> None:
         try:
             self._report(report)
         except Exception:  # only shown in Settings: never fail a grade over it
@@ -326,13 +302,13 @@ _CHECK_MESSAGE: Final[str] = (
 )
 
 
-def check_connection(cli: ClaudeCli, choice: CliChoice, now: datetime) -> CliReport:
+def check_connection(cli: ClaudeCli, choice: CliChoice, now: datetime) -> ConnectionReport:
     """One tiny call (a few dozen tokens, effort low) with the grading model: does the login
     work, may the account use the model, when does the login expire, how full is the usage
     window."""
     problem: str | None = version_problem(cli.status())
     if problem is not None:
-        return CliReport(checked_at=now, problem=problem)
+        return ConnectionReport(checked_at=now, problem=problem)
     args: list[str] = [*STREAM_JSON, "--system-prompt", _CHECK_PROMPT, *ISOLATION]
     args += ["--model", choice.model]
     if choice.effort is not None:
@@ -341,12 +317,14 @@ def check_connection(cli: ClaudeCli, choice: CliChoice, now: datetime) -> CliRep
     try:
         ran: Ran = cli.run(args, _CHECK_MESSAGE, CHECK_TIMEOUT_SECONDS, stream.read)
     except OSError as error:
-        return CliReport(checked_at=now, problem=f"Claude Code doesn't start: {error}")
-    report: CliReport | None = _report(stream, ran, now)
+        return ConnectionReport(checked_at=now, problem=f"Claude Code doesn't start: {error}")
+    report: ConnectionReport | None = _report(stream, ran, now)
     if ran.timed_out:
-        return CliReport(checked_at=now, problem=f"No answer within {CHECK_TIMEOUT_SECONDS:.0f} s")
+        return ConnectionReport(
+            checked_at=now, problem=f"No answer within {CHECK_TIMEOUT_SECONDS:.0f} s"
+        )
     if report is None:
-        return CliReport(
+        return ConnectionReport(
             checked_at=now,
             problem=f"Claude Code ended without a result: {_message_text(stream, ran)}",
         )
