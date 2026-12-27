@@ -81,7 +81,7 @@ Install once, in the project folder: `prek install`. The hooks are defined in `p
 
 TRACE for real exams runs in Docker, with its own pinned Claude Code CLI (independent of any Claude Code on your computer).
 
-First time: copy `.env.example` to `.env` and fill in `CLAUDE_CODE_OAUTH_TOKEN` (create it with `claude setup-token`).
+First time: copy `.env.example` to `.env` and set `TRACE_GRADER_BACKEND=cli` in it (without it, a fake grader stands in for the AI). Start TRACE, then log in with your Claude account under Settings › AI › "Log in with Claude". The login is kept in a Docker volume, so it survives restarts. Instead, you can put a token into `.env` as `CLAUDE_CODE_OAUTH_TOKEN` (create it with `claude setup-token`; valid for one year).
 
 ```sh
 docker compose up -d --build   # start, or update after code changes -> http://localhost:8000
@@ -99,8 +99,23 @@ For development with the real CLI (test data in `./data-dev`, backend reloads on
 docker compose -f compose.dev.yaml up --build
 ```
 
-Instead of the token, you can log in inside the container; the login is kept in a Docker volume:
+### Updating Claude Code
+
+TRACE runs only the Claude Code version pinned in the `Dockerfile` (`ARG CLAUDE_VERSION`), never the one on your computer. A newer version can change what TRACE relies on (Claude Code has announced that `--bare` will become the default for `-p`, which would ignore subscription logins), so update it on purpose:
+
+1. Read [Claude Code's changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) from the pinned version up to the new one. Look for changes to `-p`, `--bare`, `--json-schema`, `--tools`, `--safe-mode`, the `stream-json` output, logging in, and model names.
+2. Change `ARG CLAUDE_VERSION` in the `Dockerfile`.
+3. Run the contract test (below). It builds the image with the new version first.
+4. If it passes, restart TRACE with the new image: `docker compose -f compose.dev.yaml up -d --build` (and `docker compose up -d --build` for real exams). The login stays.
+
+### Contract test
+
+TRACE relies on Claude Code behaving in a certain way: which options it accepts, what its output looks like, which errors it reports. The contract test checks exactly that against the real Claude Code in TRACE's image:
 
 ```sh
-docker compose run --rm trace claude auth login
+./scripts/contract-test.sh
 ```
+
+It runs in a throwaway container with TRACE's login; the running TRACE isn't touched. Free checks: the version, the login, the model list, and the errors without a login, with a wrong token and with an unknown model. Then three small paid calls (about 8k tokens of your subscription): the connection check, one grade of a made-up answer, and one of an answer that tells the AI to run a command and give full points. Each call's output is kept in `data-dev/contract-test/`.
+
+TRACE's ordinary tests read recorded Claude Code output (`backend/tests/fixtures/claude_cli/`). If the real output no longer matches a recording, the contract test says which one and what changed: look at the new output in `data-dev/contract-test/`, then copy it over the recording.

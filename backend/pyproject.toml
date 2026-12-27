@@ -79,7 +79,10 @@ max-complexity = 10 # split functions with more branches into smaller ones
 
 [tool.pytest]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib"]
+addopts = ["--import-mode=importlib", "-m", "not llm"] # `pytest -m llm` overrides the -m here
+markers = [
+    "llm: the contract test against the real Claude Code in TRACE's container; only through scripts/contract-test.sh",
+]
 pythonpath = ["."]                    # so tests can import tests/helpers.py
 strict = true
 filterwarnings = ["error"]            # deprecations fail the tests instead of scrolling by
