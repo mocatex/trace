@@ -788,7 +788,14 @@
         "grading_running": "Ein Bewertungsdurchgang läuft schon.",
         "exam_not_grading": "Diese Prüfung ist nicht in der Bewertung: Bestätige zuerst die Pseudonymisierung.",
         "grader_unavailable": "Die KI zum Bewerten ist nicht verfügbar: Prüfe sie in den Einstellungen.",
-        "copies_graded": "Diese Kopien haben schon Bewertungen der KI: Diese Änderung würde sie löschen."
+        "copies_graded": "Diese Kopien haben schon Bewertungen der KI: Diese Änderung würde sie löschen.",
+        "copy_variant_unknown": "Wähle zuerst die Variante der Arbeit (Schritt Lernende): Ihre Bereiche kommen von ihrer Variante.",
+        "fake_grader_off": "TRACE läuft nicht mit dem Testgrader.",
+        "job_not_schedulable": "Der Durchgang ist inzwischen weiter (er läuft oder ist beendet): Er kann keine neue Zeit bekommen.",
+        "name_box_twice": "Es gibt ein Namensfeld: Verschiebe es, statt ein zweites zu zeichnen.",
+        "region_replacement_differs": "Ein eigener Bereich einer Arbeit, der einen Bereich der Vorlage ersetzt, behält dessen Aufgabe.",
+        "strip_changed": "Die Seiten haben sich inzwischen geändert (ein Upload kam dazu oder wurde gelöscht): Lade die Seite neu.",
+        "strip_invalid": "So lassen sich die Seiten nicht anordnen: Lade die Seite neu."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1012,9 +1019,11 @@
         "confirmed": "Pseudonymisierung bestätigt",
         "done": {
             "title": "Pseudonymisierung bestätigt",
-            "text": "Die KI bekommt die Antworten nur mit ihren Pseudonymen. Scans, Bereiche, Lernende und Aufgaben sind gesperrt.",
+            "text": "Die KI bekommt die Antworten nur mit ihren Pseudonymen; Scans, Bereiche, Lernende und Aufgaben sind gesperrt.",
             "back": "Zurück zu den Scans",
-            "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung. Bisherige Bewertungen bleiben; ein laufender Durchgang wird abgebrochen.",
+            "backTitle": "Zurück zu den Scans?",
+            "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung. Bisherige Bewertungen bleiben.",
+            "backRunning": "Der laufende Bewertungsdurchgang wird abgebrochen; ein neuer Durchgang bewertet die noch offenen Antworten.",
             "backDone": "Zurück bei den Scans: Sie sind wieder offen"
         },
         "samples": {

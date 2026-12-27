@@ -13,12 +13,22 @@ from typing import Any, Literal
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from PIL import Image
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.conftest import ScanSets
-from tests.helpers import answer, name_box, rubric_for, save_regions, scans_of, sheets, strip_of
+from tests.helpers import (
+    answer,
+    name_box,
+    rubric_for,
+    save_regions,
+    scans_of,
+    sheets,
+    strip_of,
+    write_lock_free,
+)
 from tests.integration.test_pseudonymization import Ready
 from trace_app.db.base import utc_now
 from trace_app.db.models.answer_sheet import AnswerSheet
@@ -389,6 +399,39 @@ def test_a_moved_region_or_a_new_rubric_makes_grades_stale_and_the_next_run_grad
     grade_with(always("ok"))
     assert (progress(client, exam.id)["stale"], len(calls(session))) == (0, 7 + 3)
     assert status_of(client, exam.id) == "review"
+
+
+class OneAtATime(GradeAnswers):
+    concurrency: int = 1
+
+
+def test_cutting_an_answer_for_the_ai_lets_others_write_meanwhile(
+    exam: Ready,
+    client: TestClient,
+    sessions: sessionmaker[Session],
+    data_dir: DataDir,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every answer's pictures are cut before its call: meanwhile no transaction may hold the
+    database, or the teacher's requests wait behind the run. One answer at a time, so another
+    answer's short transaction can't be holding it by chance."""
+    lock_free: list[bool] = []
+    cut_part: Callable[..., Image.Image | None] = grading.cut_part
+
+    def checked(*args: Any, **kwargs: Any) -> Image.Image | None:  # noqa: ANN401 -- passed on
+        lock_free.append(write_lock_free(data_dir.database))
+        return cut_part(*args, **kwargs)
+
+    monkeypatch.setattr(grading, "cut_part", checked)
+    assert start(client, exam.id).status_code == 201
+    worker = JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=data_dir, grader=always("ok")),
+        handlers={grading.GRADE_JOB: OneAtATime()},
+    )
+    while worker.run_next():
+        pass
+    assert len(lock_free) >= 5  # the 5 answers that go to the AI
+    assert all(lock_free)
 
 
 def test_grades_and_calls_are_never_changed(

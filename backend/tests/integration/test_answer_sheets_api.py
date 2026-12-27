@@ -23,12 +23,14 @@ from tests.helpers import (
     sheets,
     strip_of,
     upload_scans,
+    write_lock_free,
 )
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.domain.pseudonyms import is_pseudonym
 from trace_app.domain.regions import Rect, pixel_box
 from trace_app.ingestion.crops import MARGIN, cut, upright
+from trace_app.services import answer_sheets
 from trace_app.storage.data_dir import DataDir
 
 type Json = Any
@@ -172,6 +174,28 @@ def test_an_answer_is_cut_as_the_ai_gets_it(
     for missing in ((first["id"], 3), (third["id"], 1)):
         response = client.get(url=f"/api/answer-sheets/{missing[0]}/parts/{missing[1]}")
         assert response.status_code == 404
+
+
+def test_cutting_lets_others_write_meanwhile(
+    client: TestClient, clean: int, data_dir: DataDir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A grid loads its pictures side by side: cutting one may not hold the database, or they
+    are cut one after the other, and every other request and job waits."""
+    lock_free: list[bool] = []
+    cut_part: Callable[..., Image.Image | None] = answer_sheets.cut_part
+
+    def checked(*args: Any, **kwargs: Any) -> Image.Image | None:  # noqa: ANN401 -- passed on
+        lock_free.append(write_lock_free(data_dir.database))
+        return cut_part(*args, **kwargs)
+
+    monkeypatch.setattr(answer_sheets, "cut_part", checked)
+    form_id = int(client.get(url=f"/api/exams/{clean}").json()["forms"][0]["id"])
+    one: int = exercises_of(client, clean)[0]
+    rect = Rect(x=0.1, y=0.2, width=0.8, height=0.3)
+    save_regions(client, form_id, [region("answer", one, 1, rect)])
+    first: Json = sheets(client, scans_of(client, clean)["copies"][0]["id"])[0]
+    picture(client, first["id"], 1)
+    assert lock_free == [True]
 
 
 def test_a_part_on_a_page_the_copy_lacks_is_marked_and_not_cut(

@@ -18,6 +18,7 @@ from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
+from trace_app.db.engine import end_transaction
 from trace_app.db.models.absence import Absence
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.region import Region
@@ -181,6 +182,7 @@ def name_picture(session: Session, data_dir: DataDir, copy_id: int) -> Picture:
     name: NameBox | None = copy_name_box(session, get_exam(session, copy.exam_id), copy)
     if name is None:
         raise NotFoundError(what="name_box", id=copy.id)
+    end_transaction(session)  # cutting takes a moment: others may write meanwhile
     image: Image.Image | None = cut_name_box(data_dir, name)
     if image is None:
         raise NotFoundError(what="page", id=name.page.id)

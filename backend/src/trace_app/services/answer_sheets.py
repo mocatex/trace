@@ -24,6 +24,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam, ExamForm, Exercise
 from trace_app.db.models.region import Region
@@ -249,6 +250,7 @@ def answer_picture(session: Session, data_dir: DataDir, sheet_id: int, part: int
     found: Part = parts[part - 1]
     if found.page is None or found.version is None:
         raise NotFoundError(what="answer_part", id=part)
+    end_transaction(session)  # cutting takes a moment: others may write meanwhile
     image: Image.Image | None = cut_part(data_dir, found)
     if image is None:
         raise NotFoundError(what="page", id=found.page.id)

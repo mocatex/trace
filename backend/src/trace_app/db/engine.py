@@ -71,3 +71,15 @@ def check_foreign_keys(connection: Connection) -> None:
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     # Objects stay readable after commit, e.g. to return them from an API route.
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def end_transaction(session: Session) -> None:
+    """Ends the session's transaction before slow work: cutting answer pictures, measuring
+    ink, the name reader (and its download). A transaction holds SQLite's write lock from its
+    first query on (BEGIN IMMEDIATE, `create_db_engine`), so meanwhile every other request
+    and job would wait, and give up after BUSY_TIMEOUT_SECONDS. Loaded objects stay usable
+    (expire_on_commit=False); the next query begins a new transaction, which may see changes
+    made meanwhile. Only for a session with nothing to write."""
+    if session.new or session.dirty or session.deleted:
+        raise RuntimeError("Unsaved changes: commit them before ending the transaction")
+    session.commit()

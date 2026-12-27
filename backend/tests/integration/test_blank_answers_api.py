@@ -21,6 +21,7 @@ from tests.helpers import (
     sheets,
     strip_of,
     upload_scans,
+    write_lock_free,
 )
 from trace_app.config import Settings
 from trace_app.db.models.audit import AuditEvent
@@ -128,6 +129,23 @@ def test_an_answer_is_measured_once_until_its_picture_changes(
     check(client, messy, "1")
     check(client, messy, "2")
     assert len(calls) == 30  # exercise 1 again, exercise 2 for the first time
+
+
+def test_measuring_lets_others_write_meanwhile(
+    client: TestClient, messy: int, data_dir: DataDir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Measuring a whole exercise takes a second or two: no transaction may hold the database
+    meanwhile, or every other request and the jobs wait."""
+    lock_free: list[bool] = []
+    measure: Callable[..., float] = blanks.written_ink
+
+    def checked(*args: Any, **kwargs: Any) -> float:  # noqa: ANN401 -- passed through
+        lock_free.append(write_lock_free(data_dir.database))
+        return measure(*args, **kwargs)
+
+    monkeypatch.setattr(blanks, "written_ink", checked)
+    check(client, messy, "1")
+    assert lock_free == [True] * 10  # once per copy
 
 
 def test_the_teachers_choice_stays_until_it_matches_what_trace_measured(

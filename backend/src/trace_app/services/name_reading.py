@@ -20,6 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from trace_app.db.engine import end_transaction
 from trace_app.db.models.absence import Absence
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.job import Job
@@ -196,6 +197,9 @@ def read_copy(
         )
         if reading is not None and reading.version == version:
             return
+        # Reading takes a moment, the first time also the model's download: others may
+        # write meanwhile, so the reading is stored against the copy as it is then.
+        end_transaction(session)
         picture: Image.Image | None = cut_name_box(data_dir, name)
         guesses: list[str] = []
         if picture is not None:
@@ -206,6 +210,11 @@ def read_copy(
                 raise
             except Exception:  # one odd picture must not stop the others: picked by hand
                 logger.exception("Copy %d: its name couldn't be read", copy_id)
+        reading = session.scalar(
+            select(NameReading)
+            .where(NameReading.submission_id == copy_id)
+            .execution_options(populate_existing=True)
+        )
         if reading is None:
             session.add(
                 instance=NameReading(submission_id=copy_id, version=version, guesses=guesses)

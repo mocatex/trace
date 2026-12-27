@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.conftest import ScanSets
-from tests.helpers import exam_with_scans_started, name_box, upload_scans
+from tests.helpers import exam_with_scans_started, name_box, upload_scans, write_lock_free
 from trace_app.config import Settings
 from trace_app.dev_classes import INF23A, INF23A_LEFT
 from trace_app.dev_scans import Student, class_list
@@ -19,6 +19,7 @@ from trace_app.ingestion.name_reader import ReaderUnavailableError
 from trace_app.jobs import read_names, render_scans
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.worker import JobWorker
+from trace_app.services import matching
 from trace_app.storage.data_dir import DataDir
 
 type Json = Any
@@ -44,9 +45,14 @@ class FakeReader:
     def __init__(self) -> None:
         self.answers: list[list[str] | Exception] = []
         self.pictures: list[Image.Image] = []
+        self.database: Path | None = None
+        """Set: every reading checks that no transaction holds the write lock meanwhile."""
+        self.lock_free: list[bool] = []
 
     def read(self, picture: Image.Image) -> list[str]:
         self.pictures.append(picture)
+        if self.database is not None:
+            self.lock_free.append(write_lock_free(self.database))
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -242,6 +248,35 @@ def test_a_student_taken_away_stays_away_until_the_picture_changes(
     assert len(reader.pictures) == 6
     assert exam.copy(0)["student_id"] == exam.students["Keller"]
     assert exam.copy(1)["student_id"] == exam.students["Müller"]  # kept, not filled twice
+
+
+def test_reading_lets_others_write_meanwhile(
+    exam: Exam, reader: FakeReader, data_dir: DataDir
+) -> None:
+    """Reading (the first time with the model's download) takes a while: no transaction may
+    hold the database meanwhile, or every request waits, and fails after half a minute."""
+    reader.database = data_dir.database
+    reader.answers = [["Keller Ben"], ["Anna Müller"], ["xq"]]
+    exam.draw_name_box()
+    exam.run()
+    assert reader.lock_free == [True, True, True]
+
+
+def test_showing_a_name_box_lets_others_write_meanwhile(
+    exam: Exam, data_dir: DataDir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_free: list[bool] = []
+    cut_name_box: Callable[..., Image.Image | None] = matching.cut_name_box
+
+    def checked(*args: Any, **kwargs: Any) -> Image.Image | None:  # noqa: ANN401 -- passed on
+        lock_free.append(write_lock_free(data_dir.database))
+        return cut_name_box(*args, **kwargs)
+
+    monkeypatch.setattr(matching, "cut_name_box", checked)
+    exam.draw_name_box()
+    response = exam.client.get(url=f"/api/copies/{exam.copies[0]}/name-box")
+    assert response.status_code == 200
+    assert lock_free == [True]
 
 
 def test_names_already_read_are_not_read_again(exam: Exam, reader: FakeReader) -> None:

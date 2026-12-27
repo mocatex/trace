@@ -31,6 +31,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from trace_app.db.base import utc_now
+from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade, LLMCall
@@ -362,6 +363,7 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
                 flags=(_flag("blank"),),
             ),
         )
+    end_transaction(session)  # cutting takes a moment: others may write meanwhile
     pictures: list[Image.Image | None] = [cut_part(data_dir, part) for part in answer.parts]
     missing: list[int] = sorted(
         {

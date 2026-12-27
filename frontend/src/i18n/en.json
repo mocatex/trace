@@ -788,7 +788,14 @@
         "grading_running": "A grading run is already on its way.",
         "exam_not_grading": "This exam isn't being graded: confirm the pseudonymization first.",
         "grader_unavailable": "The AI grader isn't available: check its setup in Settings.",
-        "copies_graded": "These copies already have AI grades: this change would delete them."
+        "copies_graded": "These copies already have AI grades: this change would delete them.",
+        "copy_variant_unknown": "Choose the copy's variant first (Students step): its regions come from its variant.",
+        "fake_grader_off": "TRACE doesn't run with the fake grader.",
+        "job_not_schedulable": "The run has moved on meanwhile (it's running or has ended): it can't get a new time.",
+        "name_box_twice": "There's one name box: move it instead of drawing a second one.",
+        "region_replacement_differs": "A copy's own region that replaces a template region keeps that region's exercise.",
+        "strip_changed": "The pages have changed meanwhile (an upload was added or deleted): reload the page.",
+        "strip_invalid": "The pages can't be arranged like this: reload the page."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1012,9 +1019,11 @@
         "confirmed": "Pseudonymization confirmed",
         "done": {
             "title": "Pseudonymization confirmed",
-            "text": "The AI gets the answers only by their pseudonyms. Scans, regions, students and exercises are locked.",
+            "text": "the AI gets the answers only by their pseudonyms; scans, regions, students and exercises are locked.",
             "back": "Back to the scans",
-            "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation. Grades made so far stay; a run on its way is cancelled.",
+            "backTitle": "Back to the scans?",
+            "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation. Grades made so far stay.",
+            "backRunning": "The grading run on its way is cancelled; a new run grades the answers still open.",
             "backDone": "Back to the scans: they're open again"
         },
         "samples": {

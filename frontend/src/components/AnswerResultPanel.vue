@@ -155,11 +155,13 @@ function seconds(ms: number): string {
         v-model:open="open"
         :title="title"
         :description="whoseLine"
-        :ui="{ content: 'sm:max-w-6xl' }"
+        :ui="{ content: 'sm:max-w-6xl', wrapper: 'min-w-0 flex-1', close: 'static' }"
     >
         <template #actions>
-            <div class="flex items-center gap-1">
-                <span v-if="index >= 0" class="me-1 text-sm text-muted tabular-nums">{{
+            <!-- Away from the title; a thin line apart from the close button, which sits in
+                 the header's row (not pinned to its corner) so all three line up. -->
+            <div class="ms-6 me-1.5 flex shrink-0 items-center gap-1 border-e border-default pe-3">
+                <span v-if="index >= 0" class="me-2 text-sm text-muted tabular-nums">{{
                     t("results.position", { n: index + 1, of: order.length })
                 }}</span>
                 <UButton

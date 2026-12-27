@@ -14,8 +14,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.scan import Page
@@ -32,7 +34,7 @@ def measure(session: Session, data_dir: DataDir, answers: Sequence[Answer]) -> N
     """Measures every image answer whose pictures changed since it was last measured (about
     65 ms each) and updates `is_blank` where the teacher hasn't chosen. An answer on a page
     whose picture is missing (deleted by hand) stays as it is, to be measured once it's back.
-    Commits if anything changed."""
+    Measures outside the transaction (`end_transaction`); commits if anything changed."""
     todo: list[tuple[Answer, str | None]] = [
         (answer, version)
         for answer in answers
@@ -41,13 +43,25 @@ def measure(session: Session, data_dir: DataDir, answers: Sequence[Answer]) -> N
     ]
     if not todo:
         return
-    ink, unreadable = _ink(
-        data_dir,
-        [(a.sheet.id, part) for a, version in todo if version is not None for part in a.parts],
-    )
+    parts: list[tuple[int, Part]] = [
+        (a.sheet.id, part) for a, version in todo if version is not None for part in a.parts
+    ]
+    end_transaction(session)  # the measuring takes a moment: others may write meanwhile
+    ink, unreadable = _ink(data_dir, parts)
+    # As they are now: the teacher may have chosen meanwhile, or the copy changed (its
+    # answer sheets deleted: not stored). Results measured on an older picture are stored
+    # with that picture's version, so they're measured again when next needed.
+    current: set[int] = {
+        sheet.id
+        for sheet in session.scalars(
+            statement=select(AnswerSheet)
+            .where(AnswerSheet.id.in_([answer.sheet.id for answer, _ in todo]))
+            .execution_options(populate_existing=True)
+        )
+    }
     for answer, version in todo:
         sheet: AnswerSheet = answer.sheet
-        if sheet.id in unreadable:
+        if sheet.id in unreadable or sheet.id not in current:
             continue
         sheet.ink = None if version is None else ink.get(sheet.id, 0.0)
         sheet.ink_version = version
@@ -76,8 +90,9 @@ def set_blank(session: Session, data_dir: DataDir, sheet_id: int, blank: bool) -
     open (later, in the review). 404 if there's no such sheet."""
     answer: Answer = answer_of(session, sheet_id)
     sheet: AnswerSheet = answer.sheet
-    check_scans_open(session, session.get_one(entity=Exam, ident=sheet.submission.exam_id))
     measure(session, data_dir, [answer])
+    # After measuring, in the transaction that stores the choice.
+    check_scans_open(session, session.get_one(entity=Exam, ident=sheet.submission.exam_id))
     choice: bool | None = None if blank == measured_blank(sheet) else blank
     if (sheet.blank_choice, sheet.is_blank) == (choice, blank):
         return answer

@@ -1,5 +1,6 @@
 """Small helpers shared by the API tests: create things through the API, return their id."""
 
+import sqlite3
 from collections.abc import Sequence
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +11,21 @@ from httpx2 import Response
 from PIL import Image
 
 from trace_app.domain.regions import Rect
+
+
+def write_lock_free(database: Path) -> bool:
+    """Whether another connection could take SQLite's write lock right now: no transaction
+    holds it (TRACE begins every transaction with BEGIN IMMEDIATE, db/engine.py). Slow work,
+    such as cutting pictures, must run outside transactions, or everything else waits."""
+    connection = sqlite3.connect(database, timeout=0, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute("ROLLBACK")
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        connection.close()
+    return True
 
 
 def new_id(created: dict[str, object]) -> int:
