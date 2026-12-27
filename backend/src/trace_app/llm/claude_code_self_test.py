@@ -31,6 +31,7 @@ from trace_app.llm.backend import (
     UsageLimitError,
 )
 from trace_app.llm.claude_cli import (
+    EFFORTS,
     TOKEN,
     ClaudeCli,
     ClaudeCliStatus,
@@ -256,9 +257,9 @@ class ClaudeCodeSelfTest:
         if listing.source != expected:
             problems.append(f"the list comes from '{listing.source}', not '{expected}'")
         problems += [
-            f"{choice.model} offers no effort 'high'"
-            for choice in (grading, preparing)
-            if choice.effort != "high"
+            f"{choice.model} offers no effort '{EFFORTS[task]}'"
+            for task, choice in (("grading", grading), ("preparing", preparing))
+            if choice.effort != EFFORTS[task]
         ]
         return _result("models", problems, values=values, output=output)
 

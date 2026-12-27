@@ -15,10 +15,10 @@ from trace_app.services.errors import ConflictError
 from trace_app.storage.data_dir import DataDir
 
 NOW: datetime = datetime(2026, 12, 27, 12, 0, tzinfo=UTC)
-OPUS_5_6 = ModelChoice(model="claude-opus-5-6", effort="high")
-SONNET_5_6 = ModelChoice(model="claude-sonnet-5-6", effort="high")
-OPUS_5_5 = ModelChoice(model="claude-opus-5-5", effort="high")
-SONNET_5_5 = ModelChoice(model="claude-sonnet-5-5", effort="high")
+OPUS_5_6 = ModelChoice(model="claude-opus-5-6", effort="medium")
+SONNET_5_6 = ModelChoice(model="claude-sonnet-5-6", effort="xhigh")
+OPUS_5_5 = ModelChoice(model="claude-opus-5-5", effort="medium")
+SONNET_5_5 = ModelChoice(model="claude-sonnet-5-5", effort="xhigh")
 
 
 def stored(session: Session) -> ProviderSettings:

@@ -12,8 +12,9 @@ from trace_app.domain.json import JSONObject
 
 class ExerciseImport(Base):
     """One import: the uploaded files (kept in the data folder until the import is removed, for
-    cutting a figure again and redoing one exercise), the job that reads them, and what came of
-    it. Removing the import removes the exercises it created."""
+    cutting a figure again and redoing one exercise), the jobs that read them (pass 1: the
+    exercises; pass 2: per exercise its rubric draft and checks), and what came of it. Removing
+    the import removes the exercises it created."""
 
     __tablename__ = "exercise_import"
 
@@ -23,6 +24,11 @@ class ExerciseImport(Base):
     job_id: Mapped[int | None] = mapped_column(
         ForeignKey(column="job.id", ondelete="SET NULL"), index=True, default=None
     )
+    draft_job_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="job.id", ondelete="SET NULL"), index=True, default=None
+    )
+    """The job of pass 2 (rubric drafts, solutions, checks), one item per exercise; the latest
+    one if it was started again for exercises that failed."""
     files: Mapped[list[JSONObject]] = mapped_column(JSON)
     """In upload order (a file's place is its number in the import's folder):
     {"name", "kind", "pages", "bytes"}; `kind` as in `ingestion.exam_material.FileKind`."""

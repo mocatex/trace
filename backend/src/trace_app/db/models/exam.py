@@ -149,6 +149,7 @@ class Exercise(UpdatedAtMixin, Base):
         UniqueConstraint("form_id", "label"),
         CheckConstraint("max_points > 0", name="max_points"),
         CheckConstraint("point_step > 0", name="point_step"),
+        CheckConstraint("ai_draft IN ('waiting', 'done', 'failed')", name="ai_draft"),
     )
 
     form_id: Mapped[int] = mapped_column(
@@ -172,6 +173,11 @@ class Exercise(UpdatedAtMixin, Base):
     """Imported and not opened since: marked "Imported: check"."""
     points_by_ai: Mapped[bool] = mapped_column(default=False)
     """No points were printed, so the AI proposed them: marked until the exercise is edited."""
+    ai_draft: Mapped[str | None] = mapped_column(default=None)
+    """Pass 2 of its import (rubric draft, sample solution where none is given, checks of
+    given ones): "waiting", "done" or "failed"; None for an exercise made by hand."""
+    solution_by_ai: Mapped[bool] = mapped_column(default=False)
+    """The AI wrote the sample solution, as none was given: marked until it is changed."""
 
     form: Mapped[ExamForm] = relationship(back_populates="exercises")
     rubric_versions: Mapped[list[RubricVersion]] = relationship(
@@ -183,6 +189,12 @@ class Exercise(UpdatedAtMixin, Base):
     figures: Mapped[list[Figure]] = relationship(
         back_populates="exercise",
         order_by="Figure.id",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    notes: Mapped[list[ExerciseNote]] = relationship(
+        back_populates="exercise",
+        order_by="ExerciseNote.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
@@ -234,6 +246,15 @@ class Exercise(UpdatedAtMixin, Base):
         draft doesn't change that."""
         confirmed: RubricVersion | None = self.confirmed_rubric
         return confirmed is not None and not self.problems_of(version=confirmed)
+
+    @property
+    def open_notes(self) -> list[ExerciseNote]:
+        """The AI's notes not yet applied or dismissed."""
+        return [note for note in self.notes if note.resolution is None]
+
+    @property
+    def open_note_count(self) -> int:
+        return len(self.open_notes)
 
     @property
     def has_draft(self) -> bool:
@@ -339,6 +360,42 @@ class Figure(UpdatedAtMixin, Base):
     @property
     def placed(self) -> bool:
         return self.name in self.exercise.placed_figure_names
+
+    @override
+    def audit_class_id(self) -> int | None:
+        return self.exercise.audit_class_id()
+
+    @override
+    def audit_exam_id(self) -> int | None:
+        return self.exercise.audit_exam_id()
+
+
+class ExerciseNote(UpdatedAtMixin, Base):
+    """What the AI found when it checked an imported exercise (pass 2 of the import, spec
+    §4.1): about its task, its given sample solution or its given marking scheme, in the exam's
+    language, with a fix where it suggests one. Open until the teacher applies the fix or
+    dismisses the note; both can be undone (`reopen`)."""
+
+    __tablename__ = "exercise_note"
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("about IN ('task', 'solution', 'rubric')", name="about"),
+        CheckConstraint("resolution IN ('applied', 'dismissed')", name="resolution"),
+    )
+
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey(column="exercise.id", ondelete="CASCADE"), index=True
+    )
+    about: Mapped[str]
+    text: Mapped[str]
+    fix: Mapped[JSONObject | None] = mapped_column(JSON, default=None)
+    """The suggested fix: {"sample_solution": Markdown} or {"rubric": a rubric}; None if the
+    note only says what's wrong (always for the task)."""
+    resolution: Mapped[str | None] = mapped_column(default=None)
+    """None while open; "applied" or "dismissed"."""
+    previous: Mapped[JSONObject | None] = mapped_column(JSON, default=None)
+    """What the fix replaced, in the shape of `fix`, so undoing it brings it back."""
+
+    exercise: Mapped[Exercise] = relationship(back_populates="notes")
 
     @override
     def audit_class_id(self) -> int | None:

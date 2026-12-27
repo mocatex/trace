@@ -1,22 +1,29 @@
-"""/api/forms/{form_id}/exercises, /api/exercises and /api/figures: the exercises of an exam
-form, their rubric versions and their figures."""
+"""/api/forms/{form_id}/exercises, /api/exercises, /api/figures and /api/exercise-notes: the
+exercises of an exam form, their rubric versions, their figures and the AI's notes on them."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, UploadFile, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
 from trace_app.api.common import IdsIn, Markdown
 from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.figures import FigureOut, figure_images
-from trace_app.db.models.exam import Exercise, Figure
+from trace_app.db.models.exam import Exercise, ExerciseNote, Figure
 from trace_app.domain import markdown
 from trace_app.domain.figures import MAX_BYTES, NAME_MAX_LENGTH, task_with_unplaced
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Problem, Rubric
-from trace_app.services import exercises, figures
+from trace_app.services import exercise_notes, exercises, figures
 
 router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
 
@@ -89,6 +96,40 @@ class ExerciseSummaryOut(BaseModel):
     """Imported and not opened since: "Imported: check"."""
     points_by_ai: bool
     """The AI proposed its points (none were printed): marked until the exercise is saved."""
+    ai_draft: Literal["waiting", "done", "failed"] | None
+    """Pass 2 of its import (rubric draft, solution, checks); None for one made by hand."""
+    solution_by_ai: bool
+    """The AI wrote the sample solution: "Written by the AI: check it" until it is changed."""
+    open_note_count: int
+    """The AI's notes not yet applied or dismissed."""
+
+
+class ExerciseNoteOut(BaseModel):
+    """What the AI found in the exercise's task, given solution or given marking scheme."""
+
+    id: int
+    about: Literal["task", "solution", "rubric"]
+    text: str
+    """In the exam's language."""
+    suggested_solution: str | None
+    """The fix: the whole sample solution; None if the note suggests none."""
+    suggested_rubric: Rubric | None
+    """The fix: the whole rubric; None if the note suggests none."""
+
+    @classmethod
+    def of(cls, note: ExerciseNote) -> ExerciseNoteOut:
+        fix = note.fix or {}
+        solution = fix.get("sample_solution")
+        rubric = fix.get("rubric")
+        return cls.model_validate(
+            obj={
+                "id": note.id,
+                "about": note.about,
+                "text": note.text,
+                "suggested_solution": None if solution is None else str(solution),
+                "suggested_rubric": rubric,
+            }
+        )
 
 
 class ExerciseOut(ExerciseSummaryOut):
@@ -102,6 +143,18 @@ class ExerciseOut(ExerciseSummaryOut):
     """What keeps the draft (or else the confirmed rubric) from fitting the exercise."""
     figures: list[FigureOut]
     """In the order they were added."""
+    open_notes: list[ExerciseNoteOut]
+    """The AI's notes not yet applied or dismissed, oldest first."""
+
+    @field_validator("open_notes", mode="before")
+    @classmethod
+    def _notes(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [
+                ExerciseNoteOut.of(note) if isinstance(note, ExerciseNote) else note
+                for note in value
+            ]
+        return value
 
     @computed_field
     @property
@@ -264,6 +317,23 @@ def replace_figure_picture(
 def delete_figures(body: IdsIn, session: SessionDep) -> None:
     """All or none, only in setup. Texts that place them show a "missing figure" note."""
     figures.delete_figures(session, figure_ids=body.ids)
+
+
+@router.post(path="/exercise-notes/{note_id}/apply")
+def apply_note(note_id: int, session: SessionDep) -> ExerciseOut:
+    """Put the note's fix in (sample solution, or the rubric draft); undone by reopen."""
+    return ExerciseOut.model_validate(obj=exercise_notes.apply_note(session, note_id))
+
+
+@router.post(path="/exercise-notes/{note_id}/dismiss")
+def dismiss_note(note_id: int, session: SessionDep) -> ExerciseOut:
+    return ExerciseOut.model_validate(obj=exercise_notes.dismiss_note(session, note_id))
+
+
+@router.post(path="/exercise-notes/{note_id}/reopen")
+def reopen_note(note_id: int, session: SessionDep) -> ExerciseOut:
+    """Undo apply or dismiss: the note is open again, an applied fix taken back."""
+    return ExerciseOut.model_validate(obj=exercise_notes.reopen_note(session, note_id))
 
 
 def _read(file: UploadFile) -> bytes:

@@ -6,8 +6,9 @@ and a solution or marking scheme printed in the material, word for word. The exe
 added after the form's own, each marked "Imported: check" until opened; nothing existing
 changes. A label that is taken gets the next free number and a note. Where no points are
 printed, the AI proposes them (marked until the exercise is saved). Figures on a page are cut
-out by TRACE from the AI's rough area. Pass 2 (rubric drafts, solutions, checks of given ones)
-follows in step 5a.2.
+out by TRACE from the AI's rough area. When pass 1 is done, its job starts pass 2: per exercise
+a rubric draft, a solution where none is given, and checks of given ones
+(services/import_drafts.py).
 
 The uploaded files stay with the import until it is removed or its exam is deleted.
 """
@@ -117,6 +118,8 @@ class ImportView:
 
     record: ExerciseImport
     job: Job | None
+    draft_job: Job | None
+    """Of pass 2; None until pass 1 is done."""
     exercise_ids: list[int]
 
 
@@ -202,19 +205,23 @@ def get_import(session: Session, import_id: int) -> ImportView:
 
 def remove_import(session: Session, data_dir: DataDir, import_id: int) -> None:
     """The import with its files and the exercises it created (with their rubrics and
-    figures). A waiting import is cancelled; a running one must finish first (409
-    `import_running`), so its exercises can't arrive after the removal."""
+    figures). Its waiting jobs are cancelled; a running one must finish first (409
+    `import_running`), so nothing it writes can arrive after the removal."""
     record: ExerciseImport = _get_import(session, import_id)
     check_structure_changeable(session, exam=record.form.exam)
-    job: Job | None = _job_of(session, record)
-    if job is not None and job.status in _RUNNING:
-        raise ConflictError(
-            code="import_running",
-            message="The import is still reading the material: wait until it has finished",
-            ids=[job.id],
-        )
-    if job is not None and job.status in CANCELLABLE:
-        cancel_job(session, job.id)
+    jobs: list[Job] = [
+        job for job in (_job_of(session, record), _draft_job_of(session, record)) if job is not None
+    ]
+    for job in jobs:
+        if job.status in _RUNNING:
+            raise ConflictError(
+                code="import_running",
+                message="The import is still reading the material: wait until it has finished",
+                ids=[job.id],
+            )
+    for job in jobs:
+        if job.status in CANCELLABLE:
+            cancel_job(session, job.id)
     exercises: Sequence[Exercise] = session.scalars(
         statement=select(Exercise).where(Exercise.import_id == import_id)
     ).all()
@@ -327,12 +334,12 @@ def _ask(
             raise
         except GraderError as error:
             trouble = str(error) or type(error).__name__
-            _store_call(sessions, preparer, exam_id, request, started, error=trouble, raw=error.raw)
+            store_call(sessions, preparer, exam_id, request, started, error=trouble, raw=error.raw)
             request = replace(request, attempt=attempt + 1)
             continue
         checked: CheckedImport = check_import(reply.output, pages=pages, pictures=pictures)
         trouble = "; ".join(checked.problems)
-        _store_call(
+        store_call(
             sessions, preparer, exam_id, request, started, reply=reply, problems=trouble or None
         )
         if checked.output is not None:
@@ -341,7 +348,7 @@ def _ask(
     raise ImportFailedError(f"The AI's result couldn't be used: {trouble}")
 
 
-def _store_call(
+def store_call(
     sessions: sessionmaker[Session],
     preparer: GraderBackend,
     exam_id: int,
@@ -364,13 +371,19 @@ def _store_call(
         request=request.record(),
         response_raw=reply.raw if reply is not None else raw,
         usage=reply.usage.record() if reply is not None else None,
-        status="error" if reply is None else ("invalid" if problems is not None else "ok"),
+        status=_status(reply, problems),
         error=error or problems,
         duration_ms=round((time.monotonic() - started) * 1000),
     )
     with sessions() as session:
         session.add(instance=call)
         session.commit()
+
+
+def _status(reply: GradeReply | None, problems: str | None) -> str:
+    if reply is None:
+        return "error"
+    return "ok" if problems is None else "invalid"
 
 
 def _figures(
@@ -476,6 +489,7 @@ def _exercise(
         import_id=import_id,
         needs_check=True,
         points_by_ai=not item.points_printed,
+        ai_draft="waiting",
     )
 
 
@@ -535,12 +549,22 @@ def _view(session: Session, record: ExerciseImport) -> ImportView:
             .order_by(Exercise.position)
         )
     )
-    job: Job | None = _job_of(session, record)
-    return ImportView(record=record, job=job, exercise_ids=exercise_ids)
+    return ImportView(
+        record=record,
+        job=_job_of(session, record),
+        draft_job=_draft_job_of(session, record),
+        exercise_ids=exercise_ids,
+    )
 
 
 def _job_of(session: Session, record: ExerciseImport) -> Job | None:
     return None if record.job_id is None else session.get(entity=Job, ident=record.job_id)
+
+
+def _draft_job_of(session: Session, record: ExerciseImport) -> Job | None:
+    if record.draft_job_id is None:
+        return None
+    return session.get(entity=Job, ident=record.draft_job_id)
 
 
 def _running_import(session: Session, exam_id: int) -> Job | None:

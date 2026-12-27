@@ -16,7 +16,14 @@ from trace_app.db.base import Base
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.domain.json import JSONObject
 
-CALL_PURPOSES: tuple[str, ...] = ("grade", "cohort", "rubric_draft", "exam_import", "evaluation")
+CALL_PURPOSES: tuple[str, ...] = (
+    "grade",
+    "cohort",
+    "rubric_draft",
+    "exam_import",
+    "exam_import_draft",
+    "evaluation",
+)
 CALL_STATUSES: tuple[str, ...] = ("ok", "invalid", "error")
 GRADE_OUTCOMES: tuple[str, ...] = ("graded", "blank", "failed")
 

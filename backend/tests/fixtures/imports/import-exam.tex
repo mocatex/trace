@@ -1,0 +1,152 @@
+% A made-up exam for trying the AI import of exercises (M8 step 5): no student data.
+% Based on "Test 1: Grundlagen" of the test data, with more kinds of exercises: sub-exercises,
+% a formula, a table, code and a figure (a flowchart).
+%
+% Built by build.py in this folder; it sets the switches below for each variant:
+%   points     print the points of each exercise
+%   solutions  print a sample solution after each exercise
+%   rubric     print a marking scheme ("Bewertung") after each exercise
+%   partial    only some exercises have points, a solution or a marking scheme; the solution
+%              of exercise 3 is wrong and the marking scheme of exercise 1 doesn't add up
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[scaled]{helvet}
+\renewcommand\familydefault{\sfdefault}
+\usepackage[ngerman]{babel}
+\AtBeginDocument{\shorthandoff{"}}% "I and "J are code here, not German shorthands
+\usepackage[a4paper, margin=20mm, top=25mm]{geometry}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+\usepackage{fancyhdr}
+\pdftrailerid{}% no random ID: the same PDF on every build
+
+\newif\ifpoints
+\newif\ifsolutions
+\newif\ifrubric
+\newif\ifpartial
+\providecommand\switches{\pointstrue}
+\switches
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small m319 · Applikationen entwerfen und entwickeln}
+\rhead{\small Test 2: Grundlagen II · 17.11.2026}
+\lfoot{\footnotesize\ttfamily M319-INF23A-02}
+\rfoot{\footnotesize Seite \thepage}
+\setlength\parindent{0pt}
+\setlength\parskip{6pt}
+
+% \exercise{label}{title}{points}{points also in the partial variant: 1 or 0}
+\newcommand\exercise[4]{%
+    \par\bigskip\textbf{Aufgabe #1 · #2}%
+    \ifpoints\ifpartial\ifnum#4=1\hfill(#3~Punkte)\fi\else\hfill(#3~Punkte)\fi\fi\par}
+% \answerbox{height}: where the student writes
+\newcommand\answerbox[1]{\par\noindent\framebox[\linewidth]{\rule{0pt}{#1}}\par}
+% \solution{also in the partial variant: 1 or 0}{text}
+\newcommand\solution[2]{%
+    \ifsolutions\ifpartial\ifnum#1=1\solutionbox{#2}\fi\else\solutionbox{#2}\fi\fi}
+\newcommand\solutionbox[1]{\par\textit{Lösung:}\par\begingroup\small #1\par\endgroup}
+% \marking{also in the partial variant: 1 or 0}{items}
+\newcommand\marking[2]{%
+    \ifrubric\ifpartial\ifnum#1=1\markingbox{#2}\fi\else\markingbox{#2}\fi\fi}
+\newcommand\markingbox[1]{\par\textit{Bewertung:}\begin{itemize}\small #1\end{itemize}}
+
+\begin{document}
+\textbf{\Large Test 2: Grundlagen II}
+
+\begin{tabular}{@{}p{110mm}p{50mm}@{}}
+Name: \hrulefill & Klasse: \hrulefill
+\end{tabular}
+
+Hilfsmittel: keine. Zeit: 45 Minuten. Schreibe deine Antworten in die Kästen.
+
+\exercise{1}{Variablen und Ausgabe}{4}{1}
+Deklariere eine Variable \texttt{alter} mit dem passenden Datentyp und weise ihr den Wert 17 zu.
+Gib danach mit \texttt{System.out.println} den Satz \texttt{Ich bin 17 Jahre alt.} aus. Die
+Zahl soll dabei aus der Variable kommen.
+\answerbox{30mm}
+\solution{1}{\texttt{int alter = 17;}\\
+    \texttt{System.out.println("Ich bin " + alter + " Jahre alt.");}}
+\marking{1}{%
+    \ifpartial
+        \item Variable mit \texttt{int} deklariert und zugewiesen: 2 Punkte
+        \item Satz mit der Variable ausgegeben: 1 Punkt
+    \else
+        \item Variable mit \texttt{int} deklariert und zugewiesen: 2 Punkte
+        \item Satz mit der Variable ausgegeben (nicht mit der Zahl 17): 2 Punkte
+        \item Fehlende Leerzeichen im Satz: $-0.5$ Punkte
+    \fi}
+
+\bigskip\textbf{Aufgabe 2 · Methoden}\par
+Die Methode \texttt{istVolljaehrig} soll prüfen, ob jemand volljährig ist.
+
+\texttt{public static boolean istVolljaehrig(int alter) \{}\\
+\hspace*{2em}\texttt{// dein Code}\\
+\texttt{\}}
+
+\exercise{2a}{Methode fertig schreiben}{3}{1}
+Schreibe die Methode fertig: Sie gibt \texttt{true} zurück, wenn \texttt{alter} mindestens 18
+ist, und sonst \texttt{false}.
+\answerbox{25mm}
+\solution{0}{\texttt{return alter >= 18;}}
+\marking{0}{%
+    \item Vergleich mit \texttt{>= 18} (auch \texttt{> 17}): 2 Punkte
+    \item Ergebnis zurückgegeben: 1 Punkt}
+
+\exercise{2b}{Methode aufrufen}{2}{1}
+Rufe die Methode für das Alter 16 auf und gib das Ergebnis aus.
+\answerbox{15mm}
+\solution{0}{\texttt{System.out.println(istVolljaehrig(16));}}
+\marking{0}{%
+    \item Methode mit 16 aufgerufen: 1 Punkt
+    \item Ergebnis ausgegeben: 1 Punkt}
+
+\newpage
+\exercise{3}{Summe mit einer Schleife}{6}{1}
+Berechne mit einer Schleife die Summe $\sum_{i=1}^{100} i$ und gib sie aus. Verwende diese
+Variablen:
+
+\begin{tabular}{@{}ll@{}}
+    \textbf{Variable} & \textbf{Bedeutung}\\
+    \texttt{i}        & Zähler der Schleife\\
+    \texttt{summe}    & Summe bis jetzt
+\end{tabular}
+\answerbox{40mm}
+\solution{1}{%
+    \ifpartial
+        \texttt{int summe = 0;}\\
+        \texttt{for (int i = 1; i < 100; i++) \{ summe += i; \}}\\
+        \texttt{System.out.println(summe); // 5050}
+    \else
+        \texttt{int summe = 0;}\\
+        \texttt{for (int i = 1; i <= 100; i++) \{ summe += i; \}}\\
+        \texttt{System.out.println(summe); // 5050}
+    \fi}
+\marking{0}{%
+    \item Schleife von 1 bis 100: 3 Punkte (eine Grenze falsch: 2 Punkte)
+    \item Summe richtig aufaddiert: 2 Punkte
+    \item Ergebnis ausgegeben: 1 Punkt}
+
+\exercise{4}{Ablaufdiagramm}{5}{0}
+Das Diagramm zeigt einen Algorithmus. Schreibe ihn als Java-Code.
+
+\begin{center}
+\input{flowchart}
+\end{center}
+\answerbox{40mm}
+\solution{0}{\texttt{int zahl = 10;}\\
+    \texttt{while (zahl > 0) \{ System.out.println(zahl); zahl = zahl - 3; \}}}
+\marking{0}{%
+    \item Schleife mit der richtigen Bedingung: 2 Punkte
+    \item Ausgabe und Verminderung in der Schleife, in dieser Reihenfolge: 2 Punkte
+    \item Startwert 10: 1 Punkt}
+
+\exercise{5}{Datentypen}{2}{0}
+Erkläre den Unterschied zwischen \texttt{int} und \texttt{double}.
+\answerbox{20mm}
+\solution{0}{\texttt{int} speichert ganze Zahlen, \texttt{double} Kommazahlen.}
+\marking{0}{%
+    \item \texttt{int}: ganze Zahlen: 1 Punkt
+    \item \texttt{double}: Kommazahlen: 1 Punkt}
+\end{document}

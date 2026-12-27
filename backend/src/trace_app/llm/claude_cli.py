@@ -21,7 +21,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from trace_app.domain.json import JSONValue, parse_json_object
 from trace_app.llm.backend import GraderError, GraderUnavailableError, ModelOption
-from trace_app.llm.provider import ListedFrom, ModelList
+from trace_app.llm.provider import ListedFrom, ModelList, Task
+
+EFFORTS: Final[dict[Task, str]] = {"grading": "medium", "preparing": "xhigh"}
+"""Chosen on first use (decided with the teacher, 28.12.2026): grading at medium effort, which
+grades about as well as high in the benchmarks; preparing exercises (few calls) at xhigh."""
 
 STATUS_TIMEOUT_SECONDS: Final[float] = 20
 LIST_TIMEOUT_SECONDS: Final[float] = 30

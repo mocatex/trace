@@ -1,0 +1,20 @@
+% The flowchart of exercise 4 (import-exam.tex), also built alone as a picture for the Word
+% and Markdown versions (build.py).
+\begin{tikzpicture}[
+        node distance=7mm,
+        box/.style={draw, rectangle, minimum width=34mm, minimum height=8mm, align=center},
+        test/.style={draw, diamond, aspect=2.2, inner sep=1pt, align=center},
+        edge/.style={-{Stealth}, thick}]
+    \node[box, rounded corners=4mm] (start) {Start};
+    \node[box, below=of start] (read) {\texttt{zahl = 10}};
+    \node[test, below=of read] (test) {\texttt{zahl > 0}?};
+    \node[box, below=of test] (print) {\texttt{zahl} ausgeben};
+    \node[box, below=of print] (minus) {\texttt{zahl = zahl - 3}};
+    \node[box, rounded corners=4mm, right=22mm of test] (end) {Ende};
+    \draw[edge] (start) -- (read);
+    \draw[edge] (read) -- (test);
+    \draw[edge] (test) -- node[left] {ja} (print);
+    \draw[edge] (print) -- (minus);
+    \draw[edge] (minus.west) -- ++(-10mm, 0) |- (test.west);
+    \draw[edge] (test) -- node[above] {nein} (end);
+\end{tikzpicture}

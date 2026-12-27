@@ -10,7 +10,7 @@ from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
 from trace_app.ingestion.exam_material import FileKind
-from trace_app.services import exam_import
+from trace_app.services import exam_import, import_drafts
 from trace_app.services.exam_import import ImportUpload, ImportView
 
 router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
@@ -43,7 +43,10 @@ class ImportOut(BaseModel):
     files: list[ImportFileOut]
     """In upload order."""
     job: JobOut | None
-    """Reading the material; its `error` says why an import failed."""
+    """Pass 1, reading the material; its `error` says why an import failed."""
+    draft_job: JobOut | None
+    """Pass 2, per exercise its rubric draft and checks (the exercises' `ai_draft` say which
+    are done or failed); None until pass 1 is done."""
     finished_at: datetime | None
     """When its exercises were created."""
     model: str | None
@@ -86,9 +89,17 @@ def get_import(import_id: int, session: SessionDep) -> ImportOut:
 
 @router.delete(path="/imports/{import_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_import(import_id: int, session: SessionDep, data_dir: DataDirDep) -> None:
-    """The import with its files and the exercises it created. A waiting import is cancelled;
-    409 `import_running` while the AI is reading."""
+    """The import with its files and the exercises it created. Its waiting jobs are
+    cancelled; 409 `import_running` while the AI is working."""
     exam_import.remove_import(session, data_dir, import_id)
+
+
+@router.post(path="/imports/{import_id}/drafts")
+def redo_drafts(import_id: int, session: SessionDep) -> ImportOut:
+    """Pass 2 again for the exercises whose rubric draft failed (or whose job was cancelled);
+    409 `import_nothing_to_redo` if there are none, `import_running` while it runs."""
+    import_drafts.redo_drafts(session, import_id)
+    return _out(exam_import.get_import(session, import_id))
 
 
 def _out(view: ImportView) -> ImportOut:
@@ -99,6 +110,7 @@ def _out(view: ImportView) -> ImportOut:
         created_at=record.created_at,
         files=[ImportFileOut.model_validate(obj=file) for file in record.files],
         job=None if view.job is None else JobOut.model_validate(obj=view.job),
+        draft_job=None if view.draft_job is None else JobOut.model_validate(obj=view.draft_job),
         finished_at=record.finished_at,
         model=record.model,
         exercise_ids=view.exercise_ids,

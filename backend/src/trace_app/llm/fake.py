@@ -10,7 +10,9 @@ be tried in real time.
 For the exam import it reads the PDF's own text instead of the pages: every heading like
 "Aufgabe 2 · Methoden (5 Punkte)" or "Exercise 2: Methods (5 points)" starts an exercise, and
 the text up to the next heading is its task. Material without such headings becomes one
-exercise with proposed points.
+exercise with proposed points. Its rubric drafts (pass 2) have one criterion with all points, a
+sample solution where none is given, and a note on a given marking scheme, with that scheme as
+the fix.
 """
 
 import json
@@ -145,11 +147,11 @@ class FakeBackend:
         now: datetime = datetime.now(tz=UTC)
         if settings.usage_limit_until is not None and now < settings.usage_limit_until:
             raise UsageLimitError(resume_after=settings.usage_limit_until)
-        if request.purpose != "exam_import":
+        if request.purpose not in _PREPARING:
             raise GraderError(f"The fake grader can't do {request.purpose}")
         if settings.delay_seconds > 0:
             time.sleep(settings.delay_seconds)
-        output: JSONObject = _import(request.material)
+        output: JSONObject = _PREPARING[request.purpose](request.material)
         raw: str = json.dumps(output, ensure_ascii=False)
         return GradeReply(
             output=output, raw=raw, model=MODEL, usage=_usage(request.system, request.blocks, raw)
@@ -279,3 +281,39 @@ def _import(material: JSONObject) -> JSONObject:
 
 def _texts(value: JSONValue) -> list[str]:
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _draft(material: JSONObject) -> JSONObject:
+    """Pass 2 of the import for one exercise: all points in one criterion."""
+    rubric: JSONObject = {
+        "criteria": [
+            {
+                "id": "task",
+                "description": "Solved the task",
+                "max_points": float(str(material.get("max_points") or 1)),
+                "levels": [],
+            }
+        ],
+        "accepted_alternatives": [],
+        "common_mistakes": [],
+        "notes": "",
+    }
+    scheme: bool = bool(material.get("marking_scheme"))
+    return {
+        "sample_solution": ""
+        if material.get("solution_given") is True
+        else "(Fake sample solution)",
+        "solution_findings": "",
+        "corrected_solution": "",
+        "rubric": rubric,
+        "rubric_findings": "(Fake: the marking scheme looks incomplete)" if scheme else "",
+        "corrected_rubric": rubric if scheme else {**rubric, "criteria": []},
+        "task_findings": "",
+    }
+
+
+_PREPARING: Final[dict[str, Callable[[JSONObject], JSONObject]]] = {
+    "exam_import": _import,
+    "exam_import_draft": _draft,
+}
+"""What the fake grader can do besides grading, by the request's purpose."""

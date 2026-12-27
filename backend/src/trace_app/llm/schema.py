@@ -1,10 +1,12 @@
 """The JSON schemas of the AI's results: a grade (spec §7.3), made from the exercise's rubric;
-and the exercises found by the exam import (spec §4.1).
+the exercises found by the exam import (pass 1), and one exercise's rubric draft and checks
+(pass 2, spec §4.1).
 
 A schema fixes the shape (for a grade also the criterion ids); the backend lets the AI correct
 a result that doesn't fit it. What a schema can't say is checked afterwards: for a grade each
 criterion once, points within its maximum and on the point step, the sum (`domain/grading.py`);
-for an import the pages, pictures and areas (`domain/exam_import.py`). The pseudonym isn't
+for an import the pages, pictures and areas (`domain/exam_import.py`), for a draft the rubric
+(`domain/import_drafts.py`). The pseudonym isn't
 fixed here, so the grade's schema is the same for every answer of the exercise.
 """
 
@@ -96,5 +98,51 @@ def import_schema() -> JSONObject:
                 ),
             },
             "notes": {"type": "array", "items": text},
+        }
+    )
+
+
+def draft_schema() -> JSONObject:
+    """Pass 2 of the exam import (spec §4.1): one exercise's rubric draft, a sample solution
+    where none is given, and what is wrong with the given task, solution and marking scheme."""
+    text: JSONObject = {"type": "string"}
+    return _object(
+        {
+            "sample_solution": text,
+            "solution_findings": text,
+            "corrected_solution": text,
+            "rubric": _rubric(),
+            "rubric_findings": text,
+            "corrected_rubric": _rubric(),
+            "task_findings": text,
+        }
+    )
+
+
+def _rubric() -> JSONObject:
+    number: JSONObject = {"type": "number"}
+    text: JSONObject = {"type": "string"}
+    return _object(
+        {
+            "criteria": {
+                "type": "array",
+                "items": _object(
+                    {
+                        "id": text,
+                        "description": text,
+                        "max_points": number,
+                        "levels": {
+                            "type": "array",
+                            "items": _object({"points": number, "when": text}),
+                        },
+                    }
+                ),
+            },
+            "accepted_alternatives": {"type": "array", "items": text},
+            "common_mistakes": {
+                "type": "array",
+                "items": _object({"description": text, "criterion": text, "deduction": number}),
+            },
+            "notes": text,
         }
     )

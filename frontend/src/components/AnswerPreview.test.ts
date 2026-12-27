@@ -28,6 +28,9 @@ function exercise(id: number, label: string, title: string): ExerciseSummary {
         import_id: null,
         needs_check: false,
         points_by_ai: false,
+        ai_draft: null,
+        solution_by_ai: false,
+        open_note_count: 0,
     };
 }
 

@@ -176,3 +176,25 @@ def test_folders_of_removed_imports_are_deleted(tmp_path: Path) -> None:
     (data_dir.imports / "stray.tmp").write_bytes(b"x")
     assert remove_unused(data_dir, import_ids={2}) == 2
     assert [p.name for p in data_dir.imports.iterdir()] == ["2"]
+
+
+@pytest.mark.parametrize(
+    ("folder", "pages", "pictures"),
+    [
+        ("1-complete", 7, 0),
+        ("2-exam-only", 3, 0),
+        ("3-no-points", 3, 0),
+        ("4-partial", 3, 0),
+        ("5-screenshots", 3, 0),
+        ("6-word", 0, 1),
+        ("7-markdown", 1, 0),
+    ],
+)
+def test_the_import_test_material_can_be_read(folder: str, pages: int, pictures: int) -> None:
+    """The material in tests/fixtures/imports (see its README)."""
+    files: list[MaterialFile] = [
+        MaterialFile(path=path, name=path.name, kind=file_kind(path.name))
+        for path in sorted((Path(__file__).parents[1] / "fixtures" / "imports" / folder).iterdir())
+    ]
+    assert sum(check_file(file) for file in files) == pages
+    assert len(read_material(files).pictures) == pictures

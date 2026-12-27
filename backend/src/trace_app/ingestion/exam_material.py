@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final, Literal
 from xml.etree import ElementTree
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from trace_app.domain.figures import ImageRejectedError, inspect_image
 from trace_app.ingestion import pdf
@@ -342,21 +342,20 @@ class _DocxReader:
         return ["", *rows, ""]
 
     def _paragraph(self, paragraph: ElementTree.Element) -> str:
+        """Its text in order: text runs, tabs, line breaks, and pictures as [picture N]."""
         parts: list[str] = []
         for element in paragraph.iter():
-            match element.tag:
-                case tag if tag == f"{_W}t":
-                    parts.append(element.text or "")
-                case tag if tag == f"{_W}tab":
-                    parts.append("\t")
-                case tag if tag in {f"{_W}br", f"{_W}cr"}:
-                    parts.append("\n")
-                case tag if tag == f"{_A}blip":
-                    parts.append(self._picture(element.get(f"{_R}embed", "")))
-                case tag if tag == f"{_V}imagedata":
-                    parts.append(self._picture(element.get(f"{_R}id", "")))
-                case _:
-                    pass
+            tag: str = element.tag
+            if tag == f"{_W}t":
+                parts.append(element.text or "")
+            elif tag == f"{_W}tab":
+                parts.append("\t")
+            elif tag in {f"{_W}br", f"{_W}cr"}:
+                parts.append("\n")
+            elif tag == f"{_A}blip":
+                parts.append(self._picture(element.get(f"{_R}embed", "")))
+            elif tag == f"{_V}imagedata":
+                parts.append(self._picture(element.get(f"{_R}id", "")))
         return "".join(parts)
 
     def _picture(self, reference: str) -> str:
@@ -371,7 +370,7 @@ class _DocxReader:
                 media_type: str | None = _PICTURE_FORMATS.get(image.format or "")
                 if media_type is None:  # e.g. GIF, BMP, TIFF: sent as PNG
                     data, media_type = png(image.convert(mode="RGB")), "image/png"
-        except KeyError, UnidentifiedImageError, OSError, Image.DecompressionBombError:
+        except KeyError, OSError, Image.DecompressionBombError:  # not a picture: OSError
             return f"[picture {number}: not readable]"  # e.g. EMF/WMF drawings
         self.pictures.append(Picture(number=number, data=data, media_type=media_type))
         return f"[picture {number}]"

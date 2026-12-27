@@ -912,6 +912,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercise-notes/{note_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Note
+         * @description Put the note's fix in (sample solution, or the rubric draft); undone by reopen.
+         */
+        post: operations["apply_note_api_exercise_notes__note_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercise-notes/{note_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Note */
+        post: operations["dismiss_note_api_exercise_notes__note_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercise-notes/{note_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Note
+         * @description Undo apply or dismiss: the note is open again, an applied fix taken back.
+         */
+        post: operations["reopen_note_api_exercise_notes__note_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forms/{form_id}/imports": {
         parameters: {
             query?: never;
@@ -950,10 +1007,31 @@ export interface paths {
         post?: never;
         /**
          * Remove Import
-         * @description The import with its files and the exercises it created. A waiting import is cancelled;
-         *     409 `import_running` while the AI is reading.
+         * @description The import with its files and the exercises it created. Its waiting jobs are
+         *     cancelled; 409 `import_running` while the AI is working.
          */
         delete: operations["remove_import_api_imports__import_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Drafts
+         * @description Pass 2 again for the exercises whose rubric draft failed (or whose job was cancelled);
+         *     409 `import_nothing_to_redo` if there are none, `import_running` while it runs.
+         */
+        post: operations["redo_drafts_api_imports__import_id__drafts_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2876,6 +2954,24 @@ export interface components {
             /** Sample Solution */
             sample_solution: string;
         };
+        /**
+         * ExerciseNoteOut
+         * @description What the AI found in the exercise's task, given solution or given marking scheme.
+         */
+        ExerciseNoteOut: {
+            /** Id */
+            id: number;
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "task" | "solution" | "rubric";
+            /** Text */
+            text: string;
+            /** Suggested Solution */
+            suggested_solution: string | null;
+            suggested_rubric: components["schemas"]["Rubric-Output"] | null;
+        };
         /** ExerciseOrderIn */
         ExerciseOrderIn: {
             /** Ids */
@@ -2907,6 +3003,12 @@ export interface components {
             needs_check: boolean;
             /** Points By Ai */
             points_by_ai: boolean;
+            /** Ai Draft */
+            ai_draft: ("waiting" | "done" | "failed") | null;
+            /** Solution By Ai */
+            solution_by_ai: boolean;
+            /** Open Note Count */
+            open_note_count: number;
             /** Form Id */
             form_id: number;
             /** Exam Id */
@@ -2921,6 +3023,8 @@ export interface components {
             rubric_problems: components["schemas"]["Problem"][];
             /** Figures */
             figures: components["schemas"]["FigureOut"][];
+            /** Open Notes */
+            open_notes: components["schemas"]["ExerciseNoteOut"][];
             /**
              * Task Html
              * @description The task as it will look in the reports; figures no text places come at its end.
@@ -2987,6 +3091,12 @@ export interface components {
             needs_check: boolean;
             /** Points By Ai */
             points_by_ai: boolean;
+            /** Ai Draft */
+            ai_draft: ("waiting" | "done" | "failed") | null;
+            /** Solution By Ai */
+            solution_by_ai: boolean;
+            /** Open Note Count */
+            open_note_count: number;
         };
         /** ExtraPagesOut */
         ExtraPagesOut: {
@@ -3255,6 +3365,7 @@ export interface components {
             /** Files */
             files: components["schemas"]["ImportFileOut"][];
             job: components["schemas"]["JobOut"] | null;
+            draft_job: components["schemas"]["JobOut"] | null;
             /** Finished At */
             finished_at: string | null;
             /** Model */
@@ -6869,6 +6980,153 @@ export interface operations {
             };
         };
     };
+    apply_note_api_exercise_notes__note_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_note_api_exercise_notes__note_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_note_api_exercise_notes__note_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_imports_api_forms__form_id__imports_get: {
         parameters: {
             query?: never;
@@ -7037,6 +7295,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_drafts_api_imports__import_id__drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
             };
             /** @description Not Found */
             404: {

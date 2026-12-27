@@ -121,7 +121,7 @@ def test_logging_in_from_the_web_page(client: TestClient) -> None:
     assert logged_in["login"] is None
     assert logged_in["grading"] == {
         "model": "claude-opus-5-6",
-        "effort": "high",
+        "effort": "medium",
         "by_teacher": False,
     }
     assert logged_in["models_from"] == "account"
@@ -192,7 +192,7 @@ def test_the_models_and_the_teachers_choice(client: TestClient) -> None:
     assert chosen["grading"] == {"model": "claude-opus-5-7", "effort": "max", "by_teacher": True}
     assert chosen["preparing"] == {
         "model": "claude-sonnet-5-6",
-        "effort": "high",
+        "effort": "xhigh",
         "by_teacher": False,
     }
     assert (refused.status_code, refused.json()["code"]) == (409, "model_not_offered")

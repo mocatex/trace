@@ -13,7 +13,7 @@ from typing import Final
 
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.llm.backend import GraderBackend, GraderUnavailableError, ModelOption
-from trace_app.llm.claude_cli import ClaudeCli, ClaudeCliStatus, model_kind, newest
+from trace_app.llm.claude_cli import EFFORTS, ClaudeCli, ClaudeCliStatus, model_kind, newest
 from trace_app.llm.claude_code import (
     ClaudeCodeBackend,
     CliChoice,
@@ -37,7 +37,6 @@ from trace_app.llm.provider import (
 
 FAMILIES: Final[dict[Task, str]] = {"grading": "opus", "preparing": "sonnet"}
 """On first use: the newest Opus grades, the newest Sonnet prepares exercises."""
-EFFORT: Final[str] = "high"
 TOKEN_LIFETIME: Final[timedelta] = timedelta(days=365)
 """A token from `claude setup-token` is valid for one year."""
 TOKEN_WARNING: Final[timedelta] = timedelta(days=30)
@@ -132,7 +131,8 @@ class ClaudeCodeProvider:
         option: ModelOption | None = newest(listing.models, family)
         if option is None:
             raise GraderUnavailableError(f"Claude Code offers no {family.title()} model")
-        return ModelChoice(model=option.id, effort=EFFORT if EFFORT in option.efforts else None)
+        effort: str = EFFORTS[task]
+        return ModelChoice(model=option.id, effort=effort if effort in option.efforts else None)
 
     def newer(self, listing: ModelList, choice: ModelChoice) -> ModelOption | None:
         chosen: tuple[str, tuple[int, int]] | None = model_kind(choice.model)

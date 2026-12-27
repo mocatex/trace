@@ -118,6 +118,8 @@ def edit_exercise(
     _check_label_free(exercise.form, label, exercise_id=exercise_id)
     _check_fits_step(max_points, point_step)
     old: JSONObject = _fields(exercise)
+    if sample_solution != exercise.sample_solution:
+        exercise.solution_by_ai = False  # "Written by the AI" until changed
     exercise.label, exercise.title = label, _clean_title(title)
     exercise.task, exercise.sample_solution = task, sample_solution
     exercise.max_points, exercise.point_step = max_points, point_step

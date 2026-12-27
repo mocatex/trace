@@ -57,7 +57,7 @@ def provider(pinned: str) -> ClaudeCodeProvider:
 
 @pytest.fixture(scope="session")
 def grading_choice(provider: ClaudeCodeProvider) -> ModelChoice:
-    """What TRACE picks for grading on a new install (the newest Opus, effort high), or the
+    """What TRACE picks for grading on a new install (the newest Opus, effort medium), or the
     model in TRACE_CONTRACT_MODEL."""
     listing: ModelList = provider.models()
     choice: ModelChoice = provider.default_choice(listing, "grading")
