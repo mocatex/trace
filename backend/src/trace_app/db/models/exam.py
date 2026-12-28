@@ -1,5 +1,6 @@
 """Exams and what they consist of: forms, exercises, rubric versions."""
 
+import secrets
 from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, override
@@ -22,6 +23,7 @@ from trace_app.domain.exam_settings import as_language
 from trace_app.domain.figures import EXTENSION_OF
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.markdown import figure_names, plain_start
+from trace_app.domain.review import SEEDS
 from trace_app.domain.rubric import Problem, Rubric, new_rubric, problems
 
 if TYPE_CHECKING:
@@ -57,11 +59,11 @@ class Exam(UpdatedAtMixin, Base):
     mode: Mapped[str]
     """"class": one form for everyone; "variants": one form per group (A, B, …)."""
     status: Mapped[str] = mapped_column(default="setup")
+    """See domain/exam_status.py."""
     is_evaluation: Mapped[bool] = mapped_column(default=False, server_default=false())
     """A past exam the teacher graded by hand, to measure how well the AI grades (M9): its
     AI grades are compared with the teacher's points, and it never produces reports. Can
     change until grading starts."""
-    """See domain/exam_status.py."""
     settings: Mapped[JSONObject] = mapped_column(JSON)
     grade_scale: Mapped[JSONObject] = mapped_column(JSON)
     copied_from_exam_id: Mapped[int | None] = mapped_column(
@@ -73,6 +75,11 @@ class Exam(UpdatedAtMixin, Base):
     """How many pages one student's copy has, as printed: set at the first upload; a class
     stack is split by it when its pages 1 can't be told apart, and copies with another count
     get a warning."""
+
+    review_seed: Mapped[int] = mapped_column(
+        default=lambda: secrets.randbelow(SEEDS), server_default="0"
+    )
+    """Draws the random sample of the review set (domain/review.py); never changes."""
 
     course: Mapped[Course] = relationship()
     copied_from: Mapped[Exam | None] = relationship(remote_side="Exam.id")

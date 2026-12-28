@@ -29,7 +29,7 @@ class ExamSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     review_sample_percent: int = Field(default=5, ge=0, le=100)
-    """Share of the unflagged answers reviewed at random (rounded up, at least 1)."""
+    """Share of the unflagged answers reviewed at random (rounded up, so at least 1; 0: none)."""
     show_sample_solution: bool = False
     """Whether reports show the sample solution."""
     cohort_pass: bool = True

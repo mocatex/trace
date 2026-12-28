@@ -507,7 +507,7 @@
         "lookupPlaceholder": "Punkte",
         "grading": "Bewertung und Berichte",
         "reviewSample": "Stichprobe zur Durchsicht",
-        "reviewSampleHint": "Anteil der nicht markierten Antworten, die du zufällig prüfst.",
+        "reviewSampleHint": "Anteil der nicht markierten Antworten, die du prüfst: zufällig gezogen und auf die Aufgaben verteilt. Mindestens eine Antwort; 0 %: keine.",
         "showSampleSolution": "Musterlösung in den Berichten",
         "address": "Anrede im Feedback",
         "addresses": {

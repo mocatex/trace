@@ -86,6 +86,23 @@ def states(session: Session, exam: Exam) -> dict[int, ExerciseCohort]:
     return found
 
 
+def current_observations(found: ExerciseCohort) -> list[CohortObservation]:
+    """The observations of the exercise's current cohort pass; none if it has none."""
+    if found.state != "done" or found.latest is None:
+        return []
+    return list(found.latest.observations)
+
+
+def current_warnings(found: ExerciseCohort) -> dict[str, list[CohortObservation]]:
+    """The current consistency warnings, by each pseudonym they name."""
+    named: dict[str, list[CohortObservation]] = {}
+    for observation in current_observations(found):
+        if observation.type == "consistency":
+            for pseudonym in observation.pseudonyms:
+                named.setdefault(pseudonym, []).append(observation)
+    return named
+
+
 def _state(
     on: bool, answers: int, grades: list[AIGrade] | None, newest: CohortPass | None
 ) -> CohortState:

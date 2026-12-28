@@ -507,7 +507,7 @@
         "lookupPlaceholder": "Points",
         "grading": "Grading and reports",
         "reviewSample": "Review sample",
-        "reviewSampleHint": "Share of the unflagged answers you check at random.",
+        "reviewSampleHint": "Share of the unflagged answers you check, drawn at random and spread over the exercises. At least one answer; 0 %: none.",
         "showSampleSolution": "Sample solution in reports",
         "address": "Address in German feedback",
         "addresses": {

@@ -222,7 +222,7 @@ def exercise_results(exam_id: int, session: SessionDep) -> list[ExerciseResultOu
             open=found.states["open"],
             mean_points=found.mean,
             cohort=cohorts[found.exercise.id].state,
-            observations=len(_current(cohorts[found.exercise.id])),
+            observations=len(cohort.current_observations(cohorts[found.exercise.id])),
         )
         for found in grading_results.exercise_results(session, exam_id)
     ]
@@ -258,23 +258,6 @@ def _observation_out(observation: CohortObservation) -> ObservationOut:
         pseudonyms=list(observation.pseudonyms),
         acknowledged_at=observation.acknowledged_at,
     )
-
-
-def _current(found: ExerciseCohort) -> list[CohortObservation]:
-    """The observations of the exercise's current cohort pass; none if it has none."""
-    if found.state != "done" or found.latest is None:
-        return []
-    return list(found.latest.observations)
-
-
-def _warnings(found: ExerciseCohort) -> dict[str, list[CohortObservation]]:
-    """The current consistency warnings, by each pseudonym they name."""
-    named: dict[str, list[CohortObservation]] = {}
-    for observation in _current(found):
-        if observation.type == "consistency":
-            for pseudonym in observation.pseudonyms:
-                named.setdefault(pseudonym, []).append(observation)
-    return named
 
 
 class AnswerResultOut(BaseModel):
@@ -314,7 +297,7 @@ def exercise_answers(exercise_id: int, session: SessionDep) -> ExerciseAnswersOu
     found: ExerciseCohort = cohort.states(session, get_exam(session, exercise.form.exam_id))[
         exercise.id
     ]
-    warnings: dict[str, list[CohortObservation]] = _warnings(found)
+    warnings: dict[str, list[CohortObservation]] = cohort.current_warnings(found)
     return ExerciseAnswersOut(
         exercise_id=exercise.id,
         label=exercise.label,
@@ -404,7 +387,7 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
     detail: AnswerDetail = grading_results.answer_detail(session, sheet_id)
     grade: AIGrade | None = detail.result.grade
     exam: Exam = get_exam(session, detail.exercise.form.exam_id)
-    warnings: dict[str, list[CohortObservation]] = _warnings(
+    warnings: dict[str, list[CohortObservation]] = cohort.current_warnings(
         cohort.states(session, exam)[detail.exercise.id]
     )
     job: Job | None = teacher_notes.regrading(session, exam.id, sheet_id, grade)

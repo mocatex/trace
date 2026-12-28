@@ -307,6 +307,9 @@ def test_migrations_keep_the_rows_that_refer_to_a_rebuilt_table(
 
     assert before == dict.fromkeys(TABLES, 1)
     assert row_counts(engine) == before
+    with engine.connect() as connection:  # 0033: an existing exam gets a random seed too
+        seed: Any = connection.execute(text(text="SELECT review_seed FROM exam")).scalar()
+    assert 0 < seed < 2**31
 
 
 def test_migrations_refuse_a_connection_with_foreign_keys_on(engine: Engine) -> None:
