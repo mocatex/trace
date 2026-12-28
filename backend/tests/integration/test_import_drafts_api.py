@@ -107,18 +107,19 @@ def test_the_fake_drafts_every_imported_exercise(
     assert record["draft_job"]["total"] == 3
     for exercise_id in record["exercise_ids"]:
         exercise: Json = client.get(url=f"/api/exercises/{exercise_id}").json()
-        assert (exercise["ai_draft"], exercise["solution_by_ai"]) == ("done", True)
-        assert exercise["sample_solution"] == "(Fake sample solution)"
+        assert (exercise["ai_draft"], exercise["sample_solution"]) == ("done", "")
+        [note] = exercise["open_notes"]  # the AI's solution waits as a suggestion
+        assert (note["about"], note["suggested_solution"]) == ("solution", "(Fake sample solution)")
+        assert note["text"].startswith("Es war keine Musterlösung gegeben")
         version: Json = draft_of(exercise)
         assert version["origin"] == "imported"
         assert [c["max_points"] for c in version["rubric"]["criteria"]] == [exercise["max_points"]]
         assert exercise["rubric_problems"] == []
-        assert exercise["open_notes"] == []
     calls = session.scalars(
         statement=select(LLMCall).where(LLMCall.purpose == "exam_import_draft")
     ).all()
     assert len(calls) == 3
-    assert {call.prompt_version for call in calls} == {"exam_import_draft_v1"}
+    assert {call.prompt_version for call in calls} == {"exam_import_draft_v2"}
 
 
 def test_given_solution_and_marking_scheme_are_kept_and_checked(
@@ -214,8 +215,9 @@ def test_a_note_without_a_fix_can_only_be_dismissed(
     client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
 ) -> None:
     assert upload(client, form_id, pdf()).status_code == 201
-    run(Scripted(found(item("1")), drafted(sample_solution="x", task_findings="Unklar.")))
+    run(Scripted(found(item("1", sample_solution="x")), drafted(task_findings="Unklar.")))
     [note] = detail(client, form_id)["open_notes"]
+    assert (note["about"], note["suggested_task"]) == ("task", None)
 
     response: Response = client.post(url=f"/api/exercise-notes/{note['id']}/apply")
 
@@ -239,7 +241,7 @@ def test_problems_of_the_ais_own_rubric_are_sent_back_once(
     assert isinstance(retry, TextBlock)
     assert "The criteria add up to 3 points, not 4" in retry.text
     exercise: Json = detail(client, form_id)
-    assert exercise["sample_solution"] == "y"
+    assert exercise["open_notes"][0]["suggested_solution"] == "y"
     assert exercise["rubric_problems"] == []
     statuses = session.scalars(
         statement=select(LLMCall.status)
@@ -328,12 +330,37 @@ def test_what_the_teacher_changed_meanwhile_is_kept(
     assert [c["id"] for c in notes[0]["suggested_rubric"]["criteria"]] == ["c1", "c2"]
 
 
+def test_a_reworded_task_is_suggested(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    assert upload(client, form_id, pdf()).status_code == 201
+    run(
+        Scripted(
+            found(item("1", sample_solution="x")),
+            drafted(task_findings="Die Sprache fehlt.", corrected_task="Schreibe es in Java."),
+        )
+    )
+    exercise: Json = detail(client, form_id)
+    [note] = exercise["open_notes"]
+    assert note["suggested_task"] == "Schreibe es in Java."
+
+    applied: Json = client.post(url=f"/api/exercise-notes/{note['id']}/apply").json()
+    assert applied["task"] == "Schreibe es in Java."
+    undone: Json = client.post(url=f"/api/exercise-notes/{note['id']}/reopen").json()
+    assert undone["task"] == exercise["task"]
+
+
 def test_changing_the_written_solution_removes_its_mark(
     client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
 ) -> None:
     assert upload(client, form_id, pdf()).status_code == 201
     run(Scripted(found(item("1")), drafted(sample_solution="AI")))
-    exercise: Json = detail(client, form_id)
+    [note] = detail(client, form_id)["open_notes"]
+    exercise: Json = client.post(url=f"/api/exercise-notes/{note['id']}/apply").json()
+    assert (exercise["sample_solution"], exercise["solution_by_ai"]) == ("AI", True)
+    undone: Json = client.post(url=f"/api/exercise-notes/{note['id']}/reopen").json()
+    assert (undone["sample_solution"], undone["solution_by_ai"]) == ("", False)
+    exercise = client.post(url=f"/api/exercise-notes/{note['id']}/apply").json()
     body: Json = {
         k: exercise[k]
         for k in ("label", "title", "task", "max_points", "point_step", "sample_solution")

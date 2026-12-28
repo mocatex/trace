@@ -14,8 +14,9 @@ from trace_app.services.exercises import get_exercise, start_draft
 
 
 def apply_note(session: Session, note_id: int) -> Exercise:
-    """Put the note's fix in: the sample solution, or the rubric draft (started if there is
-    none). What it replaces is kept, for `reopen`."""
+    """Put the note's fix in: the task, the sample solution (one the AI wrote is marked
+    "Written by the AI"), or the rubric draft (started if there is none). What it replaces is
+    kept, for `reopen`."""
     note: ExerciseNote = _open_note(session, note_id)
     exercise: Exercise = note.exercise
     check_content_changeable(session, exam=exercise.form.exam)
@@ -59,8 +60,10 @@ def reopen_note(session: Session, note_id: int) -> Exercise:
 
 def _current(exercise: Exercise, fix: JSONObject) -> JSONObject:
     """What the fix replaces, in its shape."""
+    if "task" in fix:
+        return {"task": exercise.task}
     if "sample_solution" in fix:
-        return {"sample_solution": exercise.sample_solution}
+        return {"sample_solution": exercise.sample_solution, "by_ai": exercise.solution_by_ai}
     version: RubricVersion | None = exercise.rubric_draft or exercise.confirmed_rubric
     rubric: JSONValue = (
         version.rubric
@@ -71,9 +74,12 @@ def _current(exercise: Exercise, fix: JSONObject) -> JSONObject:
 
 
 def _put(session: Session, exercise: Exercise, value: JSONObject) -> None:
+    if "task" in value:
+        exercise.task = str(value["task"])
+        return
     if "sample_solution" in value:
         exercise.sample_solution = str(value["sample_solution"])
-        exercise.solution_by_ai = False  # chosen by the teacher now
+        exercise.solution_by_ai = value.get("by_ai") is True
         return
     rubric: Rubric = Rubric.model_validate(obj=value["rubric"])
     draft: RubricVersion | None = exercise.rubric_draft

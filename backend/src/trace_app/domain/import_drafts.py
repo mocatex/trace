@@ -99,6 +99,8 @@ class DraftOutput(_Output):
     """The given marking scheme corrected, whole; no criteria if it needs no correction."""
     task_findings: str = ""
     """What is wrong or unclear in the task; empty if nothing."""
+    corrected_task: str = ""
+    """The task reworded, whole; empty if it needs no correction."""
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,8 @@ class DraftNote:
     """The suggested sample solution, whole."""
     rubric: Rubric | None = None
     """The suggested rubric, whole."""
+    task: str | None = None
+    """The suggested task, whole."""
 
 
 @dataclass(frozen=True)
@@ -167,7 +171,10 @@ def check_draft(raw: JSONValue, given: Given) -> CheckedDraft:
 def _notes(output: DraftOutput, given: Given) -> list[DraftNote]:
     notes: list[DraftNote] = []
     if output.task_findings.strip():
-        notes.append(DraftNote(about="task", text=output.task_findings.strip()))
+        corrected_task: str = output.corrected_task.strip()
+        notes.append(
+            DraftNote(about="task", text=output.task_findings.strip(), task=corrected_task or None)
+        )
     if given.solution and output.solution_findings.strip():
         corrected: str = output.corrected_solution.strip()
         notes.append(

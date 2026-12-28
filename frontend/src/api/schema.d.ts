@@ -2968,9 +2968,13 @@ export interface components {
             about: "task" | "solution" | "rubric";
             /** Text */
             text: string;
+            /** Text Html */
+            text_html: string;
             /** Suggested Solution */
             suggested_solution: string | null;
             suggested_rubric: components["schemas"]["Rubric-Output"] | null;
+            /** Suggested Task */
+            suggested_task: string | null;
         };
         /** ExerciseOrderIn */
         ExerciseOrderIn: {
@@ -3350,6 +3354,11 @@ export interface components {
              * @default
              */
             name: string;
+            /**
+             * Text Html
+             * @description `text` as HTML (the AI writes Markdown).
+             */
+            readonly text_html: string;
         };
         /** ImportOut */
         ImportOut: {

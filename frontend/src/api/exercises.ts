@@ -97,3 +97,34 @@ export function discardRubricDraft(id: number): Promise<Exercise> {
         }),
     );
 }
+
+/** An imported exercise was opened: "Imported: check" goes away. */
+export function markExerciseChecked(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercises/{exercise_id}/checked", {
+            params: { path: { exercise_id: id } },
+        }),
+    );
+}
+
+export type ExerciseNote = components["schemas"]["ExerciseNoteOut"];
+
+/** Puts the note's suggested solution or rubric in; `reopenNote` takes it back. */
+export function applyNote(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercise-notes/{note_id}/apply", { params: { path: { note_id: id } } }),
+    );
+}
+
+export function dismissNote(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercise-notes/{note_id}/dismiss", { params: { path: { note_id: id } } }),
+    );
+}
+
+/** Undo of apply or dismiss: the note is open again, an applied fix is taken back. */
+export function reopenNote(id: number): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercise-notes/{note_id}/reopen", { params: { path: { note_id: id } } }),
+    );
+}

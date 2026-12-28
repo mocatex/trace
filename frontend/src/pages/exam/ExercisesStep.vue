@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn, TabsItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
-import { computed, ref, watch } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
@@ -13,8 +13,13 @@ import {
     type ExerciseSummary,
 } from "@/api/exams";
 import { deleteExercises, reorderExercises, type Exercise } from "@/api/exercises";
+import type { ExamImport } from "@/api/imports";
 import EmptyState from "@/components/EmptyState.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
+import ImportBadges from "@/components/ImportBadges.vue";
+import ImportCard from "@/components/ImportCard.vue";
+import ImportModal from "@/components/ImportModal.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import LinkCard from "@/components/LinkCard.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
@@ -214,6 +219,20 @@ async function newExercise(current: Exam, form: ExamForm): Promise<void> {
     }
 }
 
+const importCard = useTemplateRef<InstanceType<typeof ImportCard>>("importCard");
+
+/** The AI import into the shown variant; its card then follows it. */
+async function importExercises(form: ExamForm): Promise<void> {
+    const dialog = overlay.create(ImportModal, { destroyOnClose: true });
+    const started: ExamImport | undefined = await dialog.open({
+        formId: form.id,
+        variantLabel: forms.value.length > 1 ? (form.label ?? "") : null,
+    }).result;
+    if (started) {
+        importCard.value?.follow(started);
+    }
+}
+
 async function removeExercises(rows: ExerciseSummary[]): Promise<void> {
     const [first] = rows;
     if (!first || !changeable.value) {
@@ -367,17 +386,25 @@ async function removeVariant(form: ExamForm): Promise<void> {
                 <SectionTitle :count="exercises.length">
                     {{ t("exams.exercises") }}
                 </SectionTitle>
-                <div class="flex flex-wrap gap-2">
-                    <UTooltip :text="t('exams.addVariantHelp')">
-                        <UButton
-                            icon="i-lucide-copy-plus"
-                            color="neutral"
-                            variant="outline"
-                            :label="t('exams.addVariant')"
-                            :disabled="!changeable || !shown"
-                            @click="shown && addVariantOfShown(exam.data.value, shown)"
-                        />
-                    </UTooltip>
+                <div class="flex flex-wrap items-center gap-2">
+                    <InfoTip :text="t('exams.addVariantHelp')" data-variant-info />
+                    <UButton
+                        icon="i-lucide-copy-plus"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('exams.addVariant')"
+                        :disabled="!changeable || !shown"
+                        @click="shown && addVariantOfShown(exam.data.value, shown)"
+                    />
+                    <UButton
+                        icon="i-lucide-sparkles"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('imports.button')"
+                        :disabled="!changeable || !shown"
+                        data-import-button
+                        @click="shown && importExercises(shown)"
+                    />
                     <UButton
                         icon="i-lucide-plus"
                         :label="t('exercises.new')"
@@ -416,6 +443,14 @@ async function removeVariant(form: ExamForm): Promise<void> {
                     @click="removeVariant(shown)"
                 />
             </div>
+            <ImportCard
+                v-if="shown"
+                ref="importCard"
+                :form-id="shown.id"
+                :exercises="exercises"
+                :changeable="changeable"
+                @changed="exam.reload"
+            />
             <SelectableTable
                 v-if="exercises.length > 0"
                 :rows="exercises"
@@ -449,13 +484,23 @@ async function removeVariant(form: ExamForm): Promise<void> {
                     <span class="whitespace-nowrap tabular-nums">
                         {{ format.points(row.original.max_points) }}
                     </span>
+                    <span
+                        v-if="row.original.points_by_ai"
+                        class="block text-xs whitespace-nowrap text-warning"
+                        data-points-proposed
+                    >
+                        {{ t("exercises.pointsProposed") }}
+                    </span>
                 </template>
                 <template #rubric-cell="{ row }">
-                    <UBadge
-                        :label="t(rubricBadge(row.original).key)"
-                        :color="rubricBadge(row.original).color"
-                        variant="subtle"
-                    />
+                    <div class="flex items-center gap-1.5 whitespace-nowrap">
+                        <UBadge
+                            :label="t(rubricBadge(row.original).key)"
+                            :color="rubricBadge(row.original).color"
+                            variant="subtle"
+                        />
+                        <ImportBadges :exercise="row.original" />
+                    </div>
                 </template>
             </SelectableTable>
             <EmptyState v-else icon="i-lucide-list-plus" :text="t('exams.noExercises')" />

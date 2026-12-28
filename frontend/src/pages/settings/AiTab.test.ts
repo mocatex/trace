@@ -1,7 +1,7 @@
 import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
 import {
@@ -53,7 +53,14 @@ async function click(selector: string): Promise<void> {
     await flushPromises();
 }
 
+// The times in these tests are on 27.12.2026, shown without a date only on that day.
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 27, 14, 30));
+});
+
 afterEach(() => {
+    vi.useRealTimers();
     wrapper?.unmount();
     document.body.innerHTML = "";
     vi.resetAllMocks();

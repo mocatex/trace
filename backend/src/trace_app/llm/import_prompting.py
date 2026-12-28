@@ -19,7 +19,7 @@ from trace_app.llm.schema import draft_schema, import_schema
 
 IMPORT_PROMPT_VERSION: Final[str] = "exam_import_v1"
 PURPOSE: Final[str] = "exam_import"
-DRAFT_PROMPT_VERSION: Final[str] = "exam_import_draft_v1"
+DRAFT_PROMPT_VERSION: Final[str] = "exam_import_draft_v2"
 DRAFT_PURPOSE: Final[str] = "exam_import_draft"
 
 

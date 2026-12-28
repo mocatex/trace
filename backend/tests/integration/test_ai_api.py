@@ -192,7 +192,7 @@ def test_the_models_and_the_teachers_choice(client: TestClient) -> None:
     assert chosen["grading"] == {"model": "claude-opus-5-7", "effort": "max", "by_teacher": True}
     assert chosen["preparing"] == {
         "model": "claude-sonnet-5-6",
-        "effort": "xhigh",
+        "effort": "high",
         "by_teacher": False,
     }
     assert (refused.status_code, refused.json()["code"]) == (409, "model_not_offered")

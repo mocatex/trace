@@ -14,15 +14,22 @@
 import type { BreadcrumbItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 
 import { fetchExam, type Exam, type ExamForm, type ExerciseSummary } from "@/api/exams";
-import { editExercise, fetchExercise, inputOf, type Exercise } from "@/api/exercises";
+import {
+    editExercise,
+    fetchExercise,
+    inputOf,
+    markExerciseChecked,
+    type Exercise,
+} from "@/api/exercises";
 import { addFigure, type FigureAdded, type PictureOrigin } from "@/api/figures";
 import AppPage from "@/components/AppPage.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
+import ExerciseNotes from "@/components/ExerciseNotes.vue";
 import FiguresCard from "@/components/FiguresCard.vue";
 import GroupLabel from "@/components/GroupLabel.vue";
 import MarkdownEditor from "@/components/MarkdownEditor.vue";
@@ -194,6 +201,8 @@ interface TextSection {
     chip: string;
     html: string;
     empty: string;
+    /** E.g. "Written by the AI: check it". */
+    badge?: string;
 }
 
 const sections = computed<TextSection[]>(() => {
@@ -224,6 +233,7 @@ const sections = computed<TextSection[]>(() => {
             chip: "bg-primary/10 text-primary",
             html: current.sample_solution_html,
             empty: t("exercises.noSampleSolution"),
+            badge: current.solution_by_ai ? t("exercises.solutionByAi") : undefined,
         },
     ];
 });
@@ -235,6 +245,49 @@ function exerciseChanged(updated: Exercise): void {
         page.data.value = { ...page.data.value, exercise: updated };
     }
 }
+
+// ---- An imported exercise ----
+
+/** Opening it is the check "Imported: check" asks for. */
+watch(
+    () => exercise.value?.id,
+    async () => {
+        const current: Exercise | undefined = exercise.value;
+        if (current?.needs_check && changeable.value) {
+            try {
+                exerciseChanged(await markExerciseChecked(current.id));
+            } catch {
+                // The mark stays; nothing else depends on it.
+            }
+        }
+    },
+);
+
+/** While the AI drafts its rubric, asked for every few seconds, so the draft appears. */
+const DRAFT_POLL_MS = 3000;
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+    () => [exercise.value?.id, exercise.value?.ai_draft] as const,
+    ([id, state]) => {
+        clearTimeout(draftTimer);
+        if (id !== undefined && state === "waiting") {
+            draftTimer = setTimeout(() => {
+                void fetchExercise(id)
+                    .then((updated) => {
+                        if (updated.id === exercise.value?.id) {
+                            exerciseChanged(updated);
+                        }
+                    })
+                    .catch(() => {
+                        // Backend briefly unreachable: the next change of state asks again.
+                    });
+            }, DRAFT_POLL_MS);
+        }
+    },
+);
+onBeforeUnmount(() => {
+    clearTimeout(draftTimer);
+});
 
 // ---- Figures ----
 
@@ -305,6 +358,16 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                         variant="subtle"
                         size="lg"
                     />
+                    <UTooltip v-if="exercise.points_by_ai" :text="t('exercises.pointsByAiTip')">
+                        <UBadge
+                            :label="t('exercises.pointsByAi')"
+                            icon="i-lucide-sparkles"
+                            color="warning"
+                            variant="subtle"
+                            size="lg"
+                            data-points-by-ai
+                        />
+                    </UTooltip>
                 </template>
                 <template #actions>
                     <UButton
@@ -348,6 +411,29 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                 :title="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
             />
 
+            <UAlert
+                v-if="exercise.ai_draft === 'waiting'"
+                color="primary"
+                variant="subtle"
+                icon="i-lucide-loader-circle"
+                :ui="{ icon: 'animate-spin' }"
+                :title="t('exercises.draftingHint')"
+                data-drafting
+            />
+            <UAlert
+                v-else-if="exercise.ai_draft === 'failed'"
+                color="error"
+                variant="subtle"
+                icon="i-lucide-circle-x"
+                :title="t('exercises.draftFailedHint')"
+                data-draft-failed
+            />
+            <ExerciseNotes
+                :exercise="exercise"
+                :changeable="changeable"
+                @changed="exerciseChanged"
+            />
+
             <div class="@container">
                 <div
                     class="grid items-start gap-x-10 gap-y-10"
@@ -369,8 +455,19 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                     <UIcon :name="section.icon" class="size-4" />
                                 </span>
                                 <div class="min-w-0 flex-1">
-                                    <h2 class="font-semibold text-highlighted">
+                                    <h2
+                                        class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-highlighted"
+                                    >
                                         {{ section.title }}
+                                        <UBadge
+                                            v-if="section.badge"
+                                            :label="section.badge"
+                                            icon="i-lucide-sparkles"
+                                            color="warning"
+                                            variant="subtle"
+                                            size="sm"
+                                            data-solution-by-ai
+                                        />
                                     </h2>
                                     <p class="text-xs text-muted">{{ section.caption }}</p>
                                 </div>

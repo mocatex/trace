@@ -115,6 +115,7 @@ def draft_schema() -> JSONObject:
             "rubric_findings": text,
             "corrected_rubric": _rubric(),
             "task_findings": text,
+            "corrected_task": text,
         }
     )
 

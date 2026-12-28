@@ -31,6 +31,7 @@ def result(**fields: Any) -> Json:  # noqa: ANN401 -- JSON
         "rubric_findings": "",
         "corrected_rubric": rubric(),
         "task_findings": "",
+        "corrected_task": "",
     } | fields
 
 

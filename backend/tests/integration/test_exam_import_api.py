@@ -195,11 +195,19 @@ def test_imported_exercises_come_after_the_forms_own(
     ]
     assert [e["points_by_ai"] for e in exercises[2:]] == [False, False, True, False]
     [done] = imports_of(client, form_id)
+    taken = {"code": "label_taken", "text": "", "text_html": "", "name": ""}
     assert done["notes"] == [
-        {"code": "ai", "text": "Seite 2 ist abgeschnitten.", "label": "", "now": "", "name": ""},
-        {"code": "label_taken", "text": "", "label": "1", "now": "2", "name": ""},
-        {"code": "label_taken", "text": "", "label": "3", "now": "4", "name": ""},
-        {"code": "label_taken", "text": "", "label": "4", "now": "5", "name": ""},
+        {
+            "code": "ai",
+            "text": "Seite 2 ist abgeschnitten.",
+            "text_html": "<p>Seite 2 ist abgeschnitten.</p>\n",
+            "label": "",
+            "now": "",
+            "name": "",
+        },
+        {**taken, "label": "1", "now": "2"},
+        {**taken, "label": "3", "now": "4"},
+        {**taken, "label": "4", "now": "5"},
     ]
 
 

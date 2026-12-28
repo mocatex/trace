@@ -163,6 +163,34 @@ def test_a_figure_is_cut_a_little_larger_and_trimmed() -> None:
     assert cut.size == (300 + 16, 300 + 16)  # the drawing and 8 pixels of white around it
 
 
+def test_half_a_line_the_edge_cuts_through_is_left_out() -> None:
+    page: Image.Image = Image.new(mode="RGB", size=(1000, 1400), color="white")
+    draw = ImageDraw.Draw(page)
+    draw.rectangle((100, 380, 900, 398), fill="black")  # a line of the task text above
+    draw.rectangle((300, 430, 599, 729), outline="black", width=3)
+    # The area's top (with the margin, y = 389) cuts through the text line.
+    cut: Image.Image = cut_figure(page, Box(left=0.25, top=0.3, right=0.65, bottom=0.53))
+    assert cut.size == (300 + 16, 300 + 16)
+
+
+def test_a_border_below_running_out_at_the_sides_is_left_out() -> None:
+    page: Image.Image = Image.new(mode="RGB", size=(1000, 1400), color="white")
+    draw = ImageDraw.Draw(page)
+    draw.rectangle((300, 400, 599, 699), outline="black", width=3)
+    draw.line((0, 760, 999, 760), fill="black", width=2)  # the top of an answer box
+    cut: Image.Image = cut_figure(page, Box(left=0.25, top=0.27, right=0.65, bottom=0.53))
+    assert cut.size == (300 + 16, 300 + 16)
+
+
+def test_a_separate_part_of_the_figure_inside_the_area_stays() -> None:
+    page: Image.Image = Image.new(mode="RGB", size=(1000, 1400), color="white")
+    draw = ImageDraw.Draw(page)
+    draw.rectangle((300, 400, 599, 699), outline="black", width=3)
+    draw.text((420, 740), "Abb. 1", fill="black")  # a caption below, inside the area
+    cut: Image.Image = cut_figure(page, Box(left=0.25, top=0.27, right=0.65, bottom=0.56))
+    assert cut.height > 300 + 16
+
+
 def test_a_blank_area_stays_as_cut() -> None:
     page: Image.Image = Image.new(mode="RGB", size=(1000, 1000), color="white")
     assert cut_figure(page, Box(left=0.1, top=0.1, right=0.2, bottom=0.2)).size == (130, 130)

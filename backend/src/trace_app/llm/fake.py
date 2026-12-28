@@ -309,6 +309,7 @@ def _draft(material: JSONObject) -> JSONObject:
         "rubric_findings": "(Fake: the marking scheme looks incomplete)" if scheme else "",
         "corrected_rubric": rubric if scheme else {**rubric, "criteria": []},
         "task_findings": "",
+        "corrected_task": "",
     }
 
 

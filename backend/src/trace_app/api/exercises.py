@@ -110,24 +110,30 @@ class ExerciseNoteOut(BaseModel):
     id: int
     about: Literal["task", "solution", "rubric"]
     text: str
-    """In the exam's language."""
+    """In the exam's language; Markdown."""
+    text_html: str
     suggested_solution: str | None
     """The fix: the whole sample solution; None if the note suggests none."""
     suggested_rubric: Rubric | None
     """The fix: the whole rubric; None if the note suggests none."""
+    suggested_task: str | None
+    """The fix: the whole task; None if the note suggests none."""
 
     @classmethod
     def of(cls, note: ExerciseNote) -> ExerciseNoteOut:
         fix = note.fix or {}
         solution = fix.get("sample_solution")
         rubric = fix.get("rubric")
+        task = fix.get("task")
         return cls.model_validate(
             obj={
                 "id": note.id,
                 "about": note.about,
                 "text": note.text,
+                "text_html": markdown.to_html(text=note.text),
                 "suggested_solution": None if solution is None else str(solution),
                 "suggested_rubric": rubric,
+                "suggested_task": None if task is None else str(task),
             }
         )
 

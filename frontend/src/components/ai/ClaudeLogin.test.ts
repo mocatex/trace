@@ -1,6 +1,6 @@
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cancelLogin, finishLogin, startLogin, type Ai } from "@/api/ai";
 import { ApiError } from "@/api/errors";
@@ -37,7 +37,14 @@ async function paste(login: VueWrapper, code: string): Promise<void> {
     await flushPromises();
 }
 
+// The times in these tests are on 27.12.2026, shown without a date only on that day.
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 27, 14, 30));
+});
+
 afterEach(() => {
+    vi.useRealTimers();
     wrapper?.unmount();
     vi.resetAllMocks();
 });

@@ -9,13 +9,14 @@ Only blank material belongs here: no student data.
 
 import re
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 from typing import Final, Literal
 from xml.etree import ElementTree
 
+import numpy as np
 from PIL import Image, ImageOps
 
 from trace_app.domain.figures import ImageRejectedError, inspect_image
@@ -60,6 +61,9 @@ _INK: Final[int] = 235
 """Grey values below this count as printed (0 black, 255 white)."""
 _TRIM_PADDING: Final[int] = 8
 """Pixels of white kept around a trimmed figure."""
+_GAP: Final[int] = 12
+"""Pixels of white (at 200 dpi, about 1.5 mm; more than the trim padding) that separate what
+the edge cuts through from the figure."""
 
 
 class MaterialError(Exception):
@@ -208,7 +212,9 @@ class Box:
 
 def cut_figure(page: Image.Image, box: Box) -> Image.Image:
     """The area, a little larger than the AI said (its area is rough), with the white margins
-    trimmed. A blank area stays as cut."""
+    trimmed. What the area's edge cuts through is left out when white separates it from the
+    figure: half a line of the text above, a line running out at the sides, the border of an
+    answer box below. A blank area stays as cut."""
     width, height = page.size
     area: tuple[int, int, int, int] = (
         max(0, round((box.left - FIGURE_MARGIN) * width)),
@@ -217,11 +223,19 @@ def cut_figure(page: Image.Image, box: Box) -> Image.Image:
         min(height, round((box.bottom + FIGURE_MARGIN) * height)),
     )
     cut: Image.Image = page.crop(area)
-    ink: Image.Image = cut.convert(mode="L").point(lambda grey: 255 if grey < _INK else 0)
-    found: tuple[int, int, int, int] | None = ink.getbbox()
-    if found is None:
+    ink: np.ndarray = np.asarray(cut.convert(mode="L")) < _INK
+    if not ink.any():
         return cut
-    left, top, right, bottom = found
+    rows: list[_Band] = _kept(
+        _bands(ink.any(axis=1)),
+        last=ink.shape[0] - 1,
+        at_side=lambda band: bool(ink[band[0] : band[1] + 1, [0, -1]].any()),
+    )
+    top, bottom = rows[0][0], rows[-1][1] + 1
+    columns: list[_Band] = _kept(
+        _bands(ink[top:bottom].any(axis=0)), last=ink.shape[1] - 1, at_side=lambda _: False
+    )
+    left, right = columns[0][0], columns[-1][1] + 1
     return cut.crop(
         (
             max(0, left - _TRIM_PADDING),
@@ -230,6 +244,40 @@ def cut_figure(page: Image.Image, box: Box) -> Image.Image:
             min(cut.height, bottom + _TRIM_PADDING),
         )
     )
+
+
+type _Band = tuple[int, int]
+"""First and last row (or column) of ink with no gap of white between."""
+
+
+def _bands(used: np.ndarray) -> list[_Band]:
+    marked: list[int] = [int(i) for i in np.flatnonzero(used)]
+    bands: list[list[int]] = [[marked[0], marked[0]]]
+    for index in marked[1:]:
+        if index - bands[-1][1] > _GAP:
+            bands.append([index, index])
+        else:
+            bands[-1][1] = index
+    return [(first, last) for first, last in bands]
+
+
+def _kept(bands: list[_Band], last: int, at_side: Callable[[_Band], bool]) -> list[_Band]:
+    """Without the bands at either end that are cut off: touching the cut's edge there (or its
+    sides, for rows) and thin, less than a third of what is left."""
+
+    def cut_off(band: _Band, edge: bool, rest: list[_Band]) -> bool:
+        span: int = rest[-1][1] - rest[0][0] + 1
+        return (edge or at_side(band)) and band[1] - band[0] + 1 < span / 3
+
+    kept: list[_Band] = list(bands)
+    while len(kept) > 1:
+        if cut_off(kept[0], edge=kept[0][0] == 0, rest=kept[1:]):
+            kept = kept[1:]
+        elif cut_off(kept[-1], edge=kept[-1][1] == last, rest=kept[:-1]):
+            kept = kept[:-1]
+        else:
+            break
+    return kept
 
 
 # ---- Text and Word files --------------------------------------------------------------------

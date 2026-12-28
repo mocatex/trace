@@ -24,7 +24,7 @@ from trace_app.db.models.exam import Exercise, ExerciseNote, RubricVersion
 from trace_app.db.models.exercise_import import ExerciseImport
 from trace_app.db.models.job import Job
 from trace_app.domain.exam_settings import Language, as_language
-from trace_app.domain.import_drafts import CheckedDraft, Draft, Given, check_draft
+from trace_app.domain.import_drafts import CheckedDraft, Draft, DraftNote, Given, check_draft
 from trace_app.domain.jobs import CANCELLABLE, JobStatus
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.rubric import new_rubric
@@ -74,6 +74,15 @@ KEPT: Final[dict[str, dict[Language, str]]] = {
     },
 }
 """TRACE's own notes, in the exam's language like the AI's."""
+
+WRITTEN: Final[dict[Language, str]] = {
+    "de": (
+        "Es war keine Musterlösung gegeben: die KI schlägt diese vor. Prüfe sie, bevor du sie "
+        "übernimmst."
+    ),
+    "en": "No sample solution was given: the AI suggests this one. Check it before applying it.",
+}
+"""The note that carries a sample solution the AI wrote."""
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
@@ -287,18 +296,7 @@ def _put(session: Session, exercise: Exercise, draft: Draft, language: Language)
     """The draft into the exercise, as far as the teacher hasn't changed it meanwhile; the rest
     as notes."""
     notes: list[ExerciseNote] = [
-        ExerciseNote(
-            about=note.about,
-            text=note.text,
-            fix=(
-                {"sample_solution": note.solution}
-                if note.solution is not None
-                else {"rubric": json_of(model=note.rubric)}
-                if note.rubric is not None
-                else None
-            ),
-        )
-        for note in draft.notes
+        ExerciseNote(about=note.about, text=note.text, fix=_fix(note)) for note in draft.notes
     ]
     rubric: JSONObject = json_of(model=draft.rubric)
     version: RubricVersion | None = exercise.rubric_draft
@@ -308,17 +306,15 @@ def _put(session: Session, exercise: Exercise, draft: Draft, language: Language)
         notes.append(
             ExerciseNote(about="rubric", text=KEPT["rubric"][language], fix={"rubric": rubric})
         )
-    if draft.sample_solution is not None:
-        if exercise.sample_solution.strip():
-            notes.append(
-                ExerciseNote(
-                    about="solution",
-                    text=KEPT["solution"][language],
-                    fix={"sample_solution": draft.sample_solution},
-                )
+    if draft.sample_solution is not None:  # a suggestion, like every change to the texts
+        kept: bool = bool(exercise.sample_solution.strip())
+        notes.append(
+            ExerciseNote(
+                about="solution",
+                text=KEPT["solution"][language] if kept else WRITTEN[language],
+                fix={"sample_solution": draft.sample_solution, "by_ai": True},
             )
-        else:
-            exercise.sample_solution, exercise.solution_by_ai = draft.sample_solution, True
+        )
     exercise.notes.extend(notes)
     audit.record(
         session,
@@ -326,10 +322,21 @@ def _put(session: Session, exercise: Exercise, draft: Draft, language: Language)
         action="drafted_by_ai",
         payload={
             "notes": len(notes),
-            "solution_written": exercise.solution_by_ai,
+            "solution_written": draft.sample_solution is not None,
             "rubric_version": version.version if version is not None else None,
         },
     )
+
+
+def _fix(note: DraftNote) -> JSONObject | None:
+    """The note's suggestion in the shape `exercise_notes` applies."""
+    if note.solution is not None:
+        return {"sample_solution": note.solution}
+    if note.rubric is not None:
+        return {"rubric": json_of(model=note.rubric)}
+    if note.task is not None:
+        return {"task": note.task}
+    return None
 
 
 def _untouched(exercise: Exercise, version: RubricVersion, language: Language) -> bool:

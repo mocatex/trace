@@ -4,11 +4,12 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
+from trace_app.domain import markdown
 from trace_app.ingestion.exam_material import FileKind
 from trace_app.services import exam_import, import_drafts
 from trace_app.services.exam_import import ImportUpload, ImportView
@@ -34,6 +35,12 @@ class ImportNoteOut(BaseModel):
     label: str = ""
     now: str = ""
     name: str = ""
+
+    @computed_field
+    @property
+    def text_html(self) -> str:
+        """`text` as HTML (the AI writes Markdown)."""
+        return markdown.to_html(text=self.text) if self.text else ""
 
 
 class ImportOut(BaseModel):
