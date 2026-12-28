@@ -174,7 +174,8 @@
             "grading": "Grading",
             "review": "Review",
             "released": "Released",
-            "final": "Final"
+            "final": "Final",
+            "graded": "Graded"
         },
         "issues": {
             "noExercises": "No exercises yet",
@@ -1417,7 +1418,6 @@
         "imported": "Exam {title} imported"
     },
     "evaluation": {
-        "yourPoints": "Your points",
         "yourPointsInfo": "The points you gave by hand. Download the template, fill in your points (Excel works), and upload it.",
         "template": "Download template",
         "upload": "Upload points",
@@ -1517,6 +1517,7 @@
         "noDisagreements": "The AI gave exactly your points everywhere.",
         "pointsGap": "Yours {teacher} · AI {ai}",
         "showAll": "Show all {n}",
-        "showFewer": "Show fewer"
+        "showFewer": "Show fewer",
+        "perStudent": "Per student"
     }
 }

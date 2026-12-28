@@ -207,7 +207,7 @@ async function removeAll(): Promise<void> {
         <div v-if="tab === 'points'" class="flex flex-col gap-4" data-points-tab>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <SectionTitle :count="rows.length" :info="t('evaluation.yourPointsInfo')">
-                    {{ t("evaluation.yourPoints") }}
+                    {{ t("evaluation.perStudent") }}
                 </SectionTitle>
                 <div class="flex flex-wrap items-center gap-2">
                     <UButton

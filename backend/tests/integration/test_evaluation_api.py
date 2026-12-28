@@ -122,6 +122,11 @@ def test_saving_checks_students_exercises_and_points(client: TestClient, setup: 
     assert save(other, {setup.first: 1}) == "points_student_not_in_class"
     assert save(setup.anna, {setup.first + 100: 1}) == "exercise_not_in_exam"
     assert save(setup.anna, {setup.second: 3}) == "points_above_maximum"
+    twice: Response = client.put(
+        url=f"/api/exams/{exam_id}/reference-points",
+        json={"students": [{"student_id": setup.anna, "points": {}}] * 2},
+    )
+    assert twice.status_code == 422  # each student at most once
 
 
 def test_problems_in_the_file_are_listed(client: TestClient, setup: Setup) -> None:

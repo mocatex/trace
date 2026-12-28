@@ -174,7 +174,8 @@
             "grading": "Bewertung",
             "review": "Durchsicht",
             "released": "Freigegeben",
-            "final": "Abgeschlossen"
+            "final": "Abgeschlossen",
+            "graded": "Bewertet"
         },
         "issues": {
             "noExercises": "Noch keine Aufgaben",
@@ -1417,7 +1418,6 @@
         "imported": "Prüfung {title} importiert"
     },
     "evaluation": {
-        "yourPoints": "Deine Punkte",
         "yourPointsInfo": "Die Punkte, die du von Hand vergeben hast. Lade die Vorlage herunter, trage deine Punkte ein (Excel geht) und lade sie hoch.",
         "template": "Vorlage herunterladen",
         "upload": "Punkte hochladen",
@@ -1517,6 +1517,7 @@
         "noDisagreements": "Die KI hat überall genau deine Punkte gegeben.",
         "pointsGap": "Du {teacher} · KI {ai}",
         "showAll": "Alle {n} zeigen",
-        "showFewer": "Weniger zeigen"
+        "showFewer": "Weniger zeigen",
+        "perStudent": "Pro Person"
     }
 }

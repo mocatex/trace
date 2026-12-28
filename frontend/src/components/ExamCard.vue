@@ -12,7 +12,7 @@ import EvaluationBadge from "@/components/EvaluationBadge.vue";
 import KindIcon from "@/components/KindIcon.vue";
 import ReadinessHint from "@/components/ReadinessHint.vue";
 import { useFormat } from "@/composables/useFormat";
-import { STATUS_COLOR } from "@/examState";
+import { statusLook } from "@/examState";
 import { paths } from "@/router/paths";
 
 defineProps<{ exam: ExamSummary; actions: DropdownMenuItem[][] }>();
@@ -64,8 +64,8 @@ const format = useFormat();
                     <ReadinessHint v-if="exam.status === 'setup'" :exam="exam" />
                     <div v-else class="flex min-w-0 items-center gap-3">
                         <UBadge
-                            :label="t(`exams.states.${exam.status}`)"
-                            :color="STATUS_COLOR[exam.status]"
+                            :label="t(`exams.states.${statusLook(exam).key}`)"
+                            :color="statusLook(exam).color"
                             variant="subtle"
                         />
                         <!-- While the scans come in: what grading still needs, if anything. -->

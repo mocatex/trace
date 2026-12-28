@@ -4,7 +4,7 @@ from decimal import Decimal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Response, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
@@ -33,6 +33,13 @@ class StudentPointsIn(BaseModel):
 class PointsIn(BaseModel):
     students: list[StudentPointsIn]
     """Each student at most once; replaces all of the exam's points."""
+
+    @model_validator(mode="after")
+    def _each_student_once(self) -> PointsIn:
+        ids: list[int] = [s.student_id for s in self.students]
+        if len(ids) != len(set(ids)):
+            raise ValueError("each student at most once")
+        return self
 
 
 class FileRowOut(BaseModel):

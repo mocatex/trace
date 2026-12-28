@@ -11,6 +11,7 @@ read.
 """
 
 import csv
+import io
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -111,11 +112,9 @@ def template(
             given: Decimal | None = points.get((student_id, column.exercise_id))
             cells.append(points_text(given) if given is not None else "")
         lines.append(cells)
-    return "﻿" + "".join(_csv_line(cells) for cells in lines)
-
-
-def _csv_line(cells: Sequence[str]) -> str:
-    return ";".join(f'"{c}"' if any(x in c for x in ';"\n') else c for c in cells) + "\r\n"
+    out = io.StringIO()
+    csv.writer(out, delimiter=";", lineterminator="\r\n").writerows(lines)
+    return "\ufeff" + out.getvalue()  # the byte order mark
 
 
 def parse_points_file(text: str, columns: Sequence[PointsColumn]) -> PointsFile:
@@ -231,10 +230,11 @@ def _points(text: str, column: PointsColumn, line: int) -> Decimal | PointsProbl
         value = None
     if value is None or not value.is_finite() or value < 0:
         return PointsProblem(line=line, reason="not_a_number", column=column.heading, text=text)
+    # The maximum first: rounding a huge number ("1e30") to two places fails.
+    if value > column.max_points:
+        return PointsProblem(line=line, reason="too_many_points", column=column.heading, text=text)
     if value != value.quantize(Decimal("0.01")):
         return PointsProblem(
             line=line, reason="too_many_decimals", column=column.heading, text=text
         )
-    if value > column.max_points:
-        return PointsProblem(line=line, reason="too_many_points", column=column.heading, text=text)
     return value

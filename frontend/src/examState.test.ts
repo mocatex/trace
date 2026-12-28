@@ -6,6 +6,7 @@ import {
     readinessIssues,
     readyForScans,
     rubricBadge,
+    statusLook,
     structureChangeable,
     type Readiness,
 } from "./examState";
@@ -102,5 +103,19 @@ describe("rubricBadge", () => {
             "exams.rubric.confirmedWithDraft",
         );
         expect(rubricBadge({ rubric_ready: false, has_draft: true }).color).toBe("warning");
+    });
+});
+
+describe("statusLook", () => {
+    it("shows a graded evaluation exam as graded, others by their status", () => {
+        expect(statusLook({ status: "review", is_evaluation: true })).toEqual({
+            key: "graded",
+            color: "success",
+        });
+        expect(statusLook({ status: "grading", is_evaluation: true }).key).toBe("grading");
+        expect(statusLook({ status: "review", is_evaluation: false })).toEqual({
+            key: "review",
+            color: "warning",
+        });
     });
 });

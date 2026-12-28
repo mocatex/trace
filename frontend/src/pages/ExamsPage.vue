@@ -17,7 +17,7 @@ import { useExamActions } from "@/composables/useExamActions";
 import { useFormat } from "@/composables/useFormat";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
-import { STATUS_COLOR } from "@/examState";
+import { statusLook } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
@@ -150,8 +150,8 @@ function remove(selected: ExamSummary[]): void {
             <template #status-cell="{ row }">
                 <div class="flex flex-wrap items-center gap-2">
                     <UBadge
-                        :label="t(`exams.states.${row.original.status}`)"
-                        :color="STATUS_COLOR[row.original.status]"
+                        :label="t(`exams.states.${statusLook(row.original).key}`)"
+                        :color="statusLook(row.original).color"
                         variant="subtle"
                     />
                     <EvaluationBadge v-if="row.original.is_evaluation" />

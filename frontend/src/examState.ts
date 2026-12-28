@@ -15,6 +15,18 @@ export const STATUS_COLOR: Record<ExamStatus, Color> = {
     final: "success",
 };
 
+/** The state badge of an exam: its status, except that a graded evaluation exam (review and
+ * after, which it has no steps for) shows as "graded", in green. */
+export function statusLook(exam: { status: ExamStatus; is_evaluation: boolean }): {
+    key: string;
+    color: Color;
+} {
+    if (exam.is_evaluation && ["review", "released", "final"].includes(exam.status)) {
+        return { key: "graded", color: "success" };
+    }
+    return { key: exam.status, color: STATUS_COLOR[exam.status] };
+}
+
 /** What the archive rules need of a course (and of an exam's course). */
 interface ArchivableCourse {
     school_class: { archived_at: string | null };

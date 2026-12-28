@@ -46,7 +46,8 @@ def test_reads_excels_own_encoding_and_utf8_with_bom() -> None:
 
 def test_bad_cells_are_problems_and_nothing_of_their_row_is_kept() -> None:
     found: PointsFile = parse_points_file(
-        "Nachname;Vorname;1;2a\nA;B;5;1\nC;D;x;1\nE;F;1.255;\nG;H;-1;\n;;2;\n", COLUMNS
+        "Nachname;Vorname;1;2a\nA;B;5;1\nC;D;x;1\nE;F;1.255;\nG;H;-1;\n;;2;\nI;J;1e30;\n",
+        COLUMNS,
     )
     assert [(p.line, p.reason, p.column, p.text) for p in found.problems] == [
         (2, "too_many_points", "1", "5"),
@@ -54,6 +55,7 @@ def test_bad_cells_are_problems_and_nothing_of_their_row_is_kept() -> None:
         (4, "too_many_decimals", "1", "1.255"),
         (5, "not_a_number", "1", "-1"),
         (6, "no_name", None, ";;2;"),
+        (7, "too_many_points", "1", "1e30"),  # not a crash when rounding it
     ]
     assert found.rows == []
 
@@ -86,3 +88,14 @@ def test_the_template_has_the_students_and_their_points_and_reads_back() -> None
         ("Müller Anna", {11: Decimal("3.5")}),
     ]  # Ben has no points yet: his row is skipped, not a problem
     assert found.problems == []
+
+
+def test_the_template_quotes_names_with_separators_or_quotes() -> None:
+    text: str = template(
+        columns=COLUMNS[:1],
+        students=[('Ochsner "Ochsi"', "Lea; Marie")],
+        points={},
+        student_ids=[7],
+        german=False,
+    )
+    assert text == '\ufeffLast name;First name;1\r\n"Ochsner ""Ochsi""";"Lea; Marie";\r\n'

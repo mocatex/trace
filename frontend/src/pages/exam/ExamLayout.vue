@@ -24,7 +24,7 @@ import {
     courseArchived,
     examTotal,
     finestPointStep,
-    STATUS_COLOR,
+    statusLook,
     structureChangeable,
 } from "@/examState";
 import { openingStep, stepsOf, stepState, type StepKey } from "@/examSteps";
@@ -118,8 +118,8 @@ async function openSettings(current: Exam): Promise<void> {
             >
                 <template #badges>
                     <UBadge
-                        :label="t(`exams.states.${exam.data.value.status}`)"
-                        :color="STATUS_COLOR[exam.data.value.status]"
+                        :label="t(`exams.states.${statusLook(exam.data.value).key}`)"
+                        :color="statusLook(exam.data.value).color"
                         variant="subtle"
                         size="lg"
                     />
