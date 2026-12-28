@@ -94,6 +94,14 @@ def test_the_ai_next_to_the_teacher(client: TestClient, graded: Ready, session: 
         "within_one_step": 0.8,
         "bias": float(off) / 5,
     }
+    answers: list[Json] = found["answers"]
+    assert [(a["answer"]["copy_number"], a["exercise_id"]) for a in answers] == sorted(
+        (a["answer"]["copy_number"], a["exercise_id"]) for a in answers
+    )
+    [missed] = [a for a in answers if a["difference"] != 0]
+    assert missed["answer"]["student"]["id"] == one
+    assert (missed["exercise_id"], missed["difference"]) == (first, float(off))
+    assert missed["answer"]["parts"]  # its picture, as on the Grading step
     by_exercise: dict[int, Json] = {e["exercise_id"]: e for e in found["exercises"]}
     assert by_exercise[first]["metrics"]["pairs"] == 3
     assert by_exercise[first]["ai_missing"] == 1  # the absent student

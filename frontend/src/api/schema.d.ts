@@ -2721,6 +2721,20 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ComparedAnswerOut */
+        ComparedAnswerOut: {
+            answer: components["schemas"]["AnswerResultOut"];
+            /** Exercise Id */
+            exercise_id: number;
+            /** Teacher Points */
+            teacher_points: number;
+            /** Ai Points */
+            ai_points: number;
+            /** Difference */
+            difference: number;
+            /** Point Step */
+            point_step: number;
+        };
         /**
          * ConnectionReport
          * @description What the last call told about the connection: stored after every grading call and every
@@ -2962,6 +2976,8 @@ export interface components {
             marks: components["schemas"]["MetricsOut"];
             /** Incomplete Students */
             incomplete_students: number;
+            /** Answers */
+            answers: components["schemas"]["ComparedAnswerOut"][];
         };
         /** ExamCodeSuggestionOut */
         ExamCodeSuggestionOut: {

@@ -43,6 +43,14 @@ class ExerciseEvaluation:
 
 
 @dataclass(frozen=True)
+class Compared:
+    """One answer with both: the AI's current result and the teacher's points."""
+
+    result: AnswerResult
+    pair: Pair
+
+
+@dataclass(frozen=True)
 class Evaluation:
     overall: Metrics
     """Every compared answer of the exam."""
@@ -55,6 +63,8 @@ class Evaluation:
     incomplete_students: int
     """Students with points from the teacher whose marks can't be compared (an exercise
     without points or without a current AI result)."""
+    compared: list[Compared]
+    """Every compared answer, by copy number and then in the exam's exercise order."""
 
 
 def evaluate(session: Session, exam_id: int) -> Evaluation:
@@ -63,9 +73,10 @@ def evaluate(session: Session, exam_id: int) -> Evaluation:
         (p.student_id, p.exercise_id): p.points for p in get_points(session, exam_id)
     }
     exercises: dict[int, Exercise] = {e.id: e for f in exam.forms for e in f.exercises}
+    order: dict[int, int] = {exercise_id: n for n, exercise_id in enumerate(exercises)}
     results: list[AnswerResult] = answer_results(session, exam, answers_of_exam(session, exam))
 
-    pairs: list[Pair] = []
+    compared: list[Compared] = []
     unmatched: dict[int, Counter[Unmatched]] = {e: Counter() for e in exercises}
     exercises_of: dict[int, set[int]] = {}
     seen: set[tuple[int, int]] = set()
@@ -79,15 +90,14 @@ def evaluate(session: Session, exam_id: int) -> Evaluation:
         ai: Decimal | None = _current_points(result)
         given: Decimal | None = teacher.get(key)
         if given is not None and ai is not None:
-            pairs.append(
-                Pair(
-                    student_id=key[0],
-                    exercise_id=exercise.id,
-                    teacher=given,
-                    ai=ai,
-                    point_step=exercise.point_step,
-                )
+            pair = Pair(
+                student_id=key[0],
+                exercise_id=exercise.id,
+                teacher=given,
+                ai=ai,
+                point_step=exercise.point_step,
             )
+            compared.append(Compared(result=result, pair=pair))
         elif given is not None:
             unmatched[exercise.id]["ai_missing"] += 1
         elif ai is not None:
@@ -95,6 +105,7 @@ def evaluate(session: Session, exam_id: int) -> Evaluation:
     for _student, exercise_id in teacher.keys() - seen:  # a student without a copy
         unmatched[exercise_id]["ai_missing"] += 1
 
+    pairs: list[Pair] = [c.pair for c in compared]
     marks: list[StudentMarks] = student_marks(
         pairs,
         exercises_of={s: frozenset(e) for s, e in exercises_of.items()},
@@ -114,6 +125,7 @@ def evaluate(session: Session, exam_id: int) -> Evaluation:
         students=marks,
         marks=mark_metrics(marks),
         incomplete_students=len(with_points - {m.student_id for m in marks}),
+        compared=sorted(compared, key=lambda c: (c.result.copy_number, order[c.pair.exercise_id])),
     )
 
 

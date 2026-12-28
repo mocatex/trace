@@ -202,7 +202,7 @@ def exercise_answers(exercise_id: int, session: SessionDep) -> ExerciseAnswersOu
         label=exercise.label,
         title=exercise.title,
         max_points=exercise.max_points,
-        answers=[_answer_out(result) for result in results],
+        answers=[answer_out(result) for result in results],
     )
 
 
@@ -263,7 +263,7 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
     detail: AnswerDetail = grading_results.answer_detail(session, sheet_id)
     grade: AIGrade | None = detail.result.grade
     return AnswerDetailOut(
-        answer=_answer_out(detail.result),
+        answer=answer_out(detail.result),
         exercise_id=detail.exercise.id,
         label=detail.exercise.label,
         title=detail.exercise.title,
@@ -276,7 +276,8 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
     )
 
 
-def _answer_out(result: AnswerResult) -> AnswerResultOut:
+def answer_out(result: AnswerResult) -> AnswerResultOut:
+    """An answer's latest result, as the Grading step and the Evaluation step show it."""
     grade: AIGrade | None = result.grade
     student = result.student
     return AnswerResultOut(

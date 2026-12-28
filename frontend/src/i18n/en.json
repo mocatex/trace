@@ -1424,7 +1424,6 @@
         "none": "No points yet: download the template, fill in your points and upload it.",
         "student": "Student",
         "total": "Total",
-        "comparisonLater": "The comparison with the AI's grades comes in a later version of TRACE.",
         "uploadTitle": "Upload your points",
         "fileHint": "Drop the filled-in CSV file here, or",
         "choose": "Choose file",
@@ -1450,6 +1449,74 @@
         "saved": "Points of {n} student saved | Points of {n} students saved",
         "deleteTitle": "Delete all points",
         "deleteText": "Your points of this exam are deleted. You can upload the file again at any time.",
-        "deleteConfirm": "Delete points"
+        "deleteConfirm": "Delete points",
+        "tabs": {
+            "comparison": "Comparison",
+            "points": "Your points"
+        },
+        "nothingToCompare": "Nothing to compare yet: it needs your points and the AI's grades of the same answers.",
+        "tiles": {
+            "difference": "Mean difference",
+            "differenceInfo": "How many points the AI is off from you per answer, on average, in either direction.",
+            "differenceNote": "per answer",
+            "withinStep": "Within one point step",
+            "withinStepInfo": "The share of answers where the AI is at most one point step away from you (an exact match counts too).",
+            "bias": "Bias",
+            "biasInfo": "Whether the AI gives more or less than you on average. Above 0, it gives more.",
+            "marks": "Mark difference",
+            "marksInfo": "How far the AI's mark is from yours on average, for students with a compared answer in every exercise.",
+            "points": "points",
+            "ofAnswers": "of {n} answer | of {n} answers",
+            "marksNote": "{share} of {n} student within half a mark | {share} of {n} students within half a mark",
+            "noMarks": "no student with every exercise compared"
+        },
+        "lean": {
+            "none": "no lean either way",
+            "more": "the AI gives more",
+            "less": "the AI gives less"
+        },
+        "perExercise": "Per exercise",
+        "columns": {
+            "exercise": "Exercise",
+            "compared": "Compared",
+            "notCompared": "Not compared"
+        },
+        "aiMissing": "{n} without an AI grade | {n} without an AI grade",
+        "teacherMissing": "{n} without your points | {n} without your points",
+        "charts": "Charts",
+        "filter": "Exercise shown in the charts and the list below",
+        "allExercises": "All exercises",
+        "exercise": "Exercise {label}",
+        "chart": {
+            "scatterTitle": "Your points against the AI's",
+            "scatterInfo": "One dot per pair of points; a larger dot is more answers. On the dashed line you agree; above it the AI gave more.",
+            "yourPoints": "Your points",
+            "aiPoints": "AI's points",
+            "dot": "{n} answer: yours {teacher}, AI {ai} | {n} answers: yours {teacher}, AI {ai}",
+            "spreadTitle": "Spread of differences",
+            "spreadInfo": "How many answers the AI was how many points off: AI's points minus yours.",
+            "difference": "AI minus you (points)",
+            "answers": "Answers",
+            "same": "{n} answer: the same points | {n} answers: the same points",
+            "more": "{n} answer: the AI gave {points} more | {n} answers: the AI gave {points} more",
+            "less": "{n} answer: the AI gave {points} less | {n} answers: the AI gave {points} less",
+            "legend": {
+                "less": "AI gave less",
+                "same": "Same",
+                "more": "AI gave more"
+            }
+        },
+        "marks": "Marks per student",
+        "marksInfo": "Your mark and the AI's for the same copy, on the exam's scale; the furthest apart first.",
+        "yourMark": "Your mark",
+        "aiMark": "AI's mark",
+        "gap": "Gap",
+        "incomplete": "{n} student isn't listed: an exercise has no points from you or no AI grade. | {n} students aren't listed: an exercise has no points from you or no AI grade.",
+        "disagreements": "Biggest disagreements",
+        "disagreementsInfo": "The answers where the AI is furthest from you. Click one to see the AI's transcription, points per criterion and reasoning.",
+        "noDisagreements": "The AI gave exactly your points everywhere.",
+        "pointsGap": "Yours {teacher} · AI {ai}",
+        "showAll": "Show all {n}",
+        "showFewer": "Show fewer"
     }
 }

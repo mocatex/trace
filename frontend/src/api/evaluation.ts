@@ -9,6 +9,13 @@ export type PointsFile = components["schemas"]["PointsFileOut"];
 export type PointsFileRow = components["schemas"]["FileRowOut"];
 export type PointsFileProblem = components["schemas"]["FileProblemOut"];
 
+/** The AI's grades next to the teacher's points: per exercise, overall, per student, and every
+ * compared answer. */
+export type Evaluation = components["schemas"]["EvaluationOut"];
+export type EvaluationMetrics = components["schemas"]["MetricsOut"];
+export type ComparedAnswer = components["schemas"]["ComparedAnswerOut"];
+export type StudentMarks = components["schemas"]["StudentMarksOut"];
+
 /** The file chooser's `accept` for a points file. */
 export const POINTS_FILE_ACCEPT: string = ".csv,.txt,text/csv,text/plain";
 
@@ -55,5 +62,11 @@ export function deleteReferencePoints(examId: number): Promise<void> {
         api.DELETE("/api/exams/{exam_id}/reference-points", {
             params: { path: { exam_id: examId } },
         }),
+    );
+}
+
+export function fetchEvaluation(examId: number): Promise<Evaluation> {
+    return send(
+        api.GET("/api/exams/{exam_id}/evaluation", { params: { path: { exam_id: examId } } }),
     );
 }

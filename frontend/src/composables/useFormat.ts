@@ -7,6 +7,8 @@ import {
     formatInk,
     formatMoment,
     formatPoints,
+    formatShare,
+    formatSigned,
     type DateStyle,
 } from "@/format";
 
@@ -25,6 +27,10 @@ export interface Format {
     points: (points: number) => string;
     /** mm² of ink in an answer: 0.0, 1.3. */
     ink: (mm2: number) => string;
+    /** A difference with its sign: +0.5, −1, 0. */
+    signed: (value: number) => string;
+    /** A share from 0 to 1: 83 %. */
+    share: (share: number) => string;
 }
 
 /** Dates and points the way this browser is set up (Settings). Used in templates, they
@@ -37,5 +43,7 @@ export function useFormat(): Format {
         moment: (timestamp) => formatMoment(timestamp, dateStyle.value, locale.value),
         points: (points) => formatPoints(points, locale.value),
         ink: (mm2) => formatInk(mm2, locale.value),
+        signed: (value) => formatSigned(value, locale.value),
+        share: (share) => formatShare(share, locale.value),
     };
 }

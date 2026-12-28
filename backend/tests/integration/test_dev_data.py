@@ -10,7 +10,16 @@ from trace_app.db.engine import create_db_engine
 from trace_app.db.models.exam import Exercise
 from trace_app.db.models.region import Region
 from trace_app.dev_data import rebuild
-from trace_app.services import answer_sheets, blanks, classes, courses, exams, modules, scans
+from trace_app.services import (
+    answer_sheets,
+    blanks,
+    classes,
+    courses,
+    evaluation,
+    exams,
+    modules,
+    scans,
+)
 from trace_app.services.answer_sheets import Answer
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
@@ -60,6 +69,16 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
             # Each exercise's answer box, the mask over the class, the name box.
             assert drawn == [("answer", 1), ("answer", 2), ("answer", 3), ("mask", 1), ("name", 1)]
             assert _blank_answers(session, data_dir, found.exam.forms[0].exercises) == blank
+        # The evaluation exam is graded by the fake AI, with points of the teacher to compare.
+        found_evaluation: evaluation.Evaluation = evaluation.evaluate(
+            session, exam_id=listed["Test 1: Grundlagen (Auswertung)"]
+        )
+        assert exams.get_exam(session, listed["Test 1: Grundlagen (Auswertung)"]).status == "review"
+        assert found_evaluation.overall.pairs == 32  # 11 copies, 3 exercises, 1 without points
+        assert len(found_evaluation.students) == 10
+        generous = found_evaluation.exercises[1].metrics
+        assert generous.bias is not None
+        assert generous.bias > 0  # the AI gives too much there
     engine.dispose()
     assert not data_dir.lock_file.exists()  # released again
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.api.grading import AnswerResultOut, answer_out
 from trace_app.db.models.evaluation import ReferencePoints
 from trace_app.domain.evaluation import Metrics
 from trace_app.domain.points import Points
@@ -155,6 +156,17 @@ class StudentMarksOut(BaseModel):
     mark_difference: float
 
 
+class ComparedAnswerOut(BaseModel):
+    answer: AnswerResultOut
+    """As on the Grading step: picture parts, the AI's flags, pseudonym and student."""
+    exercise_id: int
+    teacher_points: Points
+    ai_points: Points
+    difference: float
+    """AI minus teacher."""
+    point_step: Points
+
+
 class EvaluationOut(BaseModel):
     overall: MetricsOut
     exercises: list[ExerciseEvaluationOut]
@@ -163,6 +175,8 @@ class EvaluationOut(BaseModel):
     marks: MetricsOut
     incomplete_students: int
     """Students with points from the teacher whose marks can't be compared yet."""
+    answers: list[ComparedAnswerOut]
+    """Every compared answer, by copy number and exercise."""
 
 
 def _metrics(found: Metrics) -> MetricsOut:
@@ -206,4 +220,15 @@ def get_evaluation(exam_id: int, session: SessionDep) -> EvaluationOut:
         ],
         marks=_metrics(found.marks),
         incomplete_students=found.incomplete_students,
+        answers=[
+            ComparedAnswerOut(
+                answer=answer_out(c.result),
+                exercise_id=c.pair.exercise_id,
+                teacher_points=c.pair.teacher,
+                ai_points=c.pair.ai,
+                difference=float(c.pair.difference),
+                point_step=c.pair.point_step,
+            )
+            for c in found.compared
+        ],
     )

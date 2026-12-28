@@ -1424,7 +1424,6 @@
         "none": "Noch keine Punkte: Lade die Vorlage herunter, trage deine Punkte ein und lade sie hoch.",
         "student": "Lernende",
         "total": "Total",
-        "comparisonLater": "Der Vergleich mit den Bewertungen der KI kommt in einer späteren Version von TRACE.",
         "uploadTitle": "Deine Punkte hochladen",
         "fileHint": "Ausgefüllte CSV-Datei hierher ziehen, oder",
         "choose": "Datei wählen",
@@ -1450,6 +1449,74 @@
         "saved": "Punkte von {n} Person gespeichert | Punkte von {n} Personen gespeichert",
         "deleteTitle": "Alle Punkte löschen",
         "deleteText": "Deine Punkte dieser Prüfung werden gelöscht. Du kannst die Datei jederzeit wieder hochladen.",
-        "deleteConfirm": "Punkte löschen"
+        "deleteConfirm": "Punkte löschen",
+        "tabs": {
+            "comparison": "Vergleich",
+            "points": "Deine Punkte"
+        },
+        "nothingToCompare": "Noch nichts zu vergleichen: Es braucht deine Punkte und die Bewertungen der KI für dieselben Antworten.",
+        "tiles": {
+            "difference": "Mittlere Abweichung",
+            "differenceInfo": "Um wie viele Punkte die KI pro Antwort im Schnitt von dir abweicht, in beide Richtungen.",
+            "differenceNote": "pro Antwort",
+            "withinStep": "Innerhalb eines Punkteschritts",
+            "withinStepInfo": "Der Anteil der Antworten, bei denen die KI höchstens einen Punkteschritt von dir abweicht (gleiche Punkte zählen mit).",
+            "bias": "Tendenz",
+            "biasInfo": "Ob die KI im Schnitt mehr oder weniger gibt als du. Über 0 gibt sie mehr.",
+            "marks": "Notenabweichung",
+            "marksInfo": "Wie weit die Note der KI im Schnitt von deiner abweicht, für Lernende mit verglichener Antwort in jeder Aufgabe.",
+            "points": "Punkte",
+            "ofAnswers": "von {n} Antwort | von {n} Antworten",
+            "marksNote": "{share} von {n} Person innerhalb einer halben Note | {share} von {n} Personen innerhalb einer halben Note",
+            "noMarks": "niemand mit allen Aufgaben verglichen"
+        },
+        "lean": {
+            "none": "keine Tendenz",
+            "more": "die KI gibt mehr",
+            "less": "die KI gibt weniger"
+        },
+        "perExercise": "Pro Aufgabe",
+        "columns": {
+            "exercise": "Aufgabe",
+            "compared": "Verglichen",
+            "notCompared": "Nicht verglichen"
+        },
+        "aiMissing": "{n} ohne Bewertung der KI | {n} ohne Bewertung der KI",
+        "teacherMissing": "{n} ohne deine Punkte | {n} ohne deine Punkte",
+        "charts": "Diagramme",
+        "filter": "Aufgabe in den Diagrammen und der Liste unten",
+        "allExercises": "Alle Aufgaben",
+        "exercise": "Aufgabe {label}",
+        "chart": {
+            "scatterTitle": "Deine Punkte und die der KI",
+            "scatterInfo": "Ein Punkt pro Punktepaar; ein grösserer Punkt steht für mehr Antworten. Auf der gestrichelten Linie seid ihr gleich; darüber gab die KI mehr.",
+            "yourPoints": "Deine Punkte",
+            "aiPoints": "Punkte der KI",
+            "dot": "{n} Antwort: du {teacher}, KI {ai} | {n} Antworten: du {teacher}, KI {ai}",
+            "spreadTitle": "Verteilung der Abweichungen",
+            "spreadInfo": "Wie viele Antworten die KI um wie viele Punkte anders bewertet hat: Punkte der KI minus deine.",
+            "difference": "KI minus du (Punkte)",
+            "answers": "Antworten",
+            "same": "{n} Antwort: gleiche Punkte | {n} Antworten: gleiche Punkte",
+            "more": "{n} Antwort: die KI gab {points} mehr | {n} Antworten: die KI gab {points} mehr",
+            "less": "{n} Antwort: die KI gab {points} weniger | {n} Antworten: die KI gab {points} weniger",
+            "legend": {
+                "less": "KI gab weniger",
+                "same": "Gleich",
+                "more": "KI gab mehr"
+            }
+        },
+        "marks": "Noten pro Person",
+        "marksInfo": "Deine Note und die der KI für dieselbe Prüfung, auf der Skala der Prüfung; die grössten Abstände zuerst.",
+        "yourMark": "Deine Note",
+        "aiMark": "Note der KI",
+        "gap": "Abstand",
+        "incomplete": "{n} Person fehlt: Eine Aufgabe hat keine Punkte von dir oder keine Bewertung der KI. | {n} Personen fehlen: Eine Aufgabe hat keine Punkte von dir oder keine Bewertung der KI.",
+        "disagreements": "Grösste Abweichungen",
+        "disagreementsInfo": "Die Antworten, bei denen die KI am weitesten von dir entfernt ist. Ein Klick zeigt Transkription, Punkte pro Kriterium und Begründung der KI.",
+        "noDisagreements": "Die KI hat überall genau deine Punkte gegeben.",
+        "pointsGap": "Du {teacher} · KI {ai}",
+        "showAll": "Alle {n} zeigen",
+        "showFewer": "Weniger zeigen"
     }
 }

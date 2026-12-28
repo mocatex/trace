@@ -68,6 +68,22 @@ export function formatPoints(points: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2 }).format(points);
 }
 
+/** A difference with its sign: +0.5, −1, 0. */
+export function formatSigned(value: number, locale: string): string {
+    return new Intl.NumberFormat(intlLocale(locale), {
+        maximumFractionDigits: 2,
+        signDisplay: "exceptZero",
+    }).format(value);
+}
+
+/** A share from 0 to 1 as a whole percentage: 83 %. */
+export function formatShare(share: number, locale: string): string {
+    return new Intl.NumberFormat(intlLocale(locale), {
+        style: "percent",
+        maximumFractionDigits: 0,
+    }).format(share);
+}
+
 /** mm² of ink written in an answer, with one decimal: 0.0, 1.3, 14.2. */
 export function formatInk(mm2: number, locale: string): string {
     return new Intl.NumberFormat(intlLocale(locale), {

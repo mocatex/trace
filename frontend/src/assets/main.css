@@ -221,3 +221,37 @@ html {
     overflow-x: auto;
     overflow-y: hidden;
 }
+
+/*
+ * Charts (Unovis, M9): the colors of the data, and Unovis' own axes and tooltips in TRACE's
+ * text and surface colors. Series and the two poles of a difference from the validated data-viz
+ * palette, stepped for each mode; a difference of 0 is neutral gray.
+ */
+.trace-chart {
+    --viz-series-1: #257de0;
+    --viz-series-2: #f47230;
+    --viz-less: #257de0;
+    --viz-same: var(--ui-color-neutral-500);
+    --viz-more: #ec4647;
+    --vis-font-family: inherit;
+    --vis-axis-font-family: inherit;
+    --vis-axis-tick-label-color: var(--ui-text-muted);
+    --vis-axis-tick-label-font-size: 12px;
+    --vis-axis-label-color: var(--ui-text-toned);
+    --vis-axis-label-font-size: 12px;
+    --vis-axis-tick-color: var(--ui-border);
+    --vis-axis-domain-color: var(--ui-border-accented);
+    --vis-axis-grid-color: var(--ui-border);
+    --vis-tooltip-background-color: var(--ui-bg);
+    --vis-tooltip-border-color: var(--ui-border);
+    --vis-tooltip-text-color: var(--ui-text);
+    --vis-tooltip-shadow-color: rgb(0 0 0 / 0.12);
+    --vis-tooltip-border-radius: 8px;
+}
+.dark .trace-chart {
+    --viz-series-1: #338ced;
+    --viz-series-2: #e76624;
+    --viz-less: #338ced;
+    --viz-same: var(--ui-color-neutral-400);
+    --viz-more: #eb6263;
+}
