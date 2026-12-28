@@ -3,21 +3,23 @@
 
 from datetime import date
 from typing import Annotated, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.orm import Session
 
 from trace_app.api.common import IdsIn
 from trace_app.api.courses import CourseOut
-from trace_app.api.deps import SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.exercises import ExerciseSummaryOut
 from trace_app.db.models.exam import Exam
+from trace_app.domain.exam_file import MAX_FILE_BYTES
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.points import Points
-from trace_app.services import exams
+from trace_app.services import exam_files, exams
 
 router = APIRouter(tags=["exams"], responses=ERROR_RESPONSES)
 
@@ -188,6 +190,33 @@ def copy_exam(exam_id: int, body: ExamCopyIn, session: SessionDep) -> ExamOut:
         exam_code=body.exam_code,
     )
     return exam_out(session, exam)
+
+
+@router.get(
+    path="/exams/{exam_id}/file",
+    response_class=Response,
+    responses={200: {"content": {"application/zip": {}}}},
+)
+def export_exam_file(exam_id: int, session: SessionDep, data_dir: DataDirDep) -> Response:
+    """The exam as a TRACE exam file (`<exam code>.trace.zip`): any exam, in any state; never
+    student data."""
+    name, data = exam_files.export_exam(session, data_dir, exam_id)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
+
+
+@router.post(path="/courses/{course_id}/exam-file", status_code=status.HTTP_201_CREATED)
+def import_exam_file(
+    course_id: int, file: UploadFile, session: SessionDep, data_dir: DataDirDep
+) -> ExamOut:
+    """A new exam in setup in the course from a TRACE exam file (rubrics as drafts, a code
+    suggested for the course). 409 `exam_file_invalid`, `exam_file_newer` or
+    `exam_file_too_large`."""
+    data: bytes = file.file.read(MAX_FILE_BYTES + 1)  # one byte more: enough to tell
+    return exam_out(session, exam_files.import_exam(session, data_dir, course_id, data))
 
 
 @router.get(path="/exams/{exam_id}")

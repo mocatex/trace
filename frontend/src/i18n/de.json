@@ -190,7 +190,8 @@
         "beforeGrading": "Vor der Bewertung: {issues}",
         "structureLocked": "Die Scans sind gestartet",
         "codeRules": "Buchstaben, Ziffern und Bindestriche",
-        "codeInfo": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte."
+        "codeInfo": "Kennzeichnet die Prüfung, z. B. in den Dateinamen der Berichte.",
+        "statusColumn": "Status"
     },
     "steps": {
         "label": "Schritte der Prüfung",
@@ -1029,7 +1030,10 @@
         "figure_page_invalid": "Der Import hat keine solche Seite.",
         "figure_area_invalid": "Dieser Bereich ist zu klein zum Ausschneiden.",
         "draft_running": "Die KI entwirft dieses Bewertungsraster bereits.",
-        "nothing_to_draft": "Jede Aufgabe dieser Variante hat schon ein Bewertungsraster."
+        "nothing_to_draft": "Jede Aufgabe dieser Variante hat schon ein Bewertungsraster.",
+        "exam_file_invalid": "Das ist keine TRACE-Prüfungsdatei, oder sie ist beschädigt.",
+        "exam_file_newer": "Diese Prüfungsdatei stammt von einem neueren TRACE. Aktualisiere TRACE, um sie zu importieren.",
+        "exam_file_too_large": "Die Prüfungsdatei ist zu gross (höchstens 100 MB)."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1390,5 +1394,16 @@
         "close": "Schliessen",
         "cancel": "Import stoppen",
         "redoStarted": "Entwürfe werden wiederholt"
+    },
+    "examFile": {
+        "download": "Prüfungsdatei herunterladen",
+        "importButton": "Prüfungsdatei importieren",
+        "importTitle": "Prüfungsdatei importieren",
+        "importHint": "Eine neue Prüfung aus einer TRACE-Prüfungsdatei (.trace.zip): alles ausser Daten von Lernenden. Bewertungsraster kommen als Entwürfe an.",
+        "dropHint": "Eine .trace.zip hier ablegen, oder",
+        "choose": "Datei wählen",
+        "chooseOther": "Andere wählen",
+        "import": "Importieren",
+        "imported": "Prüfung {title} importiert"
     }
 }

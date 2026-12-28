@@ -27,7 +27,7 @@ const router = useRouter();
 const undo = useUndo();
 
 const exams = useArchivableList(fetchExams);
-const { openExamModal, removeExams, menu } = useExamActions(exams.reload);
+const { openExamModal, openExamFileModal, removeExams, menu } = useExamActions(exams.reload);
 const tab = exams.tab;
 
 /** Exams waiting to be deleted (Undo still possible) are hidden. */
@@ -49,7 +49,7 @@ const columns = computed<TableColumn<ExamSummary>[]>(() => [
     { id: "date", header: t("exams.date") },
     { id: "title", header: t("exams.title") },
     { id: "course", header: t("exams.course") },
-    { id: "status", header: t("exams.status") },
+    { id: "status", header: t("exams.statusColumn") },
 ]);
 
 function open(exam: ExamSummary): void {
@@ -85,6 +85,14 @@ function remove(selected: ExamSummary[]): void {
     <AppPage>
         <PageHeader kind="exam" :title="t('nav.exams')">
             <template #actions>
+                <UButton
+                    icon="i-lucide-file-input"
+                    color="neutral"
+                    variant="outline"
+                    :label="t('examFile.importButton')"
+                    data-import-exam-file
+                    @click="openExamFileModal()"
+                />
                 <UButton icon="i-lucide-plus" :label="t('exams.new')" @click="openExamModal()" />
             </template>
         </PageHeader>

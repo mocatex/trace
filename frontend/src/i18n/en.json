@@ -190,7 +190,8 @@
         "beforeGrading": "Before grading: {issues}",
         "structureLocked": "The scans have started",
         "codeRules": "Letters, digits and hyphens",
-        "codeInfo": "Names the exam, e.g. in the reports' file names."
+        "codeInfo": "Names the exam, e.g. in the reports' file names.",
+        "statusColumn": "Status"
     },
     "steps": {
         "label": "Steps of the exam",
@@ -1029,7 +1030,10 @@
         "figure_page_invalid": "The import has no such page.",
         "figure_area_invalid": "This area is too small to cut.",
         "draft_running": "The AI is already drafting this rubric.",
-        "nothing_to_draft": "Every exercise of this variant already has a rubric."
+        "nothing_to_draft": "Every exercise of this variant already has a rubric.",
+        "exam_file_invalid": "This isn't a TRACE exam file, or it's damaged.",
+        "exam_file_newer": "This exam file was written by a newer TRACE. Update TRACE to import it.",
+        "exam_file_too_large": "The exam file is too large (at most 100 MB)."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1390,5 +1394,16 @@
         "close": "Close",
         "cancel": "Stop import",
         "redoStarted": "Drafting again"
+    },
+    "examFile": {
+        "download": "Download exam file",
+        "importButton": "Import exam file",
+        "importTitle": "Import exam file",
+        "importHint": "A new exam from a TRACE exam file (.trace.zip): everything but student data. Rubrics arrive as drafts.",
+        "dropHint": "Drop a .trace.zip here, or",
+        "choose": "Choose file",
+        "chooseOther": "Choose another",
+        "import": "Import",
+        "imported": "Exam {title} imported"
     }
 }

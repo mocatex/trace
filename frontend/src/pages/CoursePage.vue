@@ -24,7 +24,7 @@ const { t } = useI18n();
 const undo = useUndo();
 const course = useResource(() => fetchCourse(props.id));
 const exams = useResource(() => fetchExamsOfCourse(props.id));
-const { openExamModal, menu } = useExamActions(exams.reload);
+const { openExamModal, openExamFileModal, menu } = useExamActions(exams.reload);
 
 /** Exams waiting to be deleted (Undo still possible) are hidden. */
 const shownExams = computed<ExamSummary[]>(() =>
@@ -107,15 +107,29 @@ const title = computed<string>(() => {
                         :exam="exam"
                         :actions="menu([exam], { onCoursePage: true, readOnly })"
                     />
-                    <button
+                    <div
                         v-if="!readOnly"
-                        type="button"
-                        class="flex min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accented text-muted transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                        @click="openExamModal(id)"
+                        class="flex min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accented transition-colors has-[[data-new-exam]:hover]:border-primary has-[[data-new-exam]:hover]:bg-primary/5"
                     >
-                        <UIcon name="i-lucide-plus" class="size-6" />
-                        <span class="font-medium">{{ t("exams.new") }}</span>
-                    </button>
+                        <button
+                            type="button"
+                            class="flex flex-col items-center gap-1 rounded-lg px-4 py-1 text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                            data-new-exam
+                            @click="openExamModal(id)"
+                        >
+                            <UIcon name="i-lucide-plus" class="size-6" />
+                            <span class="font-medium">{{ t("exams.new") }}</span>
+                        </button>
+                        <UButton
+                            icon="i-lucide-file-input"
+                            color="neutral"
+                            variant="link"
+                            size="xs"
+                            :label="t('examFile.importButton')"
+                            data-import-exam-file
+                            @click="openExamFileModal(id)"
+                        />
+                    </div>
                 </div>
                 <p v-if="readOnly && shownExams.length === 0" class="text-muted">
                     {{ t("exams.none") }}

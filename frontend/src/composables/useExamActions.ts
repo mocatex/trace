@@ -3,7 +3,8 @@ import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-import { deleteExams, type Exam, type ExamSummary } from "@/api/exams";
+import { deleteExams, examFileUrl, type Exam, type ExamSummary } from "@/api/exams";
+import ExamFileModal from "@/components/ExamFileModal.vue";
 import ExamModal from "@/components/ExamModal.vue";
 import { useUndo } from "@/composables/useUndo";
 import { structureChangeable } from "@/examState";
@@ -14,6 +15,8 @@ export interface ExamActions {
     openExamModal: (courseId?: number) => Promise<void>;
     /** Copy `source` into a course chosen in the dialog; opens the copy. */
     openCopyModal: (source: ExamSummary) => Promise<void>;
+    /** Import a TRACE exam file into `courseId`, or a course chosen in the dialog; opens it. */
+    openExamFileModal: (courseId?: number) => Promise<void>;
     /** Only exams that can change (in setup, class and module active): confirm, hide, then
      * delete after the 10-second Undo. Otherwise say why, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
@@ -26,6 +29,14 @@ export interface ExamActions {
 export interface MenuPlace {
     onCoursePage: boolean;
     readOnly: boolean;
+}
+
+/** The browser downloads the exam's TRACE exam file (named `<exam code>.trace.zip`). */
+function download(exam: ExamSummary): void {
+    const link: HTMLAnchorElement = document.createElement("a");
+    link.href = examFileUrl(exam.id);
+    link.download = "";
+    link.click();
 }
 
 /** What the pages with exams (course page, Exams page) do with them; `after` reloads. */
@@ -54,6 +65,19 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
         if (saved) {
             toast.add({
                 title: t("exams.copied", { title: saved.title }),
+                description: t("exams.copiedHint"),
+                icon: "i-lucide-check",
+            });
+            await router.push(paths.exam(saved.id));
+        }
+    }
+
+    async function openExamFileModal(courseId?: number): Promise<void> {
+        const modal = overlay.create(ExamFileModal, { destroyOnClose: true });
+        const saved: Exam | undefined = await modal.open({ courseId }).result;
+        if (saved) {
+            toast.add({
+                title: t("examFile.imported", { title: saved.title }),
                 description: t("exams.copiedHint"),
                 icon: "i-lucide-check",
             });
@@ -120,6 +144,14 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                 disabled: !one,
                 onSelect: () => void openCopyModal(first),
             },
+            {
+                label: t("examFile.download"),
+                icon: "i-lucide-file-down",
+                disabled: !one,
+                onSelect: () => {
+                    download(first);
+                },
+            },
         ];
         if (where.readOnly) {
             return [open, copy];
@@ -139,5 +171,5 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
         ];
     }
 
-    return { openExamModal, openCopyModal, removeExams, menu };
+    return { openExamModal, openCopyModal, openExamFileModal, removeExams, menu };
 }

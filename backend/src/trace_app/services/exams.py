@@ -157,34 +157,63 @@ def copy_exam(
     looked at and confirmed again before grading. The copy remembers its source. No code: the
     suggestion for the course."""
     source: Exam = get_exam(session, exam_id)
+    forms: list[ExamForm] = []
+    for form in source.forms:
+        copy = ExamForm(kind=form.kind, label=form.label)
+        copy.exercises = [_copy(exercise) for exercise in form.exercises]
+        forms.append(copy)
+    return create_exam_from(
+        session,
+        course_id,
+        exam=Exam(
+            title=clean(text=title),
+            exam_date=exam_date,
+            language=source.language,
+            mode=source.mode,
+            settings=source.settings,
+            grade_scale=source.grade_scale,
+        ),
+        forms=forms,
+        exam_code=exam_code,
+        payload={"copied_from": source.exam_code},
+        copied_from=source,
+    )
+
+
+def create_exam_from(
+    session: Session,
+    course_id: int,
+    exam: Exam,
+    forms: Sequence[ExamForm],
+    exam_code: str | None,
+    payload: JSONObject,
+    copied_from: Exam | None = None,
+) -> Exam:
+    """A new exam in setup in `course_id` from parts made elsewhere (a copy, an exam file):
+    `exam` with its title, date, language, mode, settings and grade scale; `forms` with kind,
+    label and exercises. Settings and grade scale are checked again (an old exam's JSON gets
+    today's defaults for new fields); the code is `exam_code` or the course's suggestion, the
+    marker codes follow from it. Nothing touches the session before the checks passed."""
     course: Course = _active_course(session, course_id)
     code: str = _valid_code(
         exam_code if exam_code is not None else suggest_exam_code(session, course_id),
-        variants=source.mode == "variants",  # room for "-A"
+        variants=exam.mode == "variants",  # room for "-A"
     )
-    _check_codes_free(session, codes=[code, *(_marker(code, form) for form in source.forms)])
-    exam = Exam(
-        course=course,
-        title=clean(text=title),
-        exam_date=exam_date,
-        language=source.language,
-        exam_code=code,
-        mode=source.mode,
-        # Checked again on the way: an old exam's JSON gets today's defaults for new fields.
-        settings=json_of(model=ExamSettings.model_validate(obj=source.settings)),
-        grade_scale=json_of(model=GradeScaleSettings.model_validate(obj=source.grade_scale)),
-        copied_from=source,
-    )
-    for form in source.forms:
-        copy = ExamForm(kind=form.kind, label=form.label, marker_code=_marker(code, form))
-        copy.exercises = [_copy(exercise) for exercise in form.exercises]
-        exam.forms.append(copy)
+    _check_codes_free(session, codes=[code, *(_marker(code, form) for form in forms)])
+    exam.exam_code = code
+    exam.settings = json_of(model=ExamSettings.model_validate(obj=exam.settings))
+    exam.grade_scale = json_of(model=GradeScaleSettings.model_validate(obj=exam.grade_scale))
+    for form in forms:
+        form.marker_code = _marker(code, form)
+        exam.forms.append(form)
+    exam.course = course
+    exam.copied_from = copied_from
     session.add(instance=exam)
     audit.record(
         session,
         entity=exam,
         action="created",
-        payload={"title": exam.title, "code": code, "copied_from": source.exam_code},
+        payload={"title": exam.title, "code": code} | payload,
     )
     session.commit()
     return get_exam(session, exam.id)

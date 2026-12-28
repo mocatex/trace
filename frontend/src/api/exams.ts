@@ -99,3 +99,23 @@ export function backToSetup(id: number): Promise<Exam> {
 export function deleteForms(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/forms/delete", { body: { ids } }));
 }
+
+/** What a TRACE exam file is called; the file chooser's `accept`. */
+export const EXAM_FILE_ACCEPT: string = ".zip,application/zip";
+
+/** Where the exam's TRACE exam file (`<exam code>.trace.zip`) is downloaded from. */
+export function examFileUrl(id: number): string {
+    return `/api/exams/${String(id)}/file`;
+}
+
+/** A new exam in setup in the course from a TRACE exam file (rubrics as drafts). */
+export function importExamFile(courseId: number, file: File): Promise<Exam> {
+    const data = new FormData();
+    data.append("file", file);
+    return send(
+        api.POST("/api/courses/{course_id}/exam-file", {
+            params: { path: { course_id: courseId } },
+            body: data as never, // the generated type says `file: string` for the bytes
+        }),
+    );
+}
