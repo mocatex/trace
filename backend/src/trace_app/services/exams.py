@@ -112,7 +112,12 @@ def suggest_exam_code(session: Session, course_id: int) -> str:
 
 
 def create_exam(
-    session: Session, course_id: int, title: str, exam_date: date, exam_code: str | None
+    session: Session,
+    course_id: int,
+    title: str,
+    exam_date: date,
+    exam_code: str | None,
+    is_evaluation: bool = False,
 ) -> Exam:
     """A class exam with one empty form. Settings come from the defaults for new exams, the
     language from the exam created last (German the first time); no code: the suggestion."""
@@ -130,6 +135,7 @@ def create_exam(
         language=_last_language(session),
         exam_code=code,
         mode="class",
+        is_evaluation=is_evaluation,
         settings=json_of(model=get_exam_defaults(session)),
         grade_scale=json_of(model=GradeScaleSettings()),
     )
@@ -228,7 +234,10 @@ def edit_exam(
     exam_code: str,
     settings: ExamSettings,
     grade_scale: GradeScaleSettings,
+    is_evaluation: bool,
 ) -> Exam:
+    """A change to whether it's an evaluation exam keeps any points the teacher imported;
+    they show again if it's switched back."""
     exam: Exam = get_exam(session, exam_id)
     check_content_changeable(session, exam)
     code: str = _valid_code(exam_code, variants=exam.mode == "variants")
@@ -240,6 +249,7 @@ def edit_exam(
         "exam_code": code,
         "settings": json_of(model=settings),
         "grade_scale": json_of(model=grade_scale),
+        "is_evaluation": is_evaluation,
     }
     changes: JSONObject = audit.changes(old=old, new=new)
     if not changes:
@@ -254,6 +264,7 @@ def edit_exam(
             form.marker_code = _marker(code, form)
     exam.title, exam.exam_date, exam.language = clean(text=title), exam_date, language
     exam.settings, exam.grade_scale = json_of(model=settings), json_of(model=grade_scale)
+    exam.is_evaluation = is_evaluation
     audit.record(session, entity=exam, action="edited", payload=changes)
     session.commit()
     return get_exam(session, exam_id)
@@ -684,4 +695,5 @@ def _fields(exam: Exam) -> JSONObject:
         "exam_code": exam.exam_code,
         "settings": exam.settings,
         "grade_scale": exam.grade_scale,
+        "is_evaluation": exam.is_evaluation,
     }

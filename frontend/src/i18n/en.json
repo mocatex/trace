@@ -191,7 +191,10 @@
         "structureLocked": "The scans have started",
         "codeRules": "Letters, digits and hyphens",
         "codeInfo": "Names the exam, e.g. in the reports' file names.",
-        "statusColumn": "Status"
+        "statusColumn": "Status",
+        "evaluation": "Evaluation exam",
+        "evaluationHelp": "A past exam you graded by hand, to see how well the AI grades. It never produces reports.",
+        "evaluationBadge": "Evaluation"
     },
     "steps": {
         "label": "Steps of the exam",
@@ -208,8 +211,10 @@
             "students": "Match each copy to a student, then check what the AI will see: no names anywhere.",
             "grading": "The AI grades each answer with its rubric. Start it now or at night; pause and resume it whenever you like.",
             "review": "Check the flagged answers and a random sample, and change points where needed.",
-            "reports": "Create one report per student, send them out, and handle vetoes before the marks are final."
-        }
+            "reports": "Create one report per student, send them out, and handle vetoes before the marks are final.",
+            "evaluation": "Compares the AI's grades with your own points per exercise: mean difference, share within one point step, whether the AI grades higher or lower, and the mark difference per student."
+        },
+        "evaluation": "Evaluation"
     },
     "scans": {
         "startTitle": "Start the scans",
@@ -1031,7 +1036,13 @@
         "nothing_to_draft": "Every exercise of this variant already has a rubric.",
         "exam_file_invalid": "This isn't a TRACE exam file, or it's damaged.",
         "exam_file_newer": "This exam file was written by a newer TRACE. Update TRACE to import it.",
-        "exam_file_too_large": "The exam file is too large (at most 100 MB)."
+        "exam_file_too_large": "The exam file is too large (at most 100 MB).",
+        "not_evaluation_exam": "This exam isn't an evaluation exam.",
+        "points_student_not_in_class": "Points can only be saved for students of the exam's class.",
+        "exercise_not_in_exam": "An exercise isn't part of this exam.",
+        "points_above_maximum": "Some points are more than their exercise has.",
+        "points_in_two_variants": "A student has points in two variants.",
+        "points_file_too_large": "This file is too large for a points file."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1404,5 +1415,41 @@
         "chooseOther": "Choose another",
         "import": "Import",
         "imported": "Exam {title} imported"
+    },
+    "evaluation": {
+        "yourPoints": "Your points",
+        "yourPointsInfo": "The points you gave by hand. Download the template, fill in your points (Excel works), and upload it.",
+        "template": "Download template",
+        "upload": "Upload points",
+        "none": "No points yet: download the template, fill in your points and upload it.",
+        "student": "Student",
+        "total": "Total",
+        "comparisonLater": "The comparison with the AI's grades comes in a later version of TRACE.",
+        "uploadTitle": "Upload your points",
+        "fileHint": "Drop the filled-in CSV file here, or",
+        "choose": "Choose file",
+        "chooseOther": "Choose another file",
+        "fixFile": "Fix these lines in the file and choose it again",
+        "line": "Line {n}",
+        "problems": {
+            "no_header": "the file is empty",
+            "no_name_column": "no column with names (e.g. Last name, First name)",
+            "no_exercise_column": "no column named like an exercise",
+            "no_name": "points without a name",
+            "not_a_number": "{column}: “{text}” is not a number of points",
+            "too_many_points": "{column}: {text} is more than the exercise has",
+            "too_many_decimals": "{column}: {text} has more than two decimal places",
+            "two_variants": "points in two variants"
+        },
+        "missing": "No column for: {list}. Those exercises get no points.",
+        "ignored": "Not read: {list}",
+        "studentOf": "Student of the row {name}",
+        "skipRow": "Don't save this row",
+        "skipped": "{n} row without a student isn't saved | {n} rows without a student aren't saved",
+        "save": "Save points | Save points of {n} student | Save points of {n} students",
+        "saved": "Points of {n} student saved | Points of {n} students saved",
+        "deleteTitle": "Delete all points",
+        "deleteText": "Your points of this exam are deleted. You can upload the file again at any time.",
+        "deleteConfirm": "Delete points"
     }
 }

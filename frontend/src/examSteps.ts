@@ -8,7 +8,8 @@ export type StepKey =
     | "students"
     | "grading"
     | "review"
-    | "reports";
+    | "reports"
+    | "evaluation";
 
 export interface Step {
     key: StepKey;
@@ -25,10 +26,20 @@ export const STEPS: readonly Step[] = [
     { key: "grading", icon: "i-lucide-sparkles", built: true }, // its confirmation; the run M7
     { key: "review", icon: "i-lucide-eye", built: false }, // M11
     { key: "reports", icon: "i-lucide-file-text", built: false }, // M12
+    { key: "evaluation", icon: "i-lucide-chart-column", built: true }, // M9
 ];
 
 /** What the steps need to know about an exam. */
-export type StepsOf = Pick<Exam, "status" | "progress">;
+export type StepsOf = Pick<Exam, "status" | "progress" | "is_evaluation">;
+
+/** An exam's own steps: an evaluation exam (a past exam, to measure the AI) has Evaluation
+ * instead of Review and Reports; every other exam has no Evaluation. */
+export function stepsOf(exam: Pick<Exam, "is_evaluation">): readonly Step[] {
+    const left: ReadonlySet<StepKey> = new Set(
+        exam.is_evaluation ? ["review", "reports"] : ["evaluation"],
+    );
+    return STEPS.filter((step) => !left.has(step.key));
+}
 
 /** The steps between "Start scans" and grading, all while the exam is in "ingest". */
 const INGEST_STEPS: readonly StepKey[] = ["scans", "regions", "students"];
@@ -67,18 +78,19 @@ export function currentStep(exam: StepsOf): StepKey {
         case "grading":
             return "grading";
         case "review":
-            return "review";
+            return exam.is_evaluation ? "evaluation" : "review";
         case "released":
         case "final":
-            return "reports";
+            return exam.is_evaluation ? "evaluation" : "reports";
     }
 }
 
 /** Where an exam opens: its current step, or, while that isn't built yet, the last built step
  * before it. */
 export function openingStep(exam: StepsOf): StepKey {
-    const at: number = STEPS.findIndex((s) => s.key === currentStep(exam));
-    return STEPS.slice(0, at + 1).findLast((s) => s.built)?.key ?? "exercises";
+    const steps: readonly Step[] = stepsOf(exam);
+    const at: number = steps.findIndex((s) => s.key === currentStep(exam));
+    return steps.slice(0, at + 1).findLast((s) => s.built)?.key ?? "exercises";
 }
 
 export type StepState = "done" | "current" | "later";
@@ -97,6 +109,7 @@ export function stepState(step: StepKey, exam: StepsOf): StepState {
     if (exam.status === "ingest" && INGEST_STEPS.includes(step)) {
         return ingestStepDone(step, exam.progress) ? "done" : "later";
     }
-    const at: number = STEPS.findIndex((s) => s.key === current);
-    return STEPS.findIndex((s) => s.key === step) < at ? "done" : "later";
+    const steps: readonly Step[] = stepsOf(exam);
+    const at: number = steps.findIndex((s) => s.key === current);
+    return steps.findIndex((s) => s.key === step) < at ? "done" : "later";
 }

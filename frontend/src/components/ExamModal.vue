@@ -25,6 +25,8 @@ const courseId = ref<number | undefined>(props.courseId);
 const title = ref<string>(props.source?.title ?? "");
 const examDate = ref<string>(todayIso());
 const code = ref<string>("");
+/** A past exam, graded by hand, to measure the AI; a copy is always a normal exam. */
+const isEvaluation = ref<boolean>(false);
 /** The code TRACE suggested; a code the teacher typed isn't replaced by a new suggestion. */
 const suggested = ref<string>("");
 
@@ -105,7 +107,7 @@ async function save(): Promise<void> {
     try {
         const saved: Exam = props.source
             ? await copyExam(props.source.id, { ...exam, course_id: courseId.value })
-            : await createExam(courseId.value, exam);
+            : await createExam(courseId.value, { ...exam, is_evaluation: isEvaluation.value });
         emit("close", saved);
     } catch (caught: unknown) {
         error.value = errorMessage(caught); // e.g. "This code is already used by another exam"
@@ -160,6 +162,13 @@ async function save(): Promise<void> {
                         :ui="{ base: 'font-mono uppercase' }"
                     />
                 </UFormField>
+                <USwitch
+                    v-if="!source"
+                    v-model="isEvaluation"
+                    :label="t('exams.evaluation')"
+                    :description="t('exams.evaluationHelp')"
+                    data-evaluation-switch
+                />
                 <UAlert
                     v-if="source"
                     color="neutral"

@@ -12,6 +12,7 @@ import { useRoute, useRouter } from "vue-router";
 import { fetchExam, type Exam } from "@/api/exams";
 import { prefetchMarkScale } from "@/api/marks";
 import AppPage from "@/components/AppPage.vue";
+import EvaluationBadge from "@/components/EvaluationBadge.vue";
 import ExamSettingsPanel from "@/components/ExamSettingsPanel.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StepBar, { type StepItem } from "@/components/StepBar.vue";
@@ -26,7 +27,7 @@ import {
     STATUS_COLOR,
     structureChangeable,
 } from "@/examState";
-import { openingStep, STEPS, stepState, type StepKey } from "@/examSteps";
+import { openingStep, stepsOf, stepState, type StepKey } from "@/examSteps";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -51,7 +52,8 @@ const shown = computed<StepKey | undefined>(() => route.meta.step);
 watch(
     [exam.data, shown],
     ([current, step]) => {
-        if (current && step === undefined) {
+        // The bare address, or a step this exam doesn't have (Evaluation of a normal exam).
+        if (current && (step === undefined || !stepsOf(current).some((s) => s.key === step))) {
             void router.replace(paths.exam(current.id, openingStep(current)));
         }
     },
@@ -73,7 +75,7 @@ const steps = computed<StepItem[]>(() => {
     if (!current) {
         return [];
     }
-    return STEPS.map((step) => ({
+    return stepsOf(current).map((step) => ({
         key: step.key,
         label: t(`steps.${step.key}`),
         icon: step.icon,
@@ -121,6 +123,7 @@ async function openSettings(current: Exam): Promise<void> {
                         variant="subtle"
                         size="lg"
                     />
+                    <EvaluationBadge v-if="exam.data.value.is_evaluation" size="lg" />
                 </template>
                 <template #subtitle>
                     <span class="font-mono" data-exam-code>{{ exam.data.value.exam_code }}</span>

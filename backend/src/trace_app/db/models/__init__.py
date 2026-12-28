@@ -4,6 +4,7 @@ from trace_app.db.models.absence import Absence
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.course import Course, Module
+from trace_app.db.models.evaluation import ReferencePoints
 from trace_app.db.models.exam import (
     Exam,
     ExamForm,
@@ -38,6 +39,7 @@ __all__: list[str] = [
     "Module",
     "NameReading",
     "Page",
+    "ReferencePoints",
     "Region",
     "RubricVersion",
     "SchoolClass",

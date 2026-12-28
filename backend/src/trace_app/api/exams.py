@@ -34,6 +34,7 @@ class NewExamIn(BaseModel):
     exam_date: date
     exam_code: ExamCode | None = None
     """None: TRACE's suggestion (see exam-code-suggestion)."""
+    is_evaluation: bool = False
 
 
 class ExamIn(BaseModel):
@@ -43,6 +44,8 @@ class ExamIn(BaseModel):
     exam_code: ExamCode
     settings: ExamSettings
     grade_scale: GradeScaleSettings
+    is_evaluation: bool
+    """A past exam graded by hand, to measure the AI (no reports); changes until grading."""
 
 
 class ExamCopyIn(BaseModel):
@@ -80,6 +83,9 @@ class ExamSummaryOut(BaseModel):
     exam_code: str
     mode: Literal["class", "variants"]
     status: ExamStatus
+    is_evaluation: bool
+    """A past exam the teacher graded by hand, to measure how well the AI grades: it has an
+    Evaluation step instead of Review and Reports."""
     course: CourseOut
     exercise_count: int
     """Of all forms together."""
@@ -171,7 +177,12 @@ def create_exam(course_id: int, body: NewExamIn, session: SessionDep) -> ExamOut
     """A class exam with one empty form; settings from the defaults for new exams, the
     language from the exam created last. 409 while the course's class or module is archived."""
     exam: Exam = exams.create_exam(
-        session, course_id, title=body.title, exam_date=body.exam_date, exam_code=body.exam_code
+        session,
+        course_id,
+        title=body.title,
+        exam_date=body.exam_date,
+        exam_code=body.exam_code,
+        is_evaluation=body.is_evaluation,
     )
     return exam_out(session, exam)
 
@@ -240,6 +251,7 @@ def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
         exam_code=body.exam_code,
         settings=body.settings,
         grade_scale=body.grade_scale,
+        is_evaluation=body.is_evaluation,
     )
     return exam_out(session, exam)
 

@@ -46,7 +46,15 @@ def exam_json(client: TestClient, exam_id: int) -> Any:  # noqa: ANN401 -- JSON
 
 
 def edit_body(exam: Any, **changes: object) -> dict[str, object]:  # noqa: ANN401 -- JSON
-    fields = ("title", "exam_date", "language", "exam_code", "settings", "grade_scale")
+    fields = (
+        "title",
+        "exam_date",
+        "language",
+        "exam_code",
+        "settings",
+        "grade_scale",
+        "is_evaluation",
+    )
     return {key: exam[key] for key in fields} | changes
 
 

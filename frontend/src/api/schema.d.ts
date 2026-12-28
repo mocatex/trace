@@ -2249,6 +2249,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/reference-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Points
+         * @description The teacher's points per student (409 `not_evaluation_exam` for other exams).
+         */
+        get: operations["get_points_api_exams__exam_id__reference_points_get"];
+        /**
+         * Save Points
+         * @description Replaces all of the exam's points. 409 `points_student_not_in_class`, `exercise_not_in_exam`,
+         *     `points_above_maximum`, `points_in_two_variants`.
+         */
+        put: operations["save_points_api_exams__exam_id__reference_points_put"];
+        post?: never;
+        /** Delete Points */
+        delete: operations["delete_points_api_exams__exam_id__reference_points_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/reference-points/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Points Template
+         * @description A CSV file to fill in: the class's students and a column per exercise, with any points
+         *     already saved.
+         */
+        get: operations["points_template_api_exams__exam_id__reference_points_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/reference-points/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Points File
+         * @description Reads a filled-in points file and matches each row to a student; saves nothing. 409
+         *     `points_file_too_large`.
+         */
+        post: operations["read_points_file_api_exams__exam_id__reference_points_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -2439,6 +2507,14 @@ export interface components {
         };
         /** Body_import_exam_file_api_courses__course_id__exam_file_post */
         Body_import_exam_file_api_courses__course_id__exam_file_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_read_points_file_api_exams__exam_id__reference_points_file_post */
+        Body_read_points_file_api_exams__exam_id__reference_points_file_post: {
             /**
              * File
              * Format: binary
@@ -2892,6 +2968,8 @@ export interface components {
             exam_code: string;
             settings: components["schemas"]["ExamSettings-Input"];
             grade_scale: components["schemas"]["GradeScaleSettings-Input"];
+            /** Is Evaluation */
+            is_evaluation: boolean;
         };
         /** ExamOut */
         ExamOut: {
@@ -2917,6 +2995,8 @@ export interface components {
              */
             mode: "class" | "variants";
             status: components["schemas"]["ExamStatus"];
+            /** Is Evaluation */
+            is_evaluation: boolean;
             course: components["schemas"]["CourseOut"];
             /** Exercise Count */
             exercise_count: number;
@@ -3062,6 +3142,8 @@ export interface components {
              */
             mode: "class" | "variants";
             status: components["schemas"]["ExamStatus"];
+            /** Is Evaluation */
+            is_evaluation: boolean;
             course: components["schemas"]["CourseOut"];
             /** Exercise Count */
             exercise_count: number;
@@ -3348,6 +3430,31 @@ export interface components {
             area: components["schemas"]["AreaInOut"];
             /** Page Count */
             page_count: number;
+        };
+        /** FileProblemOut */
+        FileProblemOut: {
+            /** Line */
+            line: number;
+            reason: components["schemas"]["trace_app__domain__reference_points__ProblemReason"];
+            /** Column */
+            column: string | null;
+            /** Text */
+            text: string;
+        };
+        /** FileRowOut */
+        FileRowOut: {
+            /** Line */
+            line: number;
+            /** Name */
+            name: string;
+            /** Points */
+            points: {
+                [key: string]: number;
+            };
+            /** Student Id */
+            student_id: number | null;
+            /** Sure */
+            sure: boolean;
         };
         /** FlagOut */
         FlagOut: {
@@ -3653,7 +3760,7 @@ export interface components {
             line: number;
             /** Text */
             text: string;
-            reason: components["schemas"]["ProblemReason"];
+            reason: components["schemas"]["trace_app__domain__student_list__ProblemReason"];
         };
         /** ListedStudentOut */
         ListedStudentOut: {
@@ -3871,6 +3978,11 @@ export interface components {
             exam_date: string;
             /** Exam Code */
             exam_code?: string | null;
+            /**
+             * Is Evaluation
+             * @default false
+             */
+            is_evaluation: boolean;
         };
         /** NewExerciseIn */
         NewExerciseIn: {
@@ -3945,6 +4057,25 @@ export interface components {
          * @enum {string}
          */
         PauseReason: "manual" | "end_time" | "usage_limit" | "missed_window";
+        /**
+         * PointsFileOut
+         * @description What a points file says; nothing is saved yet.
+         */
+        PointsFileOut: {
+            /** Rows */
+            rows: components["schemas"]["FileRowOut"][];
+            /** Problems */
+            problems: components["schemas"]["FileProblemOut"][];
+            /** Ignored */
+            ignored: string[];
+            /** Missing */
+            missing: string[];
+        };
+        /** PointsIn */
+        PointsIn: {
+            /** Students */
+            students: components["schemas"]["StudentPointsIn"][];
+        };
         /** PointsNeededOut */
         PointsNeededOut: {
             /** Mark */
@@ -3975,8 +4106,6 @@ export interface components {
             /** Mistake Index */
             mistake_index?: number | null;
         };
-        /** @enum {string} */
-        ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
         /**
          * ProviderIssue
          * @description The most important thing to fix about the provider, for the sidebar and Settings.
@@ -4373,6 +4502,24 @@ export interface components {
             /** Left At */
             left_at: string | null;
         };
+        /** StudentPointsIn */
+        StudentPointsIn: {
+            /** Student Id */
+            student_id: number;
+            /** Points */
+            points: {
+                [key: string]: number | string;
+            };
+        };
+        /** StudentPointsOut */
+        StudentPointsOut: {
+            /** Student Id */
+            student_id: number;
+            /** Points */
+            points: {
+                [key: string]: number;
+            };
+        };
         /** SuggestionOut */
         SuggestionOut: {
             /** Student Id */
@@ -4476,6 +4623,10 @@ export interface components {
              */
             delete_grades: boolean;
         };
+        /** @enum {string} */
+        trace_app__domain__reference_points__ProblemReason: "no_header" | "no_name_column" | "no_exercise_column" | "no_name" | "not_a_number" | "too_many_points" | "too_many_decimals" | "two_variants";
+        /** @enum {string} */
+        trace_app__domain__student_list__ProblemReason: "format" | "duplicate_in_list" | "already_in_class";
     };
     responses: never;
     parameters: never;
@@ -10543,6 +10694,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_points_api_exams__exam_id__reference_points_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPointsOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_points_api_exams__exam_id__reference_points_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPointsOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_points_api_exams__exam_id__reference_points_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    points_template_api_exams__exam_id__reference_points_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_points_file_api_exams__exam_id__reference_points_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_points_file_api_exams__exam_id__reference_points_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointsFileOut"];
                 };
             };
             /** @description Not Found */

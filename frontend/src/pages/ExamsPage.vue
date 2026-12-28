@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import { fetchExams, type ExamSummary } from "@/api/exams";
 import AppPage from "@/components/AppPage.vue";
 import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
+import EvaluationBadge from "@/components/EvaluationBadge.vue";
 import KindRef from "@/components/KindRef.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import ReadinessHint from "@/components/ReadinessHint.vue";
@@ -153,6 +154,7 @@ function remove(selected: ExamSummary[]): void {
                         :color="STATUS_COLOR[row.original.status]"
                         variant="subtle"
                     />
+                    <EvaluationBadge v-if="row.original.is_evaluation" />
                     <ReadinessHint :exam="row.original" />
                 </div>
             </template>

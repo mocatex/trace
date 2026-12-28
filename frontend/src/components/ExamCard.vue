@@ -8,6 +8,7 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 import { useI18n } from "vue-i18n";
 
 import type { ExamSummary } from "@/api/exams";
+import EvaluationBadge from "@/components/EvaluationBadge.vue";
 import KindIcon from "@/components/KindIcon.vue";
 import ReadinessHint from "@/components/ReadinessHint.vue";
 import { useFormat } from "@/composables/useFormat";
@@ -42,6 +43,7 @@ const format = useFormat();
                         variant="subtle"
                         size="sm"
                     />
+                    <EvaluationBadge v-if="exam.is_evaluation" size="sm" />
                     <UDropdownMenu v-if="actions.length > 0" :items="actions">
                         <UButton
                             icon="i-lucide-ellipsis-vertical"

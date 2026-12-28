@@ -22,6 +22,7 @@ const exam: Exam = {
     title: "Test 3",
     exam_date: "2027-01-20",
     language: "de",
+    is_evaluation: false,
     exam_code: "M319-INF23A-03",
     mode: "class",
     status: "setup",

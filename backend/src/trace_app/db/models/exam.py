@@ -4,7 +4,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import override
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, UniqueConstraint, inspect, text
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    UniqueConstraint,
+    false,
+    inspect,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base, UpdatedAtMixin
@@ -45,6 +54,10 @@ class Exam(UpdatedAtMixin, Base):
     mode: Mapped[str]
     """"class": one form for everyone; "variants": one form per group (A, B, …)."""
     status: Mapped[str] = mapped_column(default="setup")
+    is_evaluation: Mapped[bool] = mapped_column(default=False, server_default=false())
+    """A past exam the teacher graded by hand, to measure how well the AI grades (M9): its
+    AI grades are compared with the teacher's points, and it never produces reports. Can
+    change until grading starts."""
     """See domain/exam_status.py."""
     settings: Mapped[JSONObject] = mapped_column(JSON)
     grade_scale: Mapped[JSONObject] = mapped_column(JSON)

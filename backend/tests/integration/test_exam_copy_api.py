@@ -69,6 +69,7 @@ def source(client: TestClient, last_year: int) -> Json:
             "exam_code": exam["exam_code"],
             "settings": exam["settings"] | {"review_sample_percent": 10},
             "grade_scale": {"points_for_top_mark": 7},
+            "is_evaluation": True,
         },
     )
     assert edited.status_code == 200, edited.json()

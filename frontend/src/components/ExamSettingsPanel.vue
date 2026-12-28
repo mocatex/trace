@@ -43,6 +43,7 @@ function valuesOf(exam: Exam) {
         language: exam.language,
         settings: { ...exam.settings } satisfies ExamSettings,
         pointsForTopMark: exam.grade_scale.points_for_top_mark ?? null,
+        isEvaluation: exam.is_evaluation,
     };
 }
 const initial = valuesOf(props.exam);
@@ -104,6 +105,7 @@ async function save(): Promise<void> {
             settings: form.value.settings,
             // the total itself is stored as "follow the total", so it moves with the exercises
             grade_scale: { kind: "swiss", points_for_top_mark: top === total.value ? null : top },
+            is_evaluation: form.value.isEvaluation,
         });
         emit("close", saved);
     } catch (caught: unknown) {
@@ -174,6 +176,13 @@ async function save(): Promise<void> {
                             :ui="{ base: 'font-mono uppercase' }"
                         />
                     </UFormField>
+                    <USwitch
+                        v-model="form.isEvaluation"
+                        :label="t('exams.evaluation')"
+                        :description="t('exams.evaluationHelp')"
+                        :disabled="readOnly"
+                        data-evaluation-switch
+                    />
                 </section>
 
                 <section class="flex flex-col gap-5">

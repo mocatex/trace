@@ -5,7 +5,7 @@ import type { ExamStatus } from "@/api/exams";
 import {
     currentStep,
     openingStep,
-    STEPS,
+    stepsOf,
     stepState,
     type StepsOf,
     type StepState,
@@ -25,13 +25,44 @@ const SCANNED = { ...NOTHING, copies: 11, copies_without_student: 11 };
 const DRAWN = { ...SCANNED, exercises_without_region: 0, forms_without_name_box: 0 };
 const MATCHED = { ...DRAWN, copies_without_student: 0, students_missing: 0 };
 
-function exam(status: ExamStatus, progress = NOTHING): StepsOf {
-    return { status, progress };
+function exam(status: ExamStatus, progress = NOTHING, isEvaluation = false): StepsOf {
+    return { status, progress, is_evaluation: isEvaluation };
 }
 
 function states(of: StepsOf): StepState[] {
-    return STEPS.map((step) => stepState(step.key, of));
+    return stepsOf(of).map((step) => stepState(step.key, of));
 }
+
+function keys(of: StepsOf): string[] {
+    return stepsOf(of).map((step) => step.key);
+}
+
+describe("evaluation exams", () => {
+    it("have Evaluation instead of Review and Reports, and end there", () => {
+        expect(keys(exam("setup"))).toEqual([
+            "exercises",
+            "scans",
+            "regions",
+            "students",
+            "grading",
+            "review",
+            "reports",
+        ]);
+        const evaluation: StepsOf = exam("review", MATCHED, true);
+        expect(keys(evaluation)).toEqual([
+            "exercises",
+            "scans",
+            "regions",
+            "students",
+            "grading",
+            "evaluation",
+        ]);
+        expect(currentStep(evaluation)).toBe("evaluation");
+        expect(openingStep(evaluation)).toBe("evaluation");
+        expect(states(evaluation)).toEqual(["done", "done", "done", "done", "done", "current"]);
+        expect(stepState("evaluation", exam("grading", MATCHED, true))).toBe("later");
+    });
+});
 
 describe("currentStep", () => {
     it("is where the work continues", () => {

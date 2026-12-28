@@ -30,6 +30,7 @@ const SOURCE: ExamSummary = {
     title: "Schlussprüfung",
     exam_date: "2024-06-18",
     language: "de",
+    is_evaluation: false,
     exam_code: "M319-INF21A-01",
     mode: "class",
     status: "final",
