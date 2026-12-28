@@ -6,7 +6,7 @@ pictures that exist, figure areas inside the page, positive points. A result tha
 back once with the problems; if it fails again, the import fails with them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
@@ -79,9 +79,10 @@ class CheckedImport:
     """In English, for the AI (sent back with the retry) and the job's error."""
 
 
-def check_import(raw: JSONValue, pages: int, pictures: int) -> CheckedImport:
-    """`raw` (the backend's structured output) against the material: `pages` pages and
-    `pictures` pictures from Word files were sent."""
+def check_import(raw: JSONValue, pages: int, pictures: Collection[int]) -> CheckedImport:
+    """`raw` (the backend's structured output) against the material: `pages` pages and the
+    pictures from Word files with these numbers were sent (a picture TRACE can't read keeps its
+    number in the text but isn't sent)."""
     try:
         output: ImportOutput = ImportOutput.model_validate(obj=raw)
     except ValidationError as error:
@@ -100,7 +101,9 @@ def check_import(raw: JSONValue, pages: int, pictures: int) -> CheckedImport:
     return CheckedImport(output=output)
 
 
-def _problems(number: int, exercise: ImportedExercise, pages: int, pictures: int) -> list[str]:
+def _problems(
+    number: int, exercise: ImportedExercise, pages: int, pictures: Collection[int]
+) -> list[str]:
     which: str = f"Exercise {number} ({exercise.label or 'no label'})"
     found: list[str] = []
     if not exercise.task.strip():
@@ -111,7 +114,7 @@ def _problems(number: int, exercise: ImportedExercise, pages: int, pictures: int
         found.append(f"{which}: pages must be between 1 and {pages}")
     for figure in exercise.figures:
         if figure.picture:
-            if not 1 <= figure.picture <= pictures:
+            if figure.picture not in pictures:
                 found.append(f"{which}, figure {figure.name}: there is no picture {figure.picture}")
             elif figure.page:
                 found.append(f"{which}, figure {figure.name}: give a page or a picture, not both")

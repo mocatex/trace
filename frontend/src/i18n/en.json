@@ -556,8 +556,6 @@
         "deleteConfirmTitle": "Delete exercise {label}? | Delete {n} exercises?",
         "deleteConfirmText": "Its task, sample solution and rubric are deleted with it. | Their tasks, sample solutions and rubrics are deleted with them.",
         "deleted": "Exercise {label} deleted | {n} exercises deleted",
-        "groupExercise": "Exercise",
-        "groupGrading": "Grading",
         "taskCaption": "What students see",
         "sampleSolutionInReports": "Answer key for the AI · also shown in the student reports",
         "sampleSolutionNotInReports": "Answer key for the AI · not shown in the student reports",
@@ -597,7 +595,6 @@
     },
     "figures": {
         "title": "Figures",
-        "caption": "Pictures for task and sample solution",
         "add": "Add figure",
         "adding": "Adding picture …",
         "empty": "No figures yet: add, drop or paste pictures (PNG, JPG, WebP).",
@@ -630,7 +627,8 @@
         "removed": "Figure {name} removed",
         "failed": "{file} wasn't added",
         "nameRules": "Lowercase letters, digits, - and _",
-        "nameInfo": "Texts that show the figure follow its new name."
+        "nameInfo": "Texts that show the figure follow its new name.",
+        "none": "No figures"
     },
     "rubric": {
         "title": "Rubric",
@@ -1290,6 +1288,7 @@
         "startAgain": "Grade {n} more answer | Grade {n} more answers",
         "runTitle": "Grading the answers",
         "answers": "{n} answer in all | {n} answers in all",
+        "readyToGrade": "{n} answer ready to grade | {n} answers ready to grade",
         "counts": {
             "graded": "Graded by the AI",
             "flagged": "With a flag",

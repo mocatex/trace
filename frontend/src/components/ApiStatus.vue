@@ -24,10 +24,12 @@ const state = computed(() => {
         : { dot: "bg-error", text: t("apiStatus.unreachable") };
 });
 
-/** The AI provider in one or two short lines: its name and version, then logged in or what to
- *  fix (linking to its settings). The fake grader needs no login: its name is enough. */
+/** The AI provider in one short line: its name with ✓ when logged in, or below it what to fix
+ *  (linking to its settings). Its version only shows on hover; Settings › AI has the rest. The
+ *  fake grader needs no login: its name is enough. */
 const ai = computed<{
     name: string;
+    full: string;
     status: "ok" | "issue" | null;
     issue: string;
     tone: "warning" | "error";
@@ -36,10 +38,10 @@ const ai = computed<{
     if (!found) {
         return null;
     }
-    const provider: string = t(`ai.name.${found.provider}`);
-    const name: string = found.version
-        ? t("ai.withVersion", { name: provider, version: found.version })
-        : provider;
+    const name: string = t(`ai.name.${found.provider}`);
+    const full: string = found.version
+        ? t("ai.withVersion", { name, version: found.version })
+        : name;
     if (found.issue) {
         const date: string = found.issue.expires_at ? format.day(found.issue.expires_at) : "";
         const forToken = `apiStatus.issueToken.${found.issue.kind}`;
@@ -47,10 +49,11 @@ const ai = computed<{
             found.credentials === "token" && i18n.te(forToken)
                 ? forToken
                 : `apiStatus.issue.${found.issue.kind}`;
-        return { name, status: "issue", issue: t(key, { date }), tone: found.issue.severity };
+        const issue: string = t(key, { date });
+        return { name, full, status: "issue", issue, tone: found.issue.severity };
     }
     const status = found.credentials === "not_needed" ? null : "ok";
-    return { name, status, issue: "", tone: "warning" };
+    return { name, full, status, issue: "", tone: "warning" };
 });
 
 async function check(): Promise<void> {
@@ -72,12 +75,24 @@ onUnmounted(() => {
     <div class="flex items-start gap-2.5 px-2.5 py-1" role="status">
         <span :class="['mt-1.5 size-2 shrink-0 rounded-full', state.dot]" aria-hidden="true" />
         <div class="flex min-w-0 flex-col gap-0.5">
-            <span class="text-sm font-medium text-default">{{ state.text }}</span>
-            <span v-if="health" class="text-xs text-muted">
-                {{ t("apiStatus.details", { version: health.version }) }}
+            <span class="text-sm font-medium text-default">
+                {{ state.text }}
+                <span v-if="health" class="text-xs font-normal text-muted">
+                    · {{ t("apiStatus.details", { version: health.version }) }}
+                </span>
             </span>
             <template v-if="ai">
-                <span class="text-xs text-muted" data-ai-name>{{ ai.name }}</span>
+                <span class="flex items-center gap-1 text-xs text-muted">
+                    <span :title="ai.full" data-ai-name>{{ ai.name }}</span>
+                    <span v-if="ai.status === 'ok'" :title="t('apiStatus.loggedIn')" data-ai-ok>
+                        <UIcon
+                            name="i-lucide-check"
+                            class="size-3.5 shrink-0 align-middle text-success"
+                            aria-hidden="true"
+                        />
+                        <span class="sr-only">{{ t("apiStatus.loggedIn") }}</span>
+                    </span>
+                </span>
                 <RouterLink
                     v-if="ai.status === 'issue'"
                     to="/settings/ai"
@@ -91,14 +106,6 @@ onUnmounted(() => {
                     />
                     {{ ai.issue }}
                 </RouterLink>
-                <span
-                    v-else-if="ai.status === 'ok'"
-                    class="flex items-center gap-1 text-xs text-muted"
-                    data-ai-ok
-                >
-                    <UIcon name="i-lucide-check" class="size-3.5 shrink-0 text-success" />
-                    {{ t("apiStatus.loggedIn") }}
-                </span>
             </template>
         </div>
     </div>

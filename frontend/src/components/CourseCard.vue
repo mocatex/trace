@@ -54,15 +54,12 @@ const { t } = useI18n();
                     <span class="truncate text-muted" :title="course.module.name ?? undefined">
                         {{ course.module.name }}
                     </span>
-                    <span
-                        class="ms-auto flex shrink-0 items-center gap-1 text-sm text-muted transition-colors group-hover:text-highlighted"
-                    >
-                        {{ t("courses.open") }}
-                        <UIcon
-                            name="i-lucide-arrow-right"
-                            class="size-4 transition-transform group-hover:translate-x-0.5"
-                        />
-                    </span>
+                    <!-- The whole card opens it: the arrow only shows on hover. -->
+                    <UIcon
+                        name="i-lucide-arrow-right"
+                        class="ms-auto size-4 shrink-0 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+                        aria-hidden="true"
+                    />
                 </div>
             </div>
         </article>

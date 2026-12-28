@@ -113,10 +113,29 @@ class Source:
 
 
 @dataclass(frozen=True)
+class WordText:
+    """A Word file as the AI gets it."""
+
+    text: str
+    """Its pictures marked where they stand: [picture 3], or [picture 4: not readable]."""
+    pictures: list[Picture]
+    """The pictures that are sent; numbers of those marked "not readable" or "not included"
+    are missing."""
+    next_picture: int
+    """The number the next Word file's first picture gets: every picture marked in the text
+    has its own number, sent or not."""
+
+
+@dataclass(frozen=True)
 class Material:
     pages: list[MaterialPage] = field(default_factory=list)
     sources: list[Source] = field(default_factory=list)
     pictures: list[Picture] = field(default_factory=list)
+
+    @property
+    def picture_numbers(self) -> frozenset[int]:
+        """The numbers of the Word pictures sent (not 1 to n: unreadable ones are left out)."""
+        return frozenset(picture.number for picture in self.pictures)
 
 
 def file_kind(name: str) -> FileKind:
@@ -160,6 +179,7 @@ def check_file(file: MaterialFile) -> int:
 def read_material(files: Sequence[MaterialFile]) -> Material:
     """Everything the AI gets, in upload order. The files were checked at the upload."""
     material = Material()
+    next_picture: int = 1
     for number, file in enumerate(files):
         match file.kind:
             case "pdf":
@@ -170,14 +190,29 @@ def read_material(files: Sequence[MaterialFile]) -> Material:
             case "text":
                 material.sources.append(Source(name=file.name, text=_read_text(file)))
             case "docx":
-                text, pictures = read_docx(
-                    file,
-                    first_picture=len(material.pictures) + 1,
-                    room=MAX_PICTURES - len(material.pictures),
+                word: WordText = read_docx(
+                    file, first_picture=next_picture, room=MAX_PICTURES - len(material.pictures)
                 )
-                material.sources.append(Source(name=file.name, text=text))
-                material.pictures.extend(pictures)
+                material.sources.append(Source(name=file.name, text=word.text))
+                material.pictures.extend(word.pictures)
+                next_picture = word.next_picture
     return material
+
+
+def material_pages(files: Sequence[MaterialFile]) -> list[MaterialPage]:
+    """The pages as `read_material` numbers them, without their text and without reading the
+    text and Word files: for what needs only a page's picture (pass 2, cutting a figure again)."""
+    pages: list[MaterialPage] = []
+    for number, file in enumerate(files):
+        match file.kind:
+            case "pdf":
+                count: int = pdf.count_pages(file.path)
+                pages.extend(MaterialPage(file=number, index=index) for index in range(count))
+            case "image":
+                pages.append(MaterialPage(file=number, index=0))
+            case "text" | "docx":
+                pass
+    return pages
 
 
 def page_picture(file: MaterialFile, index: int, dpi: int) -> Image.Image:
@@ -358,9 +393,7 @@ _PICTURE_FORMATS: Final[dict[str, str]] = {
 }
 
 
-def read_docx(
-    file: MaterialFile, first_picture: int, room: int = MAX_PICTURES
-) -> tuple[str, list[Picture]]:
+def read_docx(file: MaterialFile, first_picture: int, room: int = MAX_PICTURES) -> WordText:
     """The Word file's text, paragraph by paragraph (table rows as "cell | cell"), and up to
     `room` of its pictures in the order they stand, numbered from `first_picture`. A picture
     TRACE can't read (e.g. a Windows drawing) or has no room for is marked as such in the
@@ -385,7 +418,7 @@ def read_docx(
         raise MaterialError(
             code="import_file_too_large", message=f"{file.name}: more than 200,000 characters"
         )
-    return text, reader.pictures
+    return WordText(text=text, pictures=reader.pictures, next_picture=reader.next_picture)
 
 
 def _relationships(archive: zipfile.ZipFile) -> dict[str, str]:
@@ -413,7 +446,7 @@ class _DocxReader:
     ) -> None:
         self._archive: zipfile.ZipFile = archive
         self._targets: dict[str, str] = targets
-        self._next: int = first_picture
+        self.next_picture: int = first_picture
         self._room: int = room
         self.pictures: list[Picture] = []
 
@@ -457,8 +490,8 @@ class _DocxReader:
         return "".join(parts)
 
     def _picture(self, reference: str) -> str:
-        number: int = self._next
-        self._next += 1
+        number: int = self.next_picture
+        self.next_picture += 1
         target: str | None = self._targets.get(reference)
         if target is None or len(self.pictures) >= self._room:
             return f"[picture {number}: not included]"

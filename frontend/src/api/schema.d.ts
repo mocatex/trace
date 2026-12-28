@@ -572,7 +572,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Exam */
+        /**
+         * Get Exam
+         * @description Exercises whose rubric draft will never come (its job failed) are marked failed first.
+         */
         get: operations["get_exam_api_exams__exam_id__get"];
         /**
          * Edit Exam
@@ -757,7 +760,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Exercise */
+        /**
+         * Get Exercise
+         * @description A rubric draft that will never come (its job failed) is marked failed first.
+         */
         get: operations["get_exercise_api_exercises__exercise_id__get"];
         /**
          * Edit Exercise

@@ -70,7 +70,7 @@ def _current(exercise: Exercise, fix: JSONObject) -> JSONObject:
         if version is not None
         else json_of(model=new_rubric(language=as_language(exercise.form.exam.language)))
     )
-    return {"rubric": rubric}
+    return {"rubric": rubric, "draft": exercise.rubric_draft is not None}
 
 
 def _put(session: Session, exercise: Exercise, value: JSONObject) -> None:
@@ -83,6 +83,10 @@ def _put(session: Session, exercise: Exercise, value: JSONObject) -> None:
         return
     rubric: Rubric = Rubric.model_validate(obj=value["rubric"])
     draft: RubricVersion | None = exercise.rubric_draft
+    if value.get("draft") is False and draft is not None and exercise.confirmed_rubric is not None:
+        # Undone: there was only the confirmed rubric, so the draft the fix started goes again.
+        exercise.rubric_versions.remove(draft)  # delete-orphan: deleted at the commit
+        return
     if draft is None:
         start_draft(session, exercise, rubric, origin="imported")
     else:

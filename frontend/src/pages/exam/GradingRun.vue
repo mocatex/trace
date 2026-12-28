@@ -26,6 +26,8 @@ const emit = defineEmits<{
     changed: [];
     /** The counts changed (the run graded more): results shown elsewhere load again. */
     progress: [version: string];
+    /** Whether no run was started and no answer has a result yet (known once loaded). */
+    untouched: [value: boolean];
 }>();
 
 const { t } = useI18n();
@@ -51,6 +53,20 @@ interface Tile {
     /** Worth a look when not 0. */
     attention?: boolean;
 }
+
+/** No run was started and no answer has a result yet: the tiles would only show zeros. */
+const untouched = computed<boolean | undefined>(() => {
+    const found: Grading | undefined = grading.value;
+    if (found === undefined) {
+        return undefined; // not loaded yet
+    }
+    return run.value === null && found.graded + found.flagged + found.by_hand + found.stale === 0;
+});
+watch(untouched, (value) => {
+    if (value !== undefined) {
+        emit("untouched", value);
+    }
+});
 
 const tiles = computed<Tile[]>(() => {
     const found: Grading | undefined = grading.value;
@@ -192,7 +208,7 @@ async function ended(): Promise<void> {
         <RunUsage v-if="running" />
 
         <dl
-            v-if="grading && grading.answers > 0"
+            v-if="grading && grading.answers > 0 && untouched === false"
             class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
         >
             <div
@@ -211,7 +227,10 @@ async function ended(): Promise<void> {
                 </dd>
             </div>
         </dl>
-        <p v-if="grading" class="text-sm text-muted">
+        <p v-if="grading && untouched" class="text-muted" data-ready-to-grade>
+            {{ t("grading.readyToGrade", { n: grading.answers }, grading.answers) }}
+        </p>
+        <p v-else-if="grading" class="text-sm text-muted">
             {{ t("grading.answers", { n: grading.answers }, grading.answers) }}
         </p>
 

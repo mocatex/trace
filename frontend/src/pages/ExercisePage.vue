@@ -31,7 +31,7 @@ import AppPage from "@/components/AppPage.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
 import ExerciseNotes from "@/components/ExerciseNotes.vue";
 import FiguresCard from "@/components/FiguresCard.vue";
-import GroupLabel from "@/components/GroupLabel.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import MarkdownEditor from "@/components/MarkdownEditor.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -371,11 +371,11 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                 </template>
                 <template #actions>
                     <UButton
+                        v-if="changeable"
                         icon="i-lucide-pencil"
                         color="neutral"
                         variant="outline"
                         :label="t('exercises.editDetails')"
-                        :disabled="!changeable"
                         @click="editDetails(exercise, exam)"
                     />
                     <UFieldGroup>
@@ -440,14 +440,13 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                     :class="{ '@4xl:grid-cols-2': editing === undefined }"
                 >
                     <div class="flex min-w-0 flex-col gap-4">
-                        <GroupLabel :label="t('exercises.groupExercise')" />
                         <section
                             v-for="section in sections"
                             :key="section.field"
                             class="rounded-xl border"
                             :class="section.card"
                         >
-                            <header class="flex items-start gap-3 px-5 pt-4 pb-3">
+                            <header class="flex items-center gap-3 px-5 pt-4 pb-3">
                                 <span
                                     class="grid size-8 shrink-0 place-items-center rounded-lg"
                                     :class="section.chip"
@@ -459,6 +458,7 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                         class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-highlighted"
                                     >
                                         {{ section.title }}
+                                        <InfoTip :text="section.caption" />
                                         <UBadge
                                             v-if="section.badge"
                                             :label="section.badge"
@@ -469,15 +469,14 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                                             data-solution-by-ai
                                         />
                                     </h2>
-                                    <p class="text-xs text-muted">{{ section.caption }}</p>
                                 </div>
                                 <UButton
-                                    v-if="editing !== section.field"
+                                    v-if="changeable && editing !== section.field"
                                     icon="i-lucide-pencil"
                                     color="neutral"
                                     variant="ghost"
                                     :label="t('common.edit')"
-                                    :disabled="!changeable || editing !== undefined"
+                                    :disabled="editing !== undefined"
                                     @click="startEditing(section.field)"
                                 />
                             </header>
@@ -530,7 +529,6 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                         />
                     </div>
                     <div class="flex min-w-0 flex-col gap-4">
-                        <GroupLabel :label="t('exercises.groupGrading')" />
                         <RubricSection
                             :exercise="exercise"
                             :changeable="changeable"

@@ -16,7 +16,7 @@ The uploaded files stay with the import until it is removed or its exam is delet
 import logging
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import BinaryIO, Final
@@ -299,7 +299,7 @@ def run_import(
             pages, material.sources, material.pictures, language, problems
         ),
         pages=len(pages),
-        pictures=len(material.pictures),
+        pictures=material.picture_numbers,
     )
     read: _Read = _figures(output, model, files, material)
     with sessions() as session:
@@ -332,7 +332,7 @@ def _ask(
     exam_id: int,
     build: _Build,
     pages: int,
-    pictures: int,
+    pictures: Collection[int],
 ) -> tuple[ImportOutput, str]:
     """The AI's checked result; once more if the first try fails (with its problems, if it had
     a result). Every call is stored as it returns."""

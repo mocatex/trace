@@ -25,7 +25,7 @@ from trace_app.llm.provider import ListedFrom, ModelList, Task
 
 EFFORTS: Final[dict[Task, str]] = {"grading": "medium", "preparing": "high"}
 """Chosen on first use (decided with the teacher, 28.12.2026): grading at medium effort, which
-grades about as well as high in the benchmarks; preparing exercises (few calls) at xhigh."""
+grades about as well as high in the benchmarks; preparing exercises (few calls) at high."""
 
 STATUS_TIMEOUT_SECONDS: Final[float] = 20
 LIST_TIMEOUT_SECONDS: Final[float] = 30

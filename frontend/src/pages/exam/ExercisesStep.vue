@@ -393,32 +393,14 @@ async function removeVariant(form: ExamForm): Promise<void> {
 
 <template>
     <div v-if="exam.data.value" class="flex flex-col gap-6">
-        <!-- Where the exam stands first, then its course and where it was copied from; the
-             status gets a whole row on narrower windows when there are three cards. -->
+        <!-- Where the exam stands, and where it was copied from (the course is in the header). -->
         <div
             :class="[
                 'grid gap-3',
-                exam.data.value.copied_from
-                    ? 'md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]'
-                    : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]',
+                exam.data.value.copied_from ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : '',
             ]"
         >
-            <StatusCard
-                v-bind="status"
-                :class="exam.data.value.copied_from ? 'md:col-span-2 xl:col-span-1' : ''"
-            />
-            <LinkCard
-                kind="course"
-                :to="paths.course(exam.data.value.course.id)"
-                :prefix="t('exams.course')"
-                :title="`${exam.data.value.course.module.code} · ${exam.data.value.course.school_class.name}`"
-                :subtitle="
-                    [exam.data.value.course.term, exam.data.value.course.module.name]
-                        .filter(Boolean)
-                        .join(' · ')
-                "
-                :note="archived ? t('common.archivedBadge') : null"
-            />
+            <StatusCard v-bind="status" />
             <LinkCard
                 v-if="exam.data.value.copied_from"
                 kind="exam"
@@ -431,17 +413,22 @@ async function removeVariant(form: ExamForm): Promise<void> {
 
         <section class="flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <SectionTitle :count="exercises.length">
-                    {{ t("exams.exercises") }}
-                </SectionTitle>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2">
+                    <SectionTitle :count="exercises.length">
+                        {{ t("exams.exercises") }}
+                    </SectionTitle>
+                    <span v-if="shown" class="text-muted" data-total-points>
+                        · {{ t("exams.totalPoints", { points: format.points(shown.total) }) }}
+                    </span>
+                </div>
+                <div v-if="changeable" class="flex flex-wrap items-center gap-2">
                     <InfoTip :text="t('exams.addVariantHelp')" data-variant-info />
                     <UButton
                         icon="i-lucide-copy-plus"
                         color="neutral"
                         variant="outline"
                         :label="t('exams.addVariant')"
-                        :disabled="!changeable || !shown"
+                        :disabled="!shown"
                         @click="shown && addVariantOfShown(exam.data.value, shown)"
                     />
                     <UButton
@@ -449,7 +436,7 @@ async function removeVariant(form: ExamForm): Promise<void> {
                         color="neutral"
                         variant="outline"
                         :label="t('imports.button')"
-                        :disabled="!changeable || !shown"
+                        :disabled="!shown"
                         data-import-button
                         @click="shown && importExercises(shown)"
                     />
@@ -466,7 +453,7 @@ async function removeVariant(form: ExamForm): Promise<void> {
                     <UButton
                         icon="i-lucide-plus"
                         :label="t('exercises.new')"
-                        :disabled="!changeable || !shown"
+                        :disabled="!shown"
                         @click="shown && newExercise(exam.data.value, shown)"
                     />
                 </div>
@@ -479,25 +466,21 @@ async function removeVariant(form: ExamForm): Promise<void> {
                 variant="link"
             />
             <div
-                v-if="shown"
+                v-if="shown && forms.length > 1"
                 class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted"
             >
-                <span v-if="forms.length > 1">
+                <span>
                     {{ t("exams.variantCode") }}:
                     <span class="font-mono text-highlighted">{{ shown.marker_code }}</span>
                 </span>
-                <span>
-                    {{ t("exams.totalPoints", { points: format.points(shown.total) }) }}
-                </span>
                 <UButton
-                    v-if="forms.length > 1"
+                    v-if="changeable"
                     icon="i-lucide-trash-2"
                     color="neutral"
                     variant="ghost"
                     size="sm"
                     class="ms-auto"
                     :label="t('exams.removeVariant')"
-                    :disabled="!changeable"
                     @click="removeVariant(shown)"
                 />
             </div>

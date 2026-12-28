@@ -169,7 +169,7 @@ describe("ExamLayout", () => {
         expect(start?.attributes("disabled")).toBeDefined();
     });
 
-    it("shows where the exam stands first, next to its course and its source", async () => {
+    it("shows where the exam stands first, next to its source; the course is in the header", async () => {
         vi.mocked(fetchExam).mockResolvedValue(
             exam({
                 status: "ingest",
@@ -182,14 +182,17 @@ describe("ExamLayout", () => {
         // textContent runs the card's lines together: "title" + "line below".
         expect([...cards].map((card) => card.textContent.replace(/\s+/g, " ").trim())).toEqual([
             "The scans have startedBefore grading: 1 rubric not confirmed",
-            "Course:m319 · INF23a2026/27",
             "Copied from:SchlussprüfungM319-INF21A-01",
         ]);
         expect(cards[0]?.getAttribute("href")).toBe("/exams/5/scans");
-        const locked = page
+        expect(page.get("[data-exam-code]").text()).toBe("M319-INF23A-03");
+        expect(page.get("[data-course-link]").attributes("href")).toBe("/courses/1");
+        expect(page.get("[data-course-link]").text().replace(/\s+/g, " ")).toBe("m319 · INF23a");
+        // Exercises and variants are fixed once the scans started: no buttons to add them.
+        const adders = page
             .findAll("button")
-            .filter((b) => /Add variant|New exercise/.test(b.text()));
-        expect(locked.map((b) => b.attributes("disabled") !== undefined)).toEqual([true, true]);
+            .filter((b) => /Add variant|New exercise|Import with AI/.test(b.text()));
+        expect(adders).toEqual([]);
     });
 
     it("says what a step not built yet will do", async () => {

@@ -2,7 +2,8 @@
 /**
  * What the AI gets, as samples: one random answer per exercise (each variant), cut exactly as
  * it's sent and named only by its pseudonym. "Other samples" picks new ones. Each links to
- * that exercise's answers from every copy on the Regions step.
+ * that exercise's answers from every copy on the Regions step. `foldable`: starts folded (after
+ * the confirmation it was checked already) and loads its samples only once opened.
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -15,15 +16,26 @@ import { errorMessage } from "@/i18n";
 import { exerciseColor } from "@/regions";
 import { paths } from "@/router/paths";
 
-const props = defineProps<{ exam: Exam }>();
+const props = defineProps<{ exam: Exam; foldable?: boolean }>();
 const { t } = useI18n();
+
+const open = ref<boolean>(!props.foldable);
 
 function randomSeed(): number {
     return Math.floor(Math.random() * 1_000_000);
 }
 
 const seed = ref<number>(randomSeed());
-const samples = useResource<Sample[]>(() => fetchSamples(props.exam.id, seed.value));
+const samples = useResource<Sample[]>(() =>
+    open.value ? fetchSamples(props.exam.id, seed.value) : Promise.resolve([]),
+);
+
+function toggle(): void {
+    open.value = !open.value;
+    if (open.value) {
+        void samples.reload();
+    }
+}
 
 function otherSamples(): void {
     seed.value = randomSeed();
@@ -76,11 +88,27 @@ function checkLink(exerciseId: number): string {
         <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
             <div class="me-auto flex max-w-3xl flex-col gap-1">
                 <h2 class="text-lg font-semibold text-highlighted">
-                    {{ t("gate.samples.title") }}
+                    <button
+                        v-if="foldable"
+                        type="button"
+                        class="flex cursor-pointer items-center gap-1.5"
+                        :aria-expanded="open"
+                        data-samples-toggle
+                        @click="toggle"
+                    >
+                        {{ t("gate.samples.title") }}
+                        <UIcon
+                            name="i-lucide-chevron-down"
+                            class="size-5 text-muted transition-transform"
+                            :class="open ? 'rotate-180' : ''"
+                        />
+                    </button>
+                    <template v-else>{{ t("gate.samples.title") }}</template>
                 </h2>
-                <p class="text-muted">{{ t("gate.samples.description") }}</p>
+                <p v-if="open" class="text-muted">{{ t("gate.samples.description") }}</p>
             </div>
             <UButton
+                v-if="open"
                 icon="i-lucide-shuffle"
                 color="neutral"
                 variant="outline"
@@ -92,8 +120,9 @@ function checkLink(exerciseId: number): string {
             />
         </div>
 
+        <template v-if="!open" />
         <UAlert
-            v-if="samples.error.value"
+            v-else-if="samples.error.value"
             color="error"
             variant="subtle"
             icon="i-lucide-circle-alert"

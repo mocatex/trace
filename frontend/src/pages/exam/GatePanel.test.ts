@@ -12,6 +12,7 @@ import {
     fetchSamples,
     type Sample,
 } from "@/api/pseudonymization";
+import AiSamples from "@/components/AiSamples.vue";
 import { i18n } from "@/i18n";
 
 import GatePanel from "./GatePanel.vue";
@@ -209,5 +210,36 @@ describe("GatePanel", () => {
         await panel.get("[data-other-samples]").trigger("click");
         await flushPromises();
         expect(fetchSamples).toHaveBeenCalledTimes(2);
+    });
+
+    it("after the confirmation the samples start folded, and load once opened", async () => {
+        wrapper = mount(
+            defineComponent(
+                () => () => h(UApp, () => h(AiSamples, { exam: exam(), foldable: true })),
+            ),
+            {
+                global: {
+                    plugins: [
+                        i18n,
+                        ui,
+                        createRouter({
+                            history: createMemoryHistory(),
+                            routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
+                        }),
+                    ],
+                },
+                attachTo: document.body,
+            },
+        );
+        await flushPromises();
+        const toggle = wrapper.get("[data-samples-toggle]");
+        expect(toggle.attributes("aria-expanded")).toBe("false");
+        expect(fetchSamples).not.toHaveBeenCalled();
+        expect(wrapper.findAll("[data-sample]")).toHaveLength(0);
+
+        await toggle.trigger("click");
+        await flushPromises();
+        expect(fetchSamples).toHaveBeenCalledTimes(1);
+        expect(wrapper.findAll("[data-sample]")).toHaveLength(2);
     });
 });

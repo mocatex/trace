@@ -22,6 +22,9 @@ const { t } = useI18n();
 const exam = useExamOfPage();
 /** Changes whenever the run has graded more, so the results load again. */
 const resultsVersion = ref<string>("");
+/** No answer has a result yet and no run was started: no results to show (until the run
+ * panel has loaded, none are shown either). */
+const untouched = ref<boolean>(true);
 
 // On this step, a run of this exam that has ended counts as seen: the sidebar lets it go.
 const { seeExam } = useGradingRuns();
@@ -57,11 +60,12 @@ watchEffect(() => {
                 :exam="exam.data.value"
                 @changed="void exam.reload()"
                 @progress="(version) => (resultsVersion = version)"
+                @untouched="(value) => (untouched = value)"
             />
 
-            <GradingResults :exam="exam.data.value" :version="resultsVersion" />
+            <GradingResults v-if="!untouched" :exam="exam.data.value" :version="resultsVersion" />
 
-            <AiSamples :exam="exam.data.value" />
+            <AiSamples :exam="exam.data.value" foldable />
         </div>
     </template>
 </template>

@@ -556,8 +556,6 @@
         "deleteConfirmTitle": "Aufgabe {label} löschen? | {n} Aufgaben löschen?",
         "deleteConfirmText": "Aufgabenstellung, Musterlösung und Bewertungsraster werden mitgelöscht. | Ihre Aufgabenstellungen, Musterlösungen und Bewertungsraster werden mitgelöscht.",
         "deleted": "Aufgabe {label} gelöscht | {n} Aufgaben gelöscht",
-        "groupExercise": "Aufgabe",
-        "groupGrading": "Bewertung",
         "taskCaption": "Was die Lernenden sehen",
         "sampleSolutionInReports": "Lösungsschlüssel für die KI · auch in den Berichten der Lernenden",
         "sampleSolutionNotInReports": "Lösungsschlüssel für die KI · nicht in den Berichten der Lernenden",
@@ -597,7 +595,6 @@
     },
     "figures": {
         "title": "Abbildungen",
-        "caption": "Bilder für Aufgabe und Musterlösung",
         "add": "Abbildung hinzufügen",
         "adding": "Bild wird hinzugefügt …",
         "empty": "Noch keine Abbildungen: Bilder hinzufügen, ablegen oder einfügen (PNG, JPG, WebP).",
@@ -630,7 +627,8 @@
         "removed": "Abbildung {name} entfernt",
         "failed": "{file} wurde nicht hinzugefügt",
         "nameRules": "Kleinbuchstaben, Ziffern, - und _",
-        "nameInfo": "Texte, die die Abbildung zeigen, übernehmen den neuen Namen."
+        "nameInfo": "Texte, die die Abbildung zeigen, übernehmen den neuen Namen.",
+        "none": "Keine Abbildungen"
     },
     "rubric": {
         "title": "Bewertungsraster",
@@ -1290,6 +1288,7 @@
         "startAgain": "{n} weitere Antwort bewerten | {n} weitere Antworten bewerten",
         "runTitle": "Die Antworten werden bewertet",
         "answers": "{n} Antwort insgesamt | {n} Antworten insgesamt",
+        "readyToGrade": "{n} Antwort bereit zum Bewerten | {n} Antworten bereit zum Bewerten",
         "counts": {
             "graded": "Von der KI bewertet",
             "flagged": "Mit Hinweis",

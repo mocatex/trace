@@ -22,14 +22,20 @@ from typing import Final
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from trace_app.db.models.exam import Exercise, ExerciseNote, RubricVersion
+from trace_app.db.models.exam import ExamForm, Exercise, ExerciseNote, RubricVersion
 from trace_app.db.models.exercise_import import ExerciseImport
 from trace_app.db.models.job import Job
 from trace_app.domain.exam_settings import Language, as_language
 from trace_app.domain.import_drafts import CheckedDraft, Draft, DraftNote, Given, check_draft
 from trace_app.domain.jobs import CANCELLABLE, JobStatus
 from trace_app.domain.json import JSONObject, json_of
-from trace_app.ingestion.exam_material import AI_DPI, Material, page_picture, png, read_material
+from trace_app.ingestion.exam_material import (
+    AI_DPI,
+    MaterialPage,
+    material_pages,
+    page_picture,
+    png,
+)
 from trace_app.jobs.handler import UsageLimitReachedError
 from trace_app.llm.backend import (
     AiRequest,
@@ -48,7 +54,7 @@ from trace_app.llm.import_prompting import (
 )
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exam_import import material_files, store_call
+from trace_app.services.exam_import import IMPORT_JOB, material_files, store_call
 from trace_app.services.exams import check_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.services.jobs import create_job
@@ -145,6 +151,44 @@ def redo_drafts(session: Session, import_id: int) -> ExerciseImport:
     return record
 
 
+def settle_drafts(session: Session, exam_id: int) -> bool:
+    """Exercises still marked "waiting" whose draft will never come (its job failed, e.g. not
+    logged in, or was cancelled) are marked failed, so the AI can be asked again and nothing
+    shows "AI drafting" forever. Whether anything changed; the caller commits."""
+    waiting: Sequence[Exercise] = session.scalars(
+        statement=select(Exercise)
+        .join(ExamForm, Exercise.form_id == ExamForm.id)
+        .where(ExamForm.exam_id == exam_id, Exercise.ai_draft == "waiting")
+    ).all()
+    if not waiting:
+        return False
+    jobs: Sequence[Job] = session.scalars(
+        statement=select(Job).where(
+            Job.exam_id == exam_id,
+            Job.type.in_((IMPORT_JOB, IMPORT_DRAFT_JOB, REQUESTED_DRAFT_JOB)),
+            Job.status.in_(CANCELLABLE),
+        )
+    ).all()
+    exercise_ids: set[int] = set()
+    import_ids: set[int] = set()
+    for job in jobs:
+        if job.type == REQUESTED_DRAFT_JOB:
+            exercise_ids.update(int(str(i)) for i in _list(job.payload.get("exercise_ids")))
+        else:  # pass 1 starts pass 2 when it's done; pass 2 drafts the import's exercises
+            import_ids.add(int(str(job.payload.get("import_id"))))
+    stuck: list[Exercise] = [
+        exercise
+        for exercise in waiting
+        if exercise.id not in exercise_ids and exercise.import_id not in import_ids
+    ]
+    for exercise in stuck:
+        exercise.ai_draft = "failed"
+    if stuck:
+        session.flush()
+        logger.info("No draft will come for exercises %s: marked failed", [e.id for e in stuck])
+    return bool(stuck)
+
+
 def request_draft(session: Session, exercise_id: int, scheme: str = "") -> Exercise:
     """Draft this exercise's rubric with the AI, from the teacher's marking scheme in plain
     text if one is given (taken as given material: turned into the rubric faithfully, its
@@ -153,6 +197,7 @@ def request_draft(session: Session, exercise_id: int, scheme: str = "") -> Exerc
     if exercise is None:
         raise NotFoundError(what="exercise", id=exercise_id)
     check_content_changeable(session, exam=exercise.form.exam)
+    settle_drafts(session, exercise.form.exam_id)
     if exercise.ai_draft == "waiting":
         raise ConflictError(code="draft_running", message="The AI is already drafting this rubric")
     _start_requested(session, [exercise], scheme=scheme.strip()[:SCHEME_MAX_LENGTH])
@@ -169,6 +214,7 @@ def request_missing_drafts(session: Session, form_id: int) -> int:
     if not exercises:
         raise NotFoundError(what="form", id=form_id)
     check_content_changeable(session, exam=exercises[0].form.exam)
+    settle_drafts(session, exercises[0].form.exam_id)
     empty: list[Exercise] = [
         exercise
         for exercise in exercises
@@ -332,11 +378,11 @@ def _gather(
             marking_scheme=bool(scheme),
         )
         exam_id: int = exercise.form.exam_id
-    material: Material = read_material(files)  # nothing without an import
+    found_pages: list[MaterialPage] = material_pages(files)  # none without an import
     pages: list[tuple[int, bytes]] = []
     for number in sorted(set(numbers)):
-        if 1 <= number <= len(material.pages):
-            page = material.pages[number - 1]
+        if 1 <= number <= len(found_pages):
+            page: MaterialPage = found_pages[number - 1]
             pages.append((number, png(page_picture(files[page.file], page.index, dpi=AI_DPI))))
     return _Request(exam_id=exam_id, item=item, figures=figures, pages=pages, given=given)
 

@@ -19,7 +19,7 @@ from trace_app.domain.exam_file import MAX_FILE_BYTES
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.points import Points
-from trace_app.services import exam_files, exams
+from trace_app.services import exam_files, exams, import_drafts
 
 router = APIRouter(tags=["exams"], responses=ERROR_RESPONSES)
 
@@ -221,6 +221,9 @@ def import_exam_file(
 
 @router.get(path="/exams/{exam_id}")
 def get_exam(exam_id: int, session: SessionDep) -> ExamOut:
+    """Exercises whose rubric draft will never come (its job failed) are marked failed first."""
+    if import_drafts.settle_drafts(session, exam_id):
+        session.commit()
     return exam_out(session, exams.get_exam(session, exam_id))
 
 

@@ -226,6 +226,10 @@ def reorder_exercises(form_id: int, body: ExerciseOrderIn, session: SessionDep) 
 
 @router.get(path="/exercises/{exercise_id}")
 def get_exercise(exercise_id: int, session: SessionDep) -> ExerciseOut:
+    """A rubric draft that will never come (its job failed) is marked failed first."""
+    exercise: Exercise = exercises.get_exercise(session, exercise_id)
+    if import_drafts.settle_drafts(session, exercise.form.exam_id):
+        session.commit()
     return ExerciseOut.model_validate(obj=exercises.get_exercise(session, exercise_id))
 
 

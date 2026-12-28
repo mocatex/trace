@@ -45,12 +45,14 @@ def figure(**fields: Any) -> Json:  # noqa: ANN401 -- JSON
 
 
 def problems(*exercises: Json, pages: int = 2, pictures: int = 0) -> tuple[str, ...]:
-    return check_import({"exercises": list(exercises), "notes": []}, pages, pictures).problems
+    """`pictures` Word pictures numbered 1 to n were sent."""
+    numbers = range(1, pictures + 1)
+    return check_import({"exercises": list(exercises), "notes": []}, pages, numbers).problems
 
 
 def test_a_good_result_passes() -> None:
     checked = check_import(
-        {"exercises": [exercise(figures=[figure()])], "notes": ["Seite 3 fehlt"]}, 2, 0
+        {"exercises": [exercise(figures=[figure()])], "notes": ["Seite 3 fehlt"]}, 2, ()
     )
     assert checked.problems == ()
     assert checked.output is not None
@@ -82,8 +84,17 @@ def test_what_a_schema_cant_say_is_checked() -> None:
     )
 
 
+def test_a_figure_names_a_picture_by_its_number_not_its_place() -> None:
+    """Picture 1 couldn't be read, so only picture 2 was sent."""
+    result: Json = {"exercises": [exercise(figures=[figure(page=0, picture=2)])], "notes": []}
+    assert check_import(result, 2, {2}).problems == ()
+    assert check_import(
+        {"exercises": [exercise(figures=[figure(page=0, picture=1)])], "notes": []}, 2, {2}
+    ).problems == ("Exercise 1 (1), figure erd: there is no picture 1",)
+
+
 def test_a_result_of_the_wrong_shape() -> None:
-    checked = check_import({"exercises": [{"label": "1"}]}, 1, 0)
+    checked = check_import({"exercises": [{"label": "1"}]}, 1, ())
     assert checked.output is None
     assert checked.problems[0].startswith("The result doesn't fit the schema: exercises.0.task")
 
@@ -155,7 +166,7 @@ def test_the_fake_reads_the_headings_of_the_test_exam() -> None:
     texts: list[str] = page_texts(EXAM)
     pages = [PageForImport(picture=b"", source="", text=text) for text in texts]
     reply = FakeBackend().ask(import_request(pages, [], [], language="de"))
-    checked = check_import(reply.output, pages=3, pictures=0)
+    checked = check_import(reply.output, pages=3, pictures=())
     assert checked.output is not None
     found = [(e.label, e.title, e.max_points, e.pages) for e in checked.output.exercises]
     assert found == [
@@ -169,7 +180,7 @@ def test_the_fake_reads_the_headings_of_the_test_exam() -> None:
 def test_the_fake_makes_one_exercise_of_material_without_headings() -> None:
     pages = [PageForImport(picture=b"", source="", text="Erkläre Rekursion.")]
     reply = FakeBackend().ask(import_request(pages, [], [], language="de"))
-    checked = check_import(reply.output, pages=1, pictures=0)
+    checked = check_import(reply.output, pages=1, pictures=())
     assert checked.output is not None
     only = checked.output.exercises[0]
     assert (only.label, only.task, only.points_printed) == ("", "Erkläre Rekursion.", False)

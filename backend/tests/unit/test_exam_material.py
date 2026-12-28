@@ -15,6 +15,7 @@ from trace_app.ingestion.exam_material import (
     check_file,
     cut_figure,
     file_kind,
+    material_pages,
     read_docx,
     read_material,
 )
@@ -119,12 +120,42 @@ def test_a_word_file_gives_its_text_tables_and_pictures(tmp_path: Path) -> None:
         media={"image1.png": png_bytes(), "image2.emf": b"not a picture"},
         rels={"rId1": "media/image1.png", "rId2": "media/image2.emf"},
     )
-    text, pictures = read_docx(MaterialFile(path=path, name="exam.docx", kind="docx"), 4)
-    assert text == (
+    word = read_docx(MaterialFile(path=path, name="exam.docx", kind="docx"), 4)
+    assert word.text == (
         "Aufgabe 1: Zeichne das ERD.\n[picture 4]\n\nVariable | Bedeutung\n\n"
         "Windows drawing:[picture 5: not readable]"
     )
-    assert [(p.number, p.media_type) for p in pictures] == [(4, "image/png")]
+    assert [(p.number, p.media_type) for p in word.pictures] == [(4, "image/png")]
+    assert word.next_picture == 6
+
+
+def test_word_pictures_keep_their_numbers_over_several_files(tmp_path: Path) -> None:
+    """An unreadable picture keeps its number, so the next file's pictures don't reuse it and
+    each number the AI names is the picture it saw."""
+    first: Path = docx(
+        tmp_path / "a.docx",
+        paragraph("drawing", picture="rId1") + paragraph("chart", picture="rId2"),
+        media={"d.emf": b"not a picture", "c.png": png_bytes(colour="red")},
+        rels={"rId1": "media/d.emf", "rId2": "media/c.png"},
+    )
+    second: Path = docx(
+        tmp_path / "b.docx",
+        paragraph("graph", picture="rId1"),
+        media={"g.png": png_bytes(colour="blue")},
+        rels={"rId1": "media/g.png"},
+    )
+    material = read_material(
+        [
+            MaterialFile(path=first, name="a.docx", kind="docx"),
+            MaterialFile(path=second, name="b.docx", kind="docx"),
+        ]
+    )
+    assert [source.text for source in material.sources] == [
+        "drawing[picture 1: not readable]\nchart[picture 2]",
+        "graph[picture 3]",
+    ]
+    assert [picture.number for picture in material.pictures] == [2, 3]
+    assert material.picture_numbers == {2, 3}
 
 
 def test_word_pictures_are_capped_over_the_whole_import(tmp_path: Path) -> None:
@@ -132,9 +163,9 @@ def test_word_pictures_are_capped_over_the_whole_import(tmp_path: Path) -> None:
     path: Path = docx(
         tmp_path / "exam.docx", body, media={"i.png": png_bytes()}, rels={"rId1": "media/i.png"}
     )
-    text, pictures = read_docx(MaterialFile(path=path, name="exam.docx", kind="docx"), 1, room=1)
-    assert text == "a[picture 1]\nb[picture 2: not included]"
-    assert len(pictures) == 1
+    word = read_docx(MaterialFile(path=path, name="exam.docx", kind="docx"), 1, room=1)
+    assert word.text == "a[picture 1]\nb[picture 2: not included]"
+    assert len(word.pictures) == 1
 
 
 def test_a_word_file_that_unpacks_too_large_is_refused(
@@ -225,4 +256,9 @@ def test_the_import_test_material_can_be_read(folder: str, pages: int, pictures:
         for path in sorted((Path(__file__).parents[1] / "fixtures" / "imports" / folder).iterdir())
     ]
     assert sum(check_file(file) for file in files) == pages
-    assert len(read_material(files).pictures) == pictures
+    material = read_material(files)
+    assert len(material.pictures) == pictures
+    # The quick page list numbers the pages as the AI got them.
+    assert [(p.file, p.index) for p in material_pages(files)] == [
+        (p.file, p.index) for p in material.pages
+    ]

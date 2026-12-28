@@ -263,13 +263,13 @@ function failed(file: string, caught: unknown): void {
         @dragleave="dropping = false"
         @drop="drop"
     >
-        <header class="flex items-start gap-3 px-5 py-4" :class="{ 'pb-3': open }">
+        <header class="flex items-center gap-3 px-5 py-4" :class="{ 'pb-3': open }">
             <!-- The whole title area folds and unfolds ("Add figure" stays a button of its own).
                  A heading around a button: how screen readers expect a section that folds. -->
             <h2 class="min-w-0 flex-1">
                 <button
                     type="button"
-                    class="flex w-full cursor-pointer items-start gap-3 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-primary"
+                    class="flex w-full cursor-pointer items-center gap-3 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-primary"
                     :aria-expanded="open"
                     :aria-controls="contentId"
                     data-figures-toggle
@@ -301,24 +301,21 @@ function failed(file: string, caught: unknown): void {
                                 :title="t('figures.notPlacedCountHint')"
                             />
                         </span>
-                        <span class="block text-xs font-normal text-muted">{{
-                            t("figures.caption")
-                        }}</span>
                     </span>
                     <UIcon
                         name="i-lucide-chevron-down"
-                        class="mt-2 size-4 shrink-0 text-muted transition-transform duration-200"
+                        class="size-4 shrink-0 text-muted transition-transform duration-200"
                         :class="{ 'rotate-180': open }"
                     />
                 </button>
             </h2>
             <UButton
+                v-if="changeable"
                 icon="i-lucide-image-plus"
                 color="neutral"
                 variant="ghost"
                 :label="t('figures.add')"
                 :loading="adding"
-                :disabled="!changeable"
                 @click="chooser?.click()"
             />
             <input
@@ -345,7 +342,13 @@ function failed(file: string, caught: unknown): void {
                         v-if="figures.length === 0"
                         class="rounded-lg border border-dashed border-default p-4 text-sm text-muted"
                     >
-                        {{ dropping ? t("figures.dropHere") : t("figures.empty") }}
+                        {{
+                            dropping
+                                ? t("figures.dropHere")
+                                : changeable
+                                  ? t("figures.empty")
+                                  : t("figures.none")
+                        }}
                     </p>
                     <ul v-else class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
                         <UContextMenu

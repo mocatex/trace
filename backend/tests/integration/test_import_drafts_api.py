@@ -18,7 +18,13 @@ from trace_app.jobs.exam_import import ImportExercises
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.import_drafts import DraftExercises, RequestedDrafts
 from trace_app.jobs.worker import JobWorker
-from trace_app.llm.backend import GraderBackend, GraderError, ImageBlock, TextBlock
+from trace_app.llm.backend import (
+    GraderBackend,
+    GraderError,
+    GraderUnavailableError,
+    ImageBlock,
+    TextBlock,
+)
 from trace_app.llm.fake import FakeBackend
 from trace_app.services import exam_import, import_drafts
 from trace_app.storage.data_dir import DataDir
@@ -477,3 +483,51 @@ def test_a_requested_draft_that_fails_twice_is_marked_failed(
     assert client.get(url=f"/api/exercises/{made['id']}").json()["ai_draft"] == "failed"
     retried: Response = client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
     assert retried.json()["ai_draft"] == "waiting"
+
+
+def test_a_draft_whose_job_fails_doesnt_wait_forever(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    """Not logged in: the job fails. The exercise then shows "failed", not "AI drafting", and
+    the teacher can ask again."""
+    made: Json = create_exercise(client, form_id, points=4)
+    client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    run(Scripted(GraderUnavailableError("Not logged in")))
+
+    assert client.get(url=f"/api/exercises/{made['id']}").json()["ai_draft"] == "failed"
+    retried: Response = client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    assert retried.json()["ai_draft"] == "waiting"
+
+
+def test_a_draft_whose_job_was_cancelled_can_be_asked_for_again(
+    client: TestClient, form_id: int
+) -> None:
+    first: Json = create_exercise(client, form_id, points=4)
+    second: Json = create_exercise(client, form_id, points=4)
+    assert client.post(url=f"/api/forms/{form_id}/ai-drafts").json() == {"count": 2}
+    exam_id: int = int(first["exam_id"])
+    [job] = client.get(url="/api/jobs", params={"exam_id": exam_id}).json()
+    assert client.post(url=f"/api/jobs/{job['id']}/cancel").status_code == 200
+
+    [form] = client.get(url=f"/api/exams/{exam_id}").json()["forms"]
+    assert [e["ai_draft"] for e in form["exercises"]] == ["failed", "failed"]
+    again: Response = client.post(url=f"/api/forms/{form_id}/ai-drafts")
+    assert again.json() == {"count": 2}
+    assert client.get(url=f"/api/exercises/{second['id']}").json()["ai_draft"] == "waiting"
+
+
+def test_undoing_a_rubric_fix_on_a_confirmed_rubric_leaves_no_draft(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    made: Json = create_exercise(client, form_id, points=4)
+    client.put(url=f"/api/exercises/{made['id']}/rubric-draft", json=rubric(4))
+    assert client.post(url=f"/api/exercises/{made['id']}/rubric-draft/confirm").status_code == 200
+    client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    run(Scripted(drafted(sample_solution="x")))
+    exercise: Json = client.get(url=f"/api/exercises/{made['id']}").json()
+    [note] = [n for n in exercise["open_notes"] if n["about"] == "rubric"]
+
+    applied: Json = client.post(url=f"/api/exercise-notes/{note['id']}/apply").json()
+    assert [v["confirmed_at"] is None for v in applied["rubric_versions"]] == [False, True]
+    undone: Json = client.post(url=f"/api/exercise-notes/{note['id']}/reopen").json()
+    assert [v["confirmed_at"] is None for v in undone["rubric_versions"]] == [False]

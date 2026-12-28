@@ -68,7 +68,11 @@ type AddPicture = (file: File, origin: "upload" | "pasted") => Promise<string | 
 
 let wrapper: VueWrapper | undefined;
 
-function mountCard(figures: Figure[], addPicture: AddPicture = vi.fn<AddPicture>()): VueWrapper {
+function mountCard(
+    figures: Figure[],
+    addPicture: AddPicture = vi.fn<AddPicture>(),
+    changeable = true,
+): VueWrapper {
     i18n.global.locale.value = "en";
     wrapper = mount(
         defineComponent(
@@ -76,7 +80,7 @@ function mountCard(figures: Figure[], addPicture: AddPicture = vi.fn<AddPicture>
                 h(UApp, () =>
                     h(FiguresCard, {
                         exercise: exercise(figures),
-                        changeable: true,
+                        changeable,
                         canInsert: false,
                         addPicture,
                     }),
@@ -129,6 +133,13 @@ describe("FiguresCard", () => {
     it("explains how to add figures while there are none", () => {
         const card = mountCard([]);
         expect(card.text()).toContain("No figures yet:");
+    });
+
+    it("offers nothing to add once the exam is locked", () => {
+        const card = mountCard([], vi.fn<AddPicture>(), false);
+        expect(card.text()).toContain("No figures");
+        expect(card.text()).not.toContain("add, drop or paste");
+        expect(card.findAll("button").filter((b) => b.text() === "Add figure")).toEqual([]);
     });
 
     it("adds dropped pictures one after the other", async () => {

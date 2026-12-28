@@ -122,6 +122,16 @@ describe("GradingRun", () => {
         expect(run.findComponent(JobProgress as Component).exists()).toBe(true);
     });
 
+    it("before the first grade: one line instead of tiles full of zeros", async () => {
+        vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6 }));
+        const run = await mountRun();
+        expect(document.querySelector("[data-ready-to-grade]")?.textContent.trim()).toBe(
+            "6 answers ready to grade",
+        );
+        expect(tile("open")).toBeNull();
+        expect(run.findComponent(GradingRun as Component).emitted("untouched")).toEqual([[true]]);
+    });
+
     it("shows how full the 5-hour window is while Claude Code grades", async () => {
         vi.mocked(fetchAi).mockResolvedValue(claudeCodeAi());
         vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6, run: job("running") }));

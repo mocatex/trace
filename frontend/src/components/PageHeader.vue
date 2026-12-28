@@ -20,6 +20,8 @@ defineProps<{
 defineSlots<{
     /** Next to the title, e.g. the term or "archived". */
     badges?: () => unknown;
+    /** The line below the title with links or other markup; replaces `subtitle`. */
+    subtitle?: () => unknown;
     /** On the right, e.g. "New class" or "Edit". */
     actions?: () => unknown;
 }>();
@@ -37,7 +39,9 @@ defineSlots<{
                     </h1>
                     <slot name="badges" />
                 </div>
-                <p v-if="subtitle" class="text-muted">{{ subtitle }}</p>
+                <p v-if="$slots.subtitle || subtitle" class="text-muted">
+                    <slot name="subtitle">{{ subtitle }}</slot>
+                </p>
             </div>
             <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
                 <slot name="actions" />

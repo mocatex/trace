@@ -49,11 +49,13 @@ describe("ApiStatus", () => {
         expect(wrapper.find("[data-ai-ok]").exists()).toBe(false); // nothing to log in
     });
 
-    it("shows Claude Code's version and login in Docker, each on its own line", async () => {
+    it("shows Claude Code with a tick in Docker, its version on hover", async () => {
         vi.mocked(fetchHealth).mockResolvedValue({ ...nativeHealth, ai: inDocker });
         const wrapper = await mountWrapper();
-        expect(wrapper.get("[data-ai-name]").text()).toBe("Claude Code 2.1.346");
-        expect(wrapper.get("[data-ai-ok]").text()).toBe("logged in");
+        const name = wrapper.get("[data-ai-name]");
+        expect(name.text()).toBe("Claude Code");
+        expect(name.attributes("title")).toBe("Claude Code 2.1.346");
+        expect(wrapper.get("[data-ai-ok]").text()).toBe("logged in"); // for screen readers
         expect(wrapper.find("[data-ai-issue]").exists()).toBe(false);
     });
 

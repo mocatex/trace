@@ -20,6 +20,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 
 import { confirmRubric, discardRubricDraft, saveRubricDraft, type Exercise } from "@/api/exercises";
 import AiDraftModal from "@/components/AiDraftModal.vue";
+import InfoTip from "@/components/InfoTip.vue";
 import RubricEditor from "@/components/RubricEditor.vue";
 import RubricView from "@/components/RubricView.vue";
 import { useConfirm } from "@/composables/useConfirm";
@@ -249,15 +250,17 @@ async function startNewVersion(): Promise<void> {
     <!-- A grey work panel: clearly the grading tool, not part of the exercise's text. -->
     <section class="rounded-xl border border-default bg-elevated/80 dark:bg-elevated/50">
         <header class="flex flex-col gap-3 border-b border-default px-5 pt-4 pb-3">
-            <div class="flex flex-wrap items-start gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <span
                     class="grid size-8 shrink-0 place-items-center rounded-lg bg-default text-toned ring ring-default"
                 >
                     <UIcon name="i-lucide-scale" class="size-4" />
                 </span>
                 <div class="min-w-0 flex-1">
-                    <h2 class="font-semibold text-highlighted">{{ t("rubric.title") }}</h2>
-                    <p class="text-xs text-muted">{{ t("rubric.caption") }}</p>
+                    <h2 class="flex items-center gap-2 font-semibold text-highlighted">
+                        {{ t("rubric.title") }}
+                        <InfoTip :text="t('rubric.caption')" />
+                    </h2>
                 </div>
                 <UButton
                     v-if="changeable"
@@ -278,9 +281,7 @@ async function startNewVersion(): Promise<void> {
                     size="sm"
                     :aria-label="t('rubric.versions')"
                 />
-                <span v-else-if="shown" class="pt-1 text-sm text-muted">{{
-                    versionLabel(shown)
-                }}</span>
+                <span v-else-if="shown" class="text-sm text-muted">{{ versionLabel(shown) }}</span>
             </div>
             <!-- While editing: the save status and the actions stay at the top, however long the rubric. -->
             <div v-if="editing" class="flex flex-wrap items-center gap-2">

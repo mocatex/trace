@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The frame of an exam's pages: its header (title, status, code, Copy and Settings) and the
- * step bar, with the step's page below. The bare address /exams/<id> opens the exam at its
+ * The frame of an exam's pages: its header (title and status; below them code, date, language
+ * and a link to the course; Copy and Settings) and the step bar, with the step's page below. The bare address /exams/<id> opens the exam at its
  * current step.
  */
 import { useOverlay, useToast } from "@nuxt/ui/composables";
@@ -20,6 +20,7 @@ import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import {
     contentChangeable,
+    courseArchived,
     examTotal,
     finestPointStep,
     STATUS_COLOR,
@@ -108,7 +109,6 @@ async function openSettings(current: Exam): Promise<void> {
             <PageHeader
                 kind="exam"
                 :title="exam.data.value.title"
-                :subtitle="`${format.date(exam.data.value.exam_date)} · ${t(`exams.languages.${exam.data.value.language}`)}`"
                 :trail="[
                     { label: t('nav.exams'), to: '/exams', icon: KINDS.exam.icon },
                     { label: exam.data.value.title },
@@ -121,12 +121,26 @@ async function openSettings(current: Exam): Promise<void> {
                         variant="subtle"
                         size="lg"
                     />
+                </template>
+                <template #subtitle>
+                    <span class="font-mono" data-exam-code>{{ exam.data.value.exam_code }}</span>
+                    · {{ format.date(exam.data.value.exam_date) }} ·
+                    {{ t(`exams.languages.${exam.data.value.language}`) }} ·
+                    <ULink
+                        :to="paths.course(exam.data.value.course.id)"
+                        class="text-muted hover:text-highlighted hover:underline"
+                        data-course-link
+                    >
+                        {{ exam.data.value.course.module.code }} ·
+                        {{ exam.data.value.course.school_class.name }}
+                    </ULink>
                     <UBadge
-                        :label="exam.data.value.exam_code"
+                        v-if="courseArchived(exam.data.value.course)"
+                        :label="t('common.archivedBadge')"
                         color="neutral"
-                        variant="outline"
-                        size="lg"
-                        class="font-mono"
+                        variant="soft"
+                        size="sm"
+                        class="ms-1.5 align-middle"
                     />
                 </template>
                 <template #actions>

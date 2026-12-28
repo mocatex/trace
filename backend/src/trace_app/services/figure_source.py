@@ -13,15 +13,15 @@ from trace_app.domain.figures import ImageInfo, ImageRejectedError, inspect_imag
 from trace_app.ingestion.exam_material import (
     FIGURE_DPI,
     Box,
-    Material,
     MaterialFile,
+    MaterialPage,
     box_json,
     box_of,
     cut_area,
     drawn_area,
+    material_pages,
     page_picture,
     png,
-    read_material,
 )
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -53,7 +53,7 @@ def get_source(session: Session, data_dir: DataDir, figure_id: int) -> FigureSou
     return FigureSource(
         page=page,
         box=box_of(box),
-        page_count=len(read_material(files).pages),
+        page_count=len(material_pages(files)),
     )
 
 
@@ -111,8 +111,8 @@ def _source(
 
 
 def _render(files: list[MaterialFile], page: int, dpi: int) -> Image.Image:
-    material: Material = read_material(files)
-    if not 1 <= page <= len(material.pages):
+    pages: list[MaterialPage] = material_pages(files)
+    if not 1 <= page <= len(pages):
         raise ConflictError(code="figure_page_invalid", message="The import has no such page")
-    found = material.pages[page - 1]
+    found: MaterialPage = pages[page - 1]
     return page_picture(files[found.file], found.index, dpi=dpi)
