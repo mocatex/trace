@@ -54,10 +54,11 @@ from trace_app.llm.import_prompting import (
 )
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exam_import import IMPORT_JOB, material_files, store_call
+from trace_app.services.exam_import import IMPORT_JOB, material_files
 from trace_app.services.exams import check_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.services.jobs import create_job
+from trace_app.services.llm_calls import store_call
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
 

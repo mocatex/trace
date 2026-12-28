@@ -73,7 +73,7 @@ def test_the_ai_next_to_the_teacher(client: TestClient, graded: Ready, session: 
     # The teacher agrees everywhere but one answer (1 point apart), gave student 3 nothing for
     # exercise 2, and gave the absent student points for exercise 1.
     teacher: dict[tuple[int, int], Decimal] = dict(ai)
-    off: Decimal = Decimal(-1) if ai[one, first] >= 1 else Decimal(1)
+    off: Decimal = Decimal(1) if ai[one, first] >= 1 else Decimal(-1)  # stays within 0..max
     teacher[one, first] = ai[one, first] - off
     del teacher[three, second]
     teacher[absent, first] = Decimal(2)

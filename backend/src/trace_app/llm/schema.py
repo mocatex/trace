@@ -1,6 +1,6 @@
 """The JSON schemas of the AI's results: a grade (spec §7.3), made from the exercise's rubric;
 the exercises found by the exam import (pass 1), and one exercise's rubric draft and checks
-(pass 2, spec §4.1).
+(pass 2, spec §4.1); the cohort pass's observations and warnings (spec §4.5).
 
 A schema fixes the shape (for a grade also the criterion ids); the backend lets the AI correct
 a result that doesn't fit it. What a schema can't say is checked afterwards: for a grade each
@@ -10,6 +10,7 @@ for an import the pages, pictures and areas (`domain/exam_import.py`), for a dra
 fixed here, so the grade's schema is the same for every answer of the exercise.
 """
 
+from trace_app.domain.cohort import OBSERVATION_TYPES
 from trace_app.domain.grading import AI_FLAG_TYPES
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.domain.rubric import Rubric
@@ -145,5 +146,29 @@ def _rubric() -> JSONObject:
                 "items": _object({"description": text, "criterion": text, "deduction": number}),
             },
             "notes": text,
+        }
+    )
+
+
+def cohort_schema() -> JSONObject:
+    """The cohort pass's result: observations and consistency warnings, each naming the answers
+    it is about by pseudonym (checked in `domain/cohort.py`)."""
+    pseudonyms: JSONObject = {"type": "array", "items": {"type": "string"}}
+    return _object(
+        {
+            "observations": {
+                "type": "array",
+                "items": _object(
+                    {
+                        "type": {"type": "string", "enum": list(OBSERVATION_TYPES)},
+                        "description": {"type": "string"},
+                        "pseudonyms": pseudonyms,
+                    }
+                ),
+            },
+            "consistency_warnings": {
+                "type": "array",
+                "items": _object({"description": {"type": "string"}, "pseudonyms": pseudonyms}),
+            },
         }
     )

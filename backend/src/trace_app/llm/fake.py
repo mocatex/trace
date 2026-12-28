@@ -12,7 +12,8 @@ For the exam import it reads the PDF's own text instead of the pages: every head
 the text up to the next heading is its task. Material without such headings becomes one
 exercise with proposed points. Its rubric drafts (pass 2) have one criterion with all points, a
 sample solution where none is given, and a note on a given marking scheme, with that scheme as
-the fix.
+the fix. Its cohort pass names the answers with the fewest points, and warns when the highest
+and the lowest are far apart.
 """
 
 import json
@@ -313,8 +314,52 @@ def _draft(material: JSONObject) -> JSONObject:
     }
 
 
+_COHORT_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "de": {
+        "mistake": "Testgrader: diese Antworten haben die wenigsten Punkte (zum Ausprobieren).",
+        "warning": "Testgrader: höchste und tiefste Punktzahl, zum Ausprobieren verglichen.",
+    },
+    "en": {
+        "mistake": "Test grader: these answers have the fewest points (to try things out).",
+        "warning": "Test grader: the highest and the lowest points, compared to try it out.",
+    },
+}
+
+
+def _cohort(material: JSONObject) -> JSONObject:
+    """The cohort pass: an observation naming the two answers with the fewest points, and a
+    consistency warning on the highest and the lowest when they're at least two point steps
+    apart. Repeatable: the same grades give the same findings."""
+    answers: list[tuple[float, str]] = sorted(
+        (float(str(a.get("points"))), str(a.get("pseudonym")))
+        for a in _objects(material.get("answers"))
+    )
+    texts: dict[str, str] = _COHORT_TEXTS.get(str(material.get("language")), _COHORT_TEXTS["de"])
+    step: float = float(str(material.get("point_step") or 0.5))
+    observations: list[JSONValue] = []
+    warnings: list[JSONValue] = []
+    if len(answers) >= 2:
+        observations.append(
+            {
+                "type": "common_mistake",
+                "description": texts["mistake"],
+                "pseudonyms": [answers[0][1], answers[1][1]],
+            }
+        )
+        if answers[-1][0] - answers[0][0] >= 2 * step:
+            warnings.append(
+                {"description": texts["warning"], "pseudonyms": [answers[-1][1], answers[0][1]]}
+            )
+    return {"observations": observations, "consistency_warnings": warnings}
+
+
+def _objects(value: JSONValue) -> list[JSONObject]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
 _PREPARING: Final[dict[str, Callable[[JSONObject], JSONObject]]] = {
     "exam_import": _import,
     "exam_import_draft": _draft,
+    "cohort": _cohort,
 }
 """What the fake grader can do besides grading, by the request's purpose."""

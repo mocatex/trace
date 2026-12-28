@@ -111,6 +111,49 @@ def test_a_job_runs_its_items_once_and_is_done(
     assert job.finished_at is not None
 
 
+class Staged:
+    """Three items, then two that may start only once the first three are finished; each
+    records when it starts and ends."""
+
+    concurrency: int = 3
+
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self.lock = threading.Lock()
+
+    def plan(self, context: JobContext, session: Session, job: Job) -> Plan:
+        return Plan(total=5, pending=[0, 1, 2], then=["a", "b"])
+
+    def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
+        with self.lock:
+            self.events.append(f"start {item}")
+        time.sleep(0.05 if item == 2 else 0.01)  # the last of the first stage ends last
+        with self.lock:
+            self.events.append(f"end {item}")
+
+    def finish(self, context: JobContext, session: Session, job: Job) -> None:
+        pass
+
+
+def test_items_planned_for_later_start_only_once_the_others_are_finished(
+    sessions: sessionmaker[Session], settings: Settings, clock: Clock
+) -> None:
+    handler = Staged()
+    with sessions() as session:
+        job_id: int = jobs.create_job(session, type="staged", payload={}).id
+        session.commit()
+    runner = JobWorker(
+        context=JobContext(session_factory=sessions, data_dir=DataDir(root=settings.data_dir)),
+        handlers={"staged": handler},
+        clock=clock,
+    )
+    assert runner.run_next()
+    first_later: int = handler.events.index("start a")
+    assert {"end 0", "end 1", "end 2"} <= set(handler.events[:first_later])
+    job: Job = job_of(sessions, job_id)
+    assert (job.status, job.done, job.total) == ("done", 5, 5)
+
+
 def test_after_a_crash_it_continues_without_doing_anything_twice(
     sessions: sessionmaker[Session], settings: Settings, clock: Clock
 ) -> None:

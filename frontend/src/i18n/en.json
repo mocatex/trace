@@ -1295,10 +1295,10 @@
     },
     "grading": {
         "title": "Grading run",
-        "intro": "Each answer is graded on its own, by pseudonym, and checked against the rubric. Blank answers get 0 points without the AI.",
+        "intro": "Each answer is graded on its own, by pseudonym, and checked against the rubric. Blank answers get 0 points without the AI. Then the cohort pass compares the answers of each exercise.",
         "start": "Grade {n} answer | Grade {n} answers",
         "startAgain": "Grade {n} more answer | Grade {n} more answers",
-        "runTitle": "Grading the answers",
+        "runTitle": "Grading and comparing",
         "answers": "{n} answer in all | {n} answers in all",
         "readyToGrade": "{n} answer ready to grade | {n} answers ready to grade",
         "counts": {
@@ -1309,7 +1309,8 @@
             "stale": "Out of date",
             "open": "Not graded yet"
         },
-        "done": "Every answer has a result: the exam has moved on to the review. Until the Review step exists, the results are shown here."
+        "done": "Every answer has a result: the exam has moved on to the review. Until the Review step exists, the results are shown here.",
+        "startCohort": "Run the cohort pass ({n} exercise) | Run the cohort pass ({n} exercises)"
     },
     "results": {
         "title": "Results",
@@ -1519,5 +1520,33 @@
         "showAll": "Show all {n}",
         "showFewer": "Show fewer",
         "perStudent": "Per student"
+    },
+    "cohort": {
+        "title": "AI observations",
+        "info": "After the answers are graded, the cohort pass looks at all answers of an exercise side by side (as text, by pseudonym) and points out common mistakes, unclear questions, gaps in the rubric and answers that look alike but got different points. It never changes points. Needs at least 5 answers graded by the AI.",
+        "outOfDate": "Out of date",
+        "failed": "The cohort pass gave no usable result for this exercise.",
+        "tooFew": "Too few answers for a cohort pass (at least 5 graded by the AI).",
+        "checkConsistency": "Check consistency",
+        "comparedWith": "Compared with: {pseudonyms}.",
+        "column": "Observations",
+        "off": "Cohort pass off (exam settings)",
+        "progress": "Cohort pass: {done} of {n} exercise done | Cohort pass: {done} of {n} exercises done",
+        "failedCount": "{n} failed | {n} failed",
+        "tooFewCount": "{n} with too few answers | {n} with too few answers",
+        "types": {
+            "common_mistake": "Common mistake",
+            "ambiguous_question": "Unclear question",
+            "rubric_gap": "Rubric gap",
+            "consistency": "Consistency"
+        },
+        "states": {
+            "off": "Cohort pass off",
+            "waiting": "After the answers are graded",
+            "too_few": "Too few answers",
+            "to_do": "Not made yet",
+            "done": "Done",
+            "failed": "No usable result"
+        }
     }
 }

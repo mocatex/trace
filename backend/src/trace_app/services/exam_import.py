@@ -28,7 +28,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from trace_app.db.base import utc_now
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure
 from trace_app.db.models.exercise_import import ExerciseImport
-from trace_app.db.models.grading import LLMCall
 from trace_app.db.models.job import Job
 from trace_app.domain.exam_import import (
     CheckedImport,
@@ -88,6 +87,7 @@ from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_structure_changeable
 from trace_app.services.exercises import start_draft
 from trace_app.services.jobs import cancel_job, create_job
+from trace_app.services.llm_calls import store_call
 from trace_app.storage import figure_files, import_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.files import FileTooLargeError, copy_atomic
@@ -360,44 +360,6 @@ def _ask(
             return checked.output, reply.model
         request = build(checked.problems)
     raise ImportFailedError(f"The AI's result couldn't be used: {trouble}")
-
-
-def store_call(
-    sessions: sessionmaker[Session],
-    preparer: GraderBackend,
-    exam_id: int,
-    request: AiRequest,
-    started: float,
-    reply: GradeReply | None = None,
-    problems: str | None = None,
-    error: str | None = None,
-    raw: str | None = None,
-) -> None:
-    """Stored at once, in its own transaction: a call made is never lost."""
-    call = LLMCall(
-        exam_id=exam_id,
-        purpose=request.purpose,
-        backend=preparer.name,
-        model=reply.model if reply is not None else None,
-        prompt_version=request.prompt_version,
-        attempt=request.attempt,
-        pseudonyms=[],
-        request=request.record(),
-        response_raw=reply.raw if reply is not None else raw,
-        usage=reply.usage.record() if reply is not None else None,
-        status=_status(reply, problems),
-        error=error or problems,
-        duration_ms=round((time.monotonic() - started) * 1000),
-    )
-    with sessions() as session:
-        session.add(instance=call)
-        session.commit()
-
-
-def _status(reply: GradeReply | None, problems: str | None) -> str:
-    if reply is None:
-        return "error"
-    return "ok" if problems is None else "invalid"
 
 
 def _figures(

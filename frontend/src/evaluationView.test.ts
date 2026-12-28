@@ -22,6 +22,7 @@ function compared(copy: number, teacher: number, ai: number, step = 0.5): Compar
             state: "graded",
             points: ai,
             flags: [],
+            warnings: [],
             parts: [],
         },
         exercise_id: 1,

@@ -176,6 +176,8 @@ class JobWorker:
             return  # paused, cancelled or deleted just now
         handler, payload, plan = started
         run: _Run = self._run_items(job_id, handler, payload, iter(plan.pending))
+        if run.stop is None and plan.then:  # every pending item is done: the second stage
+            run = self._run_items(job_id, handler, payload, iter(plan.then))
         self._conclude(job_id, handler, run)
 
     def _start(self, job_id: int) -> tuple[JobHandler, dict[str, Any], Plan] | str | None:
@@ -199,10 +201,14 @@ class JobWorker:
                 logger.exception("Job %d (%s): planning failed", job_id, job.type)
                 return str(error) or type(error).__name__
             job.total = plan.total
-            job.done = plan.total - len(plan.pending)
+            job.done = plan.total - len(plan.pending) - len(plan.then)
             session.commit()
             logger.info(
-                "Job %d (%s): %d of %d items to do", job_id, job.type, len(plan.pending), plan.total
+                "Job %d (%s): %d of %d items to do",
+                job_id,
+                job.type,
+                len(plan.pending) + len(plan.then),
+                plan.total,
             )
             return handler, dict(job.payload), plan
 

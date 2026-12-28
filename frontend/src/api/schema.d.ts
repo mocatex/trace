@@ -2435,6 +2435,8 @@ export interface components {
             grade: components["schemas"]["GradeOut"] | null;
             /** Calls */
             calls: components["schemas"]["CallOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["ObservationOut"][];
         };
         /** AnswerPartOut */
         AnswerPartOut: {
@@ -2468,6 +2470,8 @@ export interface components {
             points: number | null;
             /** Flags */
             flags: components["schemas"]["FlagOut"][];
+            /** Warnings */
+            warnings: number[];
             /** Parts */
             parts: components["schemas"]["AnswerPartOut"][];
         };
@@ -2721,6 +2725,26 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * CohortCountsOut
+         * @description The exam's exercises by the state of their cohort pass (spec §4.5, pass 2).
+         */
+        CohortCountsOut: {
+            /** On */
+            on: boolean;
+            /** To Do */
+            to_do: number;
+            /** Waiting */
+            waiting: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** Too Few */
+            too_few: number;
+        };
+        /** @enum {string} */
+        CohortState: "off" | "waiting" | "too_few" | "to_do" | "done" | "failed";
         /** ComparedAnswerOut */
         ComparedAnswerOut: {
             answer: components["schemas"]["AnswerResultOut"];
@@ -3214,6 +3238,9 @@ export interface components {
             max_points: number;
             /** Answers */
             answers: components["schemas"]["AnswerResultOut"][];
+            cohort: components["schemas"]["CohortState"];
+            /** Observations */
+            observations: components["schemas"]["ObservationOut"][];
         };
         /** ExerciseCheckOut */
         ExerciseCheckOut: {
@@ -3360,6 +3387,9 @@ export interface components {
             open: number;
             /** Mean Points */
             mean_points: number | null;
+            cohort: components["schemas"]["CohortState"];
+            /** Observations */
+            observations: number;
         };
         /**
          * ExerciseSummaryOut
@@ -3620,6 +3650,7 @@ export interface components {
             stale: number;
             /** Open */
             open: number;
+            cohort: components["schemas"]["CohortCountsOut"];
             run: components["schemas"]["JobOut"] | null;
         };
         /** HTTPValidationError */
@@ -4073,6 +4104,19 @@ export interface components {
              * @default
              */
             sample_solution: string;
+        };
+        /** ObservationOut */
+        ObservationOut: {
+            /** Id */
+            id: number;
+            /** Type */
+            type: string;
+            /** Description */
+            description: string;
+            /** Pseudonyms */
+            pseudonyms: string[];
+            /** Acknowledged At */
+            acknowledged_at: string | null;
         };
         /** PageOut */
         PageOut: {

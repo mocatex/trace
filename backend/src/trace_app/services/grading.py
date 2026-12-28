@@ -11,7 +11,8 @@ A run is a job (jobs/grade_answers.py), one answer per item, a few at a time. Ea
 checks the pseudonymization first, cuts the answer's pictures and sends them named only by
 the pseudonym, checks the result against the rubric (domain/grading.py) and asks once more
 with the problems. Every call is stored as soon as it returns, usable or not. When every
-answer has a current result, the exam moves on to the review.
+answer has a current result (and every cohort pass is done, services/cohort.py), the exam moves
+on to the review.
 """
 
 import hashlib
@@ -60,7 +61,7 @@ from trace_app.llm.prompting import (
 from trace_app.services import blanks
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam, cut_part
 from trace_app.services.errors import ConflictError
-from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam, set_status
+from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
 from trace_app.services.jobs import cancel_job, create_job
 from trace_app.storage.data_dir import DataDir
 
@@ -259,15 +260,6 @@ def stop_runs(session: Session, exam_id: int) -> None:
             cancel_job(session, run.id)
 
 
-def finish(session: Session, exam_id: int) -> None:
-    """After a run: once every answer has a current result, the exam moves on to the review.
-    Commits."""
-    exam: Exam = get_exam(session, exam_id)
-    if exam.status != ExamStatus.GRADING or to_grade(session, exam):
-        return
-    set_status(session, exam, new=ExamStatus.REVIEW)
-
-
 # ---- Grading one answer ----------------------------------------------------------------------
 
 
@@ -384,35 +376,43 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
                 ),
             ),
         )
-    settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
     return _Task(
         exam_id=exam.id,
         exercise_id=exercise.id,
         rubric_version_id=rubric_version.id,
         version=version,
         rubric=rubric,
-        exercise=ExerciseForGrading(
-            label=exercise.label,
-            title=exercise.title,
-            task=exercise.task,
-            sample_solution=exercise.sample_solution,
-            max_points=exercise.max_points,
-            point_step=exercise.point_step,
-            rubric=rubric,
-            figures={
-                figure.name: Figure(
-                    media_type=figure.media_type,
-                    data=data_dir.figure_file(figure.sha256, figure.extension).read_bytes(),
-                )
-                for figure in exercise.figures
-            },
-            language=as_language(exam.language),
-            address=settings.address,
-        ),
+        exercise=exercise_for_grading(data_dir, exam, exercise, rubric),
         answer=AnswerForGrading(
             pseudonym=sheet.pseudonym,
             pictures=[_png(picture) for picture in pictures if picture is not None],
         ),
+    )
+
+
+def exercise_for_grading(
+    data_dir: DataDir, exam: Exam, exercise: Exercise, rubric: Rubric
+) -> ExerciseForGrading:
+    """What the AI gets to know about the exercise, with its figures (read from the data
+    folder): the same for every answer, and for the cohort pass."""
+    settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
+    return ExerciseForGrading(
+        label=exercise.label,
+        title=exercise.title,
+        task=exercise.task,
+        sample_solution=exercise.sample_solution,
+        max_points=exercise.max_points,
+        point_step=exercise.point_step,
+        rubric=rubric,
+        figures={
+            figure.name: Figure(
+                media_type=figure.media_type,
+                data=data_dir.figure_file(figure.sha256, figure.extension).read_bytes(),
+            )
+            for figure in exercise.figures
+        },
+        language=as_language(exam.language),
+        address=settings.address,
     )
 
 

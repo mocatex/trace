@@ -27,6 +27,8 @@ function result(id: number, changes: Partial<ExerciseResult> = {}): ExerciseResu
         stale: 0,
         open: 0,
         mean_points: 2.5,
+        cohort: "done",
+        observations: 0,
         ...changes,
     };
 }
@@ -55,6 +57,8 @@ async function mountResults(variants = false): Promise<void> {
             title: null,
             max_points: 4,
             answers: [],
+            cohort: "too_few",
+            observations: [],
         }),
     );
     wrapper = mount(

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The grading run on the Grading step: start it, follow it (Pause, Resume, Cancel), and how
- * many answers have which result. The counts follow the run while it goes. Once every answer
+ * many answers have which result; then how far the cohort pass is (it runs after the answers). The counts follow the run while it goes. Once every answer
  * has a result, the exam moves on to the review by itself: `changed` reloads the exam.
  */
 import { useToast } from "@nuxt/ui/composables";
@@ -39,13 +39,44 @@ const run = computed<Job | null>(() => grading.value?.run ?? null);
 const running = computed<boolean>(() => run.value !== null && !FINISHED.includes(run.value.status));
 /** Answers the next run would grade: never graded, or graded on an older rubric or picture. */
 const toGrade = computed<number>(() => (grading.value?.open ?? 0) + (grading.value?.stale ?? 0));
+/** Exercises whose answers are all graded but whose cohort pass isn't made (or is out of date),
+ * e.g. after a run was cancelled between the two. */
+const cohortToDo = computed<number>(() => grading.value?.cohort.to_do ?? 0);
 const canStart = computed<boolean>(
     () =>
         props.exam.status === "grading" &&
         !courseArchived(props.exam.course) &&
         !running.value &&
-        toGrade.value > 0,
+        toGrade.value + cohortToDo.value > 0,
 );
+const startLabel = computed<string>(() => {
+    if (toGrade.value === 0) {
+        return t("grading.startCohort", { n: cohortToDo.value }, cohortToDo.value);
+    }
+    return run.value
+        ? t("grading.startAgain", { n: toGrade.value }, toGrade.value)
+        : t("grading.start", { n: toGrade.value }, toGrade.value);
+});
+
+/** How far the cohort pass is: "Cohort pass: 3 of 6 exercises done". */
+const cohortLine = computed<string | undefined>(() => {
+    const found: Grading["cohort"] | undefined = grading.value?.cohort;
+    if (!found) {
+        return undefined;
+    }
+    if (!found.on) {
+        return t("cohort.off");
+    }
+    const needed: number = found.to_do + found.waiting + found.done + found.failed;
+    const parts: string[] = [t("cohort.progress", { done: found.done, n: needed }, needed)];
+    if (found.failed > 0) {
+        parts.push(t("cohort.failedCount", { n: found.failed }, found.failed));
+    }
+    if (found.too_few > 0) {
+        parts.push(t("cohort.tooFewCount", { n: found.too_few }, found.too_few));
+    }
+    return parts.join(" · ");
+});
 
 interface Tile {
     key: string;
@@ -94,8 +125,9 @@ watch(
 
 watch(grading, (found) => {
     if (found) {
-        const { graded, blank, by_hand, flagged, stale, open } = found;
-        emit("progress", [graded, blank, by_hand, flagged, stale, open].join("-"));
+        const { graded, blank, by_hand, flagged, stale, open, cohort } = found;
+        const passes: number[] = [cohort.done, cohort.failed, cohort.to_do, cohort.waiting];
+        emit("progress", [graded, blank, by_hand, flagged, stale, open, ...passes].join("-"));
     }
 });
 
@@ -185,11 +217,7 @@ async function ended(): Promise<void> {
                 />
                 <UButton
                     icon="i-lucide-sparkles"
-                    :label="
-                        run
-                            ? t('grading.startAgain', { n: toGrade }, toGrade)
-                            : t('grading.start', { n: toGrade }, toGrade)
-                    "
+                    :label="startLabel"
                     :loading="starting"
                     data-start-grading
                     @click="start()"
@@ -230,8 +258,13 @@ async function ended(): Promise<void> {
         <p v-if="grading && untouched" class="text-muted" data-ready-to-grade>
             {{ t("grading.readyToGrade", { n: grading.answers }, grading.answers) }}
         </p>
-        <p v-else-if="grading" class="text-sm text-muted">
-            {{ t("grading.answers", { n: grading.answers }, grading.answers) }}
+        <p v-else-if="grading" class="flex flex-wrap items-center gap-x-1 text-sm text-muted">
+            <span>{{ t("grading.answers", { n: grading.answers }, grading.answers) }}</span>
+            <template v-if="cohortLine">
+                <span aria-hidden="true">·</span>
+                <span data-cohort-line>{{ cohortLine }}</span>
+                <InfoTip :text="t('cohort.info')" />
+            </template>
         </p>
 
         <p

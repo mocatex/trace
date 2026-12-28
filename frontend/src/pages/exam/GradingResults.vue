@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * What the grading found, on the Grading step: a table of the exercises (per variant) with
- * their average points and how their answers were graded; below it, the chosen exercise's
- * answers as pictures with their points; a click opens an answer in full.
+ * their average points, how their answers were graded and what the cohort pass found; below
+ * it, the chosen exercise's answers as pictures with their points; a click opens one in full.
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -107,6 +107,9 @@ function share(result: ExerciseResult): number {
                             >
                                 {{ column.label }}
                             </th>
+                            <th class="px-3 py-2 text-end font-medium">
+                                {{ t("cohort.column") }}
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-default">
@@ -172,6 +175,28 @@ function share(result: ExerciseResult): number {
                                 :data-count="column.key"
                             >
                                 {{ result[column.key] }}
+                            </td>
+                            <td
+                                class="px-3 py-2 text-end tabular-nums"
+                                :class="
+                                    result.cohort === 'failed'
+                                        ? 'text-error'
+                                        : result.observations > 0
+                                          ? 'text-highlighted'
+                                          : 'text-dimmed'
+                                "
+                                :title="t(`cohort.states.${result.cohort}`)"
+                                data-count="observations"
+                            >
+                                <UIcon
+                                    v-if="result.cohort === 'failed'"
+                                    name="i-lucide-circle-alert"
+                                    class="size-4 align-middle"
+                                    :aria-label="t('cohort.states.failed')"
+                                />
+                                <template v-else>{{
+                                    result.cohort === "done" ? result.observations : "–"
+                                }}</template>
                             </td>
                         </tr>
                     </tbody>

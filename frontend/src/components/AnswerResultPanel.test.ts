@@ -22,6 +22,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             state: "graded",
             points: 3,
             flags: [{ type: "ambiguous", reason: "Two results given", region_hint: "" }],
+            warnings: [],
             parts: [{ page: 1, on_copy: true, picture_url: "/p/1", grid_url: "/g/1", frame: null }],
         },
         exercise_id: 5,
@@ -85,6 +86,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
                 created_at: "2026-12-27T09:59:58Z",
             },
         ],
+        warnings: [],
         ...changes,
     };
 }
@@ -143,6 +145,33 @@ describe("AnswerResultPanel", () => {
         ]);
         expect(find("[data-feedback]")?.textContent.trim()).toBe(
             "Good start. Check where the loop begins.",
+        );
+    });
+
+    it("shows a consistency warning with the answers it compared", async () => {
+        const warning = {
+            id: 9,
+            type: "consistency",
+            description: "Same mistake as another answer, 2 points apart.",
+            pseudonyms: ["K7M2-Q9XD", "ABCD-1234"],
+            acknowledged_at: null,
+        };
+        vi.mocked(fetchAnswerDetail).mockImplementation((id) =>
+            Promise.resolve(detail(id, { warnings: [warning] })),
+        );
+        sheetId.value = 20;
+        wrapper = mount(
+            defineComponent(
+                () => () =>
+                    h(UApp, () => h(AnswerResultPanel, { order: [20], sheetId: sheetId.value })),
+            ),
+            { global: { plugins: [i18n, ui] }, attachTo: document.body },
+        );
+        await flushPromises();
+        const [shown] = texts("[data-warning]");
+        expect(shown).toContain("Check consistency");
+        expect(shown).toContain(
+            "Same mistake as another answer, 2 points apart. Compared with: ABCD-1234.",
         );
     });
 

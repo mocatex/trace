@@ -2,7 +2,7 @@
 /**
  * One answer's result in full, in a side panel over the results: the picture as the AI got it
  * beside what the AI made of it (transcription, points per criterion with comments, feedback
- * to the student, flags), and, folded, the AI calls behind it. ← and → go through the answers
+ * to the student, flags, consistency warnings), and, folded, the AI calls behind it. ← and → go through the answers
  * in the order the grid shows them. Read only; the review (M11) adds Approve and Override.
  */
 import { useEventListener } from "@vueuse/core";
@@ -103,6 +103,14 @@ const STATE_KEYS = {
     stale: "results.state.stale",
     open: "results.state.open",
 } as const;
+
+/** A consistency warning: what the cohort pass found, and the other answers it compared. */
+function warningText(warning: AnswerDetail["warnings"][number]): string {
+    const others: string[] = warning.pseudonyms.filter((p) => p !== answer.value?.pseudonym);
+    return others.length > 0
+        ? `${warning.description} ${t("cohort.comparedWith", { pseudonyms: others.join(", ") })}`
+        : warning.description;
+}
 
 /** The AI's flags and TRACE's own. */
 const FLAG_TYPES: readonly string[] = [
@@ -298,6 +306,17 @@ function seconds(ms: number): string {
                                 data-flag
                             />
                         </div>
+
+                        <UAlert
+                            v-for="warning in detail.data.value.warnings"
+                            :key="warning.id"
+                            color="warning"
+                            variant="subtle"
+                            icon="i-lucide-scale"
+                            :title="t('cohort.checkConsistency')"
+                            :description="warningText(warning)"
+                            data-warning
+                        />
 
                         <section
                             v-if="detail.data.value.grade.transcription"

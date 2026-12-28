@@ -11,8 +11,8 @@ import type { AnswerResult, AnswerState } from "@/api/grading";
  * without thinking of the student. Remembered in this browser. */
 export const showNames = useLocalStorage<boolean>("trace-show-names", false);
 
-/** What needs a look first: answers to grade by hand, then flagged ones, then the rest by copy,
- * those not graded yet last. */
+/** What needs a look first: answers to grade by hand, then flagged ones and those a consistency
+ * warning names, then the rest by copy, those not graded yet last. */
 export function resultOrder(answers: readonly AnswerResult[]): AnswerResult[] {
     return answers.toSorted((a, b) => rank(a) - rank(b) || a.copy_number - b.copy_number);
 }
@@ -21,7 +21,7 @@ function rank(answer: AnswerResult): number {
     if (answer.state === "failed") {
         return 0;
     }
-    if (answer.state === "graded" && answer.flags.length > 0) {
+    if (answer.state === "graded" && (answer.flags.length > 0 || answer.warnings.length > 0)) {
         return 1;
     }
     return answer.state === "open" ? 3 : 2;
@@ -44,6 +44,14 @@ export function resultLook(answer: Pick<AnswerResult, "state" | "flags">): Resul
         ? { color: "warning", icon: "i-lucide-flag" }
         : looks[answer.state];
 }
+
+/** The kinds of a cohort observation, in the order the AI's prompt names them. */
+export const OBSERVATION_TYPES = [
+    "common_mistake",
+    "ambiguous_question",
+    "rubric_gap",
+    "consistency",
+] as const;
 
 /** "Keller Ben" when names are shown, else the pseudonym ("K7M2-Q9XD"). */
 export function whose(answer: AnswerResult, names: boolean): string {

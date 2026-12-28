@@ -1295,10 +1295,10 @@
     },
     "grading": {
         "title": "Bewertung",
-        "intro": "Jede Antwort wird einzeln bewertet, nur mit Pseudonym, und am Bewertungsraster geprüft. Leere Antworten bekommen 0 Punkte ohne die KI.",
+        "intro": "Jede Antwort wird einzeln bewertet, mit Pseudonym, und gegen das Bewertungsraster geprüft. Leere Antworten erhalten 0 Punkte ohne KI. Danach vergleicht der Klassenvergleich die Antworten jeder Aufgabe.",
         "start": "{n} Antwort bewerten | {n} Antworten bewerten",
         "startAgain": "{n} weitere Antwort bewerten | {n} weitere Antworten bewerten",
-        "runTitle": "Die Antworten werden bewertet",
+        "runTitle": "Bewerten und vergleichen",
         "answers": "{n} Antwort insgesamt | {n} Antworten insgesamt",
         "readyToGrade": "{n} Antwort bereit zum Bewerten | {n} Antworten bereit zum Bewerten",
         "counts": {
@@ -1309,7 +1309,8 @@
             "stale": "Veraltet",
             "open": "Noch nicht bewertet"
         },
-        "done": "Jede Antwort hat ein Ergebnis: Die Prüfung ist jetzt in der Durchsicht. Bis es den Schritt Durchsicht gibt, sind die Ergebnisse hier zu sehen."
+        "done": "Jede Antwort hat ein Ergebnis: Die Prüfung ist jetzt in der Durchsicht. Bis es den Schritt Durchsicht gibt, sind die Ergebnisse hier zu sehen.",
+        "startCohort": "Klassenvergleich starten ({n} Aufgabe) | Klassenvergleich starten ({n} Aufgaben)"
     },
     "results": {
         "title": "Ergebnisse",
@@ -1519,5 +1520,33 @@
         "showAll": "Alle {n} zeigen",
         "showFewer": "Weniger zeigen",
         "perStudent": "Pro Person"
+    },
+    "cohort": {
+        "title": "Beobachtungen der KI",
+        "info": "Nach der Bewertung schaut der Klassenvergleich alle Antworten einer Aufgabe nebeneinander an (als Text, mit Pseudonym) und weist auf häufige Fehler, unklare Fragen, Lücken im Bewertungsraster und ähnliche Antworten mit verschiedenen Punkten hin. Er ändert nie Punkte. Braucht mindestens 5 von der KI bewertete Antworten.",
+        "outOfDate": "Veraltet",
+        "failed": "Der Klassenvergleich gab für diese Aufgabe kein brauchbares Ergebnis.",
+        "tooFew": "Zu wenige Antworten für einen Klassenvergleich (mindestens 5 von der KI bewertet).",
+        "checkConsistency": "Einheitlichkeit prüfen",
+        "comparedWith": "Verglichen mit: {pseudonyms}.",
+        "column": "Beobachtungen",
+        "off": "Klassenvergleich aus (Prüfungseinstellungen)",
+        "progress": "Klassenvergleich: {done} von {n} Aufgabe fertig | Klassenvergleich: {done} von {n} Aufgaben fertig",
+        "failedCount": "{n} fehlgeschlagen | {n} fehlgeschlagen",
+        "tooFewCount": "{n} mit zu wenigen Antworten | {n} mit zu wenigen Antworten",
+        "types": {
+            "common_mistake": "Häufiger Fehler",
+            "ambiguous_question": "Unklare Frage",
+            "rubric_gap": "Lücke im Raster",
+            "consistency": "Einheitlichkeit"
+        },
+        "states": {
+            "off": "Klassenvergleich aus",
+            "waiting": "Nach der Bewertung der Antworten",
+            "too_few": "Zu wenige Antworten",
+            "to_do": "Noch nicht gemacht",
+            "done": "Fertig",
+            "failed": "Kein brauchbares Ergebnis"
+        }
     }
 }

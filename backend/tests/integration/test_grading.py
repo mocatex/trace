@@ -92,36 +92,6 @@ def first_then(first: Answer, then: Answer) -> Scripted:
     return Scripted(lambda request: first if request.attempt == 1 else then)
 
 
-@pytest.fixture
-def exam(client: TestClient, scan_sets: ScanSets, run_jobs: Callable[[], None]) -> Ready:
-    """Confirmed: 3 copies, 2 exercises each; the first answer blank by the teacher's choice, the
-    others not, so 5 answers go to the AI."""
-    ready = Ready(client, scan_sets, run_jobs)
-    ready.make_ready()
-    for number, sheet in enumerate(s for copy in ready.copies for s in sheets(client, copy)):
-        url: str = f"/api/answer-sheets/{sheet['id']}/blank"
-        assert client.put(url=url, json={"blank": number == 0}).status_code == 200
-    assert ready.confirm().status_code == 200
-    return ready
-
-
-@pytest.fixture
-def grade_with(
-    sessions: sessionmaker[Session], data_dir: DataDir
-) -> Callable[[GraderBackend], None]:
-    """Runs every waiting grading run to its end (or pause), in this thread."""
-
-    def run(grader: GraderBackend) -> None:
-        worker = JobWorker(
-            context=JobContext(session_factory=sessions, data_dir=data_dir, grader=grader),
-            handlers={grading.GRADE_JOB: GradeAnswers()},
-        )
-        while worker.run_next():
-            pass
-
-    return run
-
-
 def start(client: TestClient, exam_id: int) -> Response:
     return client.post(url=f"/api/exams/{exam_id}/grading/run", json={})
 

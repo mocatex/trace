@@ -38,6 +38,9 @@ class Plan:
 
     total: int
     pending: list[Item] = field(default_factory=list)
+    then: list[Item] = field(default_factory=list)
+    """Not done yet either, but started only once every pending item has finished (e.g. a
+    cohort pass, after the answers it compares). Counted in `total`."""
 
 
 class UsageLimitReachedError(Exception):

@@ -2,7 +2,8 @@
 /**
  * One exercise's answers with their results: each answer's picture (as the AI got it) with its
  * points on it, those to grade by hand and the flagged ones first. A click opens the answer in
- * full (`open`, with the order shown, for ← and →).
+ * full (`open`, with the order shown, for ← and →). Above them, what the cohort pass found;
+ * answers a consistency warning names are marked.
  */
 import type { TabsItem } from "@nuxt/ui";
 import { useLocalStorage } from "@vueuse/core";
@@ -10,6 +11,7 @@ import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchExerciseAnswers, type AnswerResult, type ExerciseAnswers } from "@/api/grading";
+import CohortObservations from "@/components/CohortObservations.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -66,12 +68,17 @@ function pointsText(answer: AnswerResult): string {
     });
 }
 
-function open(answer: AnswerResult): void {
+function open(sheetId: number): void {
     emit(
         "open",
-        answer.sheet_id,
+        sheetId,
         answers.value.map((a) => a.sheet_id),
     );
+}
+
+/** Worth a look: flagged by the AI, or named in a consistency warning. */
+function attention(answer: AnswerResult): boolean {
+    return resultLook(answer).color === "warning" || answer.warnings.length > 0;
 }
 </script>
 
@@ -104,6 +111,12 @@ function open(answer: AnswerResult): void {
             </div>
         </div>
 
+        <CohortObservations
+            v-if="found.data.value"
+            :found="found.data.value"
+            @open="(sheetId) => open(sheetId)"
+        />
+
         <UAlert
             v-if="found.error.value"
             color="error"
@@ -128,10 +141,10 @@ function open(answer: AnswerResult): void {
                 <article
                     class="relative flex flex-col gap-2 rounded-lg p-2 ring-1 transition hover:bg-elevated/60 hover:ring-primary"
                     :class="[
-                        resultLook(answer).color === 'warning'
-                            ? 'ring-warning/50'
-                            : resultLook(answer).color === 'error'
-                              ? 'ring-error/50'
+                        resultLook(answer).color === 'error'
+                            ? 'ring-error/50'
+                            : attention(answer)
+                              ? 'ring-warning/50'
                               : 'ring-default',
                         { 'opacity-60': answer.state === 'stale' || answer.state === 'open' },
                     ]"
@@ -145,7 +158,7 @@ function open(answer: AnswerResult): void {
                             class="flex min-w-0 flex-col items-start text-start after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
                             :aria-label="t('results.openAnswer', { copy: answer.copy_number })"
                             data-open
-                            @click="open(answer)"
+                            @click="open(answer.sheet_id)"
                         >
                             <span class="font-semibold text-highlighted">{{
                                 t("regions.copy", { n: answer.copy_number })
@@ -166,6 +179,16 @@ function open(answer: AnswerResult): void {
                             data-points
                         />
                     </div>
+                    <UBadge
+                        v-if="answer.warnings.length > 0"
+                        color="warning"
+                        variant="subtle"
+                        size="sm"
+                        icon="i-lucide-scale"
+                        :label="t('cohort.checkConsistency')"
+                        class="self-start"
+                        data-consistency
+                    />
                     <p v-if="answer.state === 'stale'" class="text-xs text-muted" data-stale-note>
                         {{ t("results.staleShort") }}
                     </p>

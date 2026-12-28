@@ -6,16 +6,20 @@ from decimal import Decimal
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from trace_app.api.answer_sheets import AnswerPartOut, parts_out
 from trace_app.api.deps import ProviderDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
+from trace_app.db.models.cohort import CohortObservation
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Rubric
-from trace_app.services import grading, grading_results
+from trace_app.services import cohort, grading, grading_results
+from trace_app.services.cohort import CohortState, ExerciseCohort
+from trace_app.services.exams import get_exam
 from trace_app.services.grading import GradingProgress
 from trace_app.services.grading_results import AnswerDetail, AnswerResult, AnswerState
 
@@ -38,8 +42,25 @@ class GradingOut(BaseModel):
     """Graded on an older rubric or picture: graded again by the next run."""
     open: int
     """Not graded yet."""
+    cohort: CohortCountsOut
     run: JobOut | None
     """The latest run."""
+
+
+class CohortCountsOut(BaseModel):
+    """The exam's exercises by the state of their cohort pass (spec §4.5, pass 2)."""
+
+    on: bool
+    """The exam's "Cohort pass" setting."""
+    to_do: int
+    """Ready: every answer is graded, the pass isn't made yet (or is out of date)."""
+    waiting: int
+    """Made by the next run once its answers are graded."""
+    done: int
+    failed: int
+    """No usable result in two tries: redone only once its grades change."""
+    too_few: int
+    """Fewer than 5 answers graded by the AI: no pass."""
 
 
 class RunIn(BaseModel):
@@ -49,8 +70,17 @@ class RunIn(BaseModel):
     """The run pauses by itself at this time."""
 
 
-def _out(found: GradingProgress) -> GradingOut:
+def _out(found: GradingProgress, cohorts: dict[int, ExerciseCohort]) -> GradingOut:
+    states: list[CohortState] = [c.state for c in cohorts.values()]
     return GradingOut(
+        cohort=CohortCountsOut(
+            on="off" not in states,
+            to_do=states.count("to_do"),
+            waiting=states.count("waiting"),
+            done=states.count("done"),
+            failed=states.count("failed"),
+            too_few=states.count("too_few"),
+        ),
         answers=found.answers,
         graded=found.graded,
         blank=found.blank,
@@ -62,9 +92,14 @@ def _out(found: GradingProgress) -> GradingOut:
     )
 
 
+def _progress(session: Session, exam_id: int) -> GradingOut:
+    found: GradingProgress = grading.progress(session, exam_id)
+    return _out(found, cohort.states(session, get_exam(session, exam_id)))
+
+
 @router.get(path="/exams/{exam_id}/grading")
 def get_grading(exam_id: int, session: SessionDep) -> GradingOut:
-    return _out(grading.progress(session, exam_id))
+    return _progress(session, exam_id)
 
 
 @router.post(path="/exams/{exam_id}/grading/run", status_code=status.HTTP_201_CREATED)
@@ -83,7 +118,7 @@ def start_run(
         start_at=body.start_at,
         end_at=body.end_at,
     )
-    return _out(grading.progress(session, exam_id))
+    return _progress(session, exam_id)
 
 
 class RunExamOut(BaseModel):
@@ -132,11 +167,15 @@ class ExerciseResultOut(BaseModel):
     open: int
     mean_points: Points | None
     """Average of the answers with a current result (blank ones count as 0); None without."""
+    cohort: CohortState
+    observations: int
+    """Of its current cohort pass: observations and consistency warnings."""
 
 
 @router.get(path="/exams/{exam_id}/grading/results")
 def exercise_results(exam_id: int, session: SessionDep) -> list[ExerciseResultOut]:
     """Every exercise, form by form, with how its answers were graded."""
+    cohorts: dict[int, ExerciseCohort] = cohort.states(session, get_exam(session, exam_id))
     return [
         ExerciseResultOut(
             exercise_id=found.exercise.id,
@@ -152,6 +191,8 @@ def exercise_results(exam_id: int, session: SessionDep) -> list[ExerciseResultOu
             stale=found.states["stale"],
             open=found.states["open"],
             mean_points=found.mean,
+            cohort=cohorts[found.exercise.id].state,
+            observations=len(_current(cohorts[found.exercise.id])),
         )
         for found in grading_results.exercise_results(session, exam_id)
     ]
@@ -170,6 +211,42 @@ class StudentNameOut(BaseModel):
     first_name: str
 
 
+class ObservationOut(BaseModel):
+    id: int
+    type: str
+    """common_mistake, ambiguous_question, rubric_gap; or consistency (a warning)."""
+    description: str
+    pseudonyms: list[str]
+    acknowledged_at: datetime | None
+
+
+def _observation_out(observation: CohortObservation) -> ObservationOut:
+    return ObservationOut(
+        id=observation.id,
+        type=observation.type,
+        description=observation.description,
+        pseudonyms=list(observation.pseudonyms),
+        acknowledged_at=observation.acknowledged_at,
+    )
+
+
+def _current(found: ExerciseCohort) -> list[CohortObservation]:
+    """The observations of the exercise's current cohort pass; none if it has none."""
+    if found.state != "done" or found.latest is None:
+        return []
+    return list(found.latest.observations)
+
+
+def _warnings(found: ExerciseCohort) -> dict[str, list[CohortObservation]]:
+    """The current consistency warnings, by each pseudonym they name."""
+    named: dict[str, list[CohortObservation]] = {}
+    for observation in _current(found):
+        if observation.type == "consistency":
+            for pseudonym in observation.pseudonyms:
+                named.setdefault(pseudonym, []).append(observation)
+    return named
+
+
 class AnswerResultOut(BaseModel):
     sheet_id: int
     copy_id: int
@@ -181,6 +258,8 @@ class AnswerResultOut(BaseModel):
     points: Points | None
     """The latest grade's (also a stale one's); None without points."""
     flags: list[FlagOut]
+    warnings: list[int]
+    """Ids of the current consistency warnings that name this answer."""
     parts: list[AnswerPartOut]
 
 
@@ -191,18 +270,29 @@ class ExerciseAnswersOut(BaseModel):
     max_points: PositivePoints
     answers: list[AnswerResultOut]
     """By copy number."""
+    cohort: CohortState
+    observations: list[ObservationOut]
+    """Of the newest cohort pass: current if `cohort` is done, else out of date."""
 
 
 @router.get(path="/exercises/{exercise_id}/results")
 def exercise_answers(exercise_id: int, session: SessionDep) -> ExerciseAnswersOut:
     """Every copy's answer to the exercise with its latest result."""
     exercise, results = grading_results.answers_of_exercise(session, exercise_id)
+    found: ExerciseCohort = cohort.states(session, get_exam(session, exercise.form.exam_id))[
+        exercise.id
+    ]
+    warnings: dict[str, list[CohortObservation]] = _warnings(found)
     return ExerciseAnswersOut(
         exercise_id=exercise.id,
         label=exercise.label,
         title=exercise.title,
         max_points=exercise.max_points,
-        answers=[answer_out(result) for result in results],
+        answers=[answer_out(result, warnings) for result in results],
+        cohort=found.state,
+        observations=[_observation_out(o) for o in found.latest.observations]
+        if found.latest is not None
+        else [],
     )
 
 
@@ -255,6 +345,8 @@ class AnswerDetailOut(BaseModel):
     """The latest grade, also a stale one (`answer.state` says which)."""
     calls: list[CallOut]
     """Every AI request about this answer, newest first."""
+    warnings: list[ObservationOut]
+    """The current consistency warnings that name this answer."""
 
 
 @router.get(path="/answer-sheets/{sheet_id}/result")
@@ -262,8 +354,14 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
     """One answer's result in full, with the AI calls behind it."""
     detail: AnswerDetail = grading_results.answer_detail(session, sheet_id)
     grade: AIGrade | None = detail.result.grade
+    found: ExerciseCohort = cohort.states(session, get_exam(session, detail.exercise.form.exam_id))[
+        detail.exercise.id
+    ]
+    warnings: list[CohortObservation] = _warnings(found).get(
+        detail.result.answer.sheet.pseudonym, []
+    )
     return AnswerDetailOut(
-        answer=answer_out(detail.result),
+        answer=answer_out(detail.result, _warnings(found)),
         exercise_id=detail.exercise.id,
         label=detail.exercise.label,
         title=detail.exercise.title,
@@ -273,11 +371,15 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
             _call_out(call, of_grade=grade is not None and call.id == grade.llm_call_id)
             for call in detail.calls
         ],
+        warnings=[_observation_out(o) for o in warnings],
     )
 
 
-def answer_out(result: AnswerResult) -> AnswerResultOut:
-    """An answer's latest result, as the Grading step and the Evaluation step show it."""
+def answer_out(
+    result: AnswerResult, warnings: dict[str, list[CohortObservation]] | None = None
+) -> AnswerResultOut:
+    """An answer's latest result, as the Grading step and the Evaluation step show it;
+    `warnings`: the current consistency warnings by pseudonym (none if not given)."""
     grade: AIGrade | None = result.grade
     student = result.student
     return AnswerResultOut(
@@ -293,6 +395,7 @@ def answer_out(result: AnswerResult) -> AnswerResultOut:
         state=result.state,
         points=grade.points if grade is not None else None,
         flags=_flags(grade.flags) if grade is not None else [],
+        warnings=[o.id for o in (warnings or {}).get(result.answer.sheet.pseudonym, [])],
         parts=parts_out(result.answer),
     )
 

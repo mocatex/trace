@@ -27,6 +27,7 @@ function compared(sheet: number, exercise: number, teacher: number, ai: number):
             state: "graded",
             points: ai,
             flags: [],
+            warnings: [],
             parts: [],
         },
         exercise_id: exercise,

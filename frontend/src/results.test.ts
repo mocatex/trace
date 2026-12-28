@@ -14,6 +14,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         state: "graded",
         points: 3,
         flags: [],
+        warnings: [],
         parts: [],
         ...changes,
     };

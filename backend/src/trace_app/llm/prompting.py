@@ -86,11 +86,12 @@ def _address(language: Language, address: Address) -> str:
     return 'formally, with "Sie"' if address == "sie" else 'informally, with "du"'
 
 
-def exercise_blocks(exercise: ExerciseForGrading) -> list[Block]:
-    """The exercise as the AI reads it: text, with each placed figure as a picture."""
+def exercise_blocks(exercise: ExerciseForGrading, version: str = PROMPT_VERSION) -> list[Block]:
+    """The exercise as the AI reads it: text, with each placed figure as a picture. `version`:
+    the prompt file whose `exercise` part to fill in."""
     title: str = (exercise.title or "").strip()
     label: str = exercise.label + (f": {title}" if title else "")
-    text: str = prompt_parts(PROMPT_VERSION)["exercise"].substitute(
+    text: str = prompt_parts(version)["exercise"].substitute(
         label=label,
         max_points=points_text(exercise.max_points),
         point_step=points_text(exercise.point_step),

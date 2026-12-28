@@ -64,6 +64,7 @@ function grading(counts: Partial<Grading>): Grading {
         flagged: 0,
         stale: 0,
         open: 0,
+        cohort: { on: true, to_do: 0, waiting: 0, done: 0, failed: 0, too_few: 0 },
         run: null,
         ...counts,
     };
@@ -120,6 +121,18 @@ describe("GradingRun", () => {
         expect(startGrading).toHaveBeenCalledWith(5, undefined);
         expect(startButton()).toBeNull(); // a run is on its way
         expect(run.findComponent(JobProgress as Component).exists()).toBe(true);
+    });
+
+    it("offers the cohort pass when only it is left, and says how far it is", async () => {
+        const cohort = { on: true, to_do: 2, waiting: 0, done: 3, failed: 1, too_few: 1 };
+        vi.mocked(fetchGrading).mockResolvedValue(
+            grading({ graded: 30, cohort, run: job("cancelled") }),
+        );
+        await mountRun();
+        expect(startButton()?.textContent.trim()).toBe("Run the cohort pass (2 exercises)");
+        expect(document.querySelector("[data-cohort-line]")?.textContent.trim()).toBe(
+            "Cohort pass: 3 of 6 exercises done · 1 failed · 1 with too few answers",
+        );
     });
 
     it("before the first grade: one line instead of tiles full of zeros", async () => {

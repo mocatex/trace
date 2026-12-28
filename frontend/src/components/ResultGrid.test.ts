@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
-import { fetchExerciseAnswers, type AnswerResult } from "@/api/grading";
+import { fetchExerciseAnswers, type AnswerResult, type ExerciseAnswers } from "@/api/grading";
 import { i18n } from "@/i18n";
 import { showNames } from "@/results";
 
@@ -22,6 +22,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         state: "graded",
         points: 3,
         flags: [],
+        warnings: [],
         parts: [
             {
                 page: 1,
@@ -38,7 +39,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
 let wrapper: VueWrapper | undefined;
 let opened: [number, number[]][] = [];
 
-async function mountGrid(): Promise<void> {
+async function mountGrid(changes: Partial<ExerciseAnswers> = {}): Promise<void> {
     vi.mocked(fetchExerciseAnswers).mockResolvedValue({
         exercise_id: 5,
         label: "2",
@@ -53,6 +54,9 @@ async function mountGrid(): Promise<void> {
             }),
             answer(4, { state: "blank", points: 0 }),
         ],
+        cohort: "too_few",
+        observations: [],
+        ...changes,
     });
     wrapper = mount(
         defineComponent(
@@ -109,5 +113,53 @@ describe("ResultGrid", () => {
         await mountGrid();
         cards()[1]?.querySelector<HTMLButtonElement>("[data-open]")?.click();
         expect(opened).toEqual([[30, [20, 30, 10, 40]]]);
+    });
+
+    it("shows what the cohort pass found, marks the answers a warning names, opens them", async () => {
+        const warning = {
+            id: 9,
+            type: "consistency",
+            description: "Same mistake, 1 and 3 points.",
+            pseudonyms: ["K7M2-Q9X1", "K7M2-Q9X4"],
+            acknowledged_at: null,
+        };
+        await mountGrid({
+            cohort: "done",
+            observations: [warning],
+            answers: [answer(4, { state: "blank", points: 0 }), answer(1, { warnings: [9] })],
+        });
+        const found = document.querySelector("[data-observations]");
+        expect(found?.textContent).toContain("Same mistake, 1 and 3 points.");
+        expect(found?.querySelector("[data-out-of-date]")).toBeNull();
+        // The warned answer needs a look: first, and marked.
+        expect(cards().map((c) => c.dataset.answer)).toEqual(["10", "40"]);
+        expect(cards()[0]?.querySelector("[data-consistency]")?.textContent).toContain(
+            "Check consistency",
+        );
+        expect(cards()[1]?.querySelector("[data-consistency]")).toBeNull();
+        document.querySelectorAll<HTMLButtonElement>("[data-named]")[1]?.click();
+        expect(opened).toEqual([[40, [10, 40]]]);
+    });
+
+    it("keeps an older pass's findings visible, marked out of date; says when there are too few", async () => {
+        const mistake = {
+            id: 3,
+            type: "common_mistake",
+            description: "Many forget the unit.",
+            pseudonyms: [],
+            acknowledged_at: null,
+        };
+        await mountGrid({ cohort: "waiting", observations: [mistake] });
+        expect(document.querySelector("[data-out-of-date]")).not.toBeNull();
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        await mountGrid();
+        expect(document.querySelector("[data-observations]")).toBeNull();
+        expect(document.querySelector("[data-cohort-too-few]")).not.toBeNull();
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        await mountGrid({ cohort: "done", observations: [] }); // nothing found: nothing shown
+        expect(document.querySelector("[data-observations]")).toBeNull();
+        expect(document.querySelector("[data-cohort-too-few]")).toBeNull();
     });
 });
