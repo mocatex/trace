@@ -2249,6 +2249,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/answer-sheets/{sheet_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Note
+         * @description Sets or removes the answer's note; its grade is then out of date. 409
+         *     `note_names_student`, `answer_blank`, `exam_not_graded`, `not_pseudonymized`.
+         */
+        put: operations["save_note_api_answer_sheets__sheet_id__note_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/answer-sheets/{sheet_id}/regrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regrade
+         * @description Grades the answer again right away, with its note. 409 `regrade_running`,
+         *     `grader_unavailable`, `answer_blank`, `exam_not_graded`, `not_pseudonymized`.
+         */
+        post: operations["regrade_api_answer_sheets__sheet_id__regrade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/{exam_id}/calibration": {
         parameters: {
             query?: never;
@@ -2524,6 +2566,9 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["ObservationOut"][];
             example: components["schemas"]["ExampleResultOut"] | null;
+            /** Note */
+            note: string | null;
+            regrading: components["schemas"]["JobOut"] | null;
         };
         /** AnswerPartOut */
         AnswerPartOut: {
@@ -3766,6 +3811,8 @@ export interface components {
             flags: components["schemas"]["FlagOut"][];
             /** Rubric Version */
             rubric_version: number | null;
+            /** Teacher Context */
+            teacher_context: string | null;
             /**
              * Created At
              * Format: date-time
@@ -4270,6 +4317,11 @@ export interface components {
              * @default
              */
             sample_solution: string;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /** Note */
+            note?: string | null;
         };
         /** ObservationOut */
         ObservationOut: {
@@ -10983,6 +11035,108 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_note_api_answer_sheets__sheet_id__note_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regrade_api_answer_sheets__sheet_id__regrade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

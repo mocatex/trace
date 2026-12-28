@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from trace_app.api.answer_sheets import AnswerPartOut, parts_out
@@ -18,7 +18,7 @@ from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Rubric
-from trace_app.services import calibration, cohort, grading, grading_results
+from trace_app.services import calibration, cohort, grading, grading_results, teacher_notes
 from trace_app.services.cohort import CohortState, ExerciseCohort
 from trace_app.services.exams import get_exam
 from trace_app.services.grading import GradingProgress
@@ -344,6 +344,8 @@ class GradeOut(BaseModel):
     feedback: str
     flags: list[FlagOut]
     rubric_version: int | None
+    teacher_context: str | None
+    """The teacher's note this grade was made with (re-run with context)."""
     created_at: datetime
 
 
@@ -379,6 +381,10 @@ class AnswerDetailOut(BaseModel):
     """The current consistency warnings that name this answer."""
     example: ExampleResultOut | None
     """A calibration example: the teacher's points beside the AI's grade, which counts."""
+    note: str | None
+    """The teacher's note on the answer: goes into every grading of it until removed."""
+    regrading: JobOut | None
+    """The answer's re-run that hasn't finished."""
 
 
 class ExampleResultOut(BaseModel):
@@ -414,7 +420,34 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
         ],
         warnings=[_observation_out(o) for o in warnings],
         example=None if detail.result.example is None else _example_out(detail),
+        note=detail.result.answer.sheet.teacher_note,
+        regrading=None
+        if (job := teacher_notes.regrading(session, sheet_id)) is None
+        else JobOut.model_validate(job),
     )
+
+
+class NoteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=teacher_notes.MAX_NOTE)
+    """Empty or None: the note goes."""
+
+
+@router.put(path="/answer-sheets/{sheet_id}/note")
+def save_note(sheet_id: int, body: NoteIn, session: SessionDep) -> AnswerDetailOut:
+    """Sets or removes the answer's note; its grade is then out of date. 409
+    `note_names_student`, `answer_blank`, `exam_not_graded`, `not_pseudonymized`."""
+    teacher_notes.save_note(session, sheet_id, body.note)
+    return answer_result(sheet_id, session)
+
+
+@router.post(path="/answer-sheets/{sheet_id}/regrade", status_code=status.HTTP_201_CREATED)
+def regrade(sheet_id: int, session: SessionDep, provider: ProviderDep) -> AnswerDetailOut:
+    """Grades the answer again right away, with its note. 409 `regrade_running`,
+    `grader_unavailable`, `answer_blank`, `exam_not_graded`, `not_pseudonymized`."""
+    teacher_notes.regrade(
+        session, sheet_id, grader_ready=provider is not None and provider.available
+    )
+    return answer_result(sheet_id, session)
 
 
 def _example_out(detail: AnswerDetail) -> ExampleResultOut:
@@ -495,6 +528,7 @@ def _grade_out(grade: AIGrade, detail: AnswerDetail) -> GradeOut:
         feedback=grade.feedback,
         flags=_flags(grade.flags),
         rubric_version=detail.rubric_version,
+        teacher_context=grade.teacher_context,
         created_at=grade.created_at,
     )
 

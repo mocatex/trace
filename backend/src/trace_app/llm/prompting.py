@@ -25,7 +25,7 @@ from trace_app.domain.rubric import Rubric
 from trace_app.llm.backend import Block, GradeRequest, ImageBlock, TextBlock
 from trace_app.llm.schema import grade_schema
 
-PROMPT_VERSION: Final[str] = "grade_v2"
+PROMPT_VERSION: Final[str] = "grade_v3"
 
 _FIGURE: Final[re.Pattern[str]] = re.compile(
     r"!\[([^\]]*)\]\(<?figure:([a-z0-9][a-z0-9_-]*)>?\)", flags=re.IGNORECASE
@@ -75,6 +75,8 @@ class AnswerForGrading:
     pseudonym: str
     pictures: Sequence[bytes]
     """PNG, in order: one per region of the answer (more than one when it continues)."""
+    note: str | None = None
+    """The teacher's note about this answer (re-run with context), after its pictures."""
 
 
 @cache
@@ -240,6 +242,8 @@ def answer_blocks(answer: AnswerForGrading, problems: Sequence[GradeProblem] = (
         ),
         *(ImageBlock(media_type="image/png", data=picture) for picture in answer.pictures),
     ]
+    if answer.note is not None:
+        blocks.append(TextBlock(prompt_parts(PROMPT_VERSION)["note"].substitute(note=answer.note)))
     if problems:
         blocks.append(
             TextBlock(

@@ -1044,7 +1044,11 @@
         "calibration_not_ready": "Grade the calibration examples of every exercise first.",
         "no_other_answer": "There is no other written answer to swap in.",
         "too_few_examples": "An exercise keeps at least 2 examples.",
-        "points_invalid": "These points don't fit the rubric."
+        "points_invalid": "These points don't fit the rubric.",
+        "note_names_student": "The note contains a student's name. It goes to the AI, so leave the name out.",
+        "answer_blank": "A blank answer isn't sent to the AI.",
+        "regrade_running": "This answer is already being graded again.",
+        "exam_not_graded": "This exam's answers can only be graded again while it's being graded or reviewed."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1569,5 +1573,17 @@
         "exerciseReady": "Ready",
         "badge": "Your example",
         "panelTitle": "Your example grade"
+    },
+    "notes": {
+        "gradeAgain": "Grade again",
+        "regrading": "Being graded again …",
+        "label": "Note for the AI",
+        "help": "E.g. what a hard-to-read part says. Never a name: the note goes to the AI.",
+        "placeholder": "e.g. The student wrote x = 5, not x = 3.",
+        "yours": "Your note",
+        "info": "Goes to the AI with this answer every time it's graded, until you remove it.",
+        "remove": "Remove",
+        "used": "The current grade was made with this note.",
+        "notUsed": "The current grade was made without this note: grade again to use it."
     }
 }

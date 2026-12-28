@@ -2,15 +2,20 @@
 /**
  * One answer's result in full, in a side panel over the results: the picture as the AI got it
  * beside what the AI made of it (transcription, points per criterion with comments, feedback
- * to the student, flags, consistency warnings), and, folded, the AI calls behind it. ← and → go through the answers
- * in the order the grid shows them. Read only; the review (M11) adds Approve and Override.
+ * to the student, flags, consistency warnings), and, folded, the AI calls behind it. ← and →
+ * go through the answers in the order the grid shows them. "Grade again" sends the answer to
+ * the AI once more, with an optional note from the teacher that stays with the answer; `changed`
+ * once that grade is in. The review (M11) adds Approve and Override.
  */
+import { useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import {
     fetchAnswerDetail,
+    regradeAnswer,
+    saveNote,
     type AnswerCall,
     type AnswerDetail,
     type AnswerResult,
@@ -18,6 +23,7 @@ import {
 import InfoTip from "@/components/InfoTip.vue";
 import InlineCode from "@/components/InlineCode.vue";
 import { useFormat } from "@/composables/useFormat";
+import { POLL_MS } from "@/composables/useJob";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { resultLook, showNames } from "@/results";
@@ -28,16 +34,104 @@ const props = defineProps<{
 }>();
 /** The answer shown; undefined: the panel is closed. */
 const sheetId = defineModel<number | undefined>("sheetId");
+const emit = defineEmits<{
+    /** An answer was graded again (or its note changed): results shown elsewhere load again. */
+    changed: [];
+}>();
 
 const { t } = useI18n();
 const format = useFormat();
+const toast = useToast();
 
 const detail = useResource<AnswerDetail | null>(() =>
     sheetId.value === undefined ? Promise.resolve(null) : fetchAnswerDetail(sheetId.value),
 );
 watch(sheetId, () => {
     detail.data.value = undefined; // not the last answer meanwhile
+    noteFormOpen.value = false;
     void detail.reload();
+});
+
+// ---- Grade again, with the teacher's note ----
+
+/** The form for "Grade again" (with the note to send along) is open. */
+const noteFormOpen = ref<boolean>(false);
+const noteText = ref<string>("");
+const sending = ref<boolean>(false);
+/** Blank answers aren't sent to the AI. */
+const canRegrade = computed<boolean>(
+    () => detail.data.value != null && detail.data.value.answer.state !== "blank",
+);
+const regrading = computed<boolean>(() => detail.data.value?.regrading != null);
+
+function openNoteForm(): void {
+    noteText.value = detail.data.value?.note ?? "";
+    noteFormOpen.value = true;
+}
+
+function fail(error: unknown): void {
+    toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
+}
+
+/** Saves the note if it changed, then sends the answer to the AI again. */
+async function gradeAgain(): Promise<void> {
+    const id: number | undefined = sheetId.value;
+    if (id === undefined || sending.value) {
+        return;
+    }
+    sending.value = true;
+    try {
+        if (noteText.value.trim() !== (detail.data.value?.note ?? "")) {
+            detail.data.value = await saveNote(id, noteText.value);
+            emit("changed");
+        }
+        detail.data.value = await regradeAnswer(id);
+        noteFormOpen.value = false;
+    } catch (error: unknown) {
+        fail(error);
+    } finally {
+        sending.value = false;
+    }
+}
+
+/** The note goes: the answer's grade is out of date until it's graded again. */
+async function removeNote(): Promise<void> {
+    const id: number | undefined = sheetId.value;
+    if (id === undefined || sending.value) {
+        return;
+    }
+    sending.value = true;
+    try {
+        detail.data.value = await saveNote(id, "");
+        emit("changed");
+    } catch (error: unknown) {
+        fail(error);
+    } finally {
+        sending.value = false;
+    }
+}
+
+// While the answer is graded again, its result follows; once in, the grid loads again.
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(regrading, (now, before) => {
+    clearTimeout(timer);
+    if (now) {
+        timer = setTimeout(() => void detail.reload(), POLL_MS);
+    } else if (before) {
+        emit("changed");
+    }
+});
+watch(
+    () => detail.data.value,
+    () => {
+        if (regrading.value) {
+            clearTimeout(timer);
+            timer = setTimeout(() => void detail.reload(), POLL_MS);
+        }
+    },
+);
+onBeforeUnmount(() => {
+    clearTimeout(timer);
 });
 
 const open = computed<boolean>({
@@ -141,6 +235,8 @@ function toggleRaw(id: number): void {
 }
 
 const callsOpen = ref<boolean>(false);
+/** The teacher's own grade of a calibration example: folded at first. */
+const exampleOpen = ref<boolean>(false);
 
 function callColor(call: AnswerCall): "success" | "warning" | "error" {
     return call.status === "ok" ? "success" : call.status === "invalid" ? "warning" : "error";
@@ -270,6 +366,103 @@ function seconds(ms: number): string {
                             "
                             data-state-badge
                         />
+                        <UButton
+                            v-if="canRegrade && !noteFormOpen && !regrading"
+                            class="ms-auto"
+                            size="sm"
+                            color="neutral"
+                            variant="outline"
+                            icon="i-lucide-refresh-cw"
+                            :label="t('notes.gradeAgain')"
+                            data-grade-again
+                            @click="openNoteForm"
+                        />
+                    </div>
+
+                    <p
+                        v-if="regrading"
+                        class="flex items-center gap-2 text-sm text-muted"
+                        data-regrading
+                    >
+                        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+                        {{ t("notes.regrading") }}
+                    </p>
+
+                    <form
+                        v-if="noteFormOpen"
+                        class="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-default"
+                        data-note-form
+                        @submit.prevent="gradeAgain"
+                    >
+                        <UFormField
+                            :label="t('notes.label')"
+                            :hint="t('common.optional')"
+                            :help="t('notes.help')"
+                        >
+                            <UTextarea
+                                v-model="noteText"
+                                :rows="3"
+                                :maxlength="2000"
+                                autofocus
+                                :placeholder="t('notes.placeholder')"
+                                class="w-full"
+                                data-note-text
+                            />
+                        </UFormField>
+                        <div class="flex justify-end gap-2">
+                            <UButton
+                                color="neutral"
+                                variant="ghost"
+                                :label="t('common.cancel')"
+                                @click="noteFormOpen = false"
+                            />
+                            <UButton
+                                type="submit"
+                                icon="i-lucide-refresh-cw"
+                                :label="t('notes.gradeAgain')"
+                                :loading="sending"
+                                data-send-again
+                            />
+                        </div>
+                    </form>
+                    <div
+                        v-else-if="detail.data.value.note"
+                        class="flex flex-col gap-1 rounded-lg bg-elevated/50 p-3 text-sm"
+                        data-note
+                    >
+                        <div class="flex items-center gap-2">
+                            <UIcon name="i-lucide-message-square-text" class="size-4 text-muted" />
+                            <span class="font-medium text-highlighted">{{ t("notes.yours") }}</span>
+                            <InfoTip :text="t('notes.info')" />
+                            <UButton
+                                class="ms-auto"
+                                size="xs"
+                                color="neutral"
+                                variant="ghost"
+                                icon="i-lucide-pencil"
+                                :label="t('common.edit')"
+                                :disabled="sending || regrading"
+                                @click="openNoteForm"
+                            />
+                            <UButton
+                                size="xs"
+                                color="neutral"
+                                variant="ghost"
+                                icon="i-lucide-x"
+                                :label="t('notes.remove')"
+                                :disabled="sending || regrading"
+                                data-remove-note
+                                @click="removeNote"
+                            />
+                        </div>
+                        <p class="whitespace-pre-wrap">{{ detail.data.value.note }}</p>
+                        <p class="text-xs text-muted" data-note-used>
+                            {{
+                                detail.data.value.grade?.teacher_context === detail.data.value.note
+                                    ? t("notes.used")
+                                    : t("notes.notUsed")
+                            }}
+                        </p>
                     </div>
 
                     <UAlert
@@ -409,53 +602,74 @@ function seconds(ms: number): string {
 
                     <section
                         v-if="detail.data.value.example"
-                        class="flex flex-col gap-2"
+                        class="rounded-lg ring-1 ring-default"
                         data-example
                     >
-                        <h3 class="flex items-center gap-2 font-semibold text-highlighted">
-                            <UIcon name="i-lucide-graduation-cap" class="size-4 text-muted" />
-                            {{ t("calibration.panelTitle") }}
-                            <span
-                                v-if="detail.data.value.example.points !== null"
-                                class="font-normal text-muted tabular-nums"
+                        <UCollapsible v-model:open="exampleOpen">
+                            <button
+                                type="button"
+                                class="flex w-full items-center gap-2 p-3 text-start text-sm font-medium text-highlighted"
+                                data-example-toggle
                             >
-                                ·
-                                {{
-                                    t("results.points", {
-                                        points: format.points(detail.data.value.example.points),
-                                        max: format.points(detail.data.value.max_points),
-                                    })
-                                }}
-                            </span>
-                            <InfoTip :text="t('calibration.panelNote')" />
-                        </h3>
-                        <ul
-                            v-if="detail.data.value.example.breakdown.length > 0"
-                            class="divide-y divide-default overflow-hidden rounded-lg ring-1 ring-default"
-                        >
-                            <li
-                                v-for="item in detail.data.value.example.breakdown"
-                                :key="item.criterion_id"
-                                class="flex items-start gap-4 p-3"
-                                data-criterion
-                            >
-                                <InlineCode
-                                    class="min-w-0 flex-1 text-sm font-medium text-highlighted"
-                                    :text="item.description || item.criterion_id"
+                                <UIcon name="i-lucide-graduation-cap" class="size-4 text-muted" />
+                                {{ t("calibration.panelTitle") }}
+                                <span
+                                    v-if="detail.data.value.example.points !== null"
+                                    class="font-normal text-muted tabular-nums"
+                                >
+                                    ·
+                                    {{
+                                        t("results.points", {
+                                            points: format.points(detail.data.value.example.points),
+                                            max: format.points(detail.data.value.max_points),
+                                        })
+                                    }}
+                                </span>
+                                <InfoTip :text="t('calibration.panelNote')" />
+                                <UIcon
+                                    name="i-lucide-chevron-down"
+                                    class="ms-auto size-4 text-muted transition"
+                                    :class="{ 'rotate-180': exampleOpen }"
                                 />
-                                <span class="shrink-0 text-sm font-semibold tabular-nums">{{
-                                    item.max_points === null
-                                        ? format.points(item.points)
-                                        : t("results.points", {
-                                              points: format.points(item.points),
-                                              max: format.points(item.max_points),
-                                          })
-                                }}</span>
-                            </li>
-                        </ul>
-                        <p v-if="detail.data.value.example.comment" class="text-sm text-muted">
-                            {{ detail.data.value.example.comment }}
-                        </p>
+                            </button>
+                            <template #content>
+                                <div class="flex flex-col gap-2 border-t border-default p-3">
+                                    <ul
+                                        v-if="detail.data.value.example.breakdown.length > 0"
+                                        class="divide-y divide-default overflow-hidden rounded-lg ring-1 ring-default"
+                                    >
+                                        <li
+                                            v-for="item in detail.data.value.example.breakdown"
+                                            :key="item.criterion_id"
+                                            class="flex items-start gap-4 p-3"
+                                            data-criterion
+                                        >
+                                            <InlineCode
+                                                class="min-w-0 flex-1 text-sm font-medium text-highlighted"
+                                                :text="item.description || item.criterion_id"
+                                            />
+                                            <span
+                                                class="shrink-0 text-sm font-semibold tabular-nums"
+                                                >{{
+                                                    item.max_points === null
+                                                        ? format.points(item.points)
+                                                        : t("results.points", {
+                                                              points: format.points(item.points),
+                                                              max: format.points(item.max_points),
+                                                          })
+                                                }}</span
+                                            >
+                                        </li>
+                                    </ul>
+                                    <p
+                                        v-if="detail.data.value.example.comment"
+                                        class="text-sm text-muted"
+                                    >
+                                        {{ detail.data.value.example.comment }}
+                                    </p>
+                                </div>
+                            </template>
+                        </UCollapsible>
                     </section>
 
                     <section

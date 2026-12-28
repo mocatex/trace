@@ -20,6 +20,10 @@ const props = defineProps<{
     /** Changes whenever the run has graded more: everything loads again. */
     version: string;
 }>();
+const emit = defineEmits<{
+    /** An answer was graded again or its note changed: the run's counts load again. */
+    changed: [];
+}>();
 
 const { t } = useI18n();
 const format = useFormat();
@@ -48,6 +52,13 @@ const exerciseId = computed<number | undefined>(
 
 /** The answer open in the side panel, and the grid's order for ← and →. */
 const openSheet = ref<number>();
+/** Counts up when the answer panel changed an answer (graded again, its note). */
+const panelChanges = ref<number>(0);
+function panelChanged(): void {
+    panelChanges.value++;
+    void results.reload();
+    emit("changed");
+}
 const order = ref<number[]>([]);
 
 function openAnswer(sheetId: number, shown: number[]): void {
@@ -206,11 +217,11 @@ function share(result: ExerciseResult): number {
             <ResultGrid
                 v-if="exerciseId !== undefined"
                 :exercise-id="exerciseId"
-                :version="version"
+                :version="`${version}-${String(panelChanges)}`"
                 @open="openAnswer"
             />
         </template>
 
-        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" />
+        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" @changed="panelChanged" />
     </section>
 </template>

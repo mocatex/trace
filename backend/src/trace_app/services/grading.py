@@ -60,7 +60,7 @@ from trace_app.llm.prompting import (
     Figure,
     grade_request,
 )
-from trace_app.services import blanks, calibration
+from trace_app.services import blanks, calibration, teacher_notes
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam, cut_part
 from trace_app.services.errors import ConflictError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
@@ -77,8 +77,8 @@ GRADE_JOB: Final[str] = "grade"
 
 def input_version(answer: Answer) -> str:
     """What a grade of the answer is about: its pictures (or typed text), whether it's blank,
-    and the exercise's calibration examples (if any). A grade made on another version is
-    stale."""
+    the exercise's calibration examples and the teacher's note (if any). A grade made on another
+    version is stale."""
     sheet: AnswerSheet = answer.sheet
     inputs: list[object] = [
         [part.version for part in answer.parts],
@@ -89,6 +89,8 @@ def input_version(answer: Answer) -> str:
     examples: str | None = calibration.exercise_fingerprint(sheet.exercise)
     if examples is not None:  # without: the same version as before examples existed
         inputs.append(examples)
+    if sheet.teacher_note is not None:  # without: the same version as before notes existed
+        inputs.append(["note", sheet.teacher_note])
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()[:12]
 
 
@@ -267,6 +269,7 @@ def stop_runs(session: Session, exam_id: int) -> None:
     for run in _runs(session, exam_id):
         if JobStatus(run.status) not in FINISHED:
             cancel_job(session, run.id)
+    teacher_notes.stop_regrades(session, exam_id)
 
 
 # ---- Grading one answer ----------------------------------------------------------------------
@@ -292,6 +295,8 @@ class _Graded:
     rubric_version_id: int
     version: str
     result: _Result
+    note: str | None = None
+    """The teacher's note the call got: kept with the grade."""
 
 
 @dataclass(frozen=True)
@@ -309,13 +314,19 @@ class _Task:
 
 
 def grade_answer(
-    sessions: sessionmaker[Session], data_dir: DataDir, grader: GraderBackend, sheet_id: int
+    sessions: sessionmaker[Session],
+    data_dir: DataDir,
+    grader: GraderBackend,
+    sheet_id: int,
+    *,
+    again: bool = False,
 ) -> None:
-    """Grades one answer, unless it has a current result already (or is gone). 409
+    """Grades one answer, unless it has a current result already (or is gone); `again`: also
+    then (the teacher asked to grade it again). 409
     `not_pseudonymized` if the exam isn't confirmed (the run fails). UsageLimitReachedError:
     the run pauses, the answer stays open. GraderUnavailableError: the run fails."""
     with sessions() as session:
-        prepared: _Task | _Graded | None = _prepare(session, data_dir, sheet_id)
+        prepared: _Task | _Graded | None = _prepare(session, data_dir, sheet_id, again=again)
         if isinstance(prepared, _Graded):  # blank, or a picture missing: no call
             _store_grade(session, sheet_id, prepared)
         if not isinstance(prepared, _Task):
@@ -323,13 +334,17 @@ def grade_answer(
     result: _Result = _ask(sessions, grader, prepared)
     with sessions() as session:
         _store_grade(
-            session, sheet_id, _Graded(prepared.rubric_version_id, prepared.version, result)
+            session,
+            sheet_id,
+            _Graded(prepared.rubric_version_id, prepared.version, result, prepared.answer.note),
         )
 
 
-def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Graded | None:
+def _prepare(
+    session: Session, data_dir: DataDir, sheet_id: int, *, again: bool = False
+) -> _Task | _Graded | None:
     """The call to make; or the result without one (blank, a picture missing); or None if
-    there's nothing to do."""
+    there's nothing to do (a current result, unless `again`)."""
     sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
     if sheet is None:
         return None  # its copy was changed meanwhile
@@ -345,7 +360,7 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
             message=f"Exercise {exercise.label} has no confirmed rubric or no region",
             ids=[exercise.id],
         )
-    if is_current(
+    if not again and is_current(
         latest_grades(session, [sheet_id]).get(sheet_id), answer, {exercise.id: rubric_version.id}
     ):
         return None
@@ -405,6 +420,7 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
         answer=AnswerForGrading(
             pseudonym=sheet.pseudonym,
             pictures=[_png(picture) for picture in pictures if picture is not None],
+            note=sheet.teacher_note,
         ),
     )
 
@@ -565,6 +581,7 @@ def _store_grade(session: Session, sheet_id: int, graded: _Graded) -> None:
             breakdown=list(result.breakdown),
             feedback=result.feedback,
             flags=list(result.flags),
+            teacher_context=graded.note,
         )
     )
     try:

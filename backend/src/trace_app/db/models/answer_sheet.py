@@ -40,6 +40,9 @@ class AnswerSheet(Base):
     """"image": cut from scanned pages; "text": typed in a digital exam (step 6)."""
     text: Mapped[str | None]
     """The typed answer of a digital exam."""
+    teacher_note: Mapped[str | None] = mapped_column(default=None)
+    """The teacher's note about this answer (e.g. "the student wrote x = 5, not x = 3"): added to
+    every grading call of it until removed (services/teacher_notes.py). Never a name."""
     is_blank: Mapped[bool] = mapped_column(default=False)
     """Not sent to the AI; 0 points and a `blank` flag. The teacher's `blank_choice` if made,
     else whether its `ink` is below ingestion/blank.py's BLANK_INK. As current as `ink`:

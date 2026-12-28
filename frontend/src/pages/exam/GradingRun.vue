@@ -24,8 +24,8 @@ import type { Schedule } from "@/schedule";
 
 const props = defineProps<{
     exam: Exam;
-    /** Changes when calibration examples were changed: the counts load again. */
-    calibrationVersion?: number;
+    /** Changes when calibration examples or single answers changed: the counts load again. */
+    refresh?: number;
 }>();
 const emit = defineEmits<{
     changed: [];
@@ -165,7 +165,7 @@ function follow(): void {
 
 watch(running, follow);
 watch(
-    () => [props.exam.id, props.exam.status, props.calibrationVersion],
+    () => [props.exam.id, props.exam.status, props.refresh],
     () => void load(),
     { immediate: true },
 );

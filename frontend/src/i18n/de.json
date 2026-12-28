@@ -1044,7 +1044,11 @@
         "calibration_not_ready": "Bewerte zuerst die Kalibrierungsbeispiele jeder Aufgabe.",
         "no_other_answer": "Es gibt keine andere geschriebene Antwort zum Tauschen.",
         "too_few_examples": "Eine Aufgabe behält mindestens 2 Beispiele.",
-        "points_invalid": "Diese Punkte passen nicht zum Bewertungsraster."
+        "points_invalid": "Diese Punkte passen nicht zum Bewertungsraster.",
+        "note_names_student": "Die Notiz enthält den Namen einer oder eines Lernenden. Sie geht an die KI, also lass den Namen weg.",
+        "answer_blank": "Eine leere Antwort wird nicht an die KI geschickt.",
+        "regrade_running": "Diese Antwort wird schon neu bewertet.",
+        "exam_not_graded": "Die Antworten dieser Prüfung können nur während der Bewertung oder Durchsicht neu bewertet werden."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1569,5 +1573,17 @@
         "exerciseReady": "Bereit",
         "badge": "Dein Beispiel",
         "panelTitle": "Deine Bewertung als Beispiel"
+    },
+    "notes": {
+        "gradeAgain": "Neu bewerten",
+        "regrading": "Wird neu bewertet …",
+        "label": "Notiz für die KI",
+        "help": "Z. B. was an einer schwer lesbaren Stelle steht. Nie einen Namen: Die Notiz geht an die KI.",
+        "placeholder": "z. B. Hier steht x = 5, nicht x = 3.",
+        "yours": "Deine Notiz",
+        "info": "Geht bei jeder Bewertung dieser Antwort mit an die KI, bis du sie entfernst.",
+        "remove": "Entfernen",
+        "used": "Die aktuelle Bewertung wurde mit dieser Notiz gemacht.",
+        "notUsed": "Die aktuelle Bewertung wurde ohne diese Notiz gemacht: Neu bewerten, um sie zu nutzen."
     }
 }

@@ -55,6 +55,27 @@ export function fetchAnswerDetail(sheetId: number): Promise<AnswerDetail> {
     );
 }
 
+/** Sets or (with an empty note) removes the teacher's note on an answer; it goes into every
+ * grading of the answer until removed, so its grade is out of date now. 409
+ * `note_names_student`, `answer_blank`. */
+export function saveNote(sheetId: number, note: string): Promise<AnswerDetail> {
+    return send(
+        api.PUT("/api/answer-sheets/{sheet_id}/note", {
+            params: { path: { sheet_id: sheetId } },
+            body: { note },
+        }),
+    );
+}
+
+/** Grades the answer again right away, with its note. 409 `regrade_running`. */
+export function regradeAnswer(sheetId: number): Promise<AnswerDetail> {
+    return send(
+        api.POST("/api/answer-sheets/{sheet_id}/regrade", {
+            params: { path: { sheet_id: sheetId } },
+        }),
+    );
+}
+
 /** A grading run with its exam: the sidebar's run indicator and the browser tab's title. */
 export type RecentRun = components["schemas"]["RecentRunOut"];
 

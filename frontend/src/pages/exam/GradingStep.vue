@@ -27,8 +27,9 @@ const resultsVersion = ref<string>("");
 /** No answer has a result yet and no run was started: no results to show (until the run
  * panel has loaded, none are shown either). */
 const untouched = ref<boolean>(true);
-/** Counts up when a calibration example changed: the run's counts load again. */
-const calibrationVersion = ref<number>(0);
+/** Counts up when a calibration example or a single answer changed: the run's counts load
+ * again. */
+const refreshes = ref<number>(0);
 
 // On this step, a run of this exam that has ended counts as seen: the sidebar lets it go.
 const { seeExam } = useGradingRuns();
@@ -60,17 +61,22 @@ watchEffect(() => {
         <div v-else class="flex flex-col gap-10">
             <GateConfirmed :exam="exam.data.value" />
 
-            <CalibrationCard :exam="exam.data.value" @changed="calibrationVersion++" />
+            <CalibrationCard :exam="exam.data.value" @changed="refreshes++" />
 
             <GradingRun
                 :exam="exam.data.value"
-                :calibration-version="calibrationVersion"
+                :refresh="refreshes"
                 @changed="void exam.reload()"
                 @progress="(version) => (resultsVersion = version)"
                 @untouched="(value) => (untouched = value)"
             />
 
-            <GradingResults v-if="!untouched" :exam="exam.data.value" :version="resultsVersion" />
+            <GradingResults
+                v-if="!untouched"
+                :exam="exam.data.value"
+                :version="resultsVersion"
+                @changed="refreshes++"
+            />
 
             <AiSamples :exam="exam.data.value" foldable />
         </div>

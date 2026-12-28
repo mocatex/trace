@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 
-import { fetchAnswerDetail, type AnswerDetail } from "@/api/grading";
+import { fetchAnswerDetail, regradeAnswer, saveNote, type AnswerDetail } from "@/api/grading";
 import { i18n } from "@/i18n";
 
 import AnswerResultPanel from "./AnswerResultPanel.vue";
@@ -53,6 +53,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             feedback: "Good start. Check where the loop begins.",
             flags: [{ type: "ambiguous", reason: "Two results given", region_hint: "" }],
             rubric_version: 1,
+            teacher_context: null,
             created_at: "2026-12-27T10:00:00Z",
         },
         calls: [
@@ -89,6 +90,8 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
         ],
         warnings: [],
         example: null,
+        note: null,
+        regrading: null,
         ...changes,
     };
 }
@@ -96,8 +99,11 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
 let wrapper: VueWrapper | undefined;
 const sheetId = ref<number | undefined>();
 
-async function mountPanel(open: number): Promise<void> {
-    vi.mocked(fetchAnswerDetail).mockImplementation((id) => Promise.resolve(detail(id)));
+async function mountPanel(
+    open: number,
+    make: (id: number) => AnswerDetail = (id) => detail(id),
+): Promise<void> {
+    vi.mocked(fetchAnswerDetail).mockImplementation((id) => Promise.resolve(make(id)));
     sheetId.value = open;
     wrapper = mount(
         defineComponent(
@@ -220,5 +226,57 @@ describe("AnswerResultPanel", () => {
         await flushPromises();
         expect(find("[data-not-graded]")).not.toBeNull();
         expect(find("[data-calls]")).toBeNull();
+    });
+    it("grades an answer again with a note, which then stays with it", async () => {
+        await mountPanel(20);
+        const note = "The student wrote x = 5, not x = 3.";
+        vi.mocked(saveNote).mockResolvedValue(detail(20, { note }));
+        vi.mocked(regradeAnswer).mockResolvedValue(
+            detail(20, { note, regrading: { status: "queued" } as AnswerDetail["regrading"] }),
+        );
+        find("[data-grade-again]")?.click();
+        await flushPromises();
+        const field = find("[data-note-form] textarea") as HTMLTextAreaElement;
+        field.value = note;
+        field.dispatchEvent(new Event("input"));
+        find("[data-send-again]")?.click();
+        await flushPromises();
+        expect(saveNote).toHaveBeenCalledWith(20, note);
+        expect(regradeAnswer).toHaveBeenCalledWith(20);
+        expect(find("[data-regrading]")).not.toBeNull();
+        expect(find("[data-grade-again]")).toBeNull();
+        expect(find("[data-note]")?.textContent).toContain(note);
+        expect(find("[data-note-used]")?.textContent).toContain("without this note");
+        // While it waits, the note can't change.
+        expect(document.querySelector<HTMLButtonElement>("[data-remove-note]")?.disabled).toBe(
+            true,
+        );
+    });
+
+    it("removes the note", async () => {
+        await mountPanel(20, (id) => detail(id, { note: "x = 5" }));
+        vi.mocked(saveNote).mockResolvedValue(detail(20));
+        find("[data-remove-note]")?.click();
+        await flushPromises();
+        expect(saveNote).toHaveBeenCalledWith(20, "");
+        expect(find("[data-note]")).toBeNull();
+    });
+
+    it("grades again without saving when the note is unchanged", async () => {
+        await mountPanel(20);
+        vi.mocked(regradeAnswer).mockResolvedValue(detail(20));
+        find("[data-grade-again]")?.click();
+        await flushPromises();
+        find("[data-send-again]")?.click();
+        await flushPromises();
+        expect(saveNote).not.toHaveBeenCalled();
+        expect(regradeAnswer).toHaveBeenCalledWith(20);
+    });
+
+    it("offers no new grading for a blank answer", async () => {
+        await mountPanel(20, (id) =>
+            detail(id, { answer: { ...detail(id).answer, state: "blank" } }),
+        );
+        expect(find("[data-grade-again]")).toBeNull();
     });
 });
