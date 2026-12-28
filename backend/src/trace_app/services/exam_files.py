@@ -34,7 +34,7 @@ from trace_app.domain.exam_file import (
     FigureEntry,
     FormEntry,
 )
-from trace_app.domain.exam_settings import as_language
+from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.figures import ImageInfo, ImageRejectedError, inspect_image
 from trace_app.domain.json import json_of
 from trace_app.domain.rubric import Rubric, new_rubric
@@ -154,7 +154,8 @@ def import_exam(session: Session, data_dir: DataDir, course_id: int, data: bytes
             exam_date=entry.exam_date,
             language=language,
             mode=entry.mode,
-            settings=entry.settings,
+            # Only the settings this TRACE knows: a file may hold some it has dropped since.
+            settings={k: v for k, v in entry.settings.items() if k in ExamSettings.model_fields},
             grade_scale=entry.grade_scale,
         ),
         forms=forms,

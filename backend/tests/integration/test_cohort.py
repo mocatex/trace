@@ -140,7 +140,11 @@ def test_after_pass_1_each_exercise_gets_a_cohort_pass_and_the_exam_moves_on(
     first, second = exam.exercises
     one: Json = answers_of(client, first)
     graded: list[str] = [a["pseudonym"] for a in one["answers"] if a["state"] == "graded"]
-    request: AiRequest = grader.requests[0]
+    # The two exercises' passes run side by side: find exercise 1's by its heading.
+    heading: str = f"# Exercise {one['label']}\n"
+    [request] = [
+        r for r in grader.requests if heading in json.dumps(r.record()).replace("\\n", "\n")
+    ]
     assert pseudonyms_sent(request) == graded
     text: str = json.dumps(request.record())
     assert all(p in text for p in graded)
@@ -148,11 +152,8 @@ def test_after_pass_1_each_exercise_gets_a_cohort_pass_and_the_exam_moves_on(
     names: list[Json] = client.get(url=f"/api/exams/{exam.id}/matching").json()["students"]
     assert not any(s["last_name"] in text for s in names)
     cohort_calls = [c for c in calls(session) if c.purpose == "cohort"]
-    assert (cohort_calls[0].status, cohort_calls[0].exercise_id, cohort_calls[0].pseudonyms) == (
-        "ok",
-        first,
-        graded,
-    )
+    [call] = [c for c in cohort_calls if c.exercise_id == first]
+    assert (call.status, call.pseudonyms) == ("ok", graded)
 
     # The Grading step: a count per exercise, the observations, the warned answers marked.
     assert [(r["cohort"], r["observations"]) for r in results(client, exam.id)] == [

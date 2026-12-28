@@ -97,7 +97,6 @@ class AIGrade(Base):
         CheckConstraint("(outcome = 'failed') = (points IS NULL)", name="points_unless_failed"),
         CheckConstraint("outcome != 'blank' OR (points = 0 AND llm_call_id IS NULL)", name="blank"),
         CheckConstraint("outcome != 'graded' OR llm_call_id IS NOT NULL", name="graded_by_call"),
-        CheckConstraint("run_index >= 1", name="run_index"),
     )
 
     answer_sheet_id: Mapped[int] = mapped_column(
@@ -113,8 +112,6 @@ class AIGrade(Base):
     )
     input_version: Mapped[str]
     """What was graded: the answer's pictures and whether it was blank."""
-    run_index: Mapped[int] = mapped_column(default=1)
-    """1: pass 1; 2: the second run of double grading (M10)."""
     outcome: Mapped[str]
     """"graded", "blank" or "failed" (no usable result: graded by hand)."""
     points: Mapped[Decimal | None]

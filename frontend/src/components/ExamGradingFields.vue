@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
  * The grading and report options of an exam: review sample, sample solution in reports, how
- * German feedback addresses the students, cohort pass, calibration, double grading and the
- * point step for new exercises. Used in an
- * exam's settings panel and for the defaults on the Settings page.
+ * German feedback addresses the students, cohort pass, calibration and the point step for new
+ * exercises. Used in an exam's settings panel and for the defaults on the Settings page.
  */
 import type { SelectItem } from "@nuxt/ui";
 import { computed } from "vue";
@@ -96,36 +95,6 @@ function set<K extends keyof ExamSettings>(key: K, value: ExamSettings[K]): void
                 />
             </template>
         </USwitch>
-        <div class="flex flex-col gap-3">
-            <USwitch
-                :model-value="settings.double_grading"
-                :label="t('examSettings.doubleGrading')"
-                :disabled="disabled"
-                @update:model-value="(v: boolean) => set('double_grading', v)"
-            >
-                <template #label>
-                    <InfoLabel
-                        :label="t('examSettings.doubleGrading')"
-                        :info="t('examSettings.doubleGradingHint')"
-                    />
-                </template>
-            </USwitch>
-            <UFormField
-                v-if="settings.double_grading"
-                :label="t('examSettings.threshold')"
-                class="ms-12"
-            >
-                <div class="flex items-center gap-2">
-                    <PointsInput
-                        :model-value="settings.double_grading_threshold"
-                        :min="0.25"
-                        :disabled="disabled"
-                        @update:model-value="(v) => set('double_grading_threshold', v ?? 1)"
-                    />
-                    <span class="text-muted">{{ t("examSettings.pointsUnit") }}</span>
-                </div>
-            </UFormField>
-        </div>
         <UFormField>
             <template #label>
                 <InfoLabel

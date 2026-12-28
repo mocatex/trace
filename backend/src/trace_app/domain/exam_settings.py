@@ -34,9 +34,6 @@ class ExamSettings(BaseModel):
     """Whether reports show the sample solution."""
     cohort_pass: bool = True
     calibration: bool = False
-    double_grading: bool = False
-    double_grading_threshold: PositivePoints = Decimal(1)
-    """Point difference between the two runs that raises a `run_disagreement` flag."""
     point_step: PositivePoints = Decimal("0.5")
     """The point step new exercises of this exam start with."""
     address: Address = "sie"

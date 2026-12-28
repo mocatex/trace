@@ -3108,16 +3108,6 @@ export interface components {
              */
             calibration: boolean;
             /**
-             * Double Grading
-             * @default false
-             */
-            double_grading: boolean;
-            /**
-             * Double Grading Threshold
-             * @default 1
-             */
-            double_grading_threshold: number | string;
-            /**
              * Point Step
              * @default 0.5
              */
@@ -3151,16 +3141,6 @@ export interface components {
              * @default false
              */
             calibration: boolean;
-            /**
-             * Double Grading
-             * @default false
-             */
-            double_grading: boolean;
-            /**
-             * Double Grading Threshold
-             * @default 1
-             */
-            double_grading_threshold: number;
             /**
              * Point Step
              * @default 0.5

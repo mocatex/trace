@@ -31,8 +31,6 @@ const exam: Exam = {
         show_sample_solution: false,
         cohort_pass: true,
         calibration: false,
-        double_grading: false,
-        double_grading_threshold: 1,
         point_step: 0.5,
         address: "sie",
     },

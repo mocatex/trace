@@ -68,8 +68,6 @@ from trace_app.storage.data_dir import DataDir
 logger: logging.Logger = logging.getLogger(name=__name__)
 
 GRADE_JOB: Final[str] = "grade"
-RUN: Final[int] = 1
-"""Pass 1's run; double grading (M10) adds run 2."""
 
 
 # ---- Which answers need a result ---------------------------------------------------------
@@ -89,12 +87,10 @@ def input_version(answer: Answer) -> str:
 
 
 def latest_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, AIGrade]:
-    """Each answer's latest grade of pass 1 (current or stale)."""
+    """Each answer's latest grade (current or stale)."""
     latest: dict[int, AIGrade] = {}
     for grade in session.scalars(
-        select(AIGrade)
-        .where(AIGrade.answer_sheet_id.in_(sheet_ids), AIGrade.run_index == RUN)
-        .order_by(AIGrade.id)
+        select(AIGrade).where(AIGrade.answer_sheet_id.in_(sheet_ids)).order_by(AIGrade.id)
     ):
         latest[grade.answer_sheet_id] = grade
     return latest
@@ -527,7 +523,6 @@ def _store_grade(session: Session, sheet_id: int, graded: _Graded) -> None:
             llm_call_id=result.llm_call_id,
             rubric_version_id=graded.rubric_version_id,
             input_version=graded.version,
-            run_index=RUN,
             outcome=result.outcome,
             points=result.points,
             transcription=result.transcription,

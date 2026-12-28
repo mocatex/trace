@@ -140,6 +140,16 @@ def test_unknown_fields_are_ignored_and_missing_settings_get_defaults(
     assert exercise_of(client, only["id"])["rubric_versions"][0]["confirmed_at"] is None
 
 
+def test_settings_this_trace_no_longer_has_are_dropped(client: TestClient, this_year: int) -> None:
+    # Files exported before double grading was dropped (29.12.2026) still hold its settings.
+    old: Json = {"cohort_pass": False, "double_grading": True, "double_grading_threshold": 1}
+    response: Response = import_file(client, this_year, zipped(minimal(settings=old)))
+    assert response.status_code == 201, response.json()
+    settings: Json = response.json()["settings"]
+    assert settings["cohort_pass"] is False
+    assert "double_grading" not in settings
+
+
 @pytest.mark.parametrize(
     ("data", "code"),
     [
