@@ -33,6 +33,10 @@ const props = defineProps<{
     headings: ReadonlyMap<number, string>;
     maxPoints: ReadonlyMap<number, number>;
 }>();
+const emit = defineEmits<{
+    /** An answer was graded again from its panel: the comparison loads again. */
+    changed: [];
+}>();
 
 const { t } = useI18n();
 const format = useFormat();
@@ -485,6 +489,6 @@ const order = computed<number[]>(() => listed.value.map((a) => a.answer.sheet_id
             />
         </section>
 
-        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" />
+        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" @changed="emit('changed')" />
     </div>
 </template>

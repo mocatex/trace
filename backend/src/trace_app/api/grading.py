@@ -1,6 +1,7 @@
 """The grading run of an exam (Grading step): start it, how far it is, and what it found; and
 the recent runs of every exam (the sidebar's run indicator)."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,6 +16,7 @@ from trace_app.api.jobs import JobOut
 from trace_app.db.models.cohort import CohortObservation
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.grading import AIGrade, LLMCall
+from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Rubric
@@ -384,7 +386,7 @@ class AnswerDetailOut(BaseModel):
     note: str | None
     """The teacher's note on the answer: goes into every grading of it until removed."""
     regrading: JobOut | None
-    """The answer's re-run that hasn't finished."""
+    """The answer's re-run that hasn't finished, or the last one if it failed (`error`)."""
 
 
 class ExampleResultOut(BaseModel):
@@ -401,14 +403,13 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
     """One answer's result in full, with the AI calls behind it."""
     detail: AnswerDetail = grading_results.answer_detail(session, sheet_id)
     grade: AIGrade | None = detail.result.grade
-    found: ExerciseCohort = cohort.states(session, get_exam(session, detail.exercise.form.exam_id))[
-        detail.exercise.id
-    ]
-    warnings: list[CohortObservation] = _warnings(found).get(
-        detail.result.answer.sheet.pseudonym, []
+    exam: Exam = get_exam(session, detail.exercise.form.exam_id)
+    warnings: dict[str, list[CohortObservation]] = _warnings(
+        cohort.states(session, exam)[detail.exercise.id]
     )
+    job: Job | None = teacher_notes.regrading(session, exam.id, sheet_id, grade)
     return AnswerDetailOut(
-        answer=answer_out(detail.result, _warnings(found)),
+        answer=answer_out(detail.result, warnings),
         exercise_id=detail.exercise.id,
         label=detail.exercise.label,
         title=detail.exercise.title,
@@ -418,12 +419,12 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
             _call_out(call, of_grade=grade is not None and call.id == grade.llm_call_id)
             for call in detail.calls
         ],
-        warnings=[_observation_out(o) for o in warnings],
+        warnings=[
+            _observation_out(o) for o in warnings.get(detail.result.answer.sheet.pseudonym, [])
+        ],
         example=None if detail.result.example is None else _example_out(detail),
         note=detail.result.answer.sheet.teacher_note,
-        regrading=None
-        if (job := teacher_notes.regrading(session, sheet_id)) is None
-        else JobOut.model_validate(job),
+        regrading=None if job is None else JobOut.model_validate(job),
     )
 
 
@@ -453,20 +454,10 @@ def regrade(sheet_id: int, session: SessionDep, provider: ProviderDep) -> Answer
 def _example_out(detail: AnswerDetail) -> ExampleResultOut:
     example = detail.result.example
     assert example is not None
-    criteria = {c.id: c for c in detail.rubric.criteria} if detail.rubric is not None else {}
     return ExampleResultOut(
         graded=calibration.is_graded(example, detail.exercise),
         points=calibration.points_of(example) if example.breakdown else None,
-        breakdown=[
-            CriterionResultOut(
-                criterion_id=(cid := str(item["criterion_id"])),
-                description=c.description if (c := criteria.get(cid)) is not None else "",
-                max_points=c.max_points if c is not None else None,
-                points=Decimal(str(item["points"])),
-                comment="",
-            )
-            for item in example.breakdown
-        ],
+        breakdown=_breakdown(example.breakdown, detail.rubric),
         comment=example.comment,
     )
 
@@ -508,23 +499,33 @@ def _flags(flags: list[JSONObject]) -> list[FlagOut]:
     ]
 
 
-def _grade_out(grade: AIGrade, detail: AnswerDetail) -> GradeOut:
-    rubric: Rubric | None = detail.rubric
+def _breakdown(
+    items: Sequence[Mapping[str, object]], rubric: Rubric | None
+) -> list[CriterionResultOut]:
+    """Points per criterion (the AI's or the teacher's), described by the rubric they're for."""
     criteria = {c.id: c for c in rubric.criteria} if rubric is not None else {}
+    found: list[CriterionResultOut] = []
+    for item in items:
+        criterion_id: str = str(item.get("criterion_id", ""))
+        criterion = criteria.get(criterion_id)
+        found.append(
+            CriterionResultOut(
+                criterion_id=criterion_id,
+                description=criterion.description if criterion is not None else "",
+                max_points=criterion.max_points if criterion is not None else None,
+                points=Decimal(str(item.get("points", 0))),
+                comment=str(item.get("comment", "")),
+            )
+        )
+    return found
+
+
+def _grade_out(grade: AIGrade, detail: AnswerDetail) -> GradeOut:
     return GradeOut(
         outcome=grade.outcome,
         points=grade.points,
         transcription=grade.transcription,
-        breakdown=[
-            CriterionResultOut(
-                criterion_id=(cid := str(item.get("criterion_id", ""))),
-                description=c.description if (c := criteria.get(cid)) is not None else "",
-                max_points=c.max_points if c is not None else None,
-                points=Decimal(str(item.get("points", 0))),
-                comment=str(item.get("comment", "")),
-            )
-            for item in grade.breakdown
-        ],
+        breakdown=_breakdown(grade.breakdown, detail.rubric),
         feedback=grade.feedback,
         flags=_flags(grade.flags),
         rubric_version=detail.rubric_version,

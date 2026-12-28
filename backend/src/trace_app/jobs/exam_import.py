@@ -8,7 +8,6 @@ from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.jobs.handler import Item, JobContext, Plan
 from trace_app.services import exam_import, import_drafts
-from trace_app.services.errors import ConflictError
 
 TYPE: str = exam_import.IMPORT_JOB
 
@@ -26,13 +25,9 @@ class ImportExercises:
 
     def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
         assert isinstance(item, int)
-        if context.preparer is None:
-            raise ConflictError(
-                code="grader_unavailable",
-                message="The AI provider set for TRACE isn't available here",
-                ids=[job_id],
-            )
-        exam_import.run_import(context.session_factory, context.data_dir, context.preparer, item)
+        exam_import.run_import(
+            context.session_factory, context.data_dir, context.need_preparer(), item
+        )
 
     def finish(self, context: JobContext, session: Session, job: Job) -> None:
         """Start pass 2: per exercise its rubric draft, a solution where none is given, and

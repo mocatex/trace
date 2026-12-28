@@ -121,9 +121,6 @@
         "date": "Datum",
         "code": "Prüfungscode",
         "status": {
-            "readOnly": "Nur lesen",
-            "archived": "Ihre Klasse oder ihr Modul ist archiviert.",
-            "gradingStarted": "Die Bewertung hat begonnen.",
             "locked": "Code, Varianten und die Liste der Aufgaben sind gesperrt."
         },
         "open": "Prüfung öffnen",
@@ -159,8 +156,8 @@
         "removeConfirmText": "Ihre Aufgaben und Bewertungsraster werden mit entfernt. Bleibt eine Variante übrig, ist es wieder eine Klassenprüfung.",
         "removeConfirmButton": "Variante entfernen",
         "removed": "Variante {label} entfernt",
-        "readOnly": "Die Bewertung hat begonnen: diese Prüfung ändert sich hier nicht mehr.",
-        "archivedReadOnly": "Ihre Klasse oder ihr Modul ist archiviert, deshalb kann diese Prüfung nur gelesen werden.",
+        "readOnly": "Nur lesen: Die Bewertung hat begonnen.",
+        "archivedReadOnly": "Nur lesen: Klasse oder Modul ist archiviert.",
         "ready": "Bereit für die Scans",
         "readyHint": "Jede Aufgabe hat ein bestätigtes Bewertungsraster, das zu ihren Punkten passt.",
         "notReady": "Noch nicht bereit für die Scans",
@@ -375,7 +372,6 @@
         "notStarted": "Bereiche werden auf einer gescannten Kopie gezeichnet: Starte zuerst die Scans und lade sie hoch.",
         "needScans": "Bereiche werden auf einer gescannten Kopie gezeichnet: Lade zuerst die Scans hoch.",
         "toScans": "Zu den Scans",
-        "readOnly": "Nur lesen: Bereiche lassen sich ändern, solange die Scans hereinkommen (Status «Scans») und Klasse und Modul aktiv sind.",
         "shownCopy": "Angezeigte Kopie",
         "shownCopyHelp": "Jede Kopie, um zu sehen, ob die Bereiche auch dort passen.",
         "copy": "Kopie {n}",
@@ -1304,7 +1300,6 @@
         "start": "{n} Antwort bewerten | {n} Antworten bewerten",
         "startAgain": "{n} weitere Antwort bewerten | {n} weitere Antworten bewerten",
         "runTitle": "Bewerten und vergleichen",
-        "answers": "{n} Antwort insgesamt | {n} Antworten insgesamt",
         "readyToGrade": "{n} Antwort bereit zum Bewerten | {n} Antworten bereit zum Bewerten",
         "counts": {
             "graded": "Von der KI bewertet",
@@ -1314,8 +1309,19 @@
             "stale": "Veraltet",
             "open": "Noch nicht bewertet"
         },
-        "done": "Jede Antwort hat ein Ergebnis: Die Prüfung ist jetzt in der Durchsicht. Bis es den Schritt Durchsicht gibt, sind die Ergebnisse hier zu sehen.",
-        "startCohort": "Klassenvergleich starten ({n} Aufgabe) | Klassenvergleich starten ({n} Aufgaben)"
+        "startCohort": "{n} Aufgabe vergleichen | {n} Aufgaben vergleichen",
+        "startCohortAgain": "{n} Aufgabe neu vergleichen | {n} Aufgaben neu vergleichen",
+        "summary": {
+            "graded": "{n} Antwort bewertet | {n} Antworten bewertet",
+            "flagged": "{n} mit Hinweis | {n} mit Hinweis",
+            "byHand": "{n} von Hand zu bewerten | {n} von Hand zu bewerten",
+            "blank": "{n} leer | {n} leer",
+            "stale": "{n} veraltet | {n} veraltet",
+            "open": "{n} noch nicht bewertet | {n} noch nicht bewertet",
+            "compared": "{done} von {n} Aufgabe verglichen | {done} von {n} Aufgaben verglichen",
+            "compareFailed": "{n} ohne brauchbaren Vergleich | {n} ohne brauchbaren Vergleich",
+            "tooFew": "{n} Aufgabe mit zu wenigen Antworten zum Vergleichen | {n} Aufgaben mit zu wenigen Antworten zum Vergleichen"
+        }
     },
     "results": {
         "title": "Ergebnisse",
@@ -1536,9 +1542,6 @@
         "comparedWith": "Verglichen mit: {pseudonyms}.",
         "column": "Beobachtungen",
         "off": "Klassenvergleich aus (Prüfungseinstellungen)",
-        "progress": "Klassenvergleich: {done} von {n} Aufgabe fertig | Klassenvergleich: {done} von {n} Aufgaben fertig",
-        "failedCount": "{n} fehlgeschlagen | {n} fehlgeschlagen",
-        "tooFewCount": "{n} mit zu wenigen Antworten | {n} mit zu wenigen Antworten",
         "types": {
             "common_mistake": "Häufiger Fehler",
             "ambiguous_question": "Unklare Frage",
@@ -1584,6 +1587,9 @@
         "info": "Geht bei jeder Bewertung dieser Antwort mit an die KI, bis du sie entfernst.",
         "remove": "Entfernen",
         "used": "Die aktuelle Bewertung wurde mit dieser Notiz gemacht.",
-        "notUsed": "Die aktuelle Bewertung wurde ohne diese Notiz gemacht: Neu bewerten, um sie zu nutzen."
+        "notUsed": "Die aktuelle Bewertung wurde ohne diese Notiz gemacht: Neu bewerten, um sie zu nutzen.",
+        "queued": "Wartet auf die neue Bewertung …",
+        "waiting": "Wird noch neu bewertet. {state}",
+        "failed": "Die neue Bewertung ist fehlgeschlagen"
     }
 }

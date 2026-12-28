@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The frame of an exam's pages: its header (title and status; below them code, date, language
- * and a link to the course; Copy and Settings) and the step bar, with the step's page below. The bare address /exams/<id> opens the exam at its
+ * The frame of an exam's pages: its header (title and status; below them code, date, language,
+ * a link to the course and whether it is an evaluation exam; Copy and Settings) and the step bar, with the step's page below. The bare address /exams/<id> opens the exam at its
  * current step.
  */
 import { useOverlay, useToast } from "@nuxt/ui/composables";
@@ -12,7 +12,6 @@ import { useRoute, useRouter } from "vue-router";
 import { fetchExam, type Exam } from "@/api/exams";
 import { prefetchMarkScale } from "@/api/marks";
 import AppPage from "@/components/AppPage.vue";
-import EvaluationBadge from "@/components/EvaluationBadge.vue";
 import ExamSettingsPanel from "@/components/ExamSettingsPanel.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StepBar, { type StepItem } from "@/components/StepBar.vue";
@@ -123,7 +122,6 @@ async function openSettings(current: Exam): Promise<void> {
                         variant="subtle"
                         size="lg"
                     />
-                    <EvaluationBadge v-if="exam.data.value.is_evaluation" size="lg" />
                 </template>
                 <template #subtitle>
                     <span class="font-mono" data-exam-code>{{ exam.data.value.exam_code }}</span>
@@ -137,6 +135,13 @@ async function openSettings(current: Exam): Promise<void> {
                         {{ exam.data.value.course.module.code }} ·
                         {{ exam.data.value.course.school_class.name }}
                     </ULink>
+                    <span
+                        v-if="exam.data.value.is_evaluation"
+                        :title="t('exams.evaluationHelp')"
+                        data-evaluation
+                    >
+                        · {{ t("exams.evaluationBadge") }}</span
+                    >
                     <UBadge
                         v-if="courseArchived(exam.data.value.course)"
                         :label="t('common.archivedBadge')"

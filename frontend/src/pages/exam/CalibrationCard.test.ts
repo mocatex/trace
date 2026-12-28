@@ -158,7 +158,14 @@ describe("CalibrationCard", () => {
             calibration(exercise(1, [example(1, 4), example(2, 2)])),
         );
         await mountCard("review");
-        // A ready exercise starts folded, with its remark; a click unfolds it.
+        // Every exercise ready: one line, which a click unfolds.
+        expect(all("[data-calibration-exercise]")).toHaveLength(0);
+        expect(document.querySelector("[data-calibration-count]")?.textContent).toContain(
+            "1 of 1 exercises ready",
+        );
+        all("[data-toggle-calibration]")[0]?.click();
+        await flushPromises();
+        // A ready exercise starts folded too, with its remark.
         expect(all("[data-example]")).toHaveLength(0);
         expect(document.querySelector("[data-exercise-remark]")?.textContent).toContain("Ready");
         all("[data-toggle-exercise]")[0]?.click();

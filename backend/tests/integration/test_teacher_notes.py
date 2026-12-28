@@ -3,7 +3,7 @@ away. The note never names a student, goes into every later grading of the answe
 puts its grade out of date when it changes, and each grade keeps the note it was made with."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, override
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,10 +21,11 @@ from trace_app.llm.backend import (
     GraderBackend,
     GradeReply,
     GradeRequest,
+    GraderUnavailableError,
     TextBlock,
 )
 from trace_app.llm.fake import FakeBackend, FakeSettings
-from trace_app.services import grading, teacher_notes
+from trace_app.services.jobs import GRADE_JOB, REGRADE_JOB
 from trace_app.storage.data_dir import DataDir
 
 type Json = Any
@@ -59,8 +60,8 @@ def work(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[Grader
         worker = JobWorker(
             context=JobContext(session_factory=sessions, data_dir=data_dir, grader=grader),
             handlers={
-                grading.GRADE_JOB: GradeAnswers(),
-                teacher_notes.REGRADE_JOB: RegradeAnswer(),
+                GRADE_JOB: GradeAnswers(),
+                REGRADE_JOB: RegradeAnswer(),
             },
         )
         while worker.run_next():
@@ -185,3 +186,26 @@ def test_going_back_to_the_scans_cancels_a_waiting_re_run(
     work(grader)
     assert grader.requests == []
     assert progress(client, exam.id)["graded"] == len(graded)
+
+
+class Broken(Recorder):
+    """Can't work at all (e.g. logged out)."""
+
+    @override
+    def grade(self, request: GradeRequest) -> GradeReply:
+        raise GraderUnavailableError("Claude Code isn't logged in")
+
+
+def test_a_re_run_that_failed_says_so_until_the_next_one(
+    client: TestClient, graded: list[Json], work: Callable[[GraderBackend], None]
+) -> None:
+    sheet: int = int(graded[0]["sheet_id"])
+    assert client.post(url=f"/api/answer-sheets/{sheet}/regrade").status_code == 201
+    work(Broken())
+    found: Json = detail(client, sheet)
+    assert found["regrading"]["status"] == "failed"
+    assert "logged in" in found["regrading"]["error"]
+    assert found["grade"] is not None  # the grade it had stays
+    assert client.post(url=f"/api/answer-sheets/{sheet}/regrade").status_code == 201
+    work(Recorder())
+    assert detail(client, sheet)["regrading"] is None

@@ -201,6 +201,7 @@ async function removeAll(): Promise<void> {
                 :students="students.data.value"
                 :headings="headings"
                 :max-points="maxPoints"
+                @changed="void evaluation.reload()"
             />
         </template>
 

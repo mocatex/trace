@@ -3,29 +3,22 @@ that answer again right away with it. The note stays with the answer and goes in
 grading of it until removed; changing it makes the answer's grade out of date. Each grade keeps
 the note it was made with (AIGrade.teacher_context)."""
 
-from collections.abc import Sequence
-
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam
+from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.job import Job
-from trace_app.db.models.school_class import Student
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.jobs import FINISHED, JobStatus
-from trace_app.domain.teacher_notes import names_in
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
-from trace_app.services.jobs import cancel_job, create_job
-
-REGRADE_JOB: str = "regrade"
-"""Grades one answer again: payload {"sheet_id"}."""
+from trace_app.services.grading import OPEN
+from trace_app.services.jobs import REGRADE_JOB, create_job, exam_jobs, unfinished_jobs
+from trace_app.services.student_names import check_no_names
 
 MAX_NOTE: int = 2000
-
-_OPEN: tuple[ExamStatus, ...] = (ExamStatus.GRADING, ExamStatus.REVIEW)
 
 
 def _sheet(session: Session, sheet_id: int) -> tuple[AnswerSheet, Exam]:
@@ -40,7 +33,7 @@ def _check(session: Session, sheet: AnswerSheet, exam: Exam) -> None:
     while the exam is graded or reviewed), `answer_blank` (nothing to read)."""
     check_course_active(session, exam)
     check_pseudonymized(exam)
-    if ExamStatus(exam.status) not in _OPEN:
+    if ExamStatus(exam.status) not in OPEN:
         raise ConflictError(
             code="exam_not_graded",
             message=f"Exam {exam.exam_code} is in {exam.status}: its answers can't be graded again",
@@ -57,17 +50,9 @@ def save_note(session: Session, sheet_id: int, note: str | None) -> AnswerSheet:
     contains a name of the class (it goes to the AI), and those of `_check`. Commits."""
     sheet, exam = _sheet(session, sheet_id)
     _check(session, sheet, exam)
-    text: str | None = (note or "").strip()[:MAX_NOTE] or None
+    text: str | None = (note or "").strip() or None
     if text is not None:
-        students: Sequence[Student] = session.scalars(
-            select(Student).where(Student.class_id == exam.course.class_id)
-        ).all()
-        if names_in(text, [(s.last_name, s.first_name) for s in students]):
-            raise ConflictError(
-                code="note_names_student",
-                message="The note contains a student's name: it goes to the AI, so leave it out",
-                ids=[sheet.id],
-            )
+        check_no_names(session, exam, text)
     if text != sheet.teacher_note:
         sheet.teacher_note = text
         audit.record(
@@ -80,19 +65,22 @@ def save_note(session: Session, sheet_id: int, note: str | None) -> AnswerSheet:
     return sheet
 
 
-def regrading(session: Session, sheet_id: int) -> Job | None:
-    """The answer's re-run that hasn't finished, if any."""
-    jobs: Sequence[Job] = session.scalars(
-        select(Job).where(Job.type == REGRADE_JOB).order_by(Job.id.desc())
-    ).all()
-    return next(
+def regrading(session: Session, exam_id: int, sheet_id: int, grade: AIGrade | None) -> Job | None:
+    """The answer's re-run that hasn't finished; or the last one if it failed and the answer
+    has no newer `grade` since (the panel says why)."""
+    last: Job | None = next(
         (
             job
-            for job in jobs
-            if job.payload.get("sheet_id") == sheet_id and JobStatus(job.status) not in FINISHED
+            for job in exam_jobs(session, exam_id, REGRADE_JOB)
+            if job.payload.get("sheet_id") == sheet_id
         ),
         None,
     )
+    if last is None or JobStatus(last.status) not in FINISHED:
+        return last
+    if last.status != JobStatus.FAILED:
+        return None
+    return last if grade is None or grade.created_at < last.created_at else None
 
 
 def regrade(session: Session, sheet_id: int, grader_ready: bool) -> Job:
@@ -101,7 +89,14 @@ def regrade(session: Session, sheet_id: int, grader_ready: bool) -> Job:
     Commits."""
     sheet, exam = _sheet(session, sheet_id)
     _check(session, sheet, exam)
-    running: Job | None = regrading(session, sheet_id)
+    running: Job | None = next(
+        (
+            job
+            for job in unfinished_jobs(session, exam.id, REGRADE_JOB)
+            if job.payload.get("sheet_id") == sheet_id
+        ),
+        None,
+    )
     if running is not None:
         raise ConflictError(
             code="regrade_running",
@@ -119,12 +114,3 @@ def regrade(session: Session, sheet_id: int, grader_ready: bool) -> Job:
     )
     session.commit()
     return job
-
-
-def stop_regrades(session: Session, exam_id: int) -> None:
-    """Cancels the exam's unfinished re-runs (going back to the scans)."""
-    for job in session.scalars(
-        select(Job).where(Job.exam_id == exam_id, Job.type == REGRADE_JOB)
-    ).all():
-        if JobStatus(job.status) not in FINISHED:
-            cancel_job(session, job.id)

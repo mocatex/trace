@@ -7,6 +7,7 @@ import {
     isPdf,
     joinPreview,
     pageLook,
+    partlyGraded,
     processingJobs,
     shownRatio,
     stripGroups,
@@ -170,5 +171,17 @@ describe("uploading", () => {
             [6, [2, 3]],
             [7, [4]],
         ]);
+    });
+});
+
+describe("partlyGraded", () => {
+    const graded = { graded: true };
+    const open = { graded: false };
+
+    it("is only true while some copies are graded and others aren't", () => {
+        expect(partlyGraded([graded, open])).toBe(true);
+        expect(partlyGraded([graded, graded])).toBe(false);
+        expect(partlyGraded([open])).toBe(false);
+        expect(partlyGraded([])).toBe(false);
     });
 });

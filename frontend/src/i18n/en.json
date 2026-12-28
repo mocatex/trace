@@ -121,9 +121,6 @@
         "date": "Date",
         "code": "Exam code",
         "status": {
-            "readOnly": "Read-only",
-            "archived": "Its class or module is archived.",
-            "gradingStarted": "Grading has started.",
             "locked": "Code, variants and the list of exercises are locked."
         },
         "open": "Open exam",
@@ -159,8 +156,8 @@
         "removeConfirmText": "Its exercises and rubrics are removed too. With one variant left, the exam is a class exam again.",
         "removeConfirmButton": "Remove variant",
         "removed": "Variant {label} removed",
-        "readOnly": "Grading has started: this exam can't change here.",
-        "archivedReadOnly": "Its class or module is archived, so this exam is read-only.",
+        "readOnly": "Read-only: grading has started.",
+        "archivedReadOnly": "Read-only: its class or module is archived.",
         "ready": "Ready for the scans",
         "readyHint": "Every exercise has a confirmed rubric that fits its points.",
         "notReady": "Not ready for the scans yet",
@@ -375,7 +372,6 @@
         "notStarted": "Regions are drawn on a scanned copy: start the scans and upload them first.",
         "needScans": "Regions are drawn on a scanned copy: upload the scans first.",
         "toScans": "Go to Scans",
-        "readOnly": "Read-only: regions change while the scans come in (status \"Scans\"), and while the class and module are active.",
         "shownCopy": "Shown copy",
         "shownCopyHelp": "Any copy, to see whether the regions fit it too.",
         "copy": "Copy {n}",
@@ -1281,7 +1277,7 @@
         "confirmed": "Pseudonymization confirmed",
         "done": {
             "title": "Pseudonymization confirmed",
-            "text": "the AI gets the answers only by their pseudonyms; scans, regions, students and exercises are locked.",
+            "text": "The AI gets the answers only by their pseudonyms. Scans, regions, students and exercises are locked.",
             "back": "Back to the scans",
             "backTitle": "Back to the scans?",
             "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation. Grades made so far stay.",
@@ -1304,7 +1300,6 @@
         "start": "Grade {n} answer | Grade {n} answers",
         "startAgain": "Grade {n} more answer | Grade {n} more answers",
         "runTitle": "Grading and comparing",
-        "answers": "{n} answer in all | {n} answers in all",
         "readyToGrade": "{n} answer ready to grade | {n} answers ready to grade",
         "counts": {
             "graded": "Graded by the AI",
@@ -1314,8 +1309,19 @@
             "stale": "Out of date",
             "open": "Not graded yet"
         },
-        "done": "Every answer has a result: the exam has moved on to the review. Until the Review step exists, the results are shown here.",
-        "startCohort": "Run the cohort pass ({n} exercise) | Run the cohort pass ({n} exercises)"
+        "startCohort": "Compare {n} exercise | Compare {n} exercises",
+        "startCohortAgain": "Compare {n} exercise again | Compare {n} exercises again",
+        "summary": {
+            "graded": "{n} answer graded | {n} answers graded",
+            "flagged": "{n} with a flag | {n} with a flag",
+            "byHand": "{n} to grade by hand | {n} to grade by hand",
+            "blank": "{n} blank | {n} blank",
+            "stale": "{n} out of date | {n} out of date",
+            "open": "{n} not graded yet | {n} not graded yet",
+            "compared": "{done} of {n} exercise compared | {done} of {n} exercises compared",
+            "compareFailed": "{n} without a usable comparison | {n} without a usable comparison",
+            "tooFew": "{n} exercise with too few answers to compare | {n} exercises with too few answers to compare"
+        }
     },
     "results": {
         "title": "Results",
@@ -1536,9 +1542,6 @@
         "comparedWith": "Compared with: {pseudonyms}.",
         "column": "Observations",
         "off": "Cohort pass off (exam settings)",
-        "progress": "Cohort pass: {done} of {n} exercise done | Cohort pass: {done} of {n} exercises done",
-        "failedCount": "{n} failed | {n} failed",
-        "tooFewCount": "{n} with too few answers | {n} with too few answers",
         "types": {
             "common_mistake": "Common mistake",
             "ambiguous_question": "Unclear question",
@@ -1584,6 +1587,9 @@
         "info": "Goes to the AI with this answer every time it's graded, until you remove it.",
         "remove": "Remove",
         "used": "The current grade was made with this note.",
-        "notUsed": "The current grade was made without this note: grade again to use it."
+        "notUsed": "The current grade was made without this note: grade again to use it.",
+        "queued": "In line to be graded again …",
+        "waiting": "To be graded again. {state}",
+        "failed": "Grading it again failed"
     }
 }

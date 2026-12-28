@@ -57,6 +57,7 @@ import {
     type StudentOption,
 } from "@/matching";
 import { paths } from "@/router/paths";
+import { partlyGraded } from "@/scans";
 
 const props = defineProps<{ exam: Exam }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -73,6 +74,7 @@ const changeable = computed<boolean>(
     () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
 );
 const copies = computed<CopyMatch[]>(() => matching.data.value?.copies ?? []);
+const showGraded = computed<boolean>(() => partlyGraded(copies.value));
 const students = computed<StudentMatch[]>(() => matching.data.value?.students ?? []);
 const byId = computed<Map<number, StudentMatch>>(
     () => new Map(students.value.map((s) => [s.id, s])),
@@ -560,7 +562,7 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                     {{ t("matching.pages", copy.page_ids.length) }}
                                 </span>
                                 <span
-                                    v-if="copy.graded"
+                                    v-if="showGraded && copy.graded"
                                     class="mt-0.5 flex items-center gap-1 text-xs text-primary"
                                     :title="t('matching.gradedHint')"
                                     data-graded

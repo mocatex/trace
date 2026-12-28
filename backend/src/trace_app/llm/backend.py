@@ -57,6 +57,11 @@ class GradeRequest:
     point_step: Decimal = Decimal("0.5")
     language: Language = "de"
 
+    @property
+    def purpose(self) -> str:
+        """As stored with the call, like `AiRequest.purpose`."""
+        return "grade"
+
     def record(self) -> JSONObject:
         """The request as it's stored with the call, for reproducibility: every text in full,
         each picture by its checksum and size (the pictures can be cut again from the

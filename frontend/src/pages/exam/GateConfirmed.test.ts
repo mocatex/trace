@@ -93,8 +93,11 @@ describe("GateConfirmed", () => {
     it("says the pseudonymization is confirmed, in one line", async () => {
         await mountLine(exam("grading"));
         const line = document.querySelector("[data-confirmed]");
-        expect(line?.textContent).toContain("Pseudonymization confirmed:");
-        expect(line?.textContent).toContain("only by their pseudonyms");
+        expect(line?.textContent).toContain("Pseudonymization confirmed");
+        // What that means is in the (i).
+        expect(line?.querySelector("[data-info]")?.getAttribute("aria-label")).toContain(
+            "only by their pseudonyms",
+        );
     });
 
     it("asks before going back, and stays when the answer is no", async () => {

@@ -3,9 +3,10 @@
 them as worked examples.
 
 TRACE suggests the answers (domain/calibration.py); the teacher swaps, removes (down to 2) and
-grades them, while no run is on its way. An example's points are its result: the AI doesn't
-grade it. The examples are part of each answer's input version (services/grading.py): changing
-one makes the exercise's AI grades out of date, and the next run grades them again.
+grades them, while no run is on its way. The AI grades the examples too, each without itself in
+its prompt, and its points count. The examples sent are part of each answer's input version
+(services/grading.py): changing one makes the exercise's AI grades out of date, and the next run
+grades them again.
 """
 
 import hashlib
@@ -19,10 +20,10 @@ from sqlalchemy.orm import Session
 
 from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
-from trace_app.db.models.job import Job
 from trace_app.domain.calibration import (
     MIN_ANSWERS,
     MIN_EXAMPLES,
+    SUGGESTED,
     Candidate,
     points_problems,
     replacement,
@@ -30,16 +31,14 @@ from trace_app.domain.calibration import (
 )
 from trace_app.domain.exam_settings import ExamSettings
 from trace_app.domain.exam_status import ExamStatus
-from trace_app.domain.jobs import FINISHED
 from trace_app.domain.rubric import Rubric
 from trace_app.services import audit, blanks
 from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
+from trace_app.services.jobs import GRADE_JOB, unfinished_jobs
+from trace_app.services.student_names import check_no_names
 from trace_app.storage.data_dir import DataDir
-
-GRADE_JOB: str = "grade"
-"""As in services/grading.py (which imports this module)."""
 
 
 def is_on(exam: Exam) -> bool:
@@ -50,6 +49,18 @@ def is_graded(example: CalibrationExample, exercise: Exercise) -> bool:
     """Graded on the exercise's confirmed rubric (a new rubric version needs new points)."""
     rubric: RubricVersion | None = exercise.confirmed_rubric
     return rubric is not None and example.rubric_version_id == rubric.id and bool(example.breakdown)
+
+
+def sent_examples(exercise: Exercise) -> list[CalibrationExample]:
+    """The examples its grading calls get: graded, and not blank (the teacher may have marked
+    the answer blank since); none while the exam's setting is off."""
+    if not is_on(exercise.form.exam):
+        return []
+    return [
+        e
+        for e in exercise.calibration_examples
+        if is_graded(e, exercise) and not e.answer_sheet.is_blank
+    ]
 
 
 def points_of(example: CalibrationExample) -> Decimal:
@@ -99,8 +110,10 @@ def overview(
     return [
         ExerciseCalibration(
             exercise=exercise,
-            answers=sum(a.sheet.exercise_id == exercise.id and not a.sheet.is_blank for a in found),
-            examples=[e for e in examples if e.exercise_id == exercise.id],
+            answers=len(_candidates(found, exercise.id)),
+            examples=[
+                e for e in examples if e.exercise_id == exercise.id and not e.answer_sheet.is_blank
+            ],
         )
         for form in exam.forms
         for exercise in form.exercises
@@ -122,9 +135,10 @@ def not_ready(session: Session, exam: Exam) -> list[int]:
     return [c.exercise.id for c in overview(session, exam) if not c.ready]
 
 
-def fingerprint(examples: Sequence[CalibrationExample]) -> str | None:
-    """What the grading calls of an exercise get from its examples; None without any. Part of
+def fingerprint(exercise: Exercise) -> str | None:
+    """What the grading calls of the exercise get from its examples; None without any. Part of
     each answer's input version: a change makes the exercise's grades out of date."""
+    examples: list[CalibrationExample] = sent_examples(exercise)
     if not examples:
         return None
     content: list[object] = [
@@ -132,14 +146,6 @@ def fingerprint(examples: Sequence[CalibrationExample]) -> str | None:
         for e in sorted(examples, key=lambda e: e.answer_sheet_id)
     ]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:12]
-
-
-def exercise_fingerprint(exercise: Exercise) -> str | None:
-    """The exercise's examples as its grading calls get them; None with the setting off or
-    without examples."""
-    if not is_on(exercise.form.exam):
-        return None
-    return fingerprint(exercise.calibration_examples)
 
 
 # ---- Changes --------------------------------------------------------------------------------
@@ -161,15 +167,7 @@ def _check_changeable(session: Session, exam: Exam) -> None:
             message=f"Calibration examples are off for exam {exam.exam_code}",
             ids=[exam.id],
         )
-    running: list[int] = list(
-        session.scalars(
-            select(Job.id).where(
-                Job.exam_id == exam.id,
-                Job.type == GRADE_JOB,
-                Job.status.not_in([s.value for s in FINISHED]),
-            )
-        )
-    )
+    running: list[int] = [job.id for job in unfinished_jobs(session, exam.id, GRADE_JOB)]
     if running:
         raise ConflictError(
             code="grading_running",
@@ -182,22 +180,32 @@ def _candidates(answers: Sequence[Answer], exercise_id: int) -> list[Candidate]:
     return [
         Candidate(sheet_id=a.sheet.id, ink=a.sheet.ink or 0.0)
         for a in answers
-        if a.sheet.exercise_id == exercise_id and not a.sheet.is_blank
+        if a.sheet.exercise_id == exercise_id
+        and not a.sheet.is_blank
+        and all(part.page is not None for part in a.parts)  # a missing page can't be shown
     ]
 
 
 def suggest_missing(session: Session, data_dir: DataDir, exam_id: int) -> Exam:
-    """Suggests examples for every exercise that needs them and has none yet. Measures the
-    answers' ink first (how much is written). Commits."""
+    """Suggests examples for every exercise that needs them and has fewer than it needs: none
+    yet, or one turned out blank (its place goes to another answer). Measures the answers' ink
+    first (how much is written). Commits."""
     exam: Exam = get_exam(session, exam_id)
     _check_changeable(session, exam)
     blanks.measure(session, data_dir, answers_of_exam(session, exam))
     exam = get_exam(session, exam_id)
     answers: list[Answer] = answers_of_exam(session, exam)
     for found in overview(session, exam, answers):
-        if found.examples or not found.needed:
+        if len(found.examples) >= MIN_EXAMPLES or not found.needed:
             continue
-        for sheet_id in suggest(_candidates(answers, found.exercise.id)):
+        for example in found.exercise.calibration_examples:
+            if example.answer_sheet.is_blank:
+                session.delete(example)
+        taken: set[int] = {e.answer_sheet_id for e in found.examples}
+        fresh: list[int] = [
+            s for s in suggest(_candidates(answers, found.exercise.id)) if s not in taken
+        ]
+        for sheet_id in fresh[: SUGGESTED - len(taken)]:
             session.add(
                 instance=CalibrationExample(exercise_id=found.exercise.id, answer_sheet_id=sheet_id)
             )
@@ -259,8 +267,10 @@ def grade(
     session: Session, example_id: int, points: dict[str, Decimal], comment: str
 ) -> CalibrationExample:
     """The teacher's points per criterion (of the confirmed rubric) and an optional comment.
-    409 `points_invalid` with what doesn't fit the rubric. Commits."""
-    example, _exam = _example(session, example_id)
+    409 `points_invalid` with what doesn't fit the rubric, `note_names_student` (the comment
+    goes to the AI). Commits."""
+    example, exam = _example(session, example_id)
+    check_no_names(session, exam, comment)
     exercise: Exercise = example.exercise
     version: RubricVersion | None = exercise.confirmed_rubric
     if version is None:

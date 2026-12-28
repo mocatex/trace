@@ -13,6 +13,7 @@ import type { Exam } from "@/api/exams";
 import { fetchGrading } from "@/api/grading";
 import { FINISHED } from "@/api/jobs";
 import { backToScans } from "@/api/pseudonymization";
+import InfoTip from "@/components/InfoTip.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
@@ -78,22 +79,17 @@ async function back(): Promise<void> {
 </script>
 
 <template>
-    <!-- One line: what matters on this step is the run and its results below it. -->
-    <section
-        class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-success/40 bg-success/5 px-4 py-3"
-        data-confirmed
-    >
-        <UIcon name="i-lucide-shield-check" class="size-5 shrink-0 text-success" />
-        <p class="min-w-0 flex-1 text-pretty">
-            <span class="font-medium text-highlighted">{{ t("gate.done.title") }}:</span>
-            {{ " " }}
-            <span class="text-muted">{{ t("gate.done.text") }}</span>
-        </p>
+    <!-- One quiet line: what matters on this step is the run and its results below it. -->
+    <section class="flex flex-wrap items-center gap-x-2 text-sm text-muted" data-confirmed>
+        <UIcon name="i-lucide-shield-check" class="size-4 shrink-0 text-success" />
+        <span>{{ t("gate.done.title") }}</span>
+        <InfoTip :text="t('gate.done.text')" />
         <UButton
             v-if="canGoBack"
+            class="ms-auto"
             icon="i-lucide-undo-2"
             color="neutral"
-            variant="outline"
+            variant="ghost"
             size="sm"
             :label="t('gate.done.back')"
             :loading="busy"

@@ -87,7 +87,10 @@ describe("GradingResults", () => {
         expect(first?.querySelector("[data-average]")?.textContent.trim()).toBe("2.5 / 4");
         expect(second?.querySelector("[data-average]")?.textContent.trim()).toBe("–");
         expect(first?.querySelector('[data-count="flagged"]')?.className).toContain("text-warning");
-        expect(first?.querySelector('[data-count="stale"]')?.className).toContain("text-dimmed");
+        expect(second?.querySelector('[data-count="flagged"]')?.className).toContain("text-dimmed");
+        // No exercise has an answer out of date: no such column.
+        expect(document.querySelector('[data-count="stale"]')).toBeNull();
+        expect(second?.querySelector('[data-count="open"]')?.textContent.trim()).toBe("3");
         expect(fetchExerciseAnswers).toHaveBeenCalledWith(1); // the first exercise's answers
     });
 

@@ -194,6 +194,18 @@ describe("ExamLayout", () => {
         expect(adders).toEqual([]);
     });
 
+    it("says in the line below the title that it's an evaluation exam", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam({ is_evaluation: true }));
+        const page = await open("/exams/5/exercises");
+        expect(page.get("[data-evaluation]").text()).toBe("· Evaluation");
+    });
+
+    it("says in one slim line that a graded exam can't change", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam({ status: "review" }));
+        const page = await open("/exams/5/exercises");
+        expect(page.get("[data-read-only]").text()).toBe("Read-only: grading has started.");
+    });
+
     it("says what a step not built yet will do", async () => {
         vi.mocked(fetchExam).mockResolvedValue(exam());
         const page = await open("/exams/5/grading");

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * The grading run on the Grading step: start it, follow it (Pause, Resume, Cancel), and how
- * many answers have which result; then how far the cohort pass is (it runs after the answers).
- * The counts follow the run while it goes. Once every answer has a result, the exam moves on
- * to the review by itself: `changed` reloads the exam.
+ * The grading run on the Grading step: start it, follow it (Pause, Resume, Cancel), and in one
+ * line how many answers have which result and how many exercises the cohort pass compared. The
+ * line follows the run while it goes. Once every answer has a result, the exam moves on to the
+ * review by itself (`changed` reloads the exam); there, a run does what went out of date.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
@@ -54,49 +54,76 @@ const calibrationMissing = computed<boolean>(() => {
 });
 const canStart = computed<boolean>(
     () =>
-        props.exam.status === "grading" &&
+        ["grading", "review"].includes(props.exam.status) &&
         !courseArchived(props.exam.course) &&
         !running.value &&
         !calibrationMissing.value &&
         toGrade.value + cohortToDo.value > 0,
 );
 const startLabel = computed<string>(() => {
+    const again: boolean = props.exam.status === "review";
     if (toGrade.value === 0) {
-        return t("grading.startCohort", { n: cohortToDo.value }, cohortToDo.value);
+        const key: string = again ? "grading.startCohortAgain" : "grading.startCohort";
+        return t(key, { n: cohortToDo.value }, cohortToDo.value);
     }
-    return run.value
+    return run.value && !again
         ? t("grading.startAgain", { n: toGrade.value }, toGrade.value)
         : t("grading.start", { n: toGrade.value }, toGrade.value);
 });
 
-/** How far the cohort pass is: "Cohort pass: 3 of 6 exercises done". */
-const cohortLine = computed<string | undefined>(() => {
-    const found: Grading["cohort"] | undefined = grading.value?.cohort;
-    if (!found) {
-        return undefined;
-    }
-    if (!found.on) {
-        return t("cohort.off");
-    }
-    const needed: number = found.to_do + found.waiting + found.done + found.failed;
-    const parts: string[] = [t("cohort.progress", { done: found.done, n: needed }, needed)];
-    if (found.failed > 0) {
-        parts.push(t("cohort.failedCount", { n: found.failed }, found.failed));
-    }
-    if (found.too_few > 0) {
-        parts.push(t("cohort.tooFewCount", { n: found.too_few }, found.too_few));
-    }
-    return parts.join(" · ");
-});
+/** The run's card shows while there is something to do about the run; one that is done or
+ * cancelled is told by the line below it. */
+const showsRun = computed<boolean>(
+    () => run.value !== null && !["done", "cancelled"].includes(run.value.status),
+);
+const complete = computed<boolean>(
+    () => !running.value && toGrade.value + cohortToDo.value === 0 && run.value?.status === "done",
+);
 
-interface Tile {
+interface Part {
     key: string;
-    count: number;
-    /** Worth a look when not 0. */
+    text: string;
+    /** Worth a look. */
     attention?: boolean;
 }
 
-/** No run was started and no answer has a result yet: the tiles would only show zeros. */
+/** The results in one line: "33 answers graded · 3 with a flag · 2 of 3 exercises compared".
+ * Only what there is any of. */
+const summary = computed<Part[]>(() => {
+    const found: Grading | undefined = grading.value;
+    if (!found) {
+        return [];
+    }
+    const { cohort } = found;
+    const compared: number = cohort.to_do + cohort.waiting + cohort.done + cohort.failed;
+    const part = (key: string, n: number, attention = false): Part[] =>
+        n > 0 ? [{ key, text: t(`grading.summary.${key}`, { n }, n), attention }] : [];
+    return [
+        { key: "graded", text: t("grading.summary.graded", { n: found.graded }, found.graded) },
+        ...part("flagged", found.flagged, true),
+        ...part("byHand", found.by_hand, true),
+        ...part("blank", found.blank),
+        ...part("stale", found.stale),
+        ...part("open", found.open),
+        ...(cohort.on && compared > 0
+            ? [
+                  {
+                      key: "compared",
+                      text: t(
+                          "grading.summary.compared",
+                          { done: cohort.done, n: compared },
+                          compared,
+                      ),
+                  },
+              ]
+            : []),
+        ...part("compareFailed", cohort.failed, true),
+        ...(cohort.on ? part("tooFew", cohort.too_few) : []),
+        ...(cohort.on ? [] : [{ key: "cohortOff", text: t("cohort.off") }]),
+    ];
+});
+
+/** No run was started and no answer has a result yet: the line would only say 0. */
 const untouched = computed<boolean | undefined>(() => {
     const found: Grading | undefined = grading.value;
     if (found === undefined) {
@@ -108,21 +135,6 @@ watch(untouched, (value) => {
     if (value !== undefined) {
         emit("untouched", value);
     }
-});
-
-const tiles = computed<Tile[]>(() => {
-    const found: Grading | undefined = grading.value;
-    if (!found) {
-        return [];
-    }
-    return [
-        { key: "graded", count: found.graded },
-        { key: "flagged", count: found.flagged, attention: true },
-        { key: "blank", count: found.blank },
-        { key: "byHand", count: found.by_hand, attention: true },
-        { key: "stale", count: found.stale },
-        { key: "open", count: found.open },
-    ];
 });
 
 // A run started, paused or ended here shows in the sidebar at once.
@@ -163,7 +175,12 @@ function follow(): void {
     }
 }
 
-watch(running, follow);
+watch(running, (now, before) => {
+    follow();
+    if (before && !now) {
+        emit("changed"); // the run ended: the exam may be in the review now
+    }
+});
 watch(
     () => [props.exam.id, props.exam.status, props.refresh],
     () => void load(),
@@ -200,12 +217,6 @@ async function start(schedule?: Schedule): Promise<void> {
     } finally {
         starting.value = false;
     }
-}
-
-/** The run ended: the counts are final, and the exam may be in the review now. */
-async function ended(): Promise<void> {
-    await load();
-    emit("changed");
 }
 </script>
 
@@ -251,54 +262,42 @@ async function ended(): Promise<void> {
         </p>
 
         <JobProgress
-            v-if="run"
+            v-if="run && showsRun"
             :key="run.id"
             :job-id="run.id"
             :title="t('grading.runTitle')"
             schedulable
-            @finished="ended"
+            @finished="load"
         />
         <RunUsage v-if="running" />
 
-        <dl
-            v-if="grading && grading.answers > 0 && untouched === false"
-            class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
-        >
-            <div
-                v-for="tile in tiles"
-                :key="tile.key"
-                class="flex flex-col gap-1 rounded-xl border border-default px-4 py-3"
-                :class="tile.attention && tile.count > 0 ? 'border-warning/40 bg-warning/5' : ''"
-                :data-tile="tile.key"
-            >
-                <dt class="text-sm text-muted">{{ t(`grading.counts.${tile.key}`) }}</dt>
-                <dd
-                    class="text-2xl font-semibold tabular-nums"
-                    :class="tile.count > 0 ? 'text-highlighted' : 'text-dimmed'"
-                >
-                    {{ tile.count }}
-                </dd>
-            </div>
-        </dl>
         <p v-if="grading && untouched" class="text-muted" data-ready-to-grade>
             {{ t("grading.readyToGrade", { n: grading.answers }, grading.answers) }}
         </p>
-        <p v-else-if="grading" class="flex flex-wrap items-center gap-x-1 text-sm text-muted">
-            <span>{{ t("grading.answers", { n: grading.answers }, grading.answers) }}</span>
-            <template v-if="cohortLine">
-                <span aria-hidden="true">·</span>
-                <span data-cohort-line>{{ cohortLine }}</span>
-                <InfoTip :text="t('cohort.info')" />
-            </template>
-        </p>
-
         <p
-            v-if="exam.status === 'review'"
-            class="flex items-start gap-2 rounded-xl border border-success/40 bg-success/5 p-4 text-pretty"
-            data-graded
+            v-else-if="grading && untouched === false"
+            class="flex flex-wrap items-center gap-x-1.5 text-muted"
+            data-summary
         >
-            <UIcon name="i-lucide-circle-check" class="mt-0.5 size-5 shrink-0 text-success" />
-            <span>{{ t("grading.done") }}</span>
+            <UIcon
+                v-if="complete"
+                name="i-lucide-circle-check"
+                class="size-5 shrink-0 text-success"
+                data-complete
+            />
+            <template v-for="(part, i) in summary" :key="part.key">
+                <span v-if="i > 0" aria-hidden="true">·</span>
+                <span
+                    class="tabular-nums"
+                    :class="{
+                        'font-medium text-highlighted': i === 0,
+                        'text-warning': part.attention,
+                    }"
+                    :data-part="part.key"
+                    >{{ part.text }}</span
+                >
+            </template>
+            <InfoTip :text="t('cohort.info')" />
         </p>
     </section>
 </template>

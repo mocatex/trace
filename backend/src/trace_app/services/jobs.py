@@ -9,7 +9,7 @@ between is never overwritten.
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -21,6 +21,11 @@ from trace_app.domain.jobs import CANCELLABLE, FINISHED, JobStatus, PauseReason
 from trace_app.domain.json import JSONObject
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
+
+GRADE_JOB: Final[str] = "grade"
+"""A grading run (services/grading.py): payload {}."""
+REGRADE_JOB: Final[str] = "regrade"
+"""Grades one answer again (services/teacher_notes.py): payload {"sheet_id"}."""
 
 
 def create_job(
@@ -71,6 +76,16 @@ def list_jobs(session: Session, exam_id: int | None = None, active: bool = False
     if active:
         statement = statement.where(Job.status.not_in([s.value for s in FINISHED]))
     return session.scalars(statement=statement).all()
+
+
+def exam_jobs(session: Session, exam_id: int, type: str) -> Sequence[Job]:
+    """The exam's jobs of one type, newest first."""
+    return [job for job in list_jobs(session, exam_id) if job.type == type]
+
+
+def unfinished_jobs(session: Session, exam_id: int, type: str) -> Sequence[Job]:
+    """The exam's jobs of one type still on their way, newest first."""
+    return [job for job in list_jobs(session, exam_id, active=True) if job.type == type]
 
 
 def pause_job(session: Session, job_id: int) -> Job:

@@ -3,12 +3,13 @@ import USelect from "@nuxt/ui/components/Select.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, type Component } from "vue";
 
 import type { ComparedAnswer, Evaluation } from "@/api/evaluation";
 import type { Student } from "@/api/students";
 import { i18n } from "@/i18n";
 
+import AnswerResultPanel from "./AnswerResultPanel.vue";
 import EvaluationComparison from "./EvaluationComparison.vue";
 
 const STUDENTS: Student[] = [
@@ -187,6 +188,14 @@ describe("EvaluationComparison", () => {
         filter.vm.$emit("update:modelValue", "11");
         await flushPromises();
         expect(listed()).toEqual(["2"]);
+    });
+
+    it("tells the page when an answer was graded again from its panel", async () => {
+        const comparison = await mountComparison();
+        comparison.findComponent(AnswerResultPanel as Component).vm.$emit("changed");
+        expect(
+            comparison.findComponent(EvaluationComparison as Component).emitted("changed"),
+        ).toHaveLength(1);
     });
 
     it("says so when the AI gave exactly the teacher's points", async () => {

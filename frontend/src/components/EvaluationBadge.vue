@@ -2,7 +2,7 @@
 /** Marks an evaluation exam: a past exam graded by hand, to measure how well the AI grades. */
 import { useI18n } from "vue-i18n";
 
-defineProps<{ size?: "sm" | "md" | "lg" }>();
+defineProps<{ size?: "sm" | "md" }>();
 const { t } = useI18n();
 </script>
 

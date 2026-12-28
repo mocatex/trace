@@ -50,6 +50,7 @@ from trace_app.llm.backend import (
 from trace_app.llm.fake import FakeBackend, FakeSettings
 from trace_app.services import grading
 from trace_app.services.errors import ConflictError
+from trace_app.services.jobs import GRADE_JOB
 from trace_app.storage.data_dir import DataDir
 
 type Json = Any
@@ -303,7 +304,7 @@ def test_nothing_goes_to_the_ai_before_the_pseudonymization_is_confirmed(
     assert grader.requests == []
 
 
-def test_one_run_at_a_time_and_only_while_the_exam_is_being_graded(
+def test_one_run_at_a_time_and_only_once_confirmed(
     exam: Ready,
     client: TestClient,
     grade_with: Callable[[GraderBackend], None],
@@ -313,12 +314,14 @@ def test_one_run_at_a_time_and_only_while_the_exam_is_being_graded(
     second: Response = start(client, exam.id)
     assert (second.status_code, second.json()["code"]) == (409, "grading_running")
     grade_with(always("ok"))
-    after: Response = start(client, exam.id)  # in review now
-    assert (after.status_code, after.json()["code"]) == (409, "exam_not_grading")
 
     with pytest.raises(expected_exception=ConflictError) as raised:
         grading.start(session, exam.id, grader_ready=False)
-    assert raised.value.code in {"exam_not_grading", "grader_unavailable"}
+    assert raised.value.code == "grader_unavailable"
+    session.close()  # its transaction holds SQLite's write lock
+    assert client.post(url=f"/api/exams/{exam.id}/back-to-scans").status_code == 200
+    closed: Response = start(client, exam.id)
+    assert (closed.status_code, closed.json()["code"]) == (409, "not_pseudonymized")
 
 
 def test_a_run_can_wait_for_its_start_time(
@@ -401,7 +404,7 @@ def test_cutting_an_answer_for_the_ai_lets_others_write_meanwhile(
     assert start(client, exam.id).status_code == 201
     worker = JobWorker(
         context=JobContext(session_factory=sessions, data_dir=data_dir, grader=always("ok")),
-        handlers={grading.GRADE_JOB: OneAtATime()},
+        handlers={GRADE_JOB: OneAtATime()},
     )
     while worker.run_next():
         pass

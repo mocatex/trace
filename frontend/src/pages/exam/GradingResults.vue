@@ -73,7 +73,7 @@ interface Column {
     attention?: boolean;
 }
 
-const columns = computed<Column[]>(() => [
+const allColumns = computed<Column[]>(() => [
     { key: "graded", label: t("grading.counts.graded") },
     { key: "flagged", label: t("grading.counts.flagged"), attention: true },
     { key: "by_hand", label: t("grading.counts.byHand"), attention: true },
@@ -81,6 +81,12 @@ const columns = computed<Column[]>(() => [
     { key: "stale", label: t("grading.counts.stale") },
     { key: "open", label: t("grading.counts.open") },
 ]);
+/** Only the columns with a number other than 0 in some row; the graded answers always. */
+const columns = computed<Column[]>(() =>
+    allColumns.value.filter(
+        ({ key }) => key === "graded" || results.data.value?.some((r) => r[key] > 0),
+    ),
+);
 
 /** The average as a share of the maximum, for the small bar. */
 function share(result: ExerciseResult): number {

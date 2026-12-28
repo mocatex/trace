@@ -234,3 +234,44 @@ def test_examples_are_fixed_while_a_run_is_on_its_way(
     assert start(client, exam.id).status_code == 201
     response = grade_example(client, first["examples"][0]["id"], full_points(first, minus=1))
     assert response.json()["code"] == "grading_running"
+
+
+def test_a_comment_naming_a_student_is_refused(exam: Ready, client: TestClient, few: None) -> None:
+    switch_on(client, exam)
+    first: Json = suggest(client, exam.id)["exercises"][0]
+    student: Json = client.get(url=f"/api/exams/{exam.id}/matching").json()["students"][0]
+    refused = grade_example(
+        client,
+        first["examples"][0]["id"],
+        full_points(first),
+        comment=f"{student['first_name']} forgot the unit.",
+    )
+    assert refused.json()["code"] == "note_names_student"
+    assert suggest(client, exam.id)["exercises"][0]["examples"][0]["graded"] is False
+
+
+def test_an_example_marked_blank_since_gives_its_place_to_another_answer(
+    exam: Ready, client: TestClient, few: None
+) -> None:
+    switch_on(client, exam)
+    second: Json = suggest(client, exam.id)["exercises"][1]
+    gone, blank, kept = second["examples"]
+    assert client.delete(url=f"/api/calibration-examples/{gone['id']}").status_code == 204
+    for example in (blank, kept):
+        assert grade_example(client, example["id"], full_points(second)).status_code == 200
+    assert client.post(url=f"/api/exams/{exam.id}/back-to-scans").status_code == 200
+    marked = client.put(
+        url=f"/api/answer-sheets/{blank['answer']['sheet_id']}/blank", json={"blank": True}
+    )
+    assert marked.status_code == 200
+    assert exam.confirm().status_code == 200
+
+    found: Json = client.get(url=f"/api/exams/{exam.id}/calibration").json()["exercises"][1]
+    assert [e["id"] for e in found["examples"]] == [kept["id"]]
+    assert found["ready"] is False
+    topped_up: Json = suggest(client, exam.id)["exercises"][1]["examples"]
+    assert [e["answer"]["sheet_id"] for e in topped_up] == [
+        kept["answer"]["sheet_id"],
+        gone["answer"]["sheet_id"],
+    ]
+    assert [e["graded"] for e in topped_up] == [True, False]

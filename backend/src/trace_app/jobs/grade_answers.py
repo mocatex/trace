@@ -7,12 +7,13 @@ from sqlalchemy.orm import Session
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.jobs.handler import Item, JobContext, Plan
+from trace_app.llm.backend import GraderBackend
 from trace_app.services import cohort, grading
 from trace_app.services.answer_sheets import answers_of_exam
-from trace_app.services.errors import ConflictError
 from trace_app.services.exams import get_exam
+from trace_app.services.jobs import GRADE_JOB
 
-TYPE: str = grading.GRADE_JOB
+TYPE: str = GRADE_JOB
 COHORT: str = "cohort"
 """The key of a cohort item: {"cohort": exercise id}."""
 
@@ -31,21 +32,14 @@ class GradeAnswers:
         )
 
     def run_item(self, context: JobContext, job_id: int, payload: JSONObject, item: Item) -> None:
-        if context.grader is None:
-            raise ConflictError(
-                code="grader_unavailable",
-                message="The grader set for TRACE isn't available yet",
-                ids=[job_id],
-            )
+        grader: GraderBackend = context.need_grader()
         if isinstance(item, dict):
             exercise_id = item[COHORT]
             assert isinstance(exercise_id, int)
-            cohort.run_exercise(
-                context.session_factory, context.data_dir, context.grader, exercise_id
-            )
+            cohort.run_exercise(context.session_factory, context.data_dir, grader, exercise_id)
             return
         assert isinstance(item, int)
-        grading.grade_answer(context.session_factory, context.data_dir, context.grader, item)
+        grading.grade_answer(context.session_factory, context.data_dir, grader, item)
 
     def finish(self, context: JobContext, session: Session, job: Job) -> None:
         assert job.exam_id is not None

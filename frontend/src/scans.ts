@@ -38,6 +38,12 @@ export function processingJobs(
     return [...jobs].map(([jobId, list]) => ({ jobId, uploads: list }));
 }
 
+/** Some copies are graded and others aren't (e.g. after a late scan): only then is it worth
+ * saying which. */
+export function partlyGraded(copies: readonly { graded: boolean }[]): boolean {
+    return copies.some((c) => c.graded) && copies.some((c) => !c.graded);
+}
+
 // ---- The page strip ----
 
 export interface StripPage {

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.llm.backend import GraderBackend
+from trace_app.services.errors import ConflictError
 from trace_app.storage.data_dir import DataDir
 
 type Item = JSONValue
@@ -29,6 +30,22 @@ class JobContext:
     can't run here."""
     preparer: GraderBackend | None = None
     """The same provider with the model chosen for preparing exercises (the exam import)."""
+
+    def need_grader(self) -> GraderBackend:
+        """409 `grader_unavailable` while the provider can't run here: the job fails."""
+        return _available(self.grader)
+
+    def need_preparer(self) -> GraderBackend:
+        """Like `need_grader`."""
+        return _available(self.preparer)
+
+
+def _available(backend: GraderBackend | None) -> GraderBackend:
+    if backend is None:
+        raise ConflictError(
+            code="grader_unavailable", message="The AI provider set for TRACE isn't available here"
+        )
+    return backend
 
 
 @dataclass(frozen=True)

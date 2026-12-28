@@ -319,3 +319,29 @@ def test_new_grades_make_the_pass_out_of_date_and_the_next_run_redoes_it(
     assert set(found[2].grade_ids) <= latest_grades
     assert answers_of(client, first)["cohort"] == "done"
     assert status_of(client, exam.id) == "review"
+
+
+def test_in_the_review_a_run_redoes_what_went_out_of_date(
+    exam: Ready,
+    client: TestClient,
+    grade_with: Callable[[GraderBackend], None],
+    few: None,
+) -> None:
+    assert start(client, exam.id).status_code == 201
+    grade_with(Cohort())
+    assert status_of(client, exam.id) == "review"
+    graded: Json = next(
+        a for a in answers_of(client, exam.exercises[0])["answers"] if a["state"] == "graded"
+    )
+    note = client.put(url=f"/api/answer-sheets/{graded['sheet_id']}/note", json={"note": "x = 5"})
+    assert note.status_code == 200
+    now: Json = progress(client, exam.id)
+    assert (now["stale"], now["cohort"]["waiting"], now["cohort"]["done"]) == (1, 1, 1)
+
+    grader = Cohort()
+    assert start(client, exam.id).status_code == 201
+    grade_with(grader)
+    assert grader.order == ["grade", "cohort"]  # only that answer and its exercise's pass
+    after: Json = progress(client, exam.id)
+    assert (after["stale"], after["cohort"]["done"]) == (0, 2)
+    assert status_of(client, exam.id) == "review"

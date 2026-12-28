@@ -22,6 +22,7 @@ import {
     type StripGroup,
     type StripPage,
     type StripPreview,
+    partlyGraded,
 } from "@/scans";
 import type { Side } from "@/stripEdits";
 
@@ -56,6 +57,9 @@ const emit = defineEmits<{
     move: [ids: number[], targetId: number, side: Side];
 }>();
 const { t } = useI18n();
+const showGraded = computed<boolean>(() =>
+    partlyGraded(props.groups.flatMap((g) => (g.copy ? [g.copy] : []))),
+);
 
 /** Page width in px; "l" shows the full page image instead of the small one. */
 const WIDTH: Record<StripSize, number> = { s: 84, m: 136, l: 220 };
@@ -389,7 +393,7 @@ const barOffset = computed<string>(() =>
                     size="sm"
                 />
                 <UBadge
-                    v-if="group.copy?.graded"
+                    v-if="showGraded && group.copy?.graded"
                     :label="t('scans.strip.graded')"
                     :title="t('scans.strip.gradedHint')"
                     icon="i-lucide-clipboard-check"

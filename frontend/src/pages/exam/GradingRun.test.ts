@@ -92,8 +92,13 @@ function laterButton(): HTMLButtonElement | null {
     return document.querySelector<HTMLButtonElement>("[data-schedule-grading]");
 }
 
-function tile(key: string): HTMLElement | null {
-    return document.querySelector<HTMLElement>(`[data-tile="${key}"]`);
+/** The line with the results, e.g. "4 answers graded · 2 with a flag". */
+function summary(): string | undefined {
+    return document
+        .querySelector("[data-summary]")
+        ?.textContent.replaceAll(/\s+/g, " ")
+        .replaceAll(/ ?· ?/g, " · ")
+        .trim();
 }
 
 function usage(): string | undefined {
@@ -141,19 +146,20 @@ describe("GradingRun", () => {
             grading({ graded: 30, cohort, run: job("cancelled") }),
         );
         await mountRun();
-        expect(startButton()?.textContent.trim()).toBe("Run the cohort pass (2 exercises)");
-        expect(document.querySelector("[data-cohort-line]")?.textContent.trim()).toBe(
-            "Cohort pass: 3 of 6 exercises done · 1 failed · 1 with too few answers",
+        expect(startButton()?.textContent.trim()).toBe("Compare 2 exercises");
+        expect(summary()).toBe(
+            "30 answers graded · 3 of 6 exercises compared · 1 without a usable comparison · " +
+                "1 exercise with too few answers to compare",
         );
     });
 
-    it("before the first grade: one line instead of tiles full of zeros", async () => {
+    it("before the first grade: one line that says how many are ready", async () => {
         vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6 }));
         const run = await mountRun();
         expect(document.querySelector("[data-ready-to-grade]")?.textContent.trim()).toBe(
             "6 answers ready to grade",
         );
-        expect(tile("open")).toBeNull();
+        expect(summary()).toBeUndefined();
         expect(run.findComponent(GradingRun as Component).emitted("untouched")).toEqual([[true]]);
     });
 
@@ -194,17 +200,42 @@ describe("GradingRun", () => {
         expect(laterButton()).toBeNull();
     });
 
-    it("counts the results, and points out flags and answers to grade by hand", async () => {
+    it("tells a finished run in one line, and points out what needs a look", async () => {
         vi.mocked(fetchGrading).mockResolvedValue(
             grading({ graded: 4, flagged: 2, blank: 1, by_hand: 1, run: job("done", 6) }),
         );
-        await mountRun("review");
-        expect(tile("graded")?.textContent).toContain("4");
-        expect(tile("flagged")?.className).toContain("border-warning");
-        expect(tile("byHand")?.className).toContain("border-warning");
-        expect(tile("stale")?.className).not.toContain("border-warning");
+        const run = await mountRun("review");
+        expect(summary()).toBe("4 answers graded · 2 with a flag · 1 to grade by hand · 1 blank");
+        expect(document.querySelector("[data-part=flagged]")?.className).toContain("text-warning");
+        expect(document.querySelector("[data-part=blank]")?.className).not.toContain(
+            "text-warning",
+        );
+        expect(document.querySelector("[data-complete]")).not.toBeNull();
         expect(startButton()).toBeNull();
-        expect(document.querySelector("[data-graded]")).not.toBeNull();
+        expect(run.findComponent(JobProgress as Component).exists()).toBe(false);
+    });
+
+    it("offers in the review to redo what went out of date there", async () => {
+        const cohort = { on: true, to_do: 1, waiting: 0, done: 2, failed: 0, too_few: 0 };
+        vi.mocked(fetchGrading).mockResolvedValue(
+            grading({ graded: 30, cohort, run: job("done", 6) }),
+        );
+        await mountRun("review");
+        expect(startButton()?.textContent.trim()).toBe("Compare 1 exercise again");
+        expect(document.querySelector("[data-complete]")).toBeNull();
+        wrapper?.unmount();
+
+        vi.mocked(fetchGrading).mockResolvedValue(
+            grading({ graded: 30, stale: 2, run: job("done", 6) }),
+        );
+        await mountRun("review");
+        expect(startButton()?.textContent.trim()).toBe("Grade 2 answers");
+    });
+
+    it("keeps the run's card while it failed or is paused", async () => {
+        vi.mocked(fetchGrading).mockResolvedValue(grading({ open: 6, run: job("failed") }));
+        const run = await mountRun();
+        expect(run.findComponent(JobProgress as Component).exists()).toBe(true);
     });
 
     it("offers the rest after a run, e.g. stale grades after a new rubric", async () => {
@@ -224,6 +255,6 @@ describe("GradingRun", () => {
         run.findComponent(JobProgress as Component).vm.$emit("finished", job("done", 6));
         await flushPromises();
         expect(changed).toHaveBeenCalledOnce();
-        expect(tile("graded")?.textContent).toContain("6");
+        expect(summary()).toContain("6 answers graded");
     });
 });

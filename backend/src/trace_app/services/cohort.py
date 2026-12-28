@@ -13,9 +13,8 @@ grades change.
 """
 
 import logging
-import time
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
@@ -29,16 +28,9 @@ from trace_app.db.models.grading import AIGrade
 from trace_app.domain.cohort import MIN_ANSWERS, CheckedCohort, Finding, check_cohort
 from trace_app.domain.exam_settings import ExamSettings
 from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.json import JSONValue
 from trace_app.domain.rubric import Rubric
-from trace_app.jobs.handler import UsageLimitReachedError
-from trace_app.llm.backend import (
-    AiRequest,
-    GraderBackend,
-    GradeReply,
-    GraderError,
-    GraderUnavailableError,
-    UsageLimitError,
-)
+from trace_app.llm.backend import GraderBackend
 from trace_app.llm.cohort_prompt import CriterionPoints, GradedAnswer, cohort_request
 from trace_app.llm.prompting import ExerciseForGrading
 from trace_app.services.answer_sheets import Answer, answers_of_exam
@@ -50,7 +42,7 @@ from trace_app.services.grading import (
     latest_grades,
     to_grade,
 )
-from trace_app.services.llm_calls import store_call
+from trace_app.services.llm_calls import Asked, CallAbout, Verdict, ask_twice
 from trace_app.storage.data_dir import DataDir
 
 logger: logging.Logger = logging.getLogger(name=__name__)
@@ -174,19 +166,19 @@ def run_exercise(
         task: _Task | None = _prepare(session, data_dir, exercise_id)
     if task is None:
         return
-    findings, call_id = _ask(sessions, grader, task)
+    asked: Asked[list[Finding]] = _ask(sessions, grader, task)
     with sessions() as session:
         session.add(
             instance=CohortPass(
                 exercise_id=task.exercise_id,
-                llm_call_id=call_id,
+                llm_call_id=asked.call_id,
                 grade_ids=task.grade_ids,
-                outcome="failed" if findings is None else "done",
+                outcome="failed" if asked.value is None else "done",
                 observations=[
                     CohortObservation(
                         type=f.type, description=f.description, pseudonyms=list(f.pseudonyms)
                     )
-                    for f in findings or []
+                    for f in asked.value or []
                 ],
             )
         )
@@ -243,62 +235,24 @@ def _decimal(value: object) -> Decimal:
 
 def _ask(
     sessions: sessionmaker[Session], grader: GraderBackend, task: _Task
-) -> tuple[list[Finding] | None, int | None]:
-    """The checked findings and the last call's id; once more if the first try fails (with
-    its problems, if it had a result). None if neither try gave a usable result. Every call
-    is stored as it returns."""
-    pseudonyms: list[str] = [answer.pseudonym for answer in task.answers]
-    request: AiRequest = cohort_request(task.exercise, task.answers)
-    last_call: int | None = None
-    for attempt in (1, 2):
-        started: float = time.monotonic()
-        try:
-            reply: GradeReply = grader.ask(request)
-        except UsageLimitError as error:
-            raise UsageLimitReachedError(resume_after=error.resume_after) from error
-        except GraderUnavailableError:
-            raise
-        except GraderError as error:
-            trouble: str = str(error) or type(error).__name__
-            last_call = _store(
-                sessions, grader, task, request, started, pseudonyms, error=trouble, raw=error.raw
-            )
-            request = replace(request, attempt=attempt + 1)
-            continue
-        checked: CheckedCohort = check_cohort(reply.output, pseudonyms)
-        problems: str | None = "; ".join(checked.problems) or None
-        last_call = _store(
-            sessions, grader, task, request, started, pseudonyms, reply=reply, problems=problems
-        )
-        if checked.findings is not None:
-            return checked.findings, last_call
-        request = cohort_request(task.exercise, task.answers, checked.problems)
-    return None, last_call
+) -> Asked[list[Finding]]:
+    """The checked findings; none (None) if neither of two tries gave a usable result."""
+    pseudonyms: tuple[str, ...] = tuple(answer.pseudonym for answer in task.answers)
 
+    def check(output: JSONValue) -> Verdict[list[Finding], str]:
+        found: CheckedCohort = check_cohort(output, pseudonyms)
+        return Verdict(found.findings, found.problems, note="; ".join(found.problems))
 
-def _store(
-    sessions: sessionmaker[Session],
-    grader: GraderBackend,
-    task: _Task,
-    request: AiRequest,
-    started: float,
-    pseudonyms: list[str],
-    reply: GradeReply | None = None,
-    problems: str | None = None,
-    error: str | None = None,
-    raw: str | None = None,
-) -> int:
-    return store_call(
+    return ask_twice(
         sessions,
         grader,
-        task.exam_id,
-        request,
-        started,
-        reply=reply,
-        problems=problems,
-        error=error,
-        raw=raw,
-        exercise_id=task.exercise_id,
-        rubric_version_id=task.rubric_version_id,
-        pseudonyms=pseudonyms,
+        CallAbout(
+            exam_id=task.exam_id,
+            exercise_id=task.exercise_id,
+            rubric_version_id=task.rubric_version_id,
+            pseudonyms=pseudonyms,
+        ),
+        send=grader.ask,
+        build=lambda problems: cohort_request(task.exercise, task.answers, problems),
+        check=check,
     )

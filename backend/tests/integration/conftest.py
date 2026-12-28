@@ -17,7 +17,7 @@ from trace_app.jobs.grade_answers import GradeAnswers
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend
-from trace_app.services import grading
+from trace_app.services.jobs import GRADE_JOB
 from trace_app.storage.data_dir import DataDir
 
 
@@ -88,7 +88,7 @@ def grade_with(
     def run(grader: GraderBackend) -> None:
         worker = JobWorker(
             context=JobContext(session_factory=sessions, data_dir=data_dir, grader=grader),
-            handlers={grading.GRADE_JOB: GradeAnswers()},
+            handlers={GRADE_JOB: GradeAnswers()},
         )
         while worker.run_next():
             pass

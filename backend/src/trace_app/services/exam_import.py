@@ -15,8 +15,7 @@ The uploaded files stay with the import until it is removed or its exam is delet
 
 import logging
 import re
-import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import BinaryIO, Final
@@ -48,7 +47,7 @@ from trace_app.domain.figures import (
     name_from_file,
 )
 from trace_app.domain.jobs import CANCELLABLE, JobStatus
-from trace_app.domain.json import JSONObject
+from trace_app.domain.json import JSONObject, JSONValue
 from trace_app.domain.names import clean
 from trace_app.domain.rubric import new_rubric
 from trace_app.ingestion.exam_material import (
@@ -72,14 +71,8 @@ from trace_app.ingestion.exam_material import (
     png,
     read_material,
 )
-from trace_app.jobs.handler import UsageLimitReachedError
 from trace_app.llm.backend import (
-    AiRequest,
     GraderBackend,
-    GradeReply,
-    GraderError,
-    GraderUnavailableError,
-    UsageLimitError,
 )
 from trace_app.llm.import_prompting import PageForImport, import_request
 from trace_app.services import audit
@@ -87,7 +80,7 @@ from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_structure_changeable
 from trace_app.services.exercises import start_draft
 from trace_app.services.jobs import cancel_job, create_job
-from trace_app.services.llm_calls import store_call
+from trace_app.services.llm_calls import Asked, CallAbout, Verdict, ask_twice
 from trace_app.storage import figure_files, import_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.files import FileTooLargeError, copy_atomic
@@ -291,16 +284,26 @@ def run_import(
         )
         for page in material.pages
     ]
-    output, model = _ask(
+
+    def check(output: JSONValue) -> Verdict[ImportOutput, str]:
+        found: CheckedImport = check_import(
+            output, pages=len(pages), pictures=material.picture_numbers
+        )
+        return Verdict(found.output, found.problems, note="; ".join(found.problems))
+
+    asked: Asked[ImportOutput] = ask_twice(
         sessions,
         preparer,
-        exam_id,
+        CallAbout(exam_id=exam_id),
+        send=preparer.ask,
         build=lambda problems: import_request(
             pages, material.sources, material.pictures, language, problems
         ),
-        pages=len(pages),
-        pictures=material.picture_numbers,
+        check=check,
     )
+    if asked.value is None:
+        raise ImportFailedError(f"The AI's result couldn't be used: {asked.trouble}")
+    output, model = asked.value, asked.model or ""
     read: _Read = _figures(output, model, files, material)
     with sessions() as session:
         record = session.get(entity=ExerciseImport, ident=import_id)
@@ -320,46 +323,6 @@ def material_files(data_dir: DataDir, record: ExerciseImport) -> list[MaterialFi
         )
         for number, file in enumerate(record.files, start=1)
     ]
-
-
-type _Build = Callable[[Sequence[str]], AiRequest]
-"""The request, with the problems of a rejected first result for the second attempt."""
-
-
-def _ask(
-    sessions: sessionmaker[Session],
-    preparer: GraderBackend,
-    exam_id: int,
-    build: _Build,
-    pages: int,
-    pictures: Collection[int],
-) -> tuple[ImportOutput, str]:
-    """The AI's checked result; once more if the first try fails (with its problems, if it had
-    a result). Every call is stored as it returns."""
-    request: AiRequest = build(())
-    trouble: str = ""
-    for attempt in (1, 2):
-        started: float = time.monotonic()
-        try:
-            reply: GradeReply = preparer.ask(request)
-        except UsageLimitError as error:
-            raise UsageLimitReachedError(resume_after=error.resume_after) from error
-        except GraderUnavailableError:
-            raise
-        except GraderError as error:
-            trouble = str(error) or type(error).__name__
-            store_call(sessions, preparer, exam_id, request, started, error=trouble, raw=error.raw)
-            request = replace(request, attempt=attempt + 1)
-            continue
-        checked: CheckedImport = check_import(reply.output, pages=pages, pictures=pictures)
-        trouble = "; ".join(checked.problems)
-        store_call(
-            sessions, preparer, exam_id, request, started, reply=reply, problems=trouble or None
-        )
-        if checked.output is not None:
-            return checked.output, reply.model
-        request = build(checked.problems)
-    raise ImportFailedError(f"The AI's result couldn't be used: {trouble}")
 
 
 def _figures(

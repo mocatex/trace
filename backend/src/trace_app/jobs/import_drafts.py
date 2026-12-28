@@ -7,7 +7,6 @@ from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.jobs.handler import Item, JobContext, Plan
 from trace_app.services import import_drafts
-from trace_app.services.errors import ConflictError
 
 TYPE: str = import_drafts.IMPORT_DRAFT_JOB
 REQUESTED_TYPE: str = import_drafts.REQUESTED_DRAFT_JOB
@@ -53,16 +52,10 @@ def _ids(value: object) -> list[object]:
 
 
 def _draft(context: JobContext, job_id: int, exercise_id: int, scheme: str | None) -> None:
-    if context.preparer is None:
-        raise ConflictError(
-            code="grader_unavailable",
-            message="The AI provider set for TRACE isn't available here",
-            ids=[job_id],
-        )
     import_drafts.draft_exercise(
         context.session_factory,
         context.data_dir,
-        context.preparer,
+        context.need_preparer(),
         exercise_id,
         job_id=job_id,
         scheme=scheme,

@@ -14,9 +14,8 @@ the failed ones again (a requested draft is simply requested again).
 """
 
 import logging
-import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final
 
 from sqlalchemy import select
@@ -28,7 +27,7 @@ from trace_app.db.models.job import Job
 from trace_app.domain.exam_settings import Language, as_language
 from trace_app.domain.import_drafts import CheckedDraft, Draft, DraftNote, Given, check_draft
 from trace_app.domain.jobs import CANCELLABLE, JobStatus
-from trace_app.domain.json import JSONObject, json_of
+from trace_app.domain.json import JSONObject, JSONValue, json_of
 from trace_app.ingestion.exam_material import (
     AI_DPI,
     MaterialPage,
@@ -36,14 +35,8 @@ from trace_app.ingestion.exam_material import (
     page_picture,
     png,
 )
-from trace_app.jobs.handler import UsageLimitReachedError
 from trace_app.llm.backend import (
-    AiRequest,
     GraderBackend,
-    GradeReply,
-    GraderError,
-    GraderUnavailableError,
-    UsageLimitError,
 )
 from trace_app.llm.import_prompting import (
     DRAFT_PURPOSE,
@@ -58,7 +51,7 @@ from trace_app.services.exam_import import IMPORT_JOB, material_files
 from trace_app.services.exams import check_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.services.jobs import create_job
-from trace_app.services.llm_calls import store_call
+from trace_app.services.llm_calls import CallAbout, Verdict, ask_twice
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
 
@@ -300,20 +293,28 @@ def draft_exercise(
     if request is None:
         return
     purpose: str = DRAFT_PURPOSE if scheme is None else TEXT_DRAFT_PURPOSE
-    draft: Draft | None = _ask(
+    given: Given = request.given
+
+    def check(output: JSONValue) -> Verdict[Draft, str]:
+        found: CheckedDraft = check_draft(output, given)
+        return Verdict(found.draft, found.problems, note="; ".join(found.problems))
+
+    # A usable draft is taken even with problems left in its own rubric after the second try.
+    draft: Draft | None = ask_twice(
         sessions,
         preparer,
-        request.exam_id,
+        CallAbout(exam_id=request.exam_id),
+        send=preparer.ask,
         build=lambda problems: draft_request(
             request.item,
             request.figures,
             request.pages,
-            request.given.language,
+            given.language,
             problems,
             purpose=purpose,
         ),
-        given=request.given,
-    )
+        check=check,
+    ).value
     with sessions() as session:
         exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
         if exercise is None or exercise.ai_draft != "waiting" or _cancelled(session, job_id):
@@ -390,46 +391,6 @@ def _gather(
 
 def _list(value: object) -> list[object]:
     return list(value) if isinstance(value, list) else []
-
-
-type _Build = Callable[[Sequence[str]], AiRequest]
-
-
-def _ask(
-    sessions: sessionmaker[Session],
-    preparer: GraderBackend,
-    exam_id: int,
-    build: _Build,
-    given: Given,
-) -> Draft | None:
-    """The AI's draft; once more if the first try fails or its own rubric has problems (with
-    them). A usable second result is taken even with problems left in its rubric. None if no
-    try gave a usable result. Every call is stored as it returns."""
-    request: AiRequest = build(())
-    usable: Draft | None = None
-    for attempt in (1, 2):
-        started: float = time.monotonic()
-        try:
-            reply: GradeReply = preparer.ask(request)
-        except UsageLimitError as error:
-            raise UsageLimitReachedError(resume_after=error.resume_after) from error
-        except GraderUnavailableError:
-            raise
-        except GraderError as error:
-            trouble: str = str(error) or type(error).__name__
-            store_call(sessions, preparer, exam_id, request, started, error=trouble, raw=error.raw)
-            request = replace(request, attempt=attempt + 1)
-            continue
-        checked: CheckedDraft = check_draft(reply.output, given)
-        problems: str = "; ".join(checked.problems)
-        store_call(
-            sessions, preparer, exam_id, request, started, reply=reply, problems=problems or None
-        )
-        if checked.draft is not None and not checked.problems:
-            return checked.draft
-        usable = checked.draft or usable
-        request = build(checked.problems)
-    return usable
 
 
 def _put(

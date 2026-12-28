@@ -32,6 +32,7 @@ export type AnswerState = AnswerResult["state"];
 /** One answer in full: its grade (points per criterion, feedback, flags) and the AI calls. */
 export type AnswerDetail = components["schemas"]["AnswerDetailOut"];
 export type AnswerCall = AnswerDetail["calls"][number];
+export type CriterionPoints = components["schemas"]["CriterionResultOut"];
 
 export function fetchResults(examId: number): Promise<ExerciseResult[]> {
     return send(

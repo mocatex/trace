@@ -19,7 +19,6 @@ import hashlib
 import io
 import json
 import logging
-import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -36,23 +35,21 @@ from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
-from trace_app.db.models.grading import AIGrade, LLMCall
+from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.job import Job
 from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.exam_status import ExamStatus
-from trace_app.domain.grading import Checked, GradeOutput, check_grade, problems_note
-from trace_app.domain.jobs import FINISHED, JobStatus
-from trace_app.domain.json import JSONObject
-from trace_app.domain.rubric import Rubric
-from trace_app.jobs.handler import UsageLimitReachedError
-from trace_app.llm.backend import (
-    GraderBackend,
-    GradeReply,
-    GradeRequest,
-    GraderError,
-    GraderUnavailableError,
-    UsageLimitError,
+from trace_app.domain.grading import (
+    Checked,
+    GradeOutput,
+    GradeProblem,
+    check_grade,
+    problems_note,
 )
+from trace_app.domain.jobs import FINISHED, JobStatus
+from trace_app.domain.json import JSONObject, JSONValue
+from trace_app.domain.rubric import Rubric
+from trace_app.llm.backend import GraderBackend
 from trace_app.llm.prompting import (
     AnswerForGrading,
     ExampleForGrading,
@@ -60,16 +57,26 @@ from trace_app.llm.prompting import (
     Figure,
     grade_request,
 )
-from trace_app.services import blanks, calibration, teacher_notes
+from trace_app.services import blanks, calibration
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam, cut_part
 from trace_app.services.errors import ConflictError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
-from trace_app.services.jobs import cancel_job, create_job
+from trace_app.services.jobs import (
+    GRADE_JOB,
+    REGRADE_JOB,
+    cancel_job,
+    create_job,
+    exam_jobs,
+    unfinished_jobs,
+)
+from trace_app.services.llm_calls import Asked, CallAbout, Verdict, ask_twice
 from trace_app.storage.data_dir import DataDir
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
-GRADE_JOB: Final[str] = "grade"
+OPEN: Final[tuple[ExamStatus, ...]] = (ExamStatus.GRADING, ExamStatus.REVIEW)
+"""While the AI may grade: in the review too, for what went out of date there (a changed note, a
+cohort pass after an answer was graded again); the exam then stays in the review."""
 
 
 # ---- Which answers need a result ---------------------------------------------------------
@@ -86,7 +93,7 @@ def input_version(answer: Answer) -> str:
         sheet.text,
         sheet.is_blank,
     ]
-    examples: str | None = calibration.exercise_fingerprint(sheet.exercise)
+    examples: str | None = calibration.fingerprint(sheet.exercise)
     if examples is not None:  # without: the same version as before examples existed
         inputs.append(examples)
     if sheet.teacher_note is not None:  # without: the same version as before notes existed
@@ -172,19 +179,8 @@ def progress(session: Session, exam_id: int) -> GradingProgress:
         flagged=sum(bool(g.flags) for g in graded),
         stale=stale,
         open=len(answers) - len(current) - stale,
-        job=_latest_run(session, exam.id),
+        job=next(iter(exam_jobs(session, exam.id, GRADE_JOB)), None),
     )
-
-
-def _runs(session: Session, exam_id: int) -> Sequence[Job]:
-    return session.scalars(
-        select(Job).where(Job.exam_id == exam_id, Job.type == GRADE_JOB).order_by(Job.id.desc())
-    ).all()
-
-
-def _latest_run(session: Session, exam_id: int) -> Job | None:
-    runs: Sequence[Job] = _runs(session, exam_id)
-    return runs[0] if runs else None
 
 
 RECENT: Final[timedelta] = timedelta(days=7)
@@ -222,21 +218,19 @@ def start(
     end_at: datetime | None = None,
 ) -> Job:
     """A run that grades every answer without a current result, now or at `start_at`. 409
-    `not_pseudonymized`, `exam_not_grading` (only while the exam is being graded),
+    `not_pseudonymized`, `exam_not_grading` (only while the exam is graded or reviewed),
     `grading_running` (a run is on its way), `grader_unavailable`, `job_end_before_start`,
     `class_archived`, `module_archived`. Commits."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
     check_pseudonymized(exam)
-    if exam.status != ExamStatus.GRADING:
+    if ExamStatus(exam.status) not in OPEN:
         raise ConflictError(
             code="exam_not_grading",
             message=f"Exam {exam.exam_code} is in {exam.status}: it can't be graded now",
             ids=[exam.id],
         )
-    unfinished: list[int] = [
-        run.id for run in _runs(session, exam.id) if JobStatus(run.status) not in FINISHED
-    ]
+    unfinished: list[int] = [run.id for run in unfinished_jobs(session, exam.id, GRADE_JOB)]
     if unfinished:
         raise ConflictError(
             code="grading_running",
@@ -264,12 +258,11 @@ def start(
 
 
 def stop_runs(session: Session, exam_id: int) -> None:
-    """Cancels the exam's unfinished runs (going back to the scans): calls already sent
-    finish and are stored, no new one starts."""
-    for run in _runs(session, exam_id):
-        if JobStatus(run.status) not in FINISHED:
-            cancel_job(session, run.id)
-    teacher_notes.stop_regrades(session, exam_id)
+    """Cancels the exam's unfinished runs and single re-grades (going back to the scans):
+    calls already sent finish and are stored, no new one starts."""
+    for kind in (GRADE_JOB, REGRADE_JOB):
+        for job in unfinished_jobs(session, exam_id, kind):
+            cancel_job(session, job.id)
 
 
 # ---- Grading one answer ----------------------------------------------------------------------
@@ -366,6 +359,7 @@ def _prepare(
         return None
     rubric: Rubric = Rubric.model_validate(obj=rubric_version.rubric)
     version: str = input_version(answer)
+    note: str | None = answer.sheet.teacher_note  # as in `version`: it may change while cutting
     if answer.sheet.is_blank:
         return _Graded(
             rubric_version.id,
@@ -381,10 +375,8 @@ def _prepare(
         )
     examples: list[tuple[Answer, CalibrationExample]] = [
         (answer_of(session, example.answer_sheet_id), example)
-        for example in exercise.calibration_examples
-        if calibration.is_on(exam)
-        and calibration.is_graded(example, exercise)
-        and example.answer_sheet_id != sheet_id  # an example is graded without itself
+        for example in calibration.sent_examples(exercise)
+        if example.answer_sheet_id != sheet_id  # an example is graded without itself
     ]
     end_transaction(session)  # cutting takes a moment: others may write meanwhile
     pictures: list[Image.Image | None] = [cut_part(data_dir, part) for part in answer.parts]
@@ -420,7 +412,7 @@ def _prepare(
         answer=AnswerForGrading(
             pseudonym=sheet.pseudonym,
             pictures=[_png(picture) for picture in pictures if picture is not None],
-            note=sheet.teacher_note,
+            note=note,
         ),
     )
 
@@ -475,38 +467,33 @@ def _flag(kind: str, reason: str = "", hint: str = "") -> JSONObject:
 
 
 def _ask(sessions: sessionmaker[Session], grader: GraderBackend, task: _Task) -> _Result:
-    """The AI's result, checked; once more if the first try fails (with its problems, if it
-    had a result). Every call is stored as it returns."""
-    request: GradeRequest = grade_request(task.exercise, task.answer)
-    last_call: int | None = None
-    trouble: str = ""
-    for attempt in (1, 2):
-        started: float = time.monotonic()
-        try:
-            reply: GradeReply = grader.grade(request)
-        except UsageLimitError as error:
-            raise UsageLimitReachedError(resume_after=error.resume_after) from error
-        except GraderUnavailableError:
-            raise
-        except GraderError as error:
-            trouble = str(error) or type(error).__name__
-            last_call = _store_call(
-                sessions, grader, task, request, started, error=trouble, raw=error.raw
-            )
-            request = replace(request, attempt=attempt + 1)
-            continue
-        checked: Checked = check_grade(
-            reply.output, task.rubric, task.exercise.point_step, task.answer.pseudonym
+    """The AI's result, checked; failed if neither of two tries gives a usable one."""
+
+    def check(output: JSONValue) -> Verdict[GradeOutput, GradeProblem]:
+        found: Checked = check_grade(
+            output, task.rubric, task.exercise.point_step, task.answer.pseudonym
         )
-        trouble = problems_note(checked.problems)
-        last_call = _store_call(
-            sessions, grader, task, request, started, reply=reply, problems=trouble or None
-        )
-        if checked.output is not None:
-            return _graded(checked.output, task.rubric, last_call)
-        request = grade_request(task.exercise, task.answer, checked.problems)
+        return Verdict(found.output, found.problems, note=problems_note(found.problems))
+
+    asked: Asked[GradeOutput] = ask_twice(
+        sessions,
+        grader,
+        CallAbout(
+            exam_id=task.exam_id,
+            exercise_id=task.exercise_id,
+            rubric_version_id=task.rubric_version_id,
+            pseudonyms=(task.answer.pseudonym,),
+        ),
+        send=grader.grade,
+        build=lambda problems: grade_request(task.exercise, task.answer, problems),
+        check=check,
+    )
+    if asked.value is not None:
+        return _graded(asked.value, task.rubric, asked.call_id)
     return _Result(
-        outcome="failed", llm_call_id=last_call, flags=(_flag("invalid_output", reason=trouble),)
+        outcome="failed",
+        llm_call_id=asked.call_id,
+        flags=(_flag("invalid_output", reason=asked.trouble),),
     )
 
 
@@ -528,42 +515,6 @@ def _graded(output: GradeOutput, rubric: Rubric, call_id: int) -> _Result:
         feedback=output.feedback,
         flags=tuple(flag.model_dump() for flag in output.flags),
     )
-
-
-def _store_call(
-    sessions: sessionmaker[Session],
-    grader: GraderBackend,
-    task: _Task,
-    request: GradeRequest,
-    started: float,
-    reply: GradeReply | None = None,
-    problems: str | None = None,
-    error: str | None = None,
-    raw: str | None = None,
-) -> int:
-    """Stored at once, in its own transaction: a call made is never lost. A failed call keeps
-    what the backend answered (`raw`), if anything."""
-    call = LLMCall(
-        exam_id=task.exam_id,
-        exercise_id=task.exercise_id,
-        rubric_version_id=task.rubric_version_id,
-        purpose="grade",
-        backend=grader.name,
-        model=reply.model if reply is not None else None,
-        prompt_version=request.prompt_version,
-        attempt=request.attempt,
-        pseudonyms=[request.pseudonym],
-        request=request.record(),
-        response_raw=reply.raw if reply is not None else raw,
-        usage=reply.usage.record() if reply is not None else None,
-        status="error" if reply is None else ("invalid" if problems is not None else "ok"),
-        error=error or problems,
-        duration_ms=round((time.monotonic() - started) * 1000),
-    )
-    with sessions() as session:
-        session.add(instance=call)
-        session.commit()
-        return call.id
 
 
 def _store_grade(session: Session, sheet_id: int, graded: _Graded) -> None:

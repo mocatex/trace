@@ -96,6 +96,11 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
     };
 }
 
+function regrading(status: string, error: string | null = null): AnswerDetail["regrading"] {
+    return { status, error } as AnswerDetail["regrading"];
+}
+
+const changed = vi.fn();
 let wrapper: VueWrapper | undefined;
 const sheetId = ref<number | undefined>();
 
@@ -113,6 +118,7 @@ async function mountPanel(
                         order: [10, 20, 30],
                         sheetId: sheetId.value,
                         "onUpdate:sheetId": (id: number | undefined) => (sheetId.value = id),
+                        onChanged: changed,
                     }),
                 ),
         ),
@@ -186,7 +192,7 @@ describe("AnswerResultPanel", () => {
     it("keeps the AI calls folded, with the raw answer on request", async () => {
         await mountPanel(20);
         expect(find("[data-call]")).toBeNull();
-        find("[data-calls-toggle]")?.click();
+        find("[data-calls] [data-toggle]")?.click();
         await flushPromises();
         expect(texts("[data-call]")[0]).toContain("Attempt 2");
         expect(texts("[data-call]")[1]).toContain("Rejected by TRACE");
@@ -278,5 +284,51 @@ describe("AnswerResultPanel", () => {
             detail(id, { answer: { ...detail(id).answer, state: "blank" } }),
         );
         expect(find("[data-grade-again]")).toBeNull();
+    });
+
+    it("leaves the arrow keys to the note while it's written", async () => {
+        await mountPanel(20);
+        find("[data-grade-again]")?.click();
+        await flushPromises();
+        const key = new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true });
+        find("[data-note-form] textarea")?.dispatchEvent(key);
+        await flushPromises();
+        expect(sheetId.value).toBe(20);
+        expect(find("[data-note-form]")).not.toBeNull();
+    });
+
+    it("says why an answer waits for its new grade, or that it failed", async () => {
+        await mountPanel(20, (id) => detail(id, { regrading: regrading("queued") }));
+        expect(find("[data-regrading]")?.textContent).toContain("In line to be graded again");
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        const failed = regrading("failed", "Claude Code isn't logged in");
+        await mountPanel(20, (id) => detail(id, { regrading: failed }));
+        expect(find("[data-regrading]")).toBeNull();
+        expect(find("[data-regrade-failed]")?.textContent).toContain("isn't logged in");
+        expect(find("[data-grade-again]")).not.toBeNull(); // to try once more
+    });
+
+    it("follows a new grade to its end, also after another answer was opened", async () => {
+        vi.useFakeTimers();
+        try {
+            let running = true;
+            await mountPanel(20, (id) =>
+                detail(id, { regrading: id === 20 && running ? regrading("running") : null }),
+            );
+            sheetId.value = 30;
+            await flushPromises();
+            expect(changed).not.toHaveBeenCalled();
+            running = false;
+            await vi.advanceTimersByTimeAsync(1500);
+            expect(changed).toHaveBeenCalledOnce();
+            expect(sheetId.value).toBe(30);
+            expect(find("[data-answer-detail]")).not.toBeNull();
+            vi.mocked(fetchAnswerDetail).mockClear();
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(fetchAnswerDetail).not.toHaveBeenCalled(); // nothing left to follow
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

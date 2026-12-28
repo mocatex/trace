@@ -3,8 +3,8 @@
  * Calibration examples on the Grading step (shown while the exam's setting is on): per
  * exercise the answers TRACE suggested (a short, a medium and a long one), which the teacher
  * grades by hand before the run, swaps for another answer or removes (down to 2). The AI gets
- * them as worked examples (as hints) and still grades them too. Each exercise folds; ready ones
- * start folded. `changed`: the run's counts load again.
+ * them as worked examples (as hints) and still grades them too. Each exercise folds, and the
+ * whole section too; what is ready starts folded. `changed`: the run's counts load again.
  */
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { computed, ref, watch } from "vue";
@@ -51,6 +51,13 @@ const tooFew = computed<ExerciseCalibration[]>(
 );
 const ready = computed<number>(() => needed.value.filter((e) => e.ready).length);
 
+const allReady = computed<boolean>(
+    () => needed.value.length > 0 && ready.value === needed.value.length,
+);
+/** The whole section, opened or shut by hand; else it is one line once every exercise is ready. */
+const sectionToggled = ref<boolean>();
+const sectionOpen = computed<boolean>(() => sectionToggled.value ?? !allReady.value);
+
 /** Exercises folded open or shut by hand; the others follow whether they are ready. */
 const toggled = ref<Map<number, boolean>>(new Map());
 function isOpen(exercise: ExerciseCalibration): boolean {
@@ -74,8 +81,9 @@ function fail(error: unknown): void {
 async function load(): Promise<void> {
     try {
         const found: Calibration = await fetchCalibration(props.exam.id);
-        // TRACE suggests the examples by itself the first time (and for exercises without).
-        const missing: boolean = found.exercises.some((e) => e.needed && e.examples.length === 0);
+        // TRACE suggests the examples by itself the first time, and where one is left over
+        // because another turned out blank.
+        const missing: boolean = found.exercises.some((e) => e.needed && e.examples.length < 2);
         calibration.value =
             missing && changeable.value ? await suggestExamples(props.exam.id) : found;
     } catch (error: unknown) {
@@ -133,21 +141,36 @@ function pointsLabel(exercise: ExerciseCalibration, example: CalibrationExample)
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
-                {{ t("calibration.title") }}
+                <button
+                    v-if="allReady"
+                    type="button"
+                    class="flex items-center gap-2 rounded-md"
+                    :aria-expanded="sectionOpen"
+                    data-toggle-calibration
+                    @click="sectionToggled = !sectionOpen"
+                >
+                    <UIcon
+                        name="i-lucide-chevron-right"
+                        class="size-4 shrink-0 text-muted transition-transform"
+                        :class="{ 'rotate-90': sectionOpen }"
+                    />
+                    {{ t("calibration.title") }}
+                </button>
+                <template v-else>{{ t("calibration.title") }}</template>
                 <InfoTip :text="t('calibration.info')" />
             </h2>
             <UBadge
                 v-if="needed.length > 0"
-                :color="ready === needed.length ? 'success' : 'warning'"
+                :color="allReady ? 'success' : 'warning'"
                 variant="subtle"
-                :icon="ready === needed.length ? 'i-lucide-circle-check' : 'i-lucide-pencil'"
+                :icon="allReady ? 'i-lucide-circle-check' : 'i-lucide-pencil'"
                 :label="t('calibration.readyCount', { ready, n: needed.length })"
                 data-calibration-count
             />
         </div>
 
         <div
-            v-for="exercise in needed"
+            v-for="exercise in sectionOpen ? needed : []"
             :key="exercise.exercise_id"
             class="flex flex-col gap-2"
             :data-calibration-exercise="exercise.exercise_id"
@@ -258,7 +281,7 @@ function pointsLabel(exercise: ExerciseCalibration, example: CalibrationExample)
             </ul>
         </div>
 
-        <p v-if="tooFew.length > 0" class="text-sm text-muted" data-too-few>
+        <p v-if="sectionOpen && tooFew.length > 0" class="text-sm text-muted" data-too-few>
             {{
                 t(
                     "calibration.tooFew",

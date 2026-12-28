@@ -26,6 +26,7 @@ import ImportCard from "@/components/ImportCard.vue";
 import ImportModal from "@/components/ImportModal.vue";
 import InfoTip from "@/components/InfoTip.vue";
 import LinkCard from "@/components/LinkCard.vue";
+import ReadOnlyLine from "@/components/ReadOnlyLine.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import StatusCard, { type Tone } from "@/components/StatusCard.vue";
@@ -101,7 +102,7 @@ interface Status {
     to?: string;
 }
 
-/** Where the exam stands, most important first: read-only, what the scans still need, or
+/** Where an exam that can still change stands, most important first: what the scans still need, or
  * (with a link to the Scans step) ready, or the scans have started; plus what grading needs
  * (in amber once the scans have started, when it's the next thing to do). */
 const status = computed<Status>(() => {
@@ -109,22 +110,6 @@ const status = computed<Status>(() => {
     const scans: string | undefined = current ? paths.exam(current.id, "scans") : undefined;
     const beforeGrading: string = t("exams.beforeGrading", { issues: listed(gradingIssues.value) });
     const gradingOpen: boolean = gradingIssues.value.length > 0;
-    if (archived.value) {
-        return {
-            tone: "warning",
-            icon: "i-lucide-archive",
-            title: t("exams.status.readOnly"),
-            text: t("exams.status.archived"),
-        };
-    }
-    if (!contentOpen.value) {
-        return {
-            tone: "neutral",
-            icon: "i-lucide-lock",
-            title: t("exams.status.readOnly"),
-            text: t("exams.status.gradingStarted"),
-        };
-    }
     if (current?.status === "ingest") {
         return {
             tone: "neutral",
@@ -400,7 +385,11 @@ async function removeVariant(form: ExamForm): Promise<void> {
                 exam.data.value.copied_from ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : '',
             ]"
         >
-            <StatusCard v-bind="status" />
+            <ReadOnlyLine
+                v-if="!contentOpen"
+                :text="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
+            />
+            <StatusCard v-else v-bind="status" />
             <LinkCard
                 v-if="exam.data.value.copied_from"
                 kind="exam"

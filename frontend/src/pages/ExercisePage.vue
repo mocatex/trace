@@ -35,6 +35,7 @@ import InfoTip from "@/components/InfoTip.vue";
 import MarkdownEditor from "@/components/MarkdownEditor.vue";
 import MarkdownView from "@/components/MarkdownView.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import ReadOnlyLine from "@/components/ReadOnlyLine.vue";
 import RubricSection from "@/components/RubricSection.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
@@ -403,12 +404,9 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
                 </template>
             </PageHeader>
 
-            <UAlert
+            <ReadOnlyLine
                 v-if="!changeable"
-                color="neutral"
-                variant="subtle"
-                icon="i-lucide-lock"
-                :title="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
+                :text="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
             />
 
             <UAlert

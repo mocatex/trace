@@ -5,25 +5,20 @@
  * to the student, flags, consistency warnings), and, folded, the AI calls behind it. ← and →
  * go through the answers in the order the grid shows them. "Grade again" sends the answer to
  * the AI once more, with an optional note from the teacher that stays with the answer; `changed`
- * once that grade is in. The review (M11) adds Approve and Override.
+ * once that grade is in, also if another answer is shown by then. The review (M11) adds Approve and Override.
  */
-import { useToast } from "@nuxt/ui/composables";
 import { useEventListener } from "@vueuse/core";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import {
-    fetchAnswerDetail,
-    regradeAnswer,
-    saveNote,
-    type AnswerCall,
-    type AnswerDetail,
-    type AnswerResult,
-} from "@/api/grading";
+import { fetchAnswerDetail, type AnswerDetail, type AnswerResult } from "@/api/grading";
+import AnswerCalls from "@/components/answer/AnswerCalls.vue";
+import CriterionPoints from "@/components/answer/CriterionPoints.vue";
+import ExampleGrade from "@/components/answer/ExampleGrade.vue";
+import TeacherNote from "@/components/answer/TeacherNote.vue";
 import InfoTip from "@/components/InfoTip.vue";
-import InlineCode from "@/components/InlineCode.vue";
 import { useFormat } from "@/composables/useFormat";
-import { POLL_MS } from "@/composables/useJob";
+import { isRegrading, useRegrades } from "@/composables/useRegrades";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { resultLook, showNames } from "@/results";
@@ -41,98 +36,47 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const format = useFormat();
-const toast = useToast();
 
 const detail = useResource<AnswerDetail | null>(() =>
     sheetId.value === undefined ? Promise.resolve(null) : fetchAnswerDetail(sheetId.value),
 );
+/** The form for "Grade again" (with the note to send along) is open. */
+const editingNote = ref<boolean>(false);
 watch(sheetId, () => {
     detail.data.value = undefined; // not the last answer meanwhile
-    noteFormOpen.value = false;
+    editingNote.value = false;
     void detail.reload();
 });
 
-// ---- Grade again, with the teacher's note ----
-
-/** The form for "Grade again" (with the note to send along) is open. */
-const noteFormOpen = ref<boolean>(false);
-const noteText = ref<string>("");
-const sending = ref<boolean>(false);
-/** Blank answers aren't sent to the AI. */
-const canRegrade = computed<boolean>(
-    () => detail.data.value != null && detail.data.value.answer.state !== "blank",
-);
-const regrading = computed<boolean>(() => detail.data.value?.regrading != null);
-
-function openNoteForm(): void {
-    noteText.value = detail.data.value?.note ?? "";
-    noteFormOpen.value = true;
-}
-
-function fail(error: unknown): void {
-    toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
-}
-
-/** Saves the note if it changed, then sends the answer to the AI again. */
-async function gradeAgain(): Promise<void> {
-    const id: number | undefined = sheetId.value;
-    if (id === undefined || sending.value) {
-        return;
-    }
-    sending.value = true;
-    try {
-        if (noteText.value.trim() !== (detail.data.value?.note ?? "")) {
-            detail.data.value = await saveNote(id, noteText.value);
-            emit("changed");
-        }
-        detail.data.value = await regradeAnswer(id);
-        noteFormOpen.value = false;
-    } catch (error: unknown) {
-        fail(error);
-    } finally {
-        sending.value = false;
-    }
-}
-
-/** The note goes: the answer's grade is out of date until it's graded again. */
-async function removeNote(): Promise<void> {
-    const id: number | undefined = sheetId.value;
-    if (id === undefined || sending.value) {
-        return;
-    }
-    sending.value = true;
-    try {
-        detail.data.value = await saveNote(id, "");
-        emit("changed");
-    } catch (error: unknown) {
-        fail(error);
-    } finally {
-        sending.value = false;
-    }
-}
-
-// While the answer is graded again, its result follows; once in, the grid loads again.
-let timer: ReturnType<typeof setTimeout> | undefined;
-watch(regrading, (now, before) => {
-    clearTimeout(timer);
-    if (now) {
-        timer = setTimeout(() => void detail.reload(), POLL_MS);
-    } else if (before) {
-        emit("changed");
-    }
-});
-watch(
-    () => detail.data.value,
-    () => {
-        if (regrading.value) {
-            clearTimeout(timer);
-            timer = setTimeout(() => void detail.reload(), POLL_MS);
+const { sending, gradeAgain, removeNote, follow } = useRegrades(
+    (found) => {
+        if (found.answer.sheet_id === sheetId.value) {
+            detail.data.value = found;
         }
     },
+    () => {
+        emit("changed");
+    },
 );
-onBeforeUnmount(() => {
-    clearTimeout(timer);
+watch(detail.data, (found) => {
+    if (found) {
+        follow(found);
+    }
 });
+/** Blank answers aren't sent to the AI. */
+const canRegrade = computed<boolean>(
+    () =>
+        detail.data.value != null &&
+        detail.data.value.answer.state !== "blank" &&
+        !isRegrading(detail.data.value),
+);
+
+async function send(shown: AnswerDetail, note: string): Promise<void> {
+    const sent: boolean = await gradeAgain(shown, note);
+    if (sent && shown.answer.sheet_id === sheetId.value) {
+        editingNote.value = false;
+    }
+}
 
 const open = computed<boolean>({
     get: () => sheetId.value !== undefined,
@@ -154,8 +98,13 @@ function go(step: number): void {
     }
 }
 
+/** In a text field, ← and → move the cursor. */
+function isTyping(event: KeyboardEvent): boolean {
+    return event.target instanceof HTMLElement && event.target.matches("input, textarea");
+}
+
 useEventListener(document, "keydown", (event: KeyboardEvent) => {
-    if (!open.value || event.metaKey || event.ctrlKey || event.altKey) {
+    if (!open.value || event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) {
         return;
     }
     if (event.key === "ArrowLeft") {
@@ -220,39 +169,6 @@ const FLAG_TYPES: readonly string[] = [
 /** "Hard to read", …; an unknown kind by its name. */
 function flagLabel(type: string): string {
     return FLAG_TYPES.includes(type) ? t(`results.flags.${type}`) : type;
-}
-
-/** Calls shown with their raw answer. */
-const rawShown = ref<Set<number>>(new Set());
-function toggleRaw(id: number): void {
-    const next = new Set(rawShown.value);
-    if (next.has(id)) {
-        next.delete(id);
-    } else {
-        next.add(id);
-    }
-    rawShown.value = next;
-}
-
-const callsOpen = ref<boolean>(false);
-/** The teacher's own grade of a calibration example: folded at first. */
-const exampleOpen = ref<boolean>(false);
-
-function callColor(call: AnswerCall): "success" | "warning" | "error" {
-    return call.status === "ok" ? "success" : call.status === "invalid" ? "warning" : "error";
-}
-
-/** The raw answer laid out, when it's JSON (as from every grader so far). */
-function raw(text: string): string {
-    try {
-        return JSON.stringify(JSON.parse(text), null, 2);
-    } catch {
-        return text;
-    }
-}
-
-function seconds(ms: number): string {
-    return format.points(Math.round(ms / 100) / 10);
 }
 </script>
 
@@ -367,7 +283,7 @@ function seconds(ms: number): string {
                             data-state-badge
                         />
                         <UButton
-                            v-if="canRegrade && !noteFormOpen && !regrading"
+                            v-if="canRegrade && !editingNote"
                             class="ms-auto"
                             size="sm"
                             color="neutral"
@@ -375,95 +291,17 @@ function seconds(ms: number): string {
                             icon="i-lucide-refresh-cw"
                             :label="t('notes.gradeAgain')"
                             data-grade-again
-                            @click="openNoteForm"
+                            @click="editingNote = true"
                         />
                     </div>
 
-                    <p
-                        v-if="regrading"
-                        class="flex items-center gap-2 text-sm text-muted"
-                        data-regrading
-                    >
-                        <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
-                        {{ t("notes.regrading") }}
-                    </p>
-
-                    <form
-                        v-if="noteFormOpen"
-                        class="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-default"
-                        data-note-form
-                        @submit.prevent="gradeAgain"
-                    >
-                        <UFormField
-                            :label="t('notes.label')"
-                            :hint="t('common.optional')"
-                            :help="t('notes.help')"
-                        >
-                            <UTextarea
-                                v-model="noteText"
-                                :rows="3"
-                                :maxlength="2000"
-                                autofocus
-                                :placeholder="t('notes.placeholder')"
-                                class="w-full"
-                                data-note-text
-                            />
-                        </UFormField>
-                        <div class="flex justify-end gap-2">
-                            <UButton
-                                color="neutral"
-                                variant="ghost"
-                                :label="t('common.cancel')"
-                                @click="noteFormOpen = false"
-                            />
-                            <UButton
-                                type="submit"
-                                icon="i-lucide-refresh-cw"
-                                :label="t('notes.gradeAgain')"
-                                :loading="sending"
-                                data-send-again
-                            />
-                        </div>
-                    </form>
-                    <div
-                        v-else-if="detail.data.value.note"
-                        class="flex flex-col gap-1 rounded-lg bg-elevated/50 p-3 text-sm"
-                        data-note
-                    >
-                        <div class="flex items-center gap-2">
-                            <UIcon name="i-lucide-message-square-text" class="size-4 text-muted" />
-                            <span class="font-medium text-highlighted">{{ t("notes.yours") }}</span>
-                            <InfoTip :text="t('notes.info')" />
-                            <UButton
-                                class="ms-auto"
-                                size="xs"
-                                color="neutral"
-                                variant="ghost"
-                                icon="i-lucide-pencil"
-                                :label="t('common.edit')"
-                                :disabled="sending || regrading"
-                                @click="openNoteForm"
-                            />
-                            <UButton
-                                size="xs"
-                                color="neutral"
-                                variant="ghost"
-                                icon="i-lucide-x"
-                                :label="t('notes.remove')"
-                                :disabled="sending || regrading"
-                                data-remove-note
-                                @click="removeNote"
-                            />
-                        </div>
-                        <p class="whitespace-pre-wrap">{{ detail.data.value.note }}</p>
-                        <p class="text-xs text-muted" data-note-used>
-                            {{
-                                detail.data.value.grade?.teacher_context === detail.data.value.note
-                                    ? t("notes.used")
-                                    : t("notes.notUsed")
-                            }}
-                        </p>
-                    </div>
+                    <TeacherNote
+                        v-model:editing="editingNote"
+                        :detail="detail.data.value"
+                        :sending="sending"
+                        @send="(note) => detail.data.value && send(detail.data.value, note)"
+                        @remove="detail.data.value && removeNote(detail.data.value)"
+                    />
 
                     <UAlert
                         v-if="answer?.state === 'stale'"
@@ -544,43 +382,7 @@ function seconds(ms: number): string {
                                     }}
                                 </span>
                             </h3>
-                            <ul
-                                class="divide-y divide-default overflow-hidden rounded-lg ring-1 ring-default"
-                            >
-                                <li
-                                    v-for="item in detail.data.value.grade.breakdown"
-                                    :key="item.criterion_id"
-                                    class="flex items-start gap-4 p-3"
-                                    data-criterion
-                                >
-                                    <div class="flex min-w-0 flex-1 flex-col gap-1">
-                                        <InlineCode
-                                            class="text-sm font-medium text-highlighted"
-                                            :text="item.description || item.criterion_id"
-                                        />
-                                        <span v-if="item.comment" class="text-sm text-muted">{{
-                                            item.comment
-                                        }}</span>
-                                    </div>
-                                    <span
-                                        class="shrink-0 text-sm font-semibold tabular-nums"
-                                        :class="
-                                            item.max_points !== null &&
-                                            item.points < item.max_points
-                                                ? 'text-warning'
-                                                : 'text-highlighted'
-                                        "
-                                        >{{
-                                            item.max_points === null
-                                                ? format.points(item.points)
-                                                : t("results.points", {
-                                                      points: format.points(item.points),
-                                                      max: format.points(item.max_points),
-                                                  })
-                                        }}</span
-                                    >
-                                </li>
-                            </ul>
+                            <CriterionPoints :items="detail.data.value.grade.breakdown" />
                         </section>
 
                         <section
@@ -600,181 +402,16 @@ function seconds(ms: number): string {
                         </section>
                     </template>
 
-                    <section
+                    <ExampleGrade
                         v-if="detail.data.value.example"
-                        class="rounded-lg ring-1 ring-default"
-                        data-example
-                    >
-                        <UCollapsible v-model:open="exampleOpen">
-                            <button
-                                type="button"
-                                class="flex w-full items-center gap-2 p-3 text-start text-sm font-medium text-highlighted"
-                                data-example-toggle
-                            >
-                                <UIcon name="i-lucide-graduation-cap" class="size-4 text-muted" />
-                                {{ t("calibration.panelTitle") }}
-                                <span
-                                    v-if="detail.data.value.example.points !== null"
-                                    class="font-normal text-muted tabular-nums"
-                                >
-                                    ·
-                                    {{
-                                        t("results.points", {
-                                            points: format.points(detail.data.value.example.points),
-                                            max: format.points(detail.data.value.max_points),
-                                        })
-                                    }}
-                                </span>
-                                <InfoTip :text="t('calibration.panelNote')" />
-                                <UIcon
-                                    name="i-lucide-chevron-down"
-                                    class="ms-auto size-4 text-muted transition"
-                                    :class="{ 'rotate-180': exampleOpen }"
-                                />
-                            </button>
-                            <template #content>
-                                <div class="flex flex-col gap-2 border-t border-default p-3">
-                                    <ul
-                                        v-if="detail.data.value.example.breakdown.length > 0"
-                                        class="divide-y divide-default overflow-hidden rounded-lg ring-1 ring-default"
-                                    >
-                                        <li
-                                            v-for="item in detail.data.value.example.breakdown"
-                                            :key="item.criterion_id"
-                                            class="flex items-start gap-4 p-3"
-                                            data-criterion
-                                        >
-                                            <InlineCode
-                                                class="min-w-0 flex-1 text-sm font-medium text-highlighted"
-                                                :text="item.description || item.criterion_id"
-                                            />
-                                            <span
-                                                class="shrink-0 text-sm font-semibold tabular-nums"
-                                                >{{
-                                                    item.max_points === null
-                                                        ? format.points(item.points)
-                                                        : t("results.points", {
-                                                              points: format.points(item.points),
-                                                              max: format.points(item.max_points),
-                                                          })
-                                                }}</span
-                                            >
-                                        </li>
-                                    </ul>
-                                    <p
-                                        v-if="detail.data.value.example.comment"
-                                        class="text-sm text-muted"
-                                    >
-                                        {{ detail.data.value.example.comment }}
-                                    </p>
-                                </div>
-                            </template>
-                        </UCollapsible>
-                    </section>
-
-                    <section
+                        :key="`example-${detail.data.value.answer.sheet_id}`"
+                        :example="detail.data.value.example"
+                        :max-points="detail.data.value.max_points"
+                    />
+                    <AnswerCalls
                         v-if="detail.data.value.calls.length > 0"
-                        class="rounded-lg ring-1 ring-default"
-                        data-calls
-                    >
-                        <UCollapsible v-model:open="callsOpen">
-                            <button
-                                type="button"
-                                class="flex w-full items-center gap-2 p-3 text-start text-sm font-medium text-highlighted"
-                                data-calls-toggle
-                            >
-                                <UIcon name="i-lucide-cpu" class="size-4 text-muted" />
-                                {{
-                                    t("results.calls.title", { n: detail.data.value.calls.length })
-                                }}
-                                <UIcon
-                                    name="i-lucide-chevron-down"
-                                    class="ms-auto size-4 text-muted transition"
-                                    :class="{ 'rotate-180': callsOpen }"
-                                />
-                            </button>
-                            <template #content>
-                                <ul class="flex flex-col gap-3 border-t border-default p-3">
-                                    <li
-                                        v-for="call in detail.data.value.calls"
-                                        :key="call.id"
-                                        class="flex flex-col gap-1.5 text-sm"
-                                        data-call
-                                    >
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-medium text-highlighted">{{
-                                                t("results.calls.attempt", { n: call.attempt })
-                                            }}</span>
-                                            <UBadge
-                                                :color="callColor(call)"
-                                                variant="subtle"
-                                                size="sm"
-                                                :label="t(`results.calls.status.${call.status}`)"
-                                            />
-                                            <UBadge
-                                                v-if="call.of_grade"
-                                                color="neutral"
-                                                variant="outline"
-                                                size="sm"
-                                                :label="t('results.calls.ofGrade')"
-                                            />
-                                            <span class="text-muted">{{
-                                                format.moment(call.created_at)
-                                            }}</span>
-                                        </div>
-                                        <p class="text-muted">
-                                            {{
-                                                [
-                                                    call.model ?? call.backend,
-                                                    call.prompt_version,
-                                                ].join(" · ")
-                                            }}
-                                            <template v-if="call.input_tokens !== null">
-                                                ·
-                                                {{
-                                                    t("results.calls.tokens", {
-                                                        input: call.input_tokens,
-                                                        output: call.output_tokens ?? 0,
-                                                    })
-                                                }}
-                                            </template>
-                                            <template v-if="call.duration_ms !== null">
-                                                ·
-                                                {{
-                                                    t("results.calls.seconds", {
-                                                        s: seconds(call.duration_ms),
-                                                    })
-                                                }}
-                                            </template>
-                                        </p>
-                                        <p v-if="call.error" class="text-warning">
-                                            {{ call.error }}
-                                        </p>
-                                        <div v-if="call.response_raw">
-                                            <UButton
-                                                :label="
-                                                    rawShown.has(call.id)
-                                                        ? t('results.calls.hideRaw')
-                                                        : t('results.calls.showRaw')
-                                                "
-                                                color="neutral"
-                                                variant="link"
-                                                size="sm"
-                                                class="px-0"
-                                                data-raw-toggle
-                                                @click="toggleRaw(call.id)"
-                                            />
-                                            <pre
-                                                v-if="rawShown.has(call.id)"
-                                                class="mt-1 max-h-80 overflow-auto rounded-lg bg-elevated p-3 font-mono text-xs whitespace-pre-wrap"
-                                                data-raw
-                                                >{{ raw(call.response_raw) }}</pre>
-                                        </div>
-                                    </li>
-                                </ul>
-                            </template>
-                        </UCollapsible>
-                    </section>
+                        :calls="detail.data.value.calls"
+                    />
                 </div>
             </div>
         </template>

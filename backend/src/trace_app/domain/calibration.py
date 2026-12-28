@@ -18,8 +18,8 @@ SUGGESTED: Final[int] = 3
 MIN_EXAMPLES: Final[int] = 2
 """Examples an exercise keeps at least: removing stops here."""
 MIN_ANSWERS: Final[int] = 5
-"""Written answers an exercise needs for examples: with fewer, it gets none (examples leave
-too few answers for the AI)."""
+"""Written answers an exercise needs for examples: with fewer, it gets none (too few answers
+would gain from them)."""
 
 
 @dataclass(frozen=True)

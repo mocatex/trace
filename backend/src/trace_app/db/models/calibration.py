@@ -2,8 +2,8 @@
 run; every grading call of the exercise gets them as worked examples (llm/prompting.py).
 
 TRACE suggests the answers (services/calibration.py); the teacher swaps, removes and grades
-them. An example's points are its result: the AI doesn't grade it. Changing an example makes
-the exercise's AI grades out of date (it's part of each answer's input version).
+them. The AI grades the examples too, and its points count. Changing an example makes the
+exercise's AI grades out of date (it's part of each answer's input version).
 """
 
 from typing import override
@@ -12,6 +12,7 @@ from sqlalchemy import JSON, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base
+from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exercise
 
 
@@ -37,6 +38,7 @@ class CalibrationExample(Base):
     """Why these points, in a sentence or two (optional); the AI reads it."""
 
     exercise: Mapped[Exercise] = relationship()
+    answer_sheet: Mapped[AnswerSheet] = relationship()
 
     @override
     def audit_class_id(self) -> int | None:

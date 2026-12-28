@@ -30,6 +30,7 @@ import AnswerPreview from "@/components/AnswerPreview.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import InfoLabel from "@/components/InfoLabel.vue";
 import InfoTip from "@/components/InfoTip.vue";
+import ReadOnlyLine from "@/components/ReadOnlyLine.vue";
 import RegionAssignMenu, { type AssignOption } from "@/components/RegionAssignMenu.vue";
 import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import RegionTargetList from "@/components/RegionTargetList.vue";
@@ -884,12 +885,13 @@ const ratio = computed<number>(() => {
                         variant="link"
                     />
                 </div>
-                <UAlert
+                <ReadOnlyLine
                     v-if="!changeable"
-                    color="neutral"
-                    variant="subtle"
-                    icon="i-lucide-lock"
-                    :title="t('regions.readOnly')"
+                    :text="
+                        courseArchived(exam.course)
+                            ? t('exams.archivedReadOnly')
+                            : t('exams.readOnly')
+                    "
                 />
 
                 <AnswerGrid
