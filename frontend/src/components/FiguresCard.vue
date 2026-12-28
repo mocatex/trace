@@ -5,7 +5,7 @@
  * all exercises. Added with the button or by dropping files on the card (or, while a text is
  * edited, by pasting into it); both unfold it. Each tile:
  * click shows it larger; its ⋮ menu (or right-click) inserts it into the text being edited,
- * renames it, replaces its picture or removes it. A figure no text places is marked
+ * renames it, cuts an imported one again from its page, replaces its picture or removes it. A figure no text places is marked
  * "not placed": it's shown at the end of the task.
  */
 import type { DropdownMenuItem } from "@nuxt/ui";
@@ -17,11 +17,16 @@ import { useI18n } from "vue-i18n";
 import { fetchExercise, type Exercise } from "@/api/exercises";
 import {
     deleteFigures,
+    fetchFigureSource,
     PICTURE_TYPES,
+    recutFigure,
     replaceFigurePicture,
     type Figure,
+    type FigureCut,
+    type FigureSource,
     type PictureOrigin,
 } from "@/api/figures";
+import FigureCutModal from "@/components/FigureCutModal.vue";
 import FigureModal from "@/components/FigureModal.vue";
 import FigureNameModal from "@/components/FigureNameModal.vue";
 import { draggingFiles } from "@/composables/useFileDropGuard";
@@ -119,6 +124,33 @@ async function rename(figure: Figure): Promise<void> {
     }
 }
 
+/** Cut again from its page as drawn; Undo cuts it as it was before. */
+async function recut(figure: Figure): Promise<void> {
+    const dialog = overlay.create(FigureCutModal, { destroyOnClose: true });
+    const drawn: FigureCut | undefined = await dialog.open({ figure }).result;
+    if (!drawn) {
+        return;
+    }
+    let before: FigureSource | undefined;
+    let now: Exercise | undefined;
+    await undo.changeNow({
+        done: t("figures.recutDone", { name: figure.name }),
+        run: async () => {
+            before = await fetchFigureSource(figure.id);
+            now = await recutFigure(figure.id, drawn.page, drawn.area);
+        },
+        undo: async () => {
+            if (before) {
+                now = await recutFigure(figure.id, before.page, before.area);
+            }
+        },
+        after: async () => {
+            emit("changed", now ?? (await fetchExercise(props.exercise.id)));
+            now = undefined;
+        },
+    });
+}
+
 function chooseReplacement(figure: Figure): void {
     replacing.value = figure;
     replacer.value?.click();
@@ -184,6 +216,16 @@ function actions(figure: Figure): DropdownMenuItem[][] {
                 disabled: locked,
                 onSelect: () => void rename(figure),
             },
+            ...(figure.recuttable
+                ? [
+                      {
+                          label: t("figures.recut"),
+                          icon: "i-lucide-crop",
+                          disabled: locked,
+                          onSelect: () => void recut(figure),
+                      },
+                  ]
+                : []),
             {
                 label: t("figures.replace"),
                 icon: "i-lucide-replace",

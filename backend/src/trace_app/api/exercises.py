@@ -4,7 +4,7 @@ exercises of an exam form, their rubric versions, their figures and the AI's not
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Form, UploadFile, status
+from fastapi import APIRouter, Form, Response, UploadFile, status
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -23,7 +23,8 @@ from trace_app.domain import markdown
 from trace_app.domain.figures import MAX_BYTES, NAME_MAX_LENGTH, task_with_unplaced
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Problem, Rubric
-from trace_app.services import exercise_notes, exercises, figures
+from trace_app.ingestion.exam_material import Box
+from trace_app.services import exercise_notes, exercises, figure_source, figures
 
 router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
 
@@ -316,6 +317,64 @@ def replace_figure_picture(
 ) -> ExerciseOut:
     """A new picture under the same name; the same checks as adding one."""
     exercise: Exercise = figures.replace_picture(session, data_dir, figure_id, data=_read(file))
+    return ExerciseOut.model_validate(obj=exercise)
+
+
+class AreaInOut(BaseModel):
+    """Of a page, as shares of its width and height (0 top left, 1 bottom right)."""
+
+    left: float = Field(ge=0, le=1)
+    top: float = Field(ge=0, le=1)
+    right: float = Field(ge=0, le=1)
+    bottom: float = Field(ge=0, le=1)
+
+
+class FigureSourceOut(BaseModel):
+    page: int
+    """From 1, over all pages of the import's files."""
+    area: AreaInOut
+    """Where the figure was cut from."""
+    page_count: int
+
+
+class FigureSourceIn(BaseModel):
+    page: int = Field(ge=1)
+    area: AreaInOut
+
+
+@router.get(path="/figures/{figure_id}/source")
+def get_figure_source(figure_id: int, session: SessionDep, data_dir: DataDirDep) -> FigureSourceOut:
+    """The page an imported figure was cut from and its area there. 409
+    `figure_without_source` for any other figure."""
+    found = figure_source.get_source(session, data_dir, figure_id)
+    box: Box = found.box
+    return FigureSourceOut(
+        page=found.page,
+        area=AreaInOut(left=box.left, top=box.top, right=box.right, bottom=box.bottom),
+        page_count=found.page_count,
+    )
+
+
+@router.get(path="/figures/{figure_id}/source/pages/{page}", include_in_schema=False)
+def figure_source_page(
+    figure_id: int, page: int, session: SessionDep, data_dir: DataDirDep
+) -> Response:
+    """A page of the figure's import as a PNG; the import's files never change."""
+    data: bytes = figure_source.source_page(session, data_dir, figure_id, page)
+    return Response(
+        content=data, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"}
+    )
+
+
+@router.put(path="/figures/{figure_id}/source")
+def recut_figure(
+    figure_id: int, body: FigureSourceIn, session: SessionDep, data_dir: DataDirDep
+) -> ExerciseOut:
+    """Cut the figure again from the page as drawn, its white margins trimmed. 409
+    `figure_without_source`, `figure_page_invalid` or `figure_area_invalid`."""
+    area: AreaInOut = body.area
+    box = Box(area.left, area.top, area.right, area.bottom)
+    exercise: Exercise = figure_source.recut(session, data_dir, figure_id, body.page, box)
     return ExerciseOut.model_validate(obj=exercise)
 
 

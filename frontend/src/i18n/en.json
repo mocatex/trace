@@ -609,6 +609,13 @@
         "show": "Show larger",
         "rename": "Rename",
         "replace": "Replace picture",
+        "recut": "Cut again from the page",
+        "recutTitle": "Cut “{name}” again",
+        "recutHint": "Drag the frame or its handles, or draw a new one on the page. White margins are trimmed.",
+        "recutDone": "“{name}” cut again",
+        "pageOf": "Page {page} of {count}",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
         "remove": "Remove",
         "renameTitle": "Rename figure {name}",
         "name": "Name",
@@ -1008,7 +1015,10 @@
         "import_not_found": "This import doesn't exist any more.",
         "note_resolved": "This note was already applied or dismissed.",
         "note_without_fix": "This note suggests no fix.",
-        "note_not_found": "This note doesn't exist any more."
+        "note_not_found": "This note doesn't exist any more.",
+        "figure_without_source": "This figure wasn't cut from an imported page.",
+        "figure_page_invalid": "The import has no such page.",
+        "figure_area_invalid": "This area is too small to cut."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

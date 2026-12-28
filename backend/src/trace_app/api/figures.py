@@ -36,6 +36,8 @@ class FigureOut(BaseModel):
     origin: Literal["upload", "pasted", "imported"]
     placed: bool
     """False: no text places it, so it's shown at the end of the task."""
+    recuttable: bool = False
+    """Cut from a page of its exercise's import: it can be cut again from that page."""
     updated_at: datetime
 
     @computed_field

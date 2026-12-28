@@ -28,6 +28,7 @@ function figure(id: number, name: string, placed: boolean): Figure {
         pixel_ratio: 1,
         origin: "upload",
         placed,
+        recuttable: false,
         updated_at: "2026-12-23T10:00:00Z",
     };
 }

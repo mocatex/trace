@@ -609,6 +609,13 @@
         "show": "Gross anzeigen",
         "rename": "Umbenennen",
         "replace": "Bild ersetzen",
+        "recut": "Neu von der Seite ausschneiden",
+        "recutTitle": "„{name}“ neu ausschneiden",
+        "recutHint": "Ziehe den Rahmen oder seine Griffe, oder zeichne auf der Seite einen neuen. Weisse Ränder werden abgeschnitten.",
+        "recutDone": "„{name}“ neu ausgeschnitten",
+        "pageOf": "Seite {page} von {count}",
+        "previousPage": "Vorherige Seite",
+        "nextPage": "Nächste Seite",
         "remove": "Entfernen",
         "renameTitle": "Abbildung {name} umbenennen",
         "name": "Name",
@@ -1008,7 +1015,10 @@
         "import_not_found": "Diesen Import gibt es nicht mehr.",
         "note_resolved": "Dieser Hinweis wurde schon übernommen oder verworfen.",
         "note_without_fix": "Dieser Hinweis schlägt nichts vor.",
-        "note_not_found": "Diesen Hinweis gibt es nicht mehr."
+        "note_not_found": "Diesen Hinweis gibt es nicht mehr.",
+        "figure_without_source": "Diese Abbildung wurde nicht aus einer importierten Seite ausgeschnitten.",
+        "figure_page_invalid": "Der Import hat keine solche Seite.",
+        "figure_area_invalid": "Dieser Bereich ist zu klein zum Ausschneiden."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

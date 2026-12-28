@@ -892,6 +892,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/figures/{figure_id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Figure Source
+         * @description The page an imported figure was cut from and its area there. 409
+         *     `figure_without_source` for any other figure.
+         */
+        get: operations["get_figure_source_api_figures__figure_id__source_get"];
+        /**
+         * Recut Figure
+         * @description Cut the figure again from the page as drawn, its white margins trimmed. 409
+         *     `figure_without_source`, `figure_page_invalid` or `figure_area_invalid`.
+         */
+        put: operations["recut_figure_api_figures__figure_id__source_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/figures/delete": {
         parameters: {
             query?: never;
@@ -2286,6 +2312,20 @@ export interface components {
             /** Parts */
             parts: components["schemas"]["AnswerPartOut"][];
         };
+        /**
+         * AreaInOut
+         * @description Of a page, as shares of its width and height (0 top left, 1 bottom right).
+         */
+        AreaInOut: {
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Right */
+            right: number;
+            /** Bottom */
+            bottom: number;
+        };
         /** BlankIn */
         BlankIn: {
             /** Blank */
@@ -3166,12 +3206,31 @@ export interface components {
             /** Placed */
             placed: boolean;
             /**
+             * Recuttable
+             * @default false
+             */
+            recuttable: boolean;
+            /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
             /** Url */
             readonly url: string;
+        };
+        /** FigureSourceIn */
+        FigureSourceIn: {
+            /** Page */
+            page: number;
+            area: components["schemas"]["AreaInOut"];
+        };
+        /** FigureSourceOut */
+        FigureSourceOut: {
+            /** Page */
+            page: number;
+            area: components["schemas"]["AreaInOut"];
+            /** Page Count */
+            page_count: number;
         };
         /** FlagOut */
         FlagOut: {
@@ -6899,6 +6958,108 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_replace_figure_picture_api_figures__figure_id__picture_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_figure_source_api_figures__figure_id__source_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                figure_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FigureSourceOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recut_figure_api_figures__figure_id__source_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                figure_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FigureSourceIn"];
             };
         };
         responses: {

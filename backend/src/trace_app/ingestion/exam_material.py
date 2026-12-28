@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from trace_app.domain.figures import ImageRejectedError, inspect_image
+from trace_app.domain.json import JSONObject
 from trace_app.ingestion import pdf
 from trace_app.ingestion.pdf import PdfUnreadableError
 
@@ -210,39 +211,88 @@ class Box:
         return 0 <= self.left < self.right <= 1 and 0 <= self.top < self.bottom <= 1
 
 
+def box_json(box: Box) -> JSONObject:
+    """As stored with a figure (rounded to a hundredth of a percent)."""
+    return {
+        "left": round(box.left, 4),
+        "top": round(box.top, 4),
+        "right": round(box.right, 4),
+        "bottom": round(box.bottom, 4),
+    }
+
+
+def box_of(value: JSONObject) -> Box:
+    return Box(
+        float(str(value["left"])),
+        float(str(value["top"])),
+        float(str(value["right"])),
+        float(str(value["bottom"])),
+    )
+
+
 def cut_figure(page: Image.Image, box: Box) -> Image.Image:
-    """The area, a little larger than the AI said (its area is rough), with the white margins
-    trimmed. What the area's edge cuts through is left out when white separates it from the
-    figure: half a line of the text above, a line running out at the sides, the border of an
-    answer box below. A blank area stays as cut."""
+    """The figure in the AI's area (see `figure_area`)."""
+    return cut_area(page, figure_area(page, box))
+
+
+def cut_area(page: Image.Image, box: Box) -> Image.Image:
+    return page.crop(_pixels(page, box))
+
+
+def figure_area(page: Image.Image, box: Box) -> Box:
+    """What `cut_figure` cuts: the area, a little larger than the AI said (its area is rough),
+    with the white margins trimmed. What the area's edge cuts through is left out when white
+    separates it from the figure: half a line of the text above, a line running out at the
+    sides, the border of an answer box below. A blank area stays as it is."""
+    widened = Box(
+        max(0.0, box.left - FIGURE_MARGIN),
+        max(0.0, box.top - FIGURE_MARGIN),
+        min(1.0, box.right + FIGURE_MARGIN),
+        min(1.0, box.bottom + FIGURE_MARGIN),
+    )
+    return _trimmed(page, widened, drop_edges=True)
+
+
+def drawn_area(page: Image.Image, box: Box) -> Box:
+    """The area as the teacher drew it, only its white margins trimmed."""
+    return _trimmed(page, box, drop_edges=False)
+
+
+def _pixels(page: Image.Image, box: Box) -> tuple[int, int, int, int]:
     width, height = page.size
-    area: tuple[int, int, int, int] = (
-        max(0, round((box.left - FIGURE_MARGIN) * width)),
-        max(0, round((box.top - FIGURE_MARGIN) * height)),
-        min(width, round((box.right + FIGURE_MARGIN) * width)),
-        min(height, round((box.bottom + FIGURE_MARGIN) * height)),
+    return (
+        max(0, round(box.left * width)),
+        max(0, round(box.top * height)),
+        min(width, max(round(box.left * width) + 1, round(box.right * width))),
+        min(height, max(round(box.top * height) + 1, round(box.bottom * height))),
     )
-    cut: Image.Image = page.crop(area)
-    ink: np.ndarray = np.asarray(cut.convert(mode="L")) < _INK
+
+
+def _trimmed(page: Image.Image, box: Box, drop_edges: bool) -> Box:
+    """The part of `box` with ink, plus a little white around it, never past `box`."""
+    x0, y0, x1, y1 = _pixels(page, box)
+    ink: np.ndarray = np.asarray(page.crop((x0, y0, x1, y1)).convert(mode="L")) < _INK
     if not ink.any():
-        return cut
-    rows: list[_Band] = _kept(
-        _bands(ink.any(axis=1)),
-        last=ink.shape[0] - 1,
-        at_side=lambda band: bool(ink[band[0] : band[1] + 1, [0, -1]].any()),
-    )
-    top, bottom = rows[0][0], rows[-1][1] + 1
-    columns: list[_Band] = _kept(
-        _bands(ink[top:bottom].any(axis=0)), last=ink.shape[1] - 1, at_side=lambda _: False
-    )
-    left, right = columns[0][0], columns[-1][1] + 1
-    return cut.crop(
-        (
-            max(0, left - _TRIM_PADDING),
-            max(0, top - _TRIM_PADDING),
-            min(cut.width, right + _TRIM_PADDING),
-            min(cut.height, bottom + _TRIM_PADDING),
+        return box
+    last_row, last_column = ink.shape[0] - 1, ink.shape[1] - 1
+    rows: list[_Band] = _bands(ink.any(axis=1))
+    if drop_edges:
+        rows = _kept(
+            rows,
+            last=last_row,
+            at_side=lambda band: bool(ink[band[0] : band[1] + 1, [0, -1]].any()),
         )
+    top, bottom = rows[0][0], rows[-1][1] + 1
+    columns: list[_Band] = _bands(ink[top:bottom].any(axis=0))
+    if drop_edges:
+        columns = _kept(columns, last=last_column, at_side=lambda _: False)
+    left, right = columns[0][0], columns[-1][1] + 1
+    width, height = page.size
+    return Box(
+        (x0 + max(0, left - _TRIM_PADDING)) / width,
+        (y0 + max(0, top - _TRIM_PADDING)) / height,
+        (x0 + min(x1 - x0, right + _TRIM_PADDING)) / width,
+        (y0 + min(y1 - y0, bottom + _TRIM_PADDING)) / height,
     )
 
 

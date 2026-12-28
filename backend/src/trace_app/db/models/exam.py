@@ -329,6 +329,11 @@ class Figure(UpdatedAtMixin, Base):
         CheckConstraint("origin IN ('upload', 'pasted', 'imported')", name="origin"),
         CheckConstraint("width > 0 AND height > 0", name="size"),
         CheckConstraint("pixel_ratio IN (1, 2)", name="pixel_ratio"),
+        CheckConstraint(
+            "(source_page IS NULL) = (source_box IS NULL) AND "
+            "(source_page IS NULL OR source_page >= 1)",
+            name="source",
+        ),
     )
 
     exercise_id: Mapped[int] = mapped_column(
@@ -346,6 +351,10 @@ class Figure(UpdatedAtMixin, Base):
     """2: a Retina screenshot, shown at half its pixel size."""
     origin: Mapped[str]
     """"upload" (chosen or dropped), "pasted" (from the clipboard) or "imported" (by the AI)."""
+    source_page: Mapped[int | None] = mapped_column(default=None)
+    """An imported figure cut from a page: that page of its exercise's import (from 1)."""
+    source_box: Mapped[JSONObject | None] = mapped_column(JSON, default=None)
+    """And the area cut, in fractions of the page: {"left", "top", "right", "bottom"}."""
 
     exercise: Mapped[Exercise] = relationship(back_populates="figures")
 
@@ -360,6 +369,11 @@ class Figure(UpdatedAtMixin, Base):
     @property
     def placed(self) -> bool:
         return self.name in self.exercise.placed_figure_names
+
+    @property
+    def recuttable(self) -> bool:
+        """Cut from a page of its exercise's import, which is still there."""
+        return self.source_page is not None and self.exercise.import_id is not None
 
     @override
     def audit_class_id(self) -> int | None:

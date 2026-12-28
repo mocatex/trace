@@ -37,6 +37,7 @@ function figure(url: string): Figure {
         pixel_ratio: 1,
         origin: "upload",
         placed: true,
+        recuttable: false,
         updated_at: "2026-12-23T10:00:00Z",
         url,
     };

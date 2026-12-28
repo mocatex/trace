@@ -63,9 +63,11 @@ from trace_app.ingestion.exam_material import (
     MaterialError,
     MaterialFile,
     MaterialPage,
+    box_json,
     check_file,
     cut_figure,
     extension_of,
+    figure_area,
     file_kind,
     page_picture,
     png,
@@ -245,12 +247,24 @@ def remove_unused_files(session: Session, data_dir: DataDir) -> int:
 
 
 @dataclass(frozen=True)
+class _Cut:
+    """A figure ready to store; `page` and `box` where it was cut from (None: a Word file's
+    picture)."""
+
+    figure: ImportFigure
+    data: bytes
+    info: ImageInfo
+    page: int | None = None
+    box: Box | None = None
+
+
+@dataclass(frozen=True)
 class _Read:
     """What one run gathered before it writes anything."""
 
     output: ImportOutput
     model: str
-    figures: list[list[tuple[ImportFigure, bytes, ImageInfo]]]
+    figures: list[list[_Cut]]
     """Per exercise, its figures as cut (or taken from a Word file)."""
     notes: list[JSONObject] = field(default_factory=list)
 
@@ -394,14 +408,14 @@ def _figures(
     rendered: dict[int, Image.Image] = {}
     pictures = {picture.number: picture for picture in material.pictures}
     notes: list[JSONObject] = []
-    found: list[list[tuple[ImportFigure, bytes, ImageInfo]]] = []
+    found: list[list[_Cut]] = []
     for exercise in output.exercises:
-        figures: list[tuple[ImportFigure, bytes, ImageInfo]] = []
+        figures: list[_Cut] = []
         for figure in exercise.figures:
             try:
                 if figure.picture:
                     data: bytes = pictures[figure.picture].data
-                    info: ImageInfo = inspect_image(data)
+                    cut = _Cut(figure, data, inspect_image(data))
                 else:
                     page: MaterialPage = material.pages[figure.page - 1]
                     if figure.page not in rendered:
@@ -409,16 +423,18 @@ def _figures(
                             files[page.file], page.index, dpi=FIGURE_DPI
                         )
                     box = Box(figure.box.left, figure.box.top, figure.box.right, figure.box.bottom)
+                    area: Box = figure_area(rendered[figure.page], box)
                     data = png(cut_figure(rendered[figure.page], box))
                     # Shown at half its pixel size, about as large as printed.
-                    info = replace(inspect_image(data), pixel_ratio=2)
+                    info: ImageInfo = replace(inspect_image(data), pixel_ratio=2)
+                    cut = _Cut(figure, data, info, page=figure.page, box=area)
             except ImageRejectedError as error:
                 logger.warning("Import figure %s left out: %s", figure.name, error)
                 notes.append(
                     {"code": "figure_left_out", "label": exercise.label, "name": figure.name}
                 )
                 continue
-            figures.append((figure, data, info))
+            figures.append(cut)
         found.append(figures)
     return _Read(output=output, model=model, figures=found, notes=notes)
 
@@ -493,24 +509,25 @@ def _exercise(
     )
 
 
-def _add_figures(
-    data_dir: DataDir, exercise: Exercise, figures: Sequence[tuple[ImportFigure, bytes, ImageInfo]]
-) -> None:
+def _add_figures(data_dir: DataDir, exercise: Exercise, figures: Sequence[_Cut]) -> None:
     """Named as the AI named them, made valid and unique; the texts follow a changed name."""
     names: set[str] = set()
-    for figure, data, info in figures:
+    for cut in figures:
+        figure, info = cut.figure, cut.info
         name: str = free_name(name_from_file(figure.name), taken=names)
         names.add(name)
         if name != figure.name:
             exercise.task = _renamed(exercise.task, old=figure.name, new=name)
         picture = Figure(
             name=name,
-            sha256=figure_files.store(data_dir, data, extension=info.extension),
+            sha256=figure_files.store(data_dir, cut.data, extension=info.extension),
             origin="imported",
             media_type=info.media_type,
             width=info.width,
             height=info.height,
             pixel_ratio=info.pixel_ratio,
+            source_page=cut.page,
+            source_box=None if cut.box is None else box_json(cut.box),
         )
         exercise.figures.append(picture)
 

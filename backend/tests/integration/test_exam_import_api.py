@@ -12,7 +12,14 @@ from httpx2 import Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from tests.helpers import create_class, create_course, create_exam, create_exercise, create_module
+from tests.helpers import (
+    create_class,
+    create_course,
+    create_exam,
+    create_exercise,
+    create_module,
+    picture,
+)
 from trace_app.db.base import utc_now
 from trace_app.db.models.grading import LLMCall
 from trace_app.db.models.job import Job
@@ -358,3 +365,91 @@ def test_opening_and_saving_clear_the_marks(
     saved: Json = client.put(url=f"/api/exercises/{first['id']}", json=body).json()
     assert (saved["needs_check"], saved["points_by_ai"]) == (False, False)
     assert client.get(url=f"/api/exercises/{second['id']}").json()["needs_check"] is True
+
+
+def imported_figure(
+    client: TestClient, form_id: int, run_import: Callable[[GraderBackend], None]
+) -> tuple[int, Json]:
+    """One exercise with one figure cut from page 2; its id and the figure."""
+    assert upload(client, form_id, pdf()).status_code == 201
+    box: Json = {"left": 0.1, "top": 0.05, "right": 0.9, "bottom": 0.2}
+    figures: list[Json] = [{"name": "kopf", "description": "", "page": 2, "box": box, "picture": 0}]
+    run_import(Scripted(found(exercise("1", task="![](figure:kopf)", figures=figures))))
+    [imported] = exercises_of(client, form_id)
+    [figure] = client.get(url=f"/api/exercises/{imported['id']}").json()["figures"]
+    return int(imported["id"]), figure
+
+
+def test_an_imported_figure_remembers_its_page_and_area(
+    client: TestClient, form_id: int, run_import: Callable[[GraderBackend], None]
+) -> None:
+    _, figure = imported_figure(client, form_id, run_import)
+    assert figure["recuttable"] is True
+
+    source: Json = client.get(url=f"/api/figures/{figure['id']}/source").json()
+    assert (source["page"], source["page_count"]) == (2, 3)
+    area: Json = source["area"]  # trimmed to the ink, within the area and its margin
+    assert 0.085 <= area["left"] < area["right"] <= 0.915
+    assert 0.035 <= area["top"] < area["bottom"] <= 0.215
+    page: Response = client.get(url=f"/api/figures/{figure['id']}/source/pages/1")
+    assert (page.status_code, page.headers["content-type"]) == (200, "image/png")
+
+
+def test_a_figure_is_cut_again_as_drawn(
+    client: TestClient, form_id: int, run_import: Callable[[GraderBackend], None]
+) -> None:
+    exercise_id, figure = imported_figure(client, form_id, run_import)
+    drawn: Json = {"left": 0.1, "top": 0.1, "right": 0.9, "bottom": 0.5}
+
+    response: Response = client.put(
+        url=f"/api/figures/{figure['id']}/source", json={"page": 1, "area": drawn}
+    )
+
+    assert response.status_code == 200
+    [recut] = response.json()["figures"]
+    assert (recut["name"], recut["origin"], recut["pixel_ratio"]) == ("kopf", "imported", 2)
+    assert recut["url"] != figure["url"]
+    source: Json = client.get(url=f"/api/figures/{figure['id']}/source").json()
+    assert source["page"] == 1
+    area: Json = source["area"]  # the white margins trimmed, never past what was drawn
+    pixel: float = 0.001  # on whole pixels
+    assert 0.1 - pixel <= area["left"] < area["right"] <= 0.9 + pixel
+    assert 0.1 - pixel <= area["top"] < area["bottom"] <= 0.5 + pixel
+    assert area != drawn  # page 1 has white around its text
+    assert client.get(url=f"/api/exercises/{exercise_id}").json()["task"] == "![](figure:kopf)"
+
+
+@pytest.mark.parametrize(
+    ("page", "area", "code"),
+    [
+        (4, {"left": 0.1, "top": 0.1, "right": 0.9, "bottom": 0.5}, "figure_page_invalid"),
+        (1, {"left": 0.5, "top": 0.1, "right": 0.505, "bottom": 0.5}, "figure_area_invalid"),
+        (1, {"left": 0.9, "top": 0.1, "right": 0.1, "bottom": 0.5}, "figure_area_invalid"),
+    ],
+)
+def test_a_recut_needs_a_page_and_an_area(
+    client: TestClient,
+    form_id: int,
+    run_import: Callable[[GraderBackend], None],
+    page: int,
+    area: Json,
+    code: str,
+) -> None:
+    _, figure = imported_figure(client, form_id, run_import)
+    response: Response = client.put(
+        url=f"/api/figures/{figure['id']}/source", json={"page": page, "area": area}
+    )
+    assert (response.status_code, response.json()["code"]) == (409, code)
+
+
+def test_a_figure_added_by_hand_cant_be_cut_again(client: TestClient, form_id: int) -> None:
+    created: Json = create_exercise(client, form_id)
+    added: Response = client.post(
+        url=f"/api/exercises/{created['id']}/figures",
+        files={"file": ("a.png", picture(), "image/png")},
+        data={"origin": "upload"},
+    )
+    figure: Json = added.json()["figure"]
+    assert figure["recuttable"] is False
+    response: Response = client.get(url=f"/api/figures/{figure['id']}/source")
+    assert (response.status_code, response.json()["code"]) == (409, "figure_without_source")
