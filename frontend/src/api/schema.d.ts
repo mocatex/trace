@@ -2317,6 +2317,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluation
+         * @description The AI's grades next to the teacher's points: per exercise, overall, and the marks per
+         *     student (409 `not_evaluation_exam` for other exams).
+         */
+        get: operations["get_evaluation_api_exams__exam_id__evaluation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -2931,6 +2952,17 @@ export interface components {
             /** Ids */
             ids?: number[];
         };
+        /** EvaluationOut */
+        EvaluationOut: {
+            overall: components["schemas"]["MetricsOut"];
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseEvaluationOut"][];
+            /** Students */
+            students: components["schemas"]["StudentMarksOut"][];
+            marks: components["schemas"]["MetricsOut"];
+            /** Incomplete Students */
+            incomplete_students: number;
+        };
         /** ExamCodeSuggestionOut */
         ExamCodeSuggestionOut: {
             /** Code */
@@ -3173,6 +3205,16 @@ export interface components {
             answers: components["schemas"]["CopyAnswerOut"][];
             /** Extra Pages */
             extra_pages: components["schemas"]["ExtraPagesOut"][];
+        };
+        /** ExerciseEvaluationOut */
+        ExerciseEvaluationOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            metrics: components["schemas"]["MetricsOut"];
+            /** Ai Missing */
+            ai_missing: number;
+            /** Teacher Missing */
+            teacher_missing: number;
         };
         /** ExerciseIn */
         ExerciseIn: {
@@ -3827,6 +3869,17 @@ export interface components {
             /** Students */
             students: components["schemas"]["StudentMatchOut"][];
         };
+        /** MetricsOut */
+        MetricsOut: {
+            /** Pairs */
+            pairs: number;
+            /** Mean Absolute Difference */
+            mean_absolute_difference: number | null;
+            /** Within One Step */
+            within_one_step: number | null;
+            /** Bias */
+            bias: number | null;
+        };
         /** MissingPartOut */
         MissingPartOut: {
             /** Exercise Id */
@@ -4464,6 +4517,21 @@ export interface components {
             last_name: string;
             /** First Name */
             first_name: string;
+        };
+        /** StudentMarksOut */
+        StudentMarksOut: {
+            /** Student Id */
+            student_id: number;
+            /** Teacher Points */
+            teacher_points: number;
+            /** Ai Points */
+            ai_points: number;
+            /** Teacher Mark */
+            teacher_mark: number;
+            /** Ai Mark */
+            ai_mark: number;
+            /** Mark Difference */
+            mark_difference: number;
         };
         /** StudentMatchOut */
         StudentMatchOut: {
@@ -10945,6 +11013,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PointsFileOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluation_api_exams__exam_id__evaluation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
                 };
             };
             /** @description Not Found */

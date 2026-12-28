@@ -60,7 +60,7 @@ class ExerciseResult:
 def exercise_results(session: Session, exam_id: int) -> list[ExerciseResult]:
     """Every exercise of the exam, form by form, in their order."""
     exam: Exam = get_exam(session, exam_id)
-    results: list[AnswerResult] = _results(session, exam, answers_of_exam(session, exam))
+    results: list[AnswerResult] = answer_results(session, exam, answers_of_exam(session, exam))
     by_exercise: dict[int, list[AnswerResult]] = {}
     for result in results:
         by_exercise.setdefault(result.answer.sheet.exercise_id, []).append(result)
@@ -80,7 +80,7 @@ def answers_of_exercise(session: Session, exercise_id: int) -> tuple[Exercise, l
     answers: list[Answer] = [
         a for a in answers_of_exam(session, exam) if a.sheet.exercise_id == exercise_id
     ]
-    results: list[AnswerResult] = _results(session, exam, answers)
+    results: list[AnswerResult] = answer_results(session, exam, answers)
     return exercise, sorted(results, key=lambda r: r.copy_number)
 
 
@@ -100,7 +100,7 @@ def answer_detail(session: Session, sheet_id: int) -> AnswerDetail:
     sheet: AnswerSheet = answer.sheet
     exercise: Exercise = session.get_one(entity=Exercise, ident=sheet.exercise_id)
     exam: Exam = get_exam(session, exercise.form.exam_id)
-    [result] = _results(session, exam, [answer])
+    [result] = answer_results(session, exam, [answer])
     version: RubricVersion | None = (
         session.get(entity=RubricVersion, ident=result.grade.rubric_version_id)
         if result.grade is not None
@@ -120,7 +120,8 @@ def answer_detail(session: Session, sheet_id: int) -> AnswerDetail:
     )
 
 
-def _results(session: Session, exam: Exam, answers: list[Answer]) -> list[AnswerResult]:
+def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[AnswerResult]:
+    """Each answer with its latest result and its state, its copy number and student."""
     latest: dict[int, AIGrade] = latest_grades(session, [a.sheet.id for a in answers])
     rubrics: dict[int, int | None] = confirmed_rubrics(exam)
     copies = copies_in_strip_order(session, exam)

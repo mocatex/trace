@@ -9,9 +9,10 @@ from pydantic import BaseModel
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.db.models.evaluation import ReferencePoints
+from trace_app.domain.evaluation import Metrics
 from trace_app.domain.points import Points
 from trace_app.domain.reference_points import ProblemReason
-from trace_app.services import reference_points
+from trace_app.services import evaluation, reference_points
 from trace_app.services.reference_points import MAX_FILE_BYTES, ReadFile
 
 router = APIRouter(tags=["evaluation"], responses=ERROR_RESPONSES)
@@ -122,4 +123,87 @@ def read_points_file(exam_id: int, file: UploadFile, session: SessionDep) -> Poi
         ],
         ignored=found.file.ignored,
         missing=found.file.missing,
+    )
+
+
+class MetricsOut(BaseModel):
+    pairs: int
+    """How many answers (or students, for marks) are compared."""
+    mean_absolute_difference: float | None
+    """Points (marks for marks), None without pairs."""
+    within_one_step: float | None
+    """0 to 1: within the exercise's point step (half a mark for marks)."""
+    bias: float | None
+    """Above 0 the AI gives more than the teacher on average."""
+
+
+class ExerciseEvaluationOut(BaseModel):
+    exercise_id: int
+    metrics: MetricsOut
+    ai_missing: int
+    """Answers with points from the teacher but no current AI result (or no copy)."""
+    teacher_missing: int
+    """Answers with a current AI result but no points from the teacher."""
+
+
+class StudentMarksOut(BaseModel):
+    student_id: int
+    teacher_points: Points
+    ai_points: Points
+    teacher_mark: float
+    ai_mark: float
+    mark_difference: float
+
+
+class EvaluationOut(BaseModel):
+    overall: MetricsOut
+    exercises: list[ExerciseEvaluationOut]
+    students: list[StudentMarksOut]
+    """Students with a compared answer for every exercise of their variant."""
+    marks: MetricsOut
+    incomplete_students: int
+    """Students with points from the teacher whose marks can't be compared yet."""
+
+
+def _metrics(found: Metrics) -> MetricsOut:
+    def number(value: Decimal | None) -> float | None:
+        return float(value) if value is not None else None
+
+    return MetricsOut(
+        pairs=found.pairs,
+        mean_absolute_difference=number(found.mean_absolute_difference),
+        within_one_step=number(found.within_one_step),
+        bias=number(found.bias),
+    )
+
+
+@router.get(path="/exams/{exam_id}/evaluation")
+def get_evaluation(exam_id: int, session: SessionDep) -> EvaluationOut:
+    """The AI's grades next to the teacher's points: per exercise, overall, and the marks per
+    student (409 `not_evaluation_exam` for other exams)."""
+    found = evaluation.evaluate(session, exam_id)
+    return EvaluationOut(
+        overall=_metrics(found.overall),
+        exercises=[
+            ExerciseEvaluationOut(
+                exercise_id=e.exercise.id,
+                metrics=_metrics(e.metrics),
+                ai_missing=e.unmatched["ai_missing"],
+                teacher_missing=e.unmatched["teacher_missing"],
+            )
+            for e in found.exercises
+        ],
+        students=[
+            StudentMarksOut(
+                student_id=m.student_id,
+                teacher_points=m.teacher_points,
+                ai_points=m.ai_points,
+                teacher_mark=float(m.teacher_mark),
+                ai_mark=float(m.ai_mark),
+                mark_difference=float(m.mark_difference),
+            )
+            for m in found.students
+        ],
+        marks=_metrics(found.marks),
+        incomplete_students=found.incomplete_students,
     )
