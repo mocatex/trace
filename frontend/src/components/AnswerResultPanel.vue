@@ -75,6 +75,7 @@ useEventListener(document, "keydown", (event: KeyboardEvent) => {
 });
 
 const answer = computed<AnswerResult | undefined>(() => detail.data.value?.answer);
+const total = computed<number | null | undefined>(() => detail.data.value?.grade?.points);
 
 const title = computed<string>(() =>
     detail.data.value
@@ -246,13 +247,13 @@ function seconds(ms: number): string {
                 <div class="order-1 flex min-w-0 flex-col gap-6 lg:order-2">
                     <div class="flex flex-wrap items-center gap-3">
                         <p
-                            v-if="detail.data.value.grade?.points != null"
+                            v-if="total != null"
                             class="text-3xl font-semibold text-highlighted tabular-nums"
                             data-total
                         >
                             {{
                                 t("results.points", {
-                                    points: format.points(detail.data.value.grade.points),
+                                    points: format.points(total),
                                     max: format.points(detail.data.value.max_points),
                                 })
                             }}
@@ -405,6 +406,57 @@ function seconds(ms: number): string {
                             </p>
                         </section>
                     </template>
+
+                    <section
+                        v-if="detail.data.value.example"
+                        class="flex flex-col gap-2"
+                        data-example
+                    >
+                        <h3 class="flex items-center gap-2 font-semibold text-highlighted">
+                            <UIcon name="i-lucide-graduation-cap" class="size-4 text-muted" />
+                            {{ t("calibration.panelTitle") }}
+                            <span
+                                v-if="detail.data.value.example.points !== null"
+                                class="font-normal text-muted tabular-nums"
+                            >
+                                ·
+                                {{
+                                    t("results.points", {
+                                        points: format.points(detail.data.value.example.points),
+                                        max: format.points(detail.data.value.max_points),
+                                    })
+                                }}
+                            </span>
+                            <InfoTip :text="t('calibration.panelNote')" />
+                        </h3>
+                        <ul
+                            v-if="detail.data.value.example.breakdown.length > 0"
+                            class="divide-y divide-default overflow-hidden rounded-lg ring-1 ring-default"
+                        >
+                            <li
+                                v-for="item in detail.data.value.example.breakdown"
+                                :key="item.criterion_id"
+                                class="flex items-start gap-4 p-3"
+                                data-criterion
+                            >
+                                <InlineCode
+                                    class="min-w-0 flex-1 text-sm font-medium text-highlighted"
+                                    :text="item.description || item.criterion_id"
+                                />
+                                <span class="shrink-0 text-sm font-semibold tabular-nums">{{
+                                    item.max_points === null
+                                        ? format.points(item.points)
+                                        : t("results.points", {
+                                              points: format.points(item.points),
+                                              max: format.points(item.max_points),
+                                          })
+                                }}</span>
+                            </li>
+                        </ul>
+                        <p v-if="detail.data.value.example.comment" class="text-sm text-muted">
+                            {{ detail.data.value.example.comment }}
+                        </p>
+                    </section>
 
                     <section
                         v-if="detail.data.value.calls.length > 0"

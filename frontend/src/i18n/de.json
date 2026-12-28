@@ -521,7 +521,7 @@
         "cohortPass": "Klassenvergleich",
         "cohortPassHint": "Ein zweiter KI-Schritt vergleicht alle Antworten einer Aufgabe und markiert uneinheitliche Bewertungen. Er ändert nie Punkte.",
         "calibration": "Kalibrierungsbeispiele",
-        "calibrationHint": "Du bewertest zuerst 2–3 Antworten pro Aufgabe; die KI erhält sie als Beispiele.",
+        "calibrationHint": "Du bewertest zuerst 2 oder 3 Antworten pro Aufgabe; die KI bekommt sie als Hinweise. Etwa 30–60 % mehr Nutzung pro Antwort.",
         "pointStep": "Punkteschritt für neue Aufgaben",
         "pointStepHint": "Bestehende Aufgaben behalten ihren eigenen.",
         "saved": "Einstellungen gespeichert",
@@ -1039,7 +1039,12 @@
         "exercise_not_in_exam": "Eine Aufgabe gehört nicht zu dieser Prüfung.",
         "points_above_maximum": "Einige Punkte sind höher, als ihre Aufgabe hat.",
         "points_in_two_variants": "Jemand hat Punkte in zwei Varianten.",
-        "points_file_too_large": "Diese Datei ist zu gross für eine Punktedatei."
+        "points_file_too_large": "Diese Datei ist zu gross für eine Punktedatei.",
+        "calibration_off": "Kalibrierungsbeispiele sind für diese Prüfung ausgeschaltet.",
+        "calibration_not_ready": "Bewerte zuerst die Kalibrierungsbeispiele jeder Aufgabe.",
+        "no_other_answer": "Es gibt keine andere geschriebene Antwort zum Tauschen.",
+        "too_few_examples": "Eine Aufgabe behält mindestens 2 Beispiele.",
+        "points_invalid": "Diese Punkte passen nicht zum Bewertungsraster."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1544,5 +1549,25 @@
             "done": "Fertig",
             "failed": "Kein brauchbares Ergebnis"
         }
+    },
+    "calibration": {
+        "title": "Kalibrierungsbeispiele",
+        "info": "Bewerte vor dem Lauf 2 oder 3 Antworten pro Aufgabe selbst. Die KI bekommt sie als Hinweise, wie du das Bewertungsraster anwendest (Bild, deine Punkte, deine Notiz), und schreibt trotzdem ihre vollständigen Kommentare und Rückmeldungen. Sie bewertet auch diese Antworten, ohne das eigene Beispiel, und ihre Punkte zählen. Etwa 30–60 % mehr Nutzung pro Antwort.",
+        "readyCount": "{ready} von {n} Aufgaben bereit",
+        "notReady": "Bewerte zuerst die Kalibrierungsbeispiele: {ready} von {n} Aufgaben bereit.",
+        "toGrade": "Zu bewerten",
+        "grade": "Bewerten",
+        "swap": "Andere Antwort",
+        "remove": "Dieses Beispiel entfernen",
+        "gradeTitle": "Kalibrierungsbeispiel · Aufgabe {label}",
+        "comment": "Warum diese Punkte",
+        "commentPlaceholder": "z. B. Die Schleife stimmt, aber bei der Ausgabe fehlt die Einheit.",
+        "pictureAlt": "Bild der Antwort {n}",
+        "panelNote": "Du hast diese Antwort als Kalibrierungsbeispiel bewertet. Es zählt die Bewertung der KI oben.",
+        "tooFew": "Keine Beispiele für Aufgabe {labels}: zu wenige geschriebene Antworten (mindestens 5). | Keine Beispiele für die Aufgaben {labels}: zu wenige geschriebene Antworten (mindestens 5).",
+        "toGradeCount": "{left} von {n} zu bewerten",
+        "exerciseReady": "Bereit",
+        "badge": "Dein Beispiel",
+        "panelTitle": "Deine Bewertung als Beispiel"
     }
 }

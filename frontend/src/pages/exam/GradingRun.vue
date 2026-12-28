@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The grading run on the Grading step: start it, follow it (Pause, Resume, Cancel), and how
- * many answers have which result; then how far the cohort pass is (it runs after the answers). The counts follow the run while it goes. Once every answer
- * has a result, the exam moves on to the review by itself: `changed` reloads the exam.
+ * many answers have which result; then how far the cohort pass is (it runs after the answers).
+ * The counts follow the run while it goes. Once every answer has a result, the exam moves on
+ * to the review by itself: `changed` reloads the exam.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
@@ -21,7 +22,11 @@ import { errorMessage } from "@/i18n";
 import RunUsage from "@/pages/exam/RunUsage.vue";
 import type { Schedule } from "@/schedule";
 
-const props = defineProps<{ exam: Exam }>();
+const props = defineProps<{
+    exam: Exam;
+    /** Changes when calibration examples were changed: the counts load again. */
+    calibrationVersion?: number;
+}>();
 const emit = defineEmits<{
     changed: [];
     /** The counts changed (the run graded more): results shown elsewhere load again. */
@@ -42,11 +47,17 @@ const toGrade = computed<number>(() => (grading.value?.open ?? 0) + (grading.val
 /** Exercises whose answers are all graded but whose cohort pass isn't made (or is out of date),
  * e.g. after a run was cancelled between the two. */
 const cohortToDo = computed<number>(() => grading.value?.cohort.to_do ?? 0);
+/** Calibration examples are on, but not every exercise's are graded yet: no run before. */
+const calibrationMissing = computed<boolean>(() => {
+    const found: Grading["calibration"] | undefined = grading.value?.calibration;
+    return found !== undefined && found.on && found.ready < found.needed;
+});
 const canStart = computed<boolean>(
     () =>
         props.exam.status === "grading" &&
         !courseArchived(props.exam.course) &&
         !running.value &&
+        !calibrationMissing.value &&
         toGrade.value + cohortToDo.value > 0,
 );
 const startLabel = computed<string>(() => {
@@ -154,7 +165,7 @@ function follow(): void {
 
 watch(running, follow);
 watch(
-    () => [props.exam.id, props.exam.status],
+    () => [props.exam.id, props.exam.status, props.calibrationVersion],
     () => void load(),
     { immediate: true },
 );
@@ -224,6 +235,20 @@ async function ended(): Promise<void> {
                 />
             </div>
         </div>
+
+        <p
+            v-if="calibrationMissing && grading"
+            class="flex items-center gap-2 text-sm text-muted"
+            data-calibration-missing
+        >
+            <UIcon name="i-lucide-graduation-cap" class="size-4 shrink-0 text-warning" />
+            {{
+                t("calibration.notReady", {
+                    ready: grading.calibration.ready,
+                    n: grading.calibration.needed,
+                })
+            }}
+        </p>
 
         <JobProgress
             v-if="run"

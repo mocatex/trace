@@ -14,6 +14,7 @@ from trace_app import __version__
 from trace_app.api import ai as ai_routes  # "ai" is the service here
 from trace_app.api import (
     answer_sheets,
+    calibration,
     classes,
     courses,
     dev,
@@ -160,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(matching.router, prefix="/api")
     app.include_router(pseudonymization.router, prefix="/api")
     app.include_router(grading.router, prefix="/api")
+    app.include_router(calibration.router, prefix="/api")
     app.include_router(evaluation.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")

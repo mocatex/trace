@@ -521,7 +521,7 @@
         "cohortPass": "Cohort pass",
         "cohortPassHint": "A second AI step compares all answers of an exercise and flags inconsistent grades. It never changes points.",
         "calibration": "Calibration examples",
-        "calibrationHint": "You grade 2–3 answers per exercise first; the AI gets them as examples.",
+        "calibrationHint": "You grade 2 or 3 answers per exercise first; the AI gets them as hints. Roughly 30–60 % more usage per answer.",
         "pointStep": "Point step for new exercises",
         "pointStepHint": "Existing exercises keep their own.",
         "saved": "Settings saved",
@@ -1039,7 +1039,12 @@
         "exercise_not_in_exam": "An exercise isn't part of this exam.",
         "points_above_maximum": "Some points are more than their exercise has.",
         "points_in_two_variants": "A student has points in two variants.",
-        "points_file_too_large": "This file is too large for a points file."
+        "points_file_too_large": "This file is too large for a points file.",
+        "calibration_off": "Calibration examples are switched off for this exam.",
+        "calibration_not_ready": "Grade the calibration examples of every exercise first.",
+        "no_other_answer": "There is no other written answer to swap in.",
+        "too_few_examples": "An exercise keeps at least 2 examples.",
+        "points_invalid": "These points don't fit the rubric."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1544,5 +1549,25 @@
             "done": "Done",
             "failed": "No usable result"
         }
+    },
+    "calibration": {
+        "title": "Calibration examples",
+        "info": "Grade 2 or 3 answers per exercise yourself before the run. The AI gets them as hints on how you apply the rubric (picture, your points, your note) and still writes its full comments and feedback. It grades these answers too, without their own example, and its points count. Roughly 30–60 % more usage per answer.",
+        "readyCount": "{ready} of {n} exercises ready",
+        "notReady": "Grade the calibration examples first: {ready} of {n} exercises ready.",
+        "toGrade": "To grade",
+        "grade": "Grade",
+        "swap": "Other answer",
+        "remove": "Remove this example",
+        "gradeTitle": "Calibration example · Exercise {label}",
+        "comment": "Why these points",
+        "commentPlaceholder": "e.g. The loop is right, but the output misses the unit.",
+        "pictureAlt": "Answer picture {n}",
+        "panelNote": "You graded this answer as a calibration example. The AI's grade above is the one that counts.",
+        "tooFew": "No examples for exercise {labels}: too few written answers (at least 5). | No examples for exercises {labels}: too few written answers (at least 5).",
+        "toGradeCount": "{left} of {n} to grade",
+        "exerciseReady": "Ready",
+        "badge": "Your example",
+        "panelTitle": "Your example grade"
     }
 }

@@ -1,7 +1,9 @@
 """Builds the grading request for one answer from the versioned prompt (`prompts/`).
 
-The prompt file has four parts: the system prompt, the exercise (task, sample solution, rubric),
-the answer and the note for a second attempt. Figures the task or the sample solution place with
+The prompt file has its parts: the system prompt, the exercise (task, sample solution, rubric),
+the calibration examples (if the teacher graded some), the answer and the note for a second
+attempt. The examples belong to the exercise's part of the request: the same in every call of
+the exercise, so they are cached with it. Figures the task or the sample solution place with
 `![…](figure:name)` go in as pictures right where they're placed. Changing the prompt file or the
 way it's put together needs a new `PROMPT_VERSION` (a new file), so every stored call says which
 prompt it got.
@@ -23,7 +25,7 @@ from trace_app.domain.rubric import Rubric
 from trace_app.llm.backend import Block, GradeRequest, ImageBlock, TextBlock
 from trace_app.llm.schema import grade_schema
 
-PROMPT_VERSION: Final[str] = "grade_v1"
+PROMPT_VERSION: Final[str] = "grade_v2"
 
 _FIGURE: Final[re.Pattern[str]] = re.compile(
     r"!\[([^\]]*)\]\(<?figure:([a-z0-9][a-z0-9_-]*)>?\)", flags=re.IGNORECASE
@@ -35,6 +37,17 @@ LANGUAGE_NAMES: Final[dict[Language, str]] = {"de": "German", "en": "English"}
 class Figure:
     media_type: str
     data: bytes
+
+
+@dataclass(frozen=True)
+class ExampleForGrading:
+    """A calibration example: an answer the teacher graded by hand."""
+
+    pictures: Sequence[bytes]
+    """PNG, as the AI gets the answers."""
+    points: Sequence[tuple[str, Decimal]]
+    """Per criterion (by id), in the rubric's order."""
+    comment: str
 
 
 @dataclass(frozen=True)
@@ -53,6 +66,8 @@ class ExerciseForGrading:
     """By name, as the texts place them."""
     language: Language
     address: Address
+    examples: Sequence[ExampleForGrading] = ()
+    """Calibration examples, if the teacher graded some (only for pass 1)."""
 
 
 @dataclass(frozen=True)
@@ -99,7 +114,51 @@ def exercise_blocks(exercise: ExerciseForGrading, version: str = PROMPT_VERSION)
         sample_solution=exercise.sample_solution.strip() or "(none)",
         rubric=rubric_text(exercise.rubric),
     )
-    return _with_figures(text, exercise.figures)
+    return _joined(
+        _with_figures(text, exercise.figures) + example_blocks(exercise, version=version)
+    )
+
+
+def example_blocks(exercise: ExerciseForGrading, version: str = PROMPT_VERSION) -> list[Block]:
+    """The calibration examples, each with the teacher's points per criterion, the comment
+    and the answer's pictures; nothing without examples."""
+    if not exercise.examples:
+        return []
+    parts: dict[str, Template] = prompt_parts(version)
+    blocks: list[Block] = [
+        TextBlock(
+            "\n"
+            + parts["calibration"].substitute(
+                count="1 example"
+                if len(exercise.examples) == 1
+                else f"{len(exercise.examples)} examples"
+            )
+        )
+    ]
+    maxima: dict[str, Decimal] = {c.id: c.max_points for c in exercise.rubric.criteria}
+    for n, example in enumerate(exercise.examples, start=1):
+        total: Decimal = sum((points for _, points in example.points), Decimal(0))
+        breakdown: str = "\n".join(
+            f"- [{criterion}] {points_text(points)} of {points_text(maxima.get(criterion, points))}"
+            for criterion, points in example.points
+        )
+        comment: str = example.comment.strip()
+        count: int = len(example.pictures)
+        blocks.append(
+            TextBlock(
+                "\n"
+                + parts["example"].substitute(
+                    n=n,
+                    points=points_text(total),
+                    max_points=points_text(exercise.max_points),
+                    breakdown=breakdown,
+                    comment=f"\nThe teacher's note: {comment}\n" if comment else "",
+                    pictures="1 picture" if count == 1 else f"{count} pictures in order",
+                )
+            )
+        )
+        blocks += [ImageBlock(media_type="image/png", data=picture) for picture in example.pictures]
+    return blocks
 
 
 def _with_figures(text: str, figures: Mapping[str, Figure]) -> list[Block]:

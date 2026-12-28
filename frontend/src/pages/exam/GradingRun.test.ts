@@ -64,6 +64,7 @@ function grading(counts: Partial<Grading>): Grading {
         flagged: 0,
         stale: 0,
         open: 0,
+        calibration: { on: false, needed: 0, ready: 0 },
         cohort: { on: true, to_do: 0, waiting: 0, done: 0, failed: 0, too_few: 0 },
         run: null,
         ...counts,
@@ -121,6 +122,17 @@ describe("GradingRun", () => {
         expect(startGrading).toHaveBeenCalledWith(5, undefined);
         expect(startButton()).toBeNull(); // a run is on its way
         expect(run.findComponent(JobProgress as Component).exists()).toBe(true);
+    });
+
+    it("waits for the calibration examples before a run can start", async () => {
+        vi.mocked(fetchGrading).mockResolvedValue(
+            grading({ open: 6, calibration: { on: true, needed: 2, ready: 1 } }),
+        );
+        await mountRun();
+        expect(startButton()).toBeNull();
+        expect(document.querySelector("[data-calibration-missing]")?.textContent).toContain(
+            "1 of 2 exercises ready",
+        );
     });
 
     it("offers the cohort pass when only it is left, and says how far it is", async () => {

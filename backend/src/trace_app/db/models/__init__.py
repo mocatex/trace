@@ -3,6 +3,7 @@
 from trace_app.db.models.absence import Absence
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
+from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.cohort import CohortObservation, CohortPass
 from trace_app.db.models.course import Course, Module
 from trace_app.db.models.evaluation import ReferencePoints
@@ -28,6 +29,7 @@ __all__: list[str] = [
     "Absence",
     "AnswerSheet",
     "AuditEvent",
+    "CalibrationExample",
     "CohortObservation",
     "CohortPass",
     "Course",

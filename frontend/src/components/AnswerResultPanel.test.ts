@@ -24,6 +24,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             flags: [{ type: "ambiguous", reason: "Two results given", region_hint: "" }],
             warnings: [],
             parts: [{ page: 1, on_copy: true, picture_url: "/p/1", grid_url: "/g/1", frame: null }],
+            example: false,
         },
         exercise_id: 5,
         label: "2",
@@ -87,6 +88,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             },
         ],
         warnings: [],
+        example: null,
         ...changes,
     };
 }

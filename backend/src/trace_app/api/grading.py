@@ -13,11 +13,12 @@ from trace_app.api.deps import ProviderDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
 from trace_app.db.models.cohort import CohortObservation
+from trace_app.db.models.exam import Exam
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Rubric
-from trace_app.services import cohort, grading, grading_results
+from trace_app.services import calibration, cohort, grading, grading_results
 from trace_app.services.cohort import CohortState, ExerciseCohort
 from trace_app.services.exams import get_exam
 from trace_app.services.grading import GradingProgress
@@ -42,9 +43,22 @@ class GradingOut(BaseModel):
     """Graded on an older rubric or picture: graded again by the next run."""
     open: int
     """Not graded yet."""
+    calibration: CalibrationCountsOut
     cohort: CohortCountsOut
     run: JobOut | None
     """The latest run."""
+
+
+class CalibrationCountsOut(BaseModel):
+    """The calibration examples (spec §4.5): a run starts only once every exercise that needs
+    them has its examples graded."""
+
+    on: bool
+    """The exam's "Calibration examples" setting."""
+    needed: int
+    """Exercises with enough written answers for examples."""
+    ready: int
+    """Of those: with their examples chosen and graded."""
 
 
 class CohortCountsOut(BaseModel):
@@ -70,9 +84,14 @@ class RunIn(BaseModel):
     """The run pauses by itself at this time."""
 
 
-def _out(found: GradingProgress, cohorts: dict[int, ExerciseCohort]) -> GradingOut:
+def _out(
+    found: GradingProgress,
+    cohorts: dict[int, ExerciseCohort],
+    examples: CalibrationCountsOut,
+) -> GradingOut:
     states: list[CohortState] = [c.state for c in cohorts.values()]
     return GradingOut(
+        calibration=examples,
         cohort=CohortCountsOut(
             on="off" not in states,
             to_do=states.count("to_do"),
@@ -94,7 +113,16 @@ def _out(found: GradingProgress, cohorts: dict[int, ExerciseCohort]) -> GradingO
 
 def _progress(session: Session, exam_id: int) -> GradingOut:
     found: GradingProgress = grading.progress(session, exam_id)
-    return _out(found, cohort.states(session, get_exam(session, exam_id)))
+    exam: Exam = get_exam(session, exam_id)
+    needed: list[calibration.ExerciseCalibration] = (
+        [c for c in calibration.overview(session, exam) if c.needed]
+        if calibration.is_on(exam)
+        else []
+    )
+    examples = CalibrationCountsOut(
+        on=calibration.is_on(exam), needed=len(needed), ready=sum(c.ready for c in needed)
+    )
+    return _out(found, cohort.states(session, exam), examples)
 
 
 @router.get(path="/exams/{exam_id}/grading")
@@ -261,6 +289,8 @@ class AnswerResultOut(BaseModel):
     warnings: list[int]
     """Ids of the current consistency warnings that name this answer."""
     parts: list[AnswerPartOut]
+    example: bool
+    """A calibration example: the teacher graded it too (the AI's points count)."""
 
 
 class ExerciseAnswersOut(BaseModel):
@@ -347,6 +377,17 @@ class AnswerDetailOut(BaseModel):
     """Every AI request about this answer, newest first."""
     warnings: list[ObservationOut]
     """The current consistency warnings that name this answer."""
+    example: ExampleResultOut | None
+    """A calibration example: the teacher's points beside the AI's grade, which counts."""
+
+
+class ExampleResultOut(BaseModel):
+    """A calibration example's result: the teacher's points per criterion and comment."""
+
+    graded: bool
+    points: Points | None
+    breakdown: list[CriterionResultOut]
+    comment: str
 
 
 @router.get(path="/answer-sheets/{sheet_id}/result")
@@ -372,6 +413,28 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
             for call in detail.calls
         ],
         warnings=[_observation_out(o) for o in warnings],
+        example=None if detail.result.example is None else _example_out(detail),
+    )
+
+
+def _example_out(detail: AnswerDetail) -> ExampleResultOut:
+    example = detail.result.example
+    assert example is not None
+    criteria = {c.id: c for c in detail.rubric.criteria} if detail.rubric is not None else {}
+    return ExampleResultOut(
+        graded=calibration.is_graded(example, detail.exercise),
+        points=calibration.points_of(example) if example.breakdown else None,
+        breakdown=[
+            CriterionResultOut(
+                criterion_id=(cid := str(item["criterion_id"])),
+                description=c.description if (c := criteria.get(cid)) is not None else "",
+                max_points=c.max_points if c is not None else None,
+                points=Decimal(str(item["points"])),
+                comment="",
+            )
+            for item in example.breakdown
+        ],
+        comment=example.comment,
     )
 
 
@@ -393,8 +456,9 @@ def answer_out(
             id=student.id, last_name=student.last_name, first_name=student.first_name
         ),
         state=result.state,
-        points=grade.points if grade is not None else None,
+        points=result.points,
         flags=_flags(grade.flags) if grade is not None else [],
+        example=result.example is not None,
         warnings=[o.id for o in (warnings or {}).get(result.answer.sheet.pseudonym, [])],
         parts=parts_out(result.answer),
     )

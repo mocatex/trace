@@ -13,10 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.school_class import Student
 from trace_app.domain.rubric import Rubric
+from trace_app.services import calibration
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam
 from trace_app.services.errors import NotFoundError
 from trace_app.services.exams import get_exam
@@ -25,8 +27,8 @@ from trace_app.services.scans import copies_in_strip_order
 
 AnswerState = Literal["graded", "blank", "failed", "stale", "open"]
 """An answer's latest result: by the AI, blank (0 points, not sent), failed (graded by hand
-in the review), stale (made on an older rubric or picture; graded again by the next run) or
-none yet."""
+in the review), stale (made on an older rubric or picture; graded again by the next run), none
+yet."""
 
 _OUTCOME_STATES: Final[dict[str, AnswerState]] = {
     "graded": "graded",
@@ -44,6 +46,14 @@ class AnswerResult:
     state: AnswerState
     grade: AIGrade | None
     """The latest grade, also when stale."""
+    example: CalibrationExample | None = None
+    """A calibration example: the teacher graded it too, as a hint for the AI. The AI's
+    result still counts."""
+
+    @property
+    def points(self) -> Decimal | None:
+        """The AI's points (None without a grade)."""
+        return self.grade.points if self.grade is not None else None
 
 
 @dataclass(frozen=True)
@@ -101,10 +111,15 @@ def answer_detail(session: Session, sheet_id: int) -> AnswerDetail:
     exercise: Exercise = session.get_one(entity=Exercise, ident=sheet.exercise_id)
     exam: Exam = get_exam(session, exercise.form.exam_id)
     [result] = answer_results(session, exam, [answer])
-    version: RubricVersion | None = (
-        session.get(entity=RubricVersion, ident=result.grade.rubric_version_id)
+    version_id: int | None = (
+        result.grade.rubric_version_id
         if result.grade is not None
+        else result.example.rubric_version_id
+        if result.example is not None
         else None
+    )
+    version: RubricVersion | None = (
+        session.get(entity=RubricVersion, ident=version_id) if version_id is not None else None
     )
     calls: Sequence[LLMCall] = session.scalars(
         select(LLMCall)
@@ -135,9 +150,11 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
             )
         )
     }
+    examples: dict[int, CalibrationExample] = calibration.example_sheets(session, exam)
     results: list[AnswerResult] = []
     for answer in answers:
         grade: AIGrade | None = latest.get(answer.sheet.id)
+        example: CalibrationExample | None = examples.get(answer.sheet.id)
         state: AnswerState
         if grade is None:
             state = "open"
@@ -154,6 +171,7 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
                 student=students.get(student_id) if student_id is not None else None,
                 state=state,
                 grade=grade,
+                example=example,
             )
         )
     return results
@@ -162,9 +180,9 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
 def _summary(exercise: Exercise, results: list[AnswerResult]) -> ExerciseResult:
     states: Counter[AnswerState] = Counter(r.state for r in results)
     scored: list[Decimal] = [
-        r.grade.points
+        points
         for r in results
-        if r.state in ("graded", "blank") and r.grade is not None and r.grade.points is not None
+        if r.state in ("graded", "blank") and (points := r.points) is not None
     ]
     return ExerciseResult(
         exercise=exercise,

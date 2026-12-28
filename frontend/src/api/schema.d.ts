@@ -2249,6 +2249,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calibration
+         * @description Every exercise with its examples; no exercises while the setting is off.
+         */
+        get: operations["get_calibration_api_exams__exam_id__calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/calibration/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest
+         * @description Suggests examples for every exercise that needs them and has none yet. 409
+         *     `exam_not_grading`, `calibration_off`, `grading_running`, `not_pseudonymized`.
+         */
+        post: operations["suggest_api_exams__exam_id__calibration_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calibration-examples/{example_id}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap
+         * @description Another answer of about the same length instead; its points go. 409 `no_other_answer`
+         *     and those of `suggestions`.
+         */
+        post: operations["swap_api_calibration_examples__example_id__swap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calibration-examples/{example_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Grade
+         * @description The teacher's points per criterion and an optional comment. 409 `points_invalid`.
+         */
+        put: operations["grade_api_calibration_examples__example_id__put"];
+        post?: never;
+        /**
+         * Remove
+         * @description 409 `too_few_examples` (an exercise keeps 2).
+         */
+        delete: operations["remove_api_calibration_examples__example_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/{exam_id}/reference-points": {
         parameters: {
             query?: never;
@@ -2437,6 +2523,7 @@ export interface components {
             calls: components["schemas"]["CallOut"][];
             /** Warnings */
             warnings: components["schemas"]["ObservationOut"][];
+            example: components["schemas"]["ExampleResultOut"] | null;
         };
         /** AnswerPartOut */
         AnswerPartOut: {
@@ -2474,6 +2561,8 @@ export interface components {
             warnings: number[];
             /** Parts */
             parts: components["schemas"]["AnswerPartOut"][];
+            /** Example */
+            example: boolean;
         };
         /** AnswerSheetOut */
         AnswerSheetOut: {
@@ -2599,6 +2688,42 @@ export interface components {
             form_id: number | null;
             /** Student Id */
             student_id: number | null;
+        };
+        /**
+         * CalibrationCountsOut
+         * @description The calibration examples (spec §4.5): a run starts only once every exercise that needs
+         *     them has its examples graded.
+         */
+        CalibrationCountsOut: {
+            /** On */
+            on: boolean;
+            /** Needed */
+            needed: number;
+            /** Ready */
+            ready: number;
+        };
+        /** CalibrationExampleOut */
+        CalibrationExampleOut: {
+            /** Id */
+            id: number;
+            answer: components["schemas"]["AnswerResultOut"];
+            /** Graded */
+            graded: boolean;
+            /** Total */
+            total: number | null;
+            /** Points */
+            points: {
+                [key: string]: number;
+            };
+            /** Comment */
+            comment: string;
+        };
+        /** CalibrationOut */
+        CalibrationOut: {
+            /** On */
+            on: boolean;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseCalibrationOut"][];
         };
         /** CallOut */
         CallOut: {
@@ -2922,6 +3047,15 @@ export interface components {
              */
             levels: components["schemas"]["Level-Output"][];
         };
+        /** CriterionOut */
+        CriterionOut: {
+            /** Id */
+            id: string;
+            /** Description */
+            description: string;
+            /** Max Points */
+            max_points: number;
+        };
         /** CriterionResultOut */
         CriterionResultOut: {
             /** Criterion Id */
@@ -3206,6 +3340,32 @@ export interface components {
             /** Totals Differ */
             totals_differ: boolean;
         };
+        /** ExampleIn */
+        ExampleIn: {
+            /** Points */
+            points: {
+                [key: string]: number | string;
+            };
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+        };
+        /**
+         * ExampleResultOut
+         * @description A calibration example's result: the teacher's points per criterion and comment.
+         */
+        ExampleResultOut: {
+            /** Graded */
+            graded: boolean;
+            /** Points */
+            points: number | null;
+            /** Breakdown */
+            breakdown: components["schemas"]["CriterionResultOut"][];
+            /** Comment */
+            comment: string;
+        };
         /** ExerciseAnswersOut */
         ExerciseAnswersOut: {
             /** Exercise Id */
@@ -3221,6 +3381,31 @@ export interface components {
             cohort: components["schemas"]["CohortState"];
             /** Observations */
             observations: components["schemas"]["ObservationOut"][];
+        };
+        /** ExerciseCalibrationOut */
+        ExerciseCalibrationOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            /** Form Id */
+            form_id: number;
+            /** Label */
+            label: string;
+            /** Title */
+            title: string | null;
+            /** Max Points */
+            max_points: number;
+            /** Point Step */
+            point_step: number;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
+            /** Answers */
+            answers: number;
+            /** Needed */
+            needed: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Examples */
+            examples: components["schemas"]["CalibrationExampleOut"][];
         };
         /** ExerciseCheckOut */
         ExerciseCheckOut: {
@@ -3630,6 +3815,7 @@ export interface components {
             stale: number;
             /** Open */
             open: number;
+            calibration: components["schemas"]["CalibrationCountsOut"];
             cohort: components["schemas"]["CohortCountsOut"];
             run: components["schemas"]["JobOut"] | null;
         };
@@ -10803,6 +10989,253 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AnswerDetailOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_api_exams__exam_id__calibration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_api_exams__exam_id__calibration_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_api_calibration_examples__example_id__swap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationExampleOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_api_calibration_examples__example_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationExampleOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_calibration_examples__example_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

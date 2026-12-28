@@ -180,6 +180,16 @@ function attention(answer: AnswerResult): boolean {
                         />
                     </div>
                     <UBadge
+                        v-if="answer.example"
+                        color="neutral"
+                        variant="subtle"
+                        size="sm"
+                        icon="i-lucide-graduation-cap"
+                        :label="t('calibration.badge')"
+                        class="self-start"
+                        data-example-badge
+                    />
+                    <UBadge
                         v-if="answer.warnings.length > 0"
                         color="warning"
                         variant="subtle"

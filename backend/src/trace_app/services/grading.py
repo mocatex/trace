@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from trace_app.db.base import utc_now
 from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.job import Job
@@ -54,11 +55,12 @@ from trace_app.llm.backend import (
 )
 from trace_app.llm.prompting import (
     AnswerForGrading,
+    ExampleForGrading,
     ExerciseForGrading,
     Figure,
     grade_request,
 )
-from trace_app.services import blanks
+from trace_app.services import blanks, calibration
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam, cut_part
 from trace_app.services.errors import ConflictError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
@@ -74,8 +76,9 @@ GRADE_JOB: Final[str] = "grade"
 
 
 def input_version(answer: Answer) -> str:
-    """What a grade of the answer is about: its pictures (or typed text) and whether it's
-    blank. A grade made on another version is stale."""
+    """What a grade of the answer is about: its pictures (or typed text), whether it's blank,
+    and the exercise's calibration examples (if any). A grade made on another version is
+    stale."""
     sheet: AnswerSheet = answer.sheet
     inputs: list[object] = [
         [part.version for part in answer.parts],
@@ -83,6 +86,9 @@ def input_version(answer: Answer) -> str:
         sheet.text,
         sheet.is_blank,
     ]
+    examples: str | None = calibration.exercise_fingerprint(sheet.exercise)
+    if examples is not None:  # without: the same version as before examples existed
+        inputs.append(examples)
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()[:12]
 
 
@@ -235,6 +241,13 @@ def start(
             message="A grading run of this exam is on its way already",
             ids=unfinished,
         )
+    not_ready: list[int] = calibration.not_ready(session, exam)
+    if not_ready:
+        raise ConflictError(
+            code="calibration_not_ready",
+            message="Grade the calibration examples of every exercise first",
+            ids=not_ready,
+        )
     if not grader_ready:
         raise ConflictError(
             code="grader_unavailable",
@@ -351,6 +364,13 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
                 flags=(_flag("blank"),),
             ),
         )
+    examples: list[tuple[Answer, CalibrationExample]] = [
+        (answer_of(session, example.answer_sheet_id), example)
+        for example in exercise.calibration_examples
+        if calibration.is_on(exam)
+        and calibration.is_graded(example, exercise)
+        and example.answer_sheet_id != sheet_id  # an example is graded without itself
+    ]
     end_transaction(session)  # cutting takes a moment: others may write meanwhile
     pictures: list[Image.Image | None] = [cut_part(data_dir, part) for part in answer.parts]
     missing: list[int] = sorted(
@@ -378,7 +398,10 @@ def _prepare(session: Session, data_dir: DataDir, sheet_id: int) -> _Task | _Gra
         rubric_version_id=rubric_version.id,
         version=version,
         rubric=rubric,
-        exercise=exercise_for_grading(data_dir, exam, exercise, rubric),
+        exercise=replace(
+            exercise_for_grading(data_dir, exam, exercise, rubric),
+            examples=tuple(_example(data_dir, *pair) for pair in examples),
+        ),
         answer=AnswerForGrading(
             pseudonym=sheet.pseudonym,
             pictures=[_png(picture) for picture in pictures if picture is not None],
@@ -409,6 +432,19 @@ def exercise_for_grading(
         },
         language=as_language(exam.language),
         address=settings.address,
+    )
+
+
+def _example(data_dir: DataDir, answer: Answer, example: CalibrationExample) -> ExampleForGrading:
+    """A calibration example as the grading calls get it: its pictures (cut like the answers)
+    and the teacher's points."""
+    cut: list[Image.Image | None] = [cut_part(data_dir, part) for part in answer.parts]
+    return ExampleForGrading(
+        pictures=tuple(_png(picture) for picture in cut if picture is not None),
+        points=tuple(
+            (str(item["criterion_id"]), Decimal(str(item["points"]))) for item in example.breakdown
+        ),
+        comment=example.comment,
     )
 
 

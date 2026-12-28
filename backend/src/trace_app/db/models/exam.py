@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from sqlalchemy import (
     JSON,
@@ -23,6 +23,9 @@ from trace_app.domain.figures import EXTENSION_OF
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.markdown import figure_names, plain_start
 from trace_app.domain.rubric import Problem, Rubric, new_rubric, problems
+
+if TYPE_CHECKING:
+    from trace_app.db.models.calibration import CalibrationExample
 
 
 class Exam(UpdatedAtMixin, Base):
@@ -212,6 +215,10 @@ class Exercise(UpdatedAtMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    calibration_examples: Mapped[list[CalibrationExample]] = relationship(
+        order_by="CalibrationExample.id", viewonly=True
+    )
+    """Answers the teacher grades by hand as worked examples (services/calibration.py)."""
 
     @property
     def exam_id(self) -> int:
