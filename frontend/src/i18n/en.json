@@ -570,7 +570,7 @@
         "pointsByAi": "Points proposed by the AI",
         "pointsByAiTip": "No points were printed for this exercise. They stay marked until you save the exercise's details.",
         "draftingHint": "The AI is writing the rubric draft and checking the sample solution …",
-        "draftFailedHint": "The AI couldn't write a rubric draft for this exercise. Redo it on the Exercises step, or write the rubric yourself.",
+        "draftFailedHint": "The AI couldn't write a rubric draft for this exercise. Try \"Draft with AI\" again, or write the rubric yourself.",
         "notesTitle": "AI notes",
         "notesTip": "What the AI noticed while importing. Nothing changes unless you apply a fix.",
         "aboutTask": "Task",
@@ -584,7 +584,9 @@
         "fixTitle": "Suggested fix: {about}",
         "fixNow": "Now",
         "fixSuggested": "Suggested",
-        "fixEmpty": "Empty"
+        "fixEmpty": "Empty",
+        "draftMissing": "Draft missing rubrics with AI",
+        "draftsStarted": "The AI drafts {count} rubric | The AI drafts {count} rubrics"
     },
     "markdown": {
         "source": "Markdown",
@@ -700,7 +702,14 @@
             "mistake_above_maximum": "Mistake {number}: deducts more ({points}) than its criterion has.",
             "mistake_off_step": "Mistake {number}: its deduction ({points}) doesn't fit the point step {step}."
         },
-        "caption": "How the AI gives points"
+        "caption": "How the AI gives points",
+        "draftWithAi": "Draft with AI",
+        "draftTitle": "Draft the rubric of exercise {label} with AI",
+        "draftScheme": "Your marking scheme in your own words",
+        "draftSchemePlaceholder": "e.g.\n2 P: loop runs from 1 to 10\n1 P: each number printed\n−0.5 per syntax error",
+        "draftFromText": "The AI turns your scheme into the rubric as you wrote it and notes anything that doesn't add up. It also checks the task and sample solution.",
+        "draftFromTask": "Without a scheme, the AI drafts the rubric from the task, the sample solution and the points. It also checks both.",
+        "draftStart": "Start drafting"
     },
     "settings": {
         "appearance": "Appearance",
@@ -1018,7 +1027,9 @@
         "note_not_found": "This note doesn't exist any more.",
         "figure_without_source": "This figure wasn't cut from an imported page.",
         "figure_page_invalid": "The import has no such page.",
-        "figure_area_invalid": "This area is too small to cut."
+        "figure_area_invalid": "This area is too small to cut.",
+        "draft_running": "The AI is already drafting this rubric.",
+        "nothing_to_draft": "Every exercise of this variant already has a rubric."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."

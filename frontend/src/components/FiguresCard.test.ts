@@ -50,6 +50,7 @@ function exercise(figures: Figure[]): Exercise {
         point_step: 0.5,
         rubric_ready: false,
         has_draft: true,
+        rubric_empty: false,
         import_id: null,
         needs_check: false,
         points_by_ai: false,
@@ -87,7 +88,7 @@ function mountCard(figures: Figure[], addPicture: AddPicture = vi.fn<AddPicture>
 }
 
 beforeEach(() => {
-    localStorage.clear(); // folded, as on a first visit
+    localStorage.clear(); // unfolded, as on a first visit
 });
 
 afterEach(() => {
@@ -96,39 +97,37 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-/** Unfolds the card the way you do: a click on its title. */
-async function unfold(card: VueWrapper): Promise<void> {
+/** Folds or unfolds the card the way you do: a click on its title. */
+async function toggle(card: VueWrapper): Promise<void> {
     await card.get("[data-figures-toggle]").trigger("click");
     await flushPromises();
 }
 
 describe("FiguresCard", () => {
-    it("starts folded, with how many figures and how many aren't placed in its title", async () => {
+    it("starts unfolded; folded, its title still says how many and how many aren't placed", async () => {
         const card = mountCard([figure(1, "erd", true), figure(2, "fig-1", false)]);
-        const toggle = card.get("[data-figures-toggle]");
-        expect(toggle.attributes("aria-expanded")).toBe("false");
-        expect(toggle.text()).toContain("2");
-        expect(toggle.text()).toContain("1 not placed");
-        expect(card.findAll("[data-figure]")).toHaveLength(0);
-
-        await unfold(card);
-        expect(toggle.attributes("aria-expanded")).toBe("true");
+        const title = card.get("[data-figures-toggle]");
+        expect(title.attributes("aria-expanded")).toBe("true");
         expect(card.findAll("[data-figure]")).toHaveLength(2);
-        expect(localStorage.getItem("trace-figures-open")).toBe("true"); // for the next exercise
+
+        await toggle(card);
+        expect(title.attributes("aria-expanded")).toBe("false");
+        expect(title.text()).toContain("2");
+        expect(title.text()).toContain("1 not placed");
+        expect(card.findAll("[data-figure]")).toHaveLength(0);
+        expect(localStorage.getItem("trace-figures-unfolded")).toBe("false"); // for the next one
     });
 
-    it("shows each figure with its name and marks the unplaced ones", async () => {
+    it("shows each figure with its name and marks the unplaced ones", () => {
         const card = mountCard([figure(1, "erd", true), figure(2, "fig-1", false)]);
-        await unfold(card);
         const tiles = card.findAll("[data-figure]");
         expect(tiles.map((tile) => tile.attributes("data-figure"))).toEqual(["erd", "fig-1"]);
         expect(tiles[0]?.text()).toContain("placed in a text");
         expect(tiles[1]?.text()).toContain("not placed");
     });
 
-    it("explains how to add figures while there are none", async () => {
+    it("explains how to add figures while there are none", () => {
         const card = mountCard([]);
-        await unfold(card);
         expect(card.text()).toContain("No figures yet:");
     });
 

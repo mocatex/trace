@@ -570,7 +570,7 @@
         "pointsByAi": "Punkte von der KI vorgeschlagen",
         "pointsByAiTip": "Für diese Aufgabe waren keine Punkte gedruckt. Die Markierung bleibt, bis du die Details der Aufgabe speicherst.",
         "draftingHint": "Die KI schreibt den Bewertungsraster-Entwurf und prüft die Musterlösung …",
-        "draftFailedHint": "Die KI konnte für diese Aufgabe keinen Bewertungsraster-Entwurf schreiben. Wiederhole ihn im Schritt Aufgaben oder schreibe das Raster selbst.",
+        "draftFailedHint": "Die KI konnte für diese Aufgabe kein Bewertungsraster entwerfen. Versuche «Mit KI entwerfen» noch einmal, oder schreibe das Raster selbst.",
         "notesTitle": "Hinweise der KI",
         "notesTip": "Was der KI beim Import aufgefallen ist. Es ändert sich nichts, solange du keinen Vorschlag übernimmst.",
         "aboutTask": "Aufgabe",
@@ -584,7 +584,9 @@
         "fixTitle": "Vorschlag: {about}",
         "fixNow": "Jetzt",
         "fixSuggested": "Vorschlag",
-        "fixEmpty": "Leer"
+        "fixEmpty": "Leer",
+        "draftMissing": "Fehlende Raster mit KI entwerfen",
+        "draftsStarted": "Die KI entwirft {count} Bewertungsraster | Die KI entwirft {count} Bewertungsraster"
     },
     "markdown": {
         "source": "Markdown",
@@ -610,9 +612,9 @@
         "rename": "Umbenennen",
         "replace": "Bild ersetzen",
         "recut": "Neu von der Seite ausschneiden",
-        "recutTitle": "„{name}“ neu ausschneiden",
+        "recutTitle": "«{name}» neu ausschneiden",
         "recutHint": "Ziehe den Rahmen oder seine Griffe, oder zeichne auf der Seite einen neuen. Weisse Ränder werden abgeschnitten.",
-        "recutDone": "„{name}“ neu ausgeschnitten",
+        "recutDone": "«{name}» neu ausgeschnitten",
         "pageOf": "Seite {page} von {count}",
         "previousPage": "Vorherige Seite",
         "nextPage": "Nächste Seite",
@@ -700,7 +702,14 @@
             "mistake_above_maximum": "Fehler {number}: Zieht mehr ab ({points}), als sein Kriterium hat.",
             "mistake_off_step": "Fehler {number}: Der Abzug ({points}) passt nicht zum Punkteschritt {step}."
         },
-        "caption": "Wie die KI Punkte vergibt"
+        "caption": "Wie die KI Punkte vergibt",
+        "draftWithAi": "Mit KI entwerfen",
+        "draftTitle": "Bewertungsraster von Aufgabe {label} mit KI entwerfen",
+        "draftScheme": "Dein Bewertungsschema in eigenen Worten",
+        "draftSchemePlaceholder": "z. B.\n2 P: Schleife läuft von 1 bis 10\n1 P: jede Zahl ausgegeben\n−0,5 pro Syntaxfehler",
+        "draftFromText": "Die KI macht aus deinem Schema das Bewertungsraster, so wie du es geschrieben hast, und vermerkt, was nicht aufgeht. Sie prüft auch Aufgabe und Musterlösung.",
+        "draftFromTask": "Ohne Schema entwirft die KI das Bewertungsraster aus Aufgabe, Musterlösung und Punkten. Sie prüft auch beide.",
+        "draftStart": "Entwurf starten"
     },
     "settings": {
         "appearance": "Darstellung",
@@ -1018,7 +1027,9 @@
         "note_not_found": "Diesen Hinweis gibt es nicht mehr.",
         "figure_without_source": "Diese Abbildung wurde nicht aus einer importierten Seite ausgeschnitten.",
         "figure_page_invalid": "Der Import hat keine solche Seite.",
-        "figure_area_invalid": "Dieser Bereich ist zu klein zum Ausschneiden."
+        "figure_area_invalid": "Dieser Bereich ist zu klein zum Ausschneiden.",
+        "draft_running": "Die KI entwirft dieses Bewertungsraster bereits.",
+        "nothing_to_draft": "Jede Aufgabe dieser Variante hat schon ein Bewertungsraster."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."

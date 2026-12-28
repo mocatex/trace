@@ -10,13 +10,13 @@ from httpx2 import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from tests.helpers import create_class, create_course, create_exam, create_module
+from tests.helpers import create_class, create_course, create_exam, create_exercise, create_module
 from tests.integration.test_exam_import_api import Scripted, found, pdf, upload
 from tests.integration.test_exam_import_api import exercise as item
 from trace_app.db.models.grading import LLMCall
 from trace_app.jobs.exam_import import ImportExercises
 from trace_app.jobs.handler import JobContext
-from trace_app.jobs.import_drafts import DraftExercises
+from trace_app.jobs.import_drafts import DraftExercises, RequestedDrafts
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend, GraderError, ImageBlock, TextBlock
 from trace_app.llm.fake import FakeBackend
@@ -70,6 +70,7 @@ def run(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[GraderB
             handlers={
                 exam_import.IMPORT_JOB: ImportExercises(),
                 import_drafts.IMPORT_DRAFT_JOB: DraftExercises(),
+                import_drafts.REQUESTED_DRAFT_JOB: RequestedDrafts(),
             },
         )
         while worker.run_next():
@@ -395,3 +396,84 @@ def test_removing_an_import_cancels_its_waiting_drafts(
 
     job: Json = client.get(url=f"/api/jobs/{record['draft_job']['id']}").json()
     assert job["status"] == "cancelled"
+
+
+# ---- Drafts the teacher asks for (step 5d) ----
+
+
+def test_an_exercise_made_by_hand_is_drafted_from_the_teachers_text(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None], session: Session
+) -> None:
+    made: Json = create_exercise(client, form_id, points=4, task="Gib 1 bis 10 aus.")
+    ai = Scripted(drafted(rubric=rubric(3, 1), sample_solution="x"))
+
+    started: Response = client.post(
+        url=f"/api/exercises/{made['id']}/ai-draft", json={"scheme": "3 P Schleife, 1 P Ausgabe"}
+    )
+    assert started.json()["ai_draft"] == "waiting"
+    again: Response = client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    assert (again.status_code, again.json()["code"]) == (409, "draft_running")
+    run(ai)
+
+    exercise: Json = client.get(url=f"/api/exercises/{made['id']}").json()
+    assert exercise["ai_draft"] == "done"
+    version: Json = draft_of(exercise)
+    assert version["origin"] == "drafted_from_text"
+    assert [c["max_points"] for c in version["rubric"]["criteria"]] == [3, 1]
+    [text] = [b for b in ai.requests[0].blocks if isinstance(b, TextBlock)][:1]
+    assert "3 P Schleife, 1 P Ausgabe" in text.text  # given as the marking scheme
+    assert not any(isinstance(b, ImageBlock) for b in ai.requests[0].blocks)  # no pages
+    purposes = session.scalars(statement=select(LLMCall.purpose)).all()
+    assert list(purposes) == ["rubric_draft"]
+
+
+def test_a_rubric_the_teacher_wrote_is_kept_and_the_ais_comes_as_a_note(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    made: Json = create_exercise(client, form_id, points=4)
+    mine: Json = rubric(4) | {"notes": "Meine Notiz"}
+    assert client.put(url=f"/api/exercises/{made['id']}/rubric-draft", json=mine).status_code == 200
+    client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    run(Scripted(drafted(sample_solution="x")))
+
+    exercise: Json = client.get(url=f"/api/exercises/{made['id']}").json()
+    assert draft_of(exercise)["rubric"]["notes"] == "Meine Notiz"
+    [note] = [n for n in exercise["open_notes"] if n["about"] == "rubric"]
+    assert [c["max_points"] for c in note["suggested_rubric"]["criteria"]] == [2, 2]
+
+
+def test_every_empty_rubric_of_a_form_is_drafted(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    first: Json = create_exercise(client, form_id, points=4)
+    second: Json = create_exercise(client, form_id, points=4)
+    client.put(url=f"/api/exercises/{second['id']}/rubric-draft", json=rubric(4))
+
+    exam_id: int = int(client.get(url=f"/api/exercises/{first['id']}").json()["exam_id"])
+
+    def empty() -> list[bool]:
+        [form] = client.get(url=f"/api/exams/{exam_id}").json()["forms"]
+        return [exercise["rubric_empty"] for exercise in form["exercises"]]
+
+    assert empty() == [True, False]
+    started: Response = client.post(url=f"/api/forms/{form_id}/ai-drafts")
+    assert started.json() == {"count": 1}
+    run(Scripted(drafted(sample_solution="x")))
+
+    assert client.get(url=f"/api/exercises/{first['id']}").json()["ai_draft"] == "done"
+    assert client.get(url=f"/api/exercises/{second['id']}").json()["ai_draft"] is None
+    assert empty() == [False, False]
+    nothing: Response = client.post(url=f"/api/forms/{form_id}/ai-drafts")
+    assert (nothing.status_code, nothing.json()["code"]) == (409, "nothing_to_draft")
+
+
+def test_a_requested_draft_that_fails_twice_is_marked_failed(
+    client: TestClient, form_id: int, run: Callable[[GraderBackend], None]
+) -> None:
+    made: Json = create_exercise(client, form_id, points=4)
+    client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    run(Scripted(GraderError("broken"), GraderError("broken")))
+
+    assert client.get(url=f"/api/exercises/{made['id']}").json()["ai_draft"] == "failed"
+    retried: Response = client.post(url=f"/api/exercises/{made['id']}/ai-draft", json={})
+    assert retried.json()["ai_draft"] == "waiting"

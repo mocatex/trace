@@ -21,6 +21,8 @@ IMPORT_PROMPT_VERSION: Final[str] = "exam_import_v1"
 PURPOSE: Final[str] = "exam_import"
 DRAFT_PROMPT_VERSION: Final[str] = "exam_import_draft_v2"
 DRAFT_PURPOSE: Final[str] = "exam_import_draft"
+TEXT_DRAFT_PURPOSE: Final[str] = "rubric_draft"
+"""The same call for an exercise the teacher asked to draft (not pass 2 of an import)."""
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,7 @@ def draft_request(
     pages: Sequence[tuple[int, bytes]],
     language: Language,
     problems: Sequence[str] = (),
+    purpose: str = DRAFT_PURPOSE,
 ) -> AiRequest:
     """Pass 2 for one exercise; `pages` as (number in the material, PNG). With the `problems`
     of a rejected first result, the second attempt."""
@@ -138,7 +141,7 @@ def draft_request(
     if problems:
         blocks.append(TextBlock(parts["retry"].substitute(problems=problems_note(problems))))
     return AiRequest(
-        purpose=DRAFT_PURPOSE,
+        purpose=purpose,
         prompt_version=DRAFT_PROMPT_VERSION,
         system=parts["system"].substitute(language=LANGUAGE_NAMES[language]),
         blocks=tuple(blocks),

@@ -31,6 +31,7 @@ function exercise(id: number, label: string): ExerciseSummary {
         point_step: 0.5,
         rubric_ready: true,
         has_draft: false,
+        rubric_empty: false,
         import_id: null,
         needs_check: false,
         points_by_ai: false,

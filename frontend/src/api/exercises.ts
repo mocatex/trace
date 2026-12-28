@@ -128,3 +128,22 @@ export function reopenNote(id: number): Promise<Exercise> {
         api.POST("/api/exercise-notes/{note_id}/reopen", { params: { path: { note_id: id } } }),
     );
 }
+
+/** The AI drafts the rubric in the background, from `scheme` (the teacher's marking scheme in
+ * plain text) if given; `ai_draft` is "waiting" until it's done. */
+export function requestAiDraft(exerciseId: number, scheme: string): Promise<Exercise> {
+    return send(
+        api.POST("/api/exercises/{exercise_id}/ai-draft", {
+            params: { path: { exercise_id: exerciseId } },
+            body: { scheme },
+        }),
+    );
+}
+
+/** The AI drafts every exercise of the form whose rubric is still empty; how many. */
+export async function requestMissingAiDrafts(formId: number): Promise<number> {
+    const started = await send(
+        api.POST("/api/forms/{form_id}/ai-drafts", { params: { path: { form_id: formId } } }),
+    );
+    return started.count;
+}

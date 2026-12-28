@@ -19,4 +19,5 @@ HANDLERS: Mapping[str, JobHandler] = {
     grade_answers.TYPE: grade_answers.GradeAnswers(),
     exam_import.TYPE: exam_import.ImportExercises(),
     import_drafts.TYPE: import_drafts.DraftExercises(),
+    import_drafts.REQUESTED_TYPE: import_drafts.RequestedDrafts(),
 }

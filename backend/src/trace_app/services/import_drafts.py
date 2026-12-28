@@ -1,6 +1,8 @@
 """Pass 2 of the AI import of exercises (M8 step 5a.2, spec §4.1): per imported exercise one
 AI call (a job item) that drafts its rubric, writes a sample solution where none is given and
-checks what is given.
+checks what is given. The same call drafts the rubric of any exercise on request (step 5d),
+optionally from the teacher's marking scheme in plain text: "Draft with AI" for one exercise,
+or for every exercise of a form whose rubric is still empty.
 
 Given material is never changed. What the AI finds in it becomes a note on the exercise, with
 its fix to apply (services/exercise_notes.py). A written solution is marked "Written by the
@@ -8,7 +10,7 @@ AI" until it is changed. Nothing the teacher did meanwhile is overwritten: a rub
 they changed while the AI worked stays, and the AI's version becomes a note.
 
 An exercise whose call fails twice is marked failed and the job goes on; `redo_drafts` tries
-the failed ones again.
+the failed ones again (a requested draft is simply requested again).
 """
 
 import logging
@@ -27,7 +29,6 @@ from trace_app.domain.exam_settings import Language, as_language
 from trace_app.domain.import_drafts import CheckedDraft, Draft, DraftNote, Given, check_draft
 from trace_app.domain.jobs import CANCELLABLE, JobStatus
 from trace_app.domain.json import JSONObject, json_of
-from trace_app.domain.rubric import new_rubric
 from trace_app.ingestion.exam_material import AI_DPI, Material, page_picture, png, read_material
 from trace_app.jobs.handler import UsageLimitReachedError
 from trace_app.llm.backend import (
@@ -39,6 +40,8 @@ from trace_app.llm.backend import (
     UsageLimitError,
 )
 from trace_app.llm.import_prompting import (
+    DRAFT_PURPOSE,
+    TEXT_DRAFT_PURPOSE,
     ExerciseForDraft,
     FigureForDraft,
     draft_request,
@@ -47,11 +50,15 @@ from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exam_import import material_files, store_call
 from trace_app.services.exams import check_content_changeable
+from trace_app.services.exercises import get_exercise
 from trace_app.services.jobs import create_job
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
 
 IMPORT_DRAFT_JOB: Final[str] = "exercise_import_draft"
+REQUESTED_DRAFT_JOB: Final[str] = "exercise_draft"
+"""Drafts the teacher asked for: payload {"exercise_ids", "scheme"}."""
+SCHEME_MAX_LENGTH: Final[int] = 20_000
 
 KEPT: Final[dict[str, dict[Language, str]]] = {
     "rubric": {
@@ -138,6 +145,69 @@ def redo_drafts(session: Session, import_id: int) -> ExerciseImport:
     return record
 
 
+def request_draft(session: Session, exercise_id: int, scheme: str = "") -> Exercise:
+    """Draft this exercise's rubric with the AI, from the teacher's marking scheme in plain
+    text if one is given (taken as given material: turned into the rubric faithfully, its
+    problems noted)."""
+    exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
+    if exercise is None:
+        raise NotFoundError(what="exercise", id=exercise_id)
+    check_content_changeable(session, exam=exercise.form.exam)
+    if exercise.ai_draft == "waiting":
+        raise ConflictError(code="draft_running", message="The AI is already drafting this rubric")
+    _start_requested(session, [exercise], scheme=scheme.strip()[:SCHEME_MAX_LENGTH])
+    session.commit()
+    return get_exercise(session, exercise_id)
+
+
+def request_missing_drafts(session: Session, form_id: int) -> int:
+    """Draft every exercise of the form whose rubric is still empty (and isn't being drafted);
+    returns how many."""
+    exercises: Sequence[Exercise] = session.scalars(
+        statement=select(Exercise).where(Exercise.form_id == form_id).order_by(Exercise.position)
+    ).all()
+    if not exercises:
+        raise NotFoundError(what="form", id=form_id)
+    check_content_changeable(session, exam=exercises[0].form.exam)
+    empty: list[Exercise] = [
+        exercise
+        for exercise in exercises
+        if exercise.ai_draft != "waiting" and exercise.rubric_empty
+    ]
+    if not empty:
+        raise ConflictError(
+            code="nothing_to_draft", message="Every exercise of this form has a rubric"
+        )
+    _start_requested(session, empty, scheme="")
+    session.commit()
+    return len(empty)
+
+
+def _start_requested(session: Session, exercises: Sequence[Exercise], scheme: str) -> None:
+    for exercise in exercises:
+        exercise.ai_draft = "waiting"
+        audit.record(
+            session, entity=exercise, action="draft_requested", payload={"scheme": bool(scheme)}
+        )
+    create_job(
+        session,
+        type=REQUESTED_DRAFT_JOB,
+        payload={"exercise_ids": [exercise.id for exercise in exercises], "scheme": scheme},
+        exam_id=exercises[0].form.exam_id,
+    )
+
+
+def still_waiting(session: Session, exercise_ids: Sequence[int]) -> list[int]:
+    """Of these exercises, the ones still waiting for their draft, in their order."""
+    return list(
+        session.scalars(
+            statement=select(Exercise.id)
+            .where(Exercise.id.in_(exercise_ids), Exercise.ai_draft == "waiting")
+            .order_by(Exercise.position)
+        )
+    )
+
+
 def waiting_exercises(session: Session, import_id: int) -> list[int]:
     return list(
         session.scalars(
@@ -169,51 +239,74 @@ class _Request:
 
 
 def draft_exercise(
-    sessions: sessionmaker[Session], data_dir: DataDir, preparer: GraderBackend, exercise_id: int
+    sessions: sessionmaker[Session],
+    data_dir: DataDir,
+    preparer: GraderBackend,
+    exercise_id: int,
+    job_id: int,
+    scheme: str | None = None,
 ) -> None:
     """Draft one exercise's rubric (and solution) and check it. Nothing is written until the
-    AI is done; done once only."""
-    request: _Request | None = _gather(sessions, data_dir, exercise_id)
+    AI is done; done once only. `scheme`: the teacher's marking scheme, for a requested draft
+    (None: pass 2 of the exercise's import)."""
+    request: _Request | None = _gather(sessions, data_dir, exercise_id, scheme)
     if request is None:
         return
+    purpose: str = DRAFT_PURPOSE if scheme is None else TEXT_DRAFT_PURPOSE
     draft: Draft | None = _ask(
         sessions,
         preparer,
         request.exam_id,
         build=lambda problems: draft_request(
-            request.item, request.figures, request.pages, request.given.language, problems
+            request.item,
+            request.figures,
+            request.pages,
+            request.given.language,
+            problems,
+            purpose=purpose,
         ),
         given=request.given,
     )
     with sessions() as session:
         exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
-        if exercise is None or exercise.ai_draft != "waiting" or _cancelled(session, exercise):
+        if exercise is None or exercise.ai_draft != "waiting" or _cancelled(session, job_id):
             return
         check_content_changeable(session, exam=exercise.form.exam)
         if draft is None:
-            logger.warning("Import: no rubric draft for exercise %d", exercise_id)
+            logger.warning("No rubric draft for exercise %d", exercise_id)
             exercise.ai_draft = "failed"
         else:
-            _put(session, exercise, draft, request.given.language)
+            origin: str = "imported" if scheme is None else "drafted_from_text"
+            _put(session, exercise, draft, request.given.language, origin)
             exercise.ai_draft = "done"
         session.commit()
 
 
 def _gather(
-    sessions: sessionmaker[Session], data_dir: DataDir, exercise_id: int
+    sessions: sessionmaker[Session], data_dir: DataDir, exercise_id: int, teachers: str | None
 ) -> _Request | None:
+    """`teachers`: the teacher's marking scheme for a requested draft; it replaces one printed
+    in the import's material. The import's pages are sent whenever there is one."""
     with sessions() as session:
         exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
-        if exercise is None or exercise.ai_draft != "waiting" or exercise.import_id is None:
+        if exercise is None or exercise.ai_draft != "waiting":
             return None
-        record: ExerciseImport | None = session.get(entity=ExerciseImport, ident=exercise.import_id)
-        if record is None:
-            return None
-        found: JSONObject = next(
-            (entry for entry in record.found if entry.get("exercise_id") == exercise_id), {}
+        record: ExerciseImport | None = (
+            None
+            if exercise.import_id is None
+            else session.get(entity=ExerciseImport, ident=exercise.import_id)
+        )
+        if record is None and teachers is None:
+            return None  # pass 2 of an import that was removed meanwhile
+        found: JSONObject = (
+            {}
+            if record is None
+            else next(
+                (entry for entry in record.found if entry.get("exercise_id") == exercise_id), {}
+            )
         )
         numbers: list[int] = [int(str(n)) for n in _list(found.get("pages"))]
-        scheme: str = str(found.get("rubric_text") or "").strip()
+        scheme: str = (teachers or str(found.get("rubric_text") or "")).strip()
         solution: str = exercise.sample_solution.strip()
         language: Language = as_language(exercise.form.exam.language)
         item = ExerciseForDraft(
@@ -230,7 +323,7 @@ def _gather(
             path = figure_files.find(data_dir, figure.file_name)
             if path is not None:
                 figures.append(FigureForDraft(figure.name, figure.media_type, path.read_bytes()))
-        files = material_files(data_dir, record)
+        files = [] if record is None else material_files(data_dir, record)
         given = Given(
             max_points=exercise.max_points,
             point_step=exercise.point_step,
@@ -239,7 +332,7 @@ def _gather(
             marking_scheme=bool(scheme),
         )
         exam_id: int = exercise.form.exam_id
-    material: Material = read_material(files)
+    material: Material = read_material(files)  # nothing without an import
     pages: list[tuple[int, bytes]] = []
     for number in sorted(set(numbers)):
         if 1 <= number <= len(material.pages):
@@ -292,16 +385,18 @@ def _ask(
     return usable
 
 
-def _put(session: Session, exercise: Exercise, draft: Draft, language: Language) -> None:
-    """The draft into the exercise, as far as the teacher hasn't changed it meanwhile; the rest
-    as notes."""
+def _put(
+    session: Session, exercise: Exercise, draft: Draft, language: Language, origin: str
+) -> None:
+    """The draft into the exercise, as far as the teacher hasn't changed it meanwhile (or, for
+    a requested draft, before); the rest as notes."""
     notes: list[ExerciseNote] = [
         ExerciseNote(about=note.about, text=note.text, fix=_fix(note)) for note in draft.notes
     ]
     rubric: JSONObject = json_of(model=draft.rubric)
     version: RubricVersion | None = exercise.rubric_draft
-    if version is not None and _untouched(exercise, version, language):
-        version.rubric, version.origin = rubric, "imported"
+    if version is not None and exercise.rubric_empty:
+        version.rubric, version.origin = rubric, origin
     else:
         notes.append(
             ExerciseNote(about="rubric", text=KEPT["rubric"][language], fix={"rubric": rubric})
@@ -339,20 +434,8 @@ def _fix(note: DraftNote) -> JSONObject | None:
     return None
 
 
-def _untouched(exercise: Exercise, version: RubricVersion, language: Language) -> bool:
-    """The empty draft pass 1 started, unchanged: the AI's draft may replace it."""
-    return (
-        exercise.confirmed_rubric is None
-        and version.origin == "structured"
-        and version.rubric == json_of(model=new_rubric(language=language))
-    )
-
-
-def _cancelled(session: Session, exercise: Exercise) -> bool:
+def _cancelled(session: Session, job_id: int) -> bool:
     """The job was cancelled while the AI worked: its result is dropped, and the exercise
-    waits for `redo_drafts`."""
-    if exercise.import_id is None:
-        return True
-    record: ExerciseImport | None = session.get(entity=ExerciseImport, ident=exercise.import_id)
-    job: Job | None = None if record is None else draft_job(session, record)
-    return job is not None and job.status in {JobStatus.CANCELLING, JobStatus.CANCELLED}
+    waits for `redo_drafts` (or a new request)."""
+    job: Job | None = session.get(entity=Job, ident=job_id)
+    return job is None or job.status in {JobStatus.CANCELLING, JobStatus.CANCELLED}

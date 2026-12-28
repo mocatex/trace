@@ -9,10 +9,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from trace_app.db.base import Base, UpdatedAtMixin
 from trace_app.db.models.course import Course
+from trace_app.domain.exam_settings import as_language
 from trace_app.domain.figures import EXTENSION_OF
-from trace_app.domain.json import JSONObject
+from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.markdown import figure_names, plain_start
-from trace_app.domain.rubric import Problem, Rubric, problems
+from trace_app.domain.rubric import Problem, Rubric, new_rubric, problems
 
 
 class Exam(UpdatedAtMixin, Base):
@@ -259,6 +260,13 @@ class Exercise(UpdatedAtMixin, Base):
     @property
     def has_draft(self) -> bool:
         return self.rubric_draft is not None
+
+    @property
+    def rubric_empty(self) -> bool:
+        """No confirmed rubric, and the draft is the empty one a new exercise starts with."""
+        draft: RubricVersion | None = self.rubric_draft
+        empty: JSONObject = json_of(model=new_rubric(language=as_language(self.form.exam.language)))
+        return self.confirmed_rubric is None and (draft is None or draft.rubric == empty)
 
     @override
     def audit_class_id(self) -> int | None:

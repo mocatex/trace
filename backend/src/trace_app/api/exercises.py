@@ -24,7 +24,7 @@ from trace_app.domain.figures import MAX_BYTES, NAME_MAX_LENGTH, task_with_unpla
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.domain.rubric import Problem, Rubric
 from trace_app.ingestion.exam_material import Box
-from trace_app.services import exercise_notes, exercises, figure_source, figures
+from trace_app.services import exercise_notes, exercises, figure_source, figures, import_drafts
 
 router = APIRouter(tags=["exercises"], responses=ERROR_RESPONSES)
 
@@ -91,6 +91,8 @@ class ExerciseSummaryOut(BaseModel):
     rubric_ready: bool
     """A confirmed rubric that fits the points: grading can start."""
     has_draft: bool
+    rubric_empty: bool
+    """No confirmed rubric and the draft still empty: "Draft missing rubrics" would draft it."""
     import_id: int | None
     """The AI import that created it; None for one made by hand."""
     needs_check: bool
@@ -318,6 +320,32 @@ def replace_figure_picture(
     """A new picture under the same name; the same checks as adding one."""
     exercise: Exercise = figures.replace_picture(session, data_dir, figure_id, data=_read(file))
     return ExerciseOut.model_validate(obj=exercise)
+
+
+class DraftRequestIn(BaseModel):
+    scheme: Annotated[str, StringConstraints(max_length=import_drafts.SCHEME_MAX_LENGTH)] = ""
+    """The teacher's marking scheme in plain text; empty: from task and sample solution."""
+
+
+class DraftsStartedOut(BaseModel):
+    count: int
+    """How many exercises the AI drafts."""
+
+
+@router.post(path="/exercises/{exercise_id}/ai-draft")
+def request_ai_draft(exercise_id: int, body: DraftRequestIn, session: SessionDep) -> ExerciseOut:
+    """The AI drafts the rubric in the background (`ai_draft` "waiting", then "done" or
+    "failed"); it fills an empty draft, otherwise its rubric comes as a note. 409
+    `draft_running`."""
+    exercise: Exercise = import_drafts.request_draft(session, exercise_id, scheme=body.scheme)
+    return ExerciseOut.model_validate(obj=exercise)
+
+
+@router.post(path="/forms/{form_id}/ai-drafts")
+def request_missing_ai_drafts(form_id: int, session: SessionDep) -> DraftsStartedOut:
+    """The AI drafts every exercise of the form whose rubric is still empty. 409
+    `nothing_to_draft`."""
+    return DraftsStartedOut(count=import_drafts.request_missing_drafts(session, form_id))
 
 
 class AreaInOut(BaseModel):

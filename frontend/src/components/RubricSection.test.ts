@@ -2,7 +2,7 @@ import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, nextTick, shallowRef } from "vue";
 
 import { saveRubricDraft, type Exercise } from "@/api/exercises";
 import { i18n } from "@/i18n";
@@ -54,6 +54,7 @@ function exercise(versions: RubricVersion[]): Exercise {
         point_step: 0.5,
         rubric_ready: versions.some((v) => v.confirmed_at !== null),
         has_draft: versions.some((v) => v.confirmed_at === null),
+        rubric_empty: false,
         import_id: null,
         needs_check: false,
         points_by_ai: false,
@@ -126,6 +127,30 @@ describe("RubricSection", () => {
         expect(sentRubric(0).criteria[0]?.description).toBe("Schleife von 2 bis 20");
         expect(changed).toHaveBeenCalledTimes(1);
         expect(section.text()).toContain("All changes saved");
+    });
+
+    it("shows a draft the AI filled meanwhile, without saving it back", async () => {
+        i18n.global.locale.value = "en";
+        const shown = shallowRef<Exercise>(exercise([version(1, null)]));
+        wrapper = mount(
+            defineComponent(
+                () => () =>
+                    h(UApp, () => h(RubricSection, { exercise: shown.value, changeable: true })),
+            ),
+            { global: { plugins: [i18n, ui] }, attachTo: document.body },
+        );
+        const filled: Rubric = {
+            ...RUBRIC,
+            criteria: [{ id: "loop", description: "Von der KI", max_points: 4, levels: [] }],
+        };
+
+        shown.value = exercise([{ ...version(1, null), rubric: filled }]);
+        await nextTick();
+        await vi.advanceTimersByTimeAsync(1000);
+        await flushPromises();
+
+        expect(wrapper.find("textarea").element.value).toBe("Von der KI");
+        expect(saveRubricDraft).not.toHaveBeenCalled();
     });
 
     it("shows a confirmed rubric read-only and starts a new version from it", async () => {

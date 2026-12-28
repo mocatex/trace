@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * An exercise's figures: pictures its task and sample solution show. Folded by default (the
- * header still shows how many, and how many aren't placed); open or closed is remembered for
- * all exercises. Added with the button or by dropping files on the card (or, while a text is
+ * An exercise's figures: pictures its task and sample solution show. Unfolded by default
+ * (folded, the header still shows how many, and how many aren't placed); open or closed is
+ * remembered for all exercises. Added with the button or by dropping files on the card (or, while a text is
  * edited, by pasting into it); both unfold it. Each tile:
  * click shows it larger; its ⋮ menu (or right-click) inserts it into the text being edited,
  * renames it, cuts an imported one again from its page, replaces its picture or removes it. A figure no text places is marked
@@ -56,7 +56,7 @@ const figures = computed<Figure[]>(() => undo.withoutPending("figure", props.exe
 const unplaced = computed<number>(() => figures.value.filter((f) => !f.placed).length);
 
 /** Unfolded or not: the same for every exercise, kept in the browser. */
-const open = useLocalStorage<boolean>("trace-figures-open", false);
+const open = useLocalStorage<boolean>("trace-figures-unfolded", true);
 const contentId: string = useId();
 
 // ---- Adding: the button, or files dropped on the card ----

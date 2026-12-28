@@ -7,16 +7,19 @@
  * "Discard draft" goes back. Earlier versions can be looked at in the version list.
  *
  * Every answer of the backend is passed up (`changed`), so the page's badge and the problems
- * follow. The draft being typed is only replaced when another version becomes the draft.
+ * follow. The draft being typed is replaced when another version becomes the draft, or when
+ * the draft changed elsewhere (the AI filled it) while nothing typed waits to be saved.
+ * "Draft with AI" asks the AI for a rubric (AiDraftModal).
  */
 import type { SelectItem } from "@nuxt/ui";
-import { useToast } from "@nuxt/ui/composables";
+import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useDebounceFn, useEventListener, watchIgnorable } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 
 import { confirmRubric, discardRubricDraft, saveRubricDraft, type Exercise } from "@/api/exercises";
+import AiDraftModal from "@/components/AiDraftModal.vue";
 import RubricEditor from "@/components/RubricEditor.vue";
 import RubricView from "@/components/RubricView.vue";
 import { useConfirm } from "@/composables/useConfirm";
@@ -31,6 +34,16 @@ const { t } = useI18n();
 const format = useFormat();
 const toast = useToast();
 const confirm = useConfirm();
+const overlay = useOverlay();
+
+/** The AI drafts in the background; the page shows its progress and asks until it's done. */
+async function draftWithAi(): Promise<void> {
+    const dialog = overlay.create(AiDraftModal, { destroyOnClose: true });
+    const started: Exercise | undefined = await dialog.open({ exercise: props.exercise }).result;
+    if (started) {
+        emit("changed", started);
+    }
+}
 
 const SAVE_DELAY_MS = 600;
 
@@ -91,6 +104,25 @@ const { ignoreUpdates } = watchIgnorable(
         void saveSoon();
     },
     { deep: true },
+);
+
+// The draft changed elsewhere, e.g. the AI filled it: show it, unless typing waits to be saved.
+watch(
+    () => (draft.value ? JSON.stringify(draft.value.rubric) : undefined),
+    (rubric) => {
+        if (
+            rubric === undefined ||
+            draft.value?.version !== localVersion ||
+            pending.value ||
+            saving.value ||
+            JSON.stringify(local.value) === rubric
+        ) {
+            return;
+        }
+        ignoreUpdates(() => {
+            local.value = draft.value ? copyRubric(draft.value.rubric) : undefined;
+        });
+    },
 );
 
 // Another version became the draft (or none is left): start from it, show it.
@@ -227,6 +259,18 @@ async function startNewVersion(): Promise<void> {
                     <h2 class="font-semibold text-highlighted">{{ t("rubric.title") }}</h2>
                     <p class="text-xs text-muted">{{ t("rubric.caption") }}</p>
                 </div>
+                <UButton
+                    v-if="changeable"
+                    icon="i-lucide-sparkles"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    :label="t('rubric.draftWithAi')"
+                    :loading="exercise.ai_draft === 'waiting'"
+                    :disabled="exercise.ai_draft === 'waiting'"
+                    data-draft-with-ai
+                    @click="draftWithAi"
+                />
                 <USelect
                     v-if="versions.length > 1"
                     v-model="selected"

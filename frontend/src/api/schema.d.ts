@@ -892,6 +892,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Ai Draft
+         * @description The AI drafts the rubric in the background (`ai_draft` "waiting", then "done" or
+         *     "failed"); it fills an empty draft, otherwise its rubric comes as a note. 409
+         *     `draft_running`.
+         */
+        post: operations["request_ai_draft_api_exercises__exercise_id__ai_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forms/{form_id}/ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Missing Ai Drafts
+         * @description The AI drafts every exercise of the form whose rubric is still empty. 409
+         *     `nothing_to_draft`.
+         */
+        post: operations["request_missing_ai_drafts_api_forms__form_id__ai_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/figures/{figure_id}/source": {
         parameters: {
             query?: never;
@@ -2733,6 +2776,19 @@ export interface components {
             /** End At */
             end_at?: string | null;
         };
+        /** DraftRequestIn */
+        DraftRequestIn: {
+            /**
+             * Scheme
+             * @default
+             */
+            scheme: string;
+        };
+        /** DraftsStartedOut */
+        DraftsStartedOut: {
+            /** Count */
+            count: number;
+        };
         /** ErrorOut */
         ErrorOut: {
             /** Detail */
@@ -3041,6 +3097,8 @@ export interface components {
             rubric_ready: boolean;
             /** Has Draft */
             has_draft: boolean;
+            /** Rubric Empty */
+            rubric_empty: boolean;
             /** Import Id */
             import_id: number | null;
             /** Needs Check */
@@ -3129,6 +3187,8 @@ export interface components {
             rubric_ready: boolean;
             /** Has Draft */
             has_draft: boolean;
+            /** Rubric Empty */
+            rubric_empty: boolean;
             /** Import Id */
             import_id: number | null;
             /** Needs Check */
@@ -6968,6 +7028,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_ai_draft_api_exercises__exercise_id__ai_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_missing_ai_drafts_api_forms__form_id__ai_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftsStartedOut"];
                 };
             };
             /** @description Not Found */

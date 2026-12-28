@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn, TabsItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
-import { computed, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
@@ -12,7 +12,12 @@ import {
     type ExamForm,
     type ExerciseSummary,
 } from "@/api/exams";
-import { deleteExercises, reorderExercises, type Exercise } from "@/api/exercises";
+import {
+    deleteExercises,
+    reorderExercises,
+    requestMissingAiDrafts,
+    type Exercise,
+} from "@/api/exercises";
 import type { ExamImport } from "@/api/imports";
 import EmptyState from "@/components/EmptyState.vue";
 import ExerciseModal from "@/components/ExerciseModal.vue";
@@ -233,6 +238,49 @@ async function importExercises(form: ExamForm): Promise<void> {
     }
 }
 
+/** Some exercise of the variant has an empty rubric the AI isn't drafting yet. */
+function missingRubrics(form: ExamForm): boolean {
+    return form.exercises.some((e) => e.rubric_empty && e.ai_draft !== "waiting");
+}
+
+/** The AI drafts every exercise of the variant whose rubric is still empty. */
+const drafting = ref<boolean>(false);
+async function draftMissing(form: ExamForm): Promise<void> {
+    drafting.value = true;
+    try {
+        const count: number = await requestMissingAiDrafts(form.id);
+        toast.add({
+            title: t("exercises.draftsStarted", { count }, count),
+            icon: "i-lucide-sparkles",
+        });
+        await exam.reload();
+    } catch (caught: unknown) {
+        toast.add({ title: errorMessage(caught), color: "error", icon: "i-lucide-circle-x" });
+    } finally {
+        drafting.value = false;
+    }
+}
+
+/** While the AI drafts any exercise, the list is asked for again every few seconds. */
+const DRAFT_POLL_MS = 3000;
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+const anyDrafting = computed<boolean>(() =>
+    forms.value.some((form) => form.exercises.some((e) => e.ai_draft === "waiting")),
+);
+watch(
+    () => [anyDrafting.value, exam.data.value] as const,
+    ([waiting]) => {
+        clearTimeout(draftTimer);
+        if (waiting) {
+            draftTimer = setTimeout(() => void exam.reload(), DRAFT_POLL_MS);
+        }
+    },
+    { immediate: true },
+);
+onBeforeUnmount(() => {
+    clearTimeout(draftTimer);
+});
+
 async function removeExercises(rows: ExerciseSummary[]): Promise<void> {
     const [first] = rows;
     if (!first || !changeable.value) {
@@ -404,6 +452,16 @@ async function removeVariant(form: ExamForm): Promise<void> {
                         :disabled="!changeable || !shown"
                         data-import-button
                         @click="shown && importExercises(shown)"
+                    />
+                    <UButton
+                        v-if="changeable && shown && missingRubrics(shown)"
+                        icon="i-lucide-scale"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('exercises.draftMissing')"
+                        :loading="drafting"
+                        data-draft-missing
+                        @click="shown && draftMissing(shown)"
                     />
                     <UButton
                         icon="i-lucide-plus"
