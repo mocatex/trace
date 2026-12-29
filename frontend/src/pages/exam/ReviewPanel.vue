@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * The review of an exam (spec §4.6): how far it is, then per exercise (or per student) the
- * answers to check, the blank ones to confirm together, and the AI's observations to tick off.
- * "Continue" leads through all of them in the panel, from the first one still open.
+ * The review of an exam (spec §4.6): how far it is, then per exercise the answers to
+ * check, the blank ones to confirm together, and the AI's observations to tick off; or the table
+ * of everyone's points and marks. "Continue" leads through everything to check in the panel, from
+ * the first one still open, and ends in the table.
  */
 import type { TabsItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables";
@@ -11,7 +12,6 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
-import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import { FINISHED } from "@/api/jobs";
 import {
     approveGrades,
@@ -25,10 +25,11 @@ import BlankAnswers from "@/components/BlankAnswers.vue";
 import CohortObservations from "@/components/CohortObservations.vue";
 import JobProgress from "@/components/JobProgress.vue";
 import ReviewAnswerCard from "@/components/ReviewAnswerCard.vue";
+import ReviewTable from "@/components/ReviewTable.vue";
 import { useExerciseRegrades } from "@/composables/useExerciseRegrades";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
-import { showNames, whose } from "@/results";
+import { showNames } from "@/results";
 import {
     nextOpen,
     isOpen,
@@ -38,7 +39,6 @@ import {
     reviewStops,
     type Reviewing,
     type ReviewGroup,
-    type ReviewOrder,
     type ReviewProgress,
     type Stop,
 } from "@/review";
@@ -52,14 +52,15 @@ const toast = useToast();
 
 const review = useResource<Review>(() => fetchReview(props.exam.id));
 
-const orderBy = useLocalStorage<ReviewOrder>("trace-review-order", "exercise");
-const orders = computed<TabsItem[]>(() => [
+type View = "exercise" | "table";
+const view = useLocalStorage<View>("trace-review-view", "exercise");
+const views = computed<TabsItem[]>(() => [
     { label: t("review.byExercise"), value: "exercise" },
-    { label: t("review.byStudent"), value: "student" },
+    { label: t("review.table"), value: "table" },
 ]);
 
 const groups = computed<ReviewGroup[]>(() =>
-    review.data.value ? reviewGroups(review.data.value, orderBy.value) : [],
+    review.data.value ? reviewGroups(review.data.value) : [],
 );
 const progress = computed<ReviewProgress | undefined>(
     () => review.data.value && reviewProgress(review.data.value),
@@ -67,9 +68,7 @@ const progress = computed<ReviewProgress | undefined>(
 const done = computed<boolean>(() => progress.value !== undefined && reviewDone(progress.value));
 
 /** What the guided review leads through, and the first of it still open. */
-const steps = computed<Stop[]>(() =>
-    review.data.value ? reviewStops(review.data.value, orderBy.value) : [],
-);
+const steps = computed<Stop[]>(() => (review.data.value ? reviewStops(review.data.value) : []));
 const left = computed<number>(
     () => steps.value.filter((stop) => review.data.value && isOpen(review.data.value, stop)).length,
 );
@@ -86,6 +85,12 @@ function open(stop: Stop, among?: Stop[]): void {
     ownList.value = (among ?? steps.value).includes(stop) ? among : [stop];
     shown.value = stop;
 }
+/** The guided review is through: on to the marks. */
+function finished(): void {
+    if (ownList.value === undefined) {
+        view.value = "table";
+    }
+}
 
 const { finished: regraded } = useExerciseRegrades(review.data, () => review.reload());
 
@@ -95,12 +100,6 @@ function labelOf(exerciseId: number): string {
 
 const reviewing = computed<Reviewing | undefined>(
     () => review.data.value && { examId: props.exam.id, review: review.data.value, goOn: true },
-);
-/** By student, the observations (they are about an exercise) come before the copies. */
-const observedByStudent = computed<ExerciseAnswers[]>(() =>
-    orderBy.value === "student"
-        ? (review.data.value?.exercises.filter((e) => e.observations.length > 0) ?? [])
-        : [],
 );
 
 const busy = ref<boolean>(false);
@@ -124,18 +123,10 @@ function variantOf(formExercise: number): string | undefined {
     return form?.kind === "variant" ? (form.label ?? undefined) : undefined;
 }
 
-function titleOf(group: ReviewGroup): string {
-    if (group.exercise) {
-        const variant: string | undefined = variantOf(group.exercise.exercise_id);
-        const label: string = t("regions.check.exercise", { label: group.exercise.label });
-        return variant ? `${variant} · ${label}` : label;
-    }
-    return t("regions.copy", { n: group.copy?.copy_number ?? 0 });
-}
-
-function subtitleOf(group: ReviewGroup): string {
-    const copy: AnswerResult | undefined = group.copy;
-    return copy ? whose(copy, showNames.value) : (group.exercise?.title ?? "");
+function titleOf({ exercise }: ReviewGroup): string {
+    const variant: string | undefined = variantOf(exercise.exercise_id);
+    const label: string = t("regions.check.exercise", { label: exercise.label });
+    return variant ? `${variant} · ${label}` : label;
 }
 
 function checkedIn(group: ReviewGroup): number {
@@ -228,48 +219,37 @@ function checkedIn(group: ReviewGroup): number {
 
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <UTabs
-                    v-model="orderBy"
-                    :items="orders"
+                    v-model="view"
+                    :items="views"
                     :content="false"
                     variant="pill"
                     color="neutral"
                     size="sm"
                     :ui="SWITCH_UI"
-                    :aria-label="t('review.order')"
-                    data-review-order
+                    :aria-label="t('review.view')"
+                    data-review-view
                 />
                 <USwitch v-model="showNames" :label="t('results.showNames')" size="sm" />
             </div>
 
-            <CohortObservations
-                v-for="exercise in observedByStudent"
-                :key="exercise.exercise_id"
-                :found="exercise"
-                :title="t('review.observationsTitle', { label: exercise.label })"
-                tickable
-                @open="
-                    (id) =>
-                        open(
-                            id,
-                            exercise.answers.map((a) => a.sheet_id),
-                        )
-                "
-                @seen="(id, seen) => void change(() => seeObservation(exam.id, id, seen))"
+            <ReviewTable
+                v-if="view === 'table' && review.data.value"
+                :forms="exam.forms"
+                :review="review.data.value"
+                @open="open"
             />
 
             <section
-                v-for="group in groups"
-                :key="group.key"
+                v-for="group in view === 'exercise' ? groups : []"
+                :key="group.exercise.exercise_id"
                 class="flex flex-col gap-3"
-                :data-review-group="group.key"
+                :data-review-group="group.exercise.exercise_id"
             >
                 <h2 class="flex items-baseline gap-2 font-semibold text-highlighted">
                     {{ titleOf(group) }}
-                    <span
-                        class="min-w-0 truncate text-sm font-normal text-muted"
-                        :class="{ 'font-mono': group.copy && !(showNames && group.copy.student) }"
-                        >{{ subtitleOf(group) }}</span
-                    >
+                    <span class="min-w-0 truncate text-sm font-normal text-muted">{{
+                        group.exercise.title
+                    }}</span>
                     <span
                         v-if="group.single.length + group.blank.length > 0"
                         class="ms-auto shrink-0 text-sm font-normal text-muted tabular-nums"
@@ -290,11 +270,7 @@ function checkedIn(group: ReviewGroup): number {
                     style="grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr))"
                 >
                     <li v-for="found in group.single" :key="found.item.sheet_id">
-                        <ReviewAnswerCard
-                            :of="found"
-                            :by-student="orderBy === 'student'"
-                            @open="open(found.item.sheet_id)"
-                        />
+                        <ReviewAnswerCard :of="found" @open="open(found.item.sheet_id)" />
                     </li>
                 </ul>
                 <BlankAnswers
@@ -312,10 +288,16 @@ function checkedIn(group: ReviewGroup): number {
                     @undo="(ids) => void change(() => takeBackApprovals(exam.id, ids))"
                 />
                 <CohortObservations
-                    v-if="group.exercise && group.exercise.cohort !== 'too_few'"
+                    v-if="group.exercise.cohort !== 'too_few'"
                     :found="group.exercise"
                     tickable
-                    @open="(id) => open(id, group.exercise?.answers.map((a) => a.sheet_id) ?? [])"
+                    @open="
+                        (id) =>
+                            open(
+                                id,
+                                group.exercise.answers.map((a) => a.sheet_id),
+                            )
+                    "
                     @seen="(id, seen) => void change(() => seeObservation(exam.id, id, seen))"
                 />
             </section>
@@ -327,6 +309,7 @@ function checkedIn(group: ReviewGroup): number {
             :reviewing="reviewing"
             @changed="void review.reload()"
             @reviewed="(found) => (review.data.value = found)"
+            @finished="finished"
         />
     </div>
 </template>

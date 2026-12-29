@@ -49,6 +49,8 @@ const emit = defineEmits<{
     changed: [];
     /** The review after a decision on an answer. */
     reviewed: [review: Review];
+    /** The last open stop of `order` was decided, and the panel has closed. */
+    finished: [];
 }>();
 
 const { t } = useI18n();
@@ -130,6 +132,9 @@ const review = useReviewing({
                 icon: "i-lucide-check",
             });
         },
+    },
+    finished: () => {
+        emit("finished");
     },
 });
 const { form, exerciseShown } = review;

@@ -4,7 +4,14 @@ import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import type { Job } from "@/api/jobs";
 import type { Review, ReviewItem } from "@/api/review";
 
-import { nextOpen, reviewDone, reviewGroups, reviewProgress, reviewStops } from "./review";
+import {
+    cellState,
+    nextOpen,
+    reviewDone,
+    reviewGroups,
+    reviewProgress,
+    reviewStops,
+} from "./review";
 
 function answer(sheet: number, copy: number, changes: Partial<AnswerResult> = {}): AnswerResult {
     return {
@@ -62,6 +69,8 @@ function review(states: Record<number, ReviewItem["state"]> = {}): Review {
             exercise(2, [answer(21, 1), answer(22, 2)]),
         ],
         regrades: [],
+        copies: [],
+        absent: [],
     };
 }
 
@@ -69,7 +78,7 @@ const ids = (found: { item: ReviewItem }[]): number[] => found.map((a) => a.item
 
 describe("review groups", () => {
     it("keeps an exercise's blank answers apart", () => {
-        const groups = reviewGroups(review(), "exercise");
+        const groups = reviewGroups(review());
 
         expect(groups.map((g) => [ids(g.single), ids(g.blank)])).toEqual([
             [[11], [13]],
@@ -78,20 +87,10 @@ describe("review groups", () => {
     });
 
     it("counts a blank answer with own points among the others", () => {
-        const groups = reviewGroups(review({ 13: "overridden" }), "exercise");
+        const groups = reviewGroups(review({ 13: "overridden" }));
 
         expect(ids(groups[0]?.single ?? [])).toEqual([11, 13]);
         expect(groups[0]?.blank).toEqual([]);
-    });
-
-    it("goes by copy number for the order by student", () => {
-        const groups = reviewGroups(review(), "student");
-
-        expect(groups.map((g) => [g.copy?.copy_number, ids(g.single)])).toEqual([
-            [1, [11, 21]],
-            [2, [22]],
-            [3, [13]],
-        ]);
     });
 });
 
@@ -116,28 +115,18 @@ function observed(states: Record<number, ReviewItem["state"]> = {}, seenAt?: str
 
 describe("reviewStops", () => {
     it("leads through an exercise's observations, its answers, then its blank ones", () => {
-        expect(reviewStops(observed(), "exercise")).toEqual([
-            "observations-1",
-            11,
-            "blank-1",
-            21,
-            22,
-        ]);
-    });
-
-    it("starts with all observations by student, whose blank answers come one by one", () => {
-        expect(reviewStops(observed(), "student")).toEqual(["observations-1", 11, 21, 22, 13]);
+        expect(reviewStops(observed())).toEqual(["observations-1", 11, "blank-1", 21, 22]);
     });
 
     it("leaves out observations of an older comparison", () => {
         const old = observed();
         const exercises = old.exercises.map((e) => ({ ...e, cohort: "to_do" as const }));
-        expect(reviewStops({ ...old, exercises }, "exercise")).toEqual([11, "blank-1", 21, 22]);
+        expect(reviewStops({ ...old, exercises })).toEqual([11, "blank-1", 21, 22]);
     });
 });
 
 describe("nextOpen", () => {
-    const stops = reviewStops(observed(), "exercise");
+    const stops = reviewStops(observed());
 
     it("takes the next open one, then starts over", () => {
         const found = observed({ 11: "approved" });
@@ -181,7 +170,7 @@ describe("reviewProgress", () => {
         const progress = reviewProgress(regraded);
         expect(progress).toMatchObject({ regrading: 1, outOfDate: 0 }); // it's on its way
         expect(reviewDone({ ...progress, checked: progress.answers })).toBe(false);
-        expect(nextOpen(reviewStops(regraded, "exercise"), regraded)).toBe(22);
+        expect(nextOpen(reviewStops(regraded), regraded)).toBe(22);
     });
 
     it("isn't done while something is out of date", () => {
@@ -192,9 +181,31 @@ describe("reviewProgress", () => {
                 exercise(2, [answer(21, 1, { state: "stale", own: true })], { cohort: "to_do" }),
             ],
             regrades: [],
+            copies: [],
+            absent: [],
         });
 
         expect(progress.outOfDate).toBe(2); // an answer with own points is settled
         expect(reviewDone(progress)).toBe(false);
+    });
+});
+
+function cellOf(changes: Partial<AnswerResult>, state?: ReviewItem["state"]): string {
+    return cellState(answer(11, 1, changes), state && item(11, state));
+}
+
+describe("cellState", () => {
+    it("tells how the points came about", () => {
+        expect(cellOf({})).toBe("ai");
+        expect(cellOf({}, "open")).toBe("to_check");
+        expect(cellOf({}, "approved")).toBe("approved");
+        expect(cellOf({ own: true }, "overridden")).toBe("own");
+        expect(cellOf({ own: true }, "open")).toBe("to_check"); // full points on some criteria
+    });
+
+    it("tells when no points count yet, unless the teacher gave some", () => {
+        expect(cellOf({ state: "failed", points: null }, "open")).toBe("by_hand");
+        expect(cellOf({ state: "stale" })).toBe("waiting");
+        expect(cellOf({ state: "stale", own: true }, "overridden")).toBe("own");
     });
 });

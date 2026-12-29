@@ -1621,9 +1621,7 @@
         "continue": "Durchsicht fortsetzen (noch {n})",
         "done": "Alles ist geprüft.",
         "nothing": "Keine Antworten zu prüfen.",
-        "order": "Reihenfolge der Antworten",
         "byExercise": "Nach Aufgabe",
-        "byStudent": "Nach Lernenden",
         "outOfDate": "{n} Bewertung oder Vergleich ist veraltet: Lass das im Schritt «Bewertung» wiederholen. | {n} Bewertungen oder Vergleiche sind veraltet: Lass sie im Schritt «Bewertung» wiederholen.",
         "groupProgress": "{n} / {of} geprüft",
         "why": {
@@ -1673,7 +1671,9 @@
         "note": "Notiz für dich",
         "markSeen": "Als gesehen markieren",
         "seen": "Gesehen",
-        "approveOwn": "Punkte stimmen"
+        "approveOwn": "Punkte stimmen",
+        "table": "Tabelle",
+        "view": "Darstellung der Durchsicht"
     },
     "notes": {
         "gradeAgain": "Neu bewerten",
@@ -1743,5 +1743,23 @@
         "gains": "Keine Antwort bekommt mehr Punkte. | {n} Antwort bekommt mehr Punkte, niemand verliert welche. | {n} Antworten bekommen mehr Punkte, niemand verliert welche.",
         "given": "{n} Antwort hat jetzt mehr Punkte | {n} Antworten haben jetzt mehr Punkte",
         "regradedSame": "Keine Punkte haben sich geändert."
+    },
+    "reviewTable": {
+        "total": "Total",
+        "mark": "Note",
+        "copy": "Kopie",
+        "student": "Lernende",
+        "missing": "{n} fehlt | {n} fehlen",
+        "absent": "{n} Person abwesend | {n} Personen abwesend",
+        "absentNames": "Abwesend: {names}",
+        "cell": {
+            "ai": "Punkte der KI, nicht in deiner Prüfung",
+            "to_check": "Noch zu prüfen",
+            "approved": "Bestätigt",
+            "own": "Deine Punkte",
+            "by_hand": "Von Hand zu bewerten",
+            "waiting": "Wartet auf eine neue Bewertung"
+        },
+        "noSymbol": "Ohne Symbol: Punkte der KI, nicht Teil deiner Prüfung"
     }
 }

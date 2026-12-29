@@ -114,6 +114,8 @@ export function useReviewing(options: {
     /** An answer has other points now. */
     changed: () => void;
     told: Told;
+    /** The last open stop is decided. */
+    finished: () => void;
 }): ReviewActions {
     const { reviewing, stop, order, detail } = options;
     const toast = useToast();
@@ -217,7 +219,11 @@ export function useReviewing(options: {
         if (cameFrom.value !== undefined) {
             leave(cameFrom.value);
         } else if (review && reviewing()?.goOn) {
-            leave(nextOpen(order(), review, stop()));
+            const to: Stop | undefined = nextOpen(order(), review, stop());
+            leave(to);
+            if (to === undefined) {
+                options.finished();
+            }
         }
     }
 

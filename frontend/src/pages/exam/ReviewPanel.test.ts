@@ -22,6 +22,7 @@ import {
     type ReviewItem,
 } from "@/api/review";
 import { i18n } from "@/i18n";
+import { showNames } from "@/results";
 
 import ReviewPanel from "./ReviewPanel.vue";
 
@@ -96,6 +97,8 @@ function review(
             },
         ],
         regrades: [],
+        copies: [],
+        absent: [],
     };
 }
 
@@ -174,9 +177,19 @@ function find(selector: string): HTMLElement | null {
     return document.querySelector<HTMLElement>(selector);
 }
 
+function student(id: number, lastName: string): AnswerResult["student"] {
+    return { id, last_name: lastName, first_name: "A" };
+}
+
+/** The table's copies, from top to bottom. */
+function rows(): (string | undefined)[] {
+    return [...document.querySelectorAll<HTMLElement>("[data-row]")].map((r) => r.dataset.row);
+}
+
 describe("ReviewPanel", () => {
     beforeEach(() => {
-        localStorage.clear();
+        localStorage.setItem("trace-review-view", "exercise");
+        showNames.value = false;
     });
     afterEach(() => {
         wrapper?.unmount();
@@ -375,5 +388,62 @@ describe("ReviewPanel", () => {
 
         expect(find("[data-out-of-date-note]")).not.toBeNull();
         expect(find("[data-seen]")).toBeNull();
+    });
+
+    describe("the table", () => {
+        const found: Review = {
+            ...review(
+                { 1: "approved" },
+                {
+                    answers: [
+                        answer(1, { student: student(1, "Weber") }),
+                        answer(2, { student: student(2, "Keller"), state: "failed", points: null }),
+                    ],
+                },
+            ),
+            copies: [
+                { copy_id: 1, points: 3, max_points: 4, missing: 0, mark: 4.5 },
+                { copy_id: 2, points: 0, max_points: 4, missing: 1, mark: null },
+            ],
+            absent: [{ id: 3, last_name: "Meier", first_name: "B" }],
+        };
+        beforeEach(() => {
+            localStorage.setItem("trace-review-view", "table");
+        });
+
+        it("shows points, totals and marks, and opens an answer", async () => {
+            await mountPanel(found);
+            expect(find("[data-review-group]")).toBeNull();
+            expect(find("[data-cell='1']")?.dataset.cellState).toBe("approved");
+            expect(find("[data-row='1'] [data-mark]")?.textContent.trim()).toBe("4.50");
+            expect(find("[data-row='2'] [data-total]")?.textContent).toContain("1 missing");
+            expect(find("[data-row='2'] [data-mark]")?.textContent.trim()).toBe("–");
+
+            await click("[data-cell='2']");
+            expect(fetchAnswerDetail).toHaveBeenLastCalledWith(2);
+        });
+
+        it("names nobody until asked to, then goes by name", async () => {
+            await mountPanel(found);
+            expect(rows()).toEqual(["1", "2"]);
+            expect(document.body.textContent).not.toMatch(/Weber|Keller|Meier/);
+
+            await click("[data-review] [role='switch']");
+            expect(rows()).toEqual(["2", "1"]);
+            expect(find("[data-absent]")?.textContent).toContain("Meier B");
+        });
+    });
+
+    it("ends the guided review in the table", async () => {
+        const last = { observations: [] };
+        await mountPanel(review({ 1: "approved", 2: "approved" }, last));
+        expect(find("[data-review-table]")).toBeNull();
+        await click("[data-continue]");
+        vi.mocked(approveGrades).mockResolvedValue(
+            review({ 1: "approved", 2: "approved", 7: "approved", 8: "approved" }, last),
+        );
+        await press("Enter");
+
+        expect(find("[data-review-table]")).not.toBeNull();
     });
 });

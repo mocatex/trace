@@ -24,11 +24,11 @@ from trace_app.domain.evaluation import (
     metrics,
     student_marks,
 )
-from trace_app.domain.exam_settings import GradeScaleSettings
-from trace_app.domain.marks import GradeScale, SwissScale
+from trace_app.domain.marks import GradeScale
 from trace_app.services.answer_sheets import answers_of_exam
 from trace_app.services.grading_results import AnswerResult, answer_results
 from trace_app.services.reference_points import evaluation_exam, get_points
+from trace_app.services.totals import exam_scale
 
 type Unmatched = Literal["ai_missing", "teacher_missing"]
 """Why an answer isn't compared: the AI has no current result for it (or the student has no
@@ -137,8 +137,5 @@ def _current_points(result: AnswerResult) -> Decimal | None:
 
 
 def _scale(exam: Exam, exercises: dict[int, Exercise], of: set[int]) -> GradeScale:
-    """The exam's scale for a student's variant: its points for the top mark, or the variant's
-    total."""
-    settings = GradeScaleSettings.model_validate(obj=exam.grade_scale)
-    total: Decimal = sum((exercises[e].max_points for e in of), start=Decimal(0))
-    return SwissScale(points_for_top_mark=settings.points_for_top_mark or total)
+    """The exam's scale for a student's variant."""
+    return exam_scale(exam, sum((exercises[e].max_points for e in of), start=Decimal(0)))

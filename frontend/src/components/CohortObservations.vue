@@ -17,8 +17,6 @@ const props = defineProps<{
     found: ExerciseAnswers;
     /** Each has a button to tick it off. */
     tickable?: boolean;
-    /** Instead of "AI observations", e.g. with the exercise. */
-    title?: string;
 }>();
 const emit = defineEmits<{ open: [sheetId: number]; seen: [id: number, seen: boolean] }>();
 
@@ -60,7 +58,7 @@ function label(pseudonym: string): string {
         data-observations
     >
         <div class="flex flex-wrap items-center gap-2">
-            <h3 class="font-semibold text-highlighted">{{ title ?? t("cohort.title") }}</h3>
+            <h3 class="font-semibold text-highlighted">{{ t("cohort.title") }}</h3>
             <InfoTip :text="t('cohort.info')" />
             <UBadge
                 v-if="outOfDate"

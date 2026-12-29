@@ -374,6 +374,8 @@ function reviewWith(states: Record<number, ReviewItem["state"]>): Review {
         items: [10, 20, 30].map((id) => item(id, states[id] ?? "open")),
         exercises: [],
         regrades: [],
+        copies: [],
+        absent: [],
     };
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** An answer to check, as one line on the Review step: why it's there, whose it is (or which
- * exercise), its points and what was decided. A click opens it. */
+/** An answer to check, as one line on the Review step: why it's there, whose it is, its
+ * points and what was decided. A click opens it. */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -8,11 +8,7 @@ import { useFormat } from "@/composables/useFormat";
 import { showNames, whose } from "@/results";
 import type { ReviewAnswer } from "@/review";
 
-const props = defineProps<{
-    of: ReviewAnswer;
-    /** The heading above names the student: show the exercise. */
-    byStudent: boolean;
-}>();
+const props = defineProps<{ of: ReviewAnswer }>();
 const emit = defineEmits<{ open: [] }>();
 
 const { t } = useI18n();
@@ -69,10 +65,7 @@ const points = computed<string>(() =>
             :title="why.text"
         />
         <span v-else class="size-4 shrink-0" />
-        <span v-if="byStudent" class="min-w-0 flex-1 truncate font-medium text-highlighted">
-            {{ t("regions.check.exercise", { label: of.exercise.label }) }}
-        </span>
-        <span v-else class="flex min-w-0 flex-1 items-baseline gap-2">
+        <span class="flex min-w-0 flex-1 items-baseline gap-2">
             <span class="shrink-0 font-medium text-highlighted">{{
                 t("regions.copy", { n: of.answer.copy_number })
             }}</span>

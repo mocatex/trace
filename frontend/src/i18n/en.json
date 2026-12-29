@@ -1621,9 +1621,7 @@
         "continue": "Continue the review ({n} left)",
         "done": "Everything is checked.",
         "nothing": "No answers to check.",
-        "order": "Order of the answers",
         "byExercise": "By exercise",
-        "byStudent": "By student",
         "outOfDate": "{n} grade or comparison is out of date: grade it again on the Grading step. | {n} grades or comparisons are out of date: grade them again on the Grading step.",
         "groupProgress": "{n} / {of} checked",
         "why": {
@@ -1673,7 +1671,9 @@
         "note": "Note for yourself",
         "markSeen": "Mark as seen",
         "seen": "Seen",
-        "approveOwn": "Points are right"
+        "approveOwn": "Points are right",
+        "table": "Table",
+        "view": "How the review is shown"
     },
     "notes": {
         "gradeAgain": "Grade again",
@@ -1743,5 +1743,23 @@
         "gains": "No answer gets more points. | {n} answer gets more points, nobody loses any. | {n} answers get more points, nobody loses any.",
         "given": "{n} answer has more points now | {n} answers have more points now",
         "regradedSame": "No points changed."
+    },
+    "reviewTable": {
+        "total": "Total",
+        "mark": "Mark",
+        "copy": "Copy",
+        "student": "Student",
+        "missing": "{n} missing",
+        "absent": "{n} student absent | {n} students absent",
+        "absentNames": "Absent: {names}",
+        "cell": {
+            "ai": "AI points, not in your check",
+            "to_check": "Still to check",
+            "approved": "Approved",
+            "own": "Your points",
+            "by_hand": "To grade by hand",
+            "waiting": "Waiting for a new grade"
+        },
+        "noSymbol": "No symbol: the AI's points, not part of your check"
     }
 }

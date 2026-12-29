@@ -3267,6 +3267,19 @@ export interface components {
             /** Regions */
             regions: components["schemas"]["CopyRegionIn"][];
         };
+        /** CopyTotalOut */
+        CopyTotalOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Points */
+            points: number;
+            /** Max Points */
+            max_points: number;
+            /** Missing */
+            missing: number;
+            /** Mark */
+            mark: number | null;
+        };
         /** CourseIn */
         CourseIn: {
             /** Module Id */
@@ -4912,6 +4925,10 @@ export interface components {
             exercises: components["schemas"]["ExerciseAnswersOut"][];
             /** Regrades */
             regrades: components["schemas"]["ExerciseRegradeOut"][];
+            /** Copies */
+            copies: components["schemas"]["CopyTotalOut"][];
+            /** Absent */
+            absent: components["schemas"]["StudentNameOut"][];
         };
         /** @enum {string} */
         ReviewReason: "flag" | "consistency" | "sample";

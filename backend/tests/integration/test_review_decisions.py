@@ -337,3 +337,45 @@ def test_seeing_an_observation(
     assert client.put(url=f"{url}/99999", json={"seen": True}).status_code == 404
     actions: list[str] = list(session.scalars(select(AuditEvent.action)))
     assert (actions.count("observation_seen"), actions.count("observation_unseen")) == (1, 1)
+
+
+def test_totals_and_marks_of_the_copies(
+    exam: Ready, client: TestClient, graded: list[Json]
+) -> None:
+    def total(copy_id: int) -> Json:
+        return next(c for c in overview(client, exam.id)["copies"] if c["copy_id"] == copy_id)
+
+    found: Json = overview(client, exam.id)
+    assert [c["copy_id"] for c in found["copies"]] == exam.copies
+    assert [a["id"] for a in found["absent"]] == [exam.students[3]]
+    for copy in found["copies"]:
+        points: float = float(
+            sum(
+                a["points"]
+                for e in found["exercises"]
+                for a in e["answers"]
+                if a["copy_id"] == copy["copy_id"]
+            )
+        )
+        assert copy["points"] == points
+        assert (copy["max_points"], copy["missing"]) == (8, 0)
+        assert copy["mark"] == pytest.approx(1 + 5 * points / 8, abs=0.005)
+
+    # Own points count at once.
+    sheet_id: int = scored(client, graded)
+    answer: Json = next(a for a in graded if a["sheet_id"] == sheet_id)
+    before: Json = total(answer["copy_id"])
+    saved: Json = own(client, sheet_id).json()
+    lost: float = float(answer["points"] - saved["own_grade"]["points"])
+    assert total(answer["copy_id"])["points"] == before["points"] - lost
+
+    # An answer whose grade is out of date has no points for now: no mark.
+    other: Json = next(a for a in graded if a["copy_id"] != answer["copy_id"])
+    before = total(other["copy_id"])
+    assert save(client, other["sheet_id"], "It says x = 5.").is_success
+    after: Json = total(other["copy_id"])
+    assert (after["points"], after["missing"], after["mark"]) == (
+        before["points"] - other["points"],
+        1,
+        None,
+    )

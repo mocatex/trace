@@ -458,3 +458,15 @@ def bring_back_copy(
     answer_sheets.sync(session, exam)
     session.commit()
     return copy
+
+
+def absent_students(session: Session, exam_id: int) -> list[Student]:
+    """Marked absent, by name."""
+    return list(
+        session.scalars(
+            select(Student)
+            .join(Absence, Absence.student_id == Student.id)
+            .where(Absence.exam_id == exam_id)
+            .order_by(Student.last_name, Student.first_name)
+        )
+    )

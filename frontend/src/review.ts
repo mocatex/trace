@@ -1,13 +1,11 @@
 /**
  * The Review step's order and counts (spec §4.6). The guided review goes from stop to stop: an
  * exercise's observations first, then its answers one at a time, then its blank ones together.
- * By student: every exercise's observations, then each copy's answers (blank ones among them).
+ * And the table's cells: how each answer's result came about.
  */
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import { FINISHED } from "@/api/jobs";
 import type { OverrideReason, Review, ReviewItem } from "@/api/review";
-
-export type ReviewOrder = "exercise" | "student";
 
 export const OVERRIDE_REASONS: readonly OverrideReason[] = [
     "misread",
@@ -55,14 +53,12 @@ export interface ReviewAnswer {
     exercise: ExerciseAnswers;
 }
 
+/** What there is to check for an exercise. */
 export interface ReviewGroup {
-    key: string;
-    /** One exercise, or one copy (its first answer says whose). */
-    exercise: ExerciseAnswers | undefined;
-    copy: AnswerResult | undefined;
+    exercise: ExerciseAnswers;
     /** Checked one at a time. */
     single: ReviewAnswer[];
-    /** Blank answers, confirmed together (only by exercise). */
+    /** Blank answers, confirmed together. */
     blank: ReviewAnswer[];
 }
 
@@ -82,33 +78,16 @@ function isBlank({ item, answer }: ReviewAnswer): boolean {
     return answer.state === "blank" && item.state !== "overridden";
 }
 
-export function reviewGroups(review: Review, order: ReviewOrder): ReviewGroup[] {
+export function reviewGroups(review: Review): ReviewGroup[] {
     const answers: ReviewAnswer[] = reviewAnswers(review);
-    if (order === "exercise") {
-        return review.exercises.map((exercise) => {
-            const own = answers.filter((a) => a.exercise.exercise_id === exercise.exercise_id);
-            return {
-                key: `exercise-${String(exercise.exercise_id)}`,
-                exercise,
-                copy: undefined,
-                single: own.filter((a) => !isBlank(a)),
-                blank: own.filter(isBlank),
-            };
-        });
-    }
-    const copies = new Map<number, ReviewAnswer[]>();
-    for (const found of answers) {
-        copies.set(found.answer.copy_id, [...(copies.get(found.answer.copy_id) ?? []), found]);
-    }
-    return [...copies.values()]
-        .map((of) => ({
-            key: `copy-${String(of[0]?.answer.copy_id)}`,
-            exercise: undefined,
-            copy: of[0]?.answer,
-            single: of,
-            blank: [],
-        }))
-        .toSorted((a, b) => (a.copy?.copy_number ?? 0) - (b.copy?.copy_number ?? 0));
+    return review.exercises.map((exercise) => {
+        const own = answers.filter((a) => a.exercise.exercise_id === exercise.exercise_id);
+        return {
+            exercise,
+            single: own.filter((a) => !isBlank(a)),
+            blank: own.filter(isBlank),
+        };
+    });
 }
 
 /** The exercise is being graded again (with the teacher's comment): its answers wait for their
@@ -124,25 +103,14 @@ export function currentObservations(exercise: ExerciseAnswers): ExerciseAnswers[
     return exercise.cohort === "done" ? exercise.observations : [];
 }
 
-function observationStops(exercise: ExerciseAnswers): Stop[] {
-    return currentObservations(exercise).length > 0
-        ? [exerciseStop("observations", exercise.exercise_id)]
-        : [];
-}
-
 /** Everything the guided review leads through, in this order, checked or not. */
-export function reviewStops(review: Review, order: ReviewOrder): Stop[] {
-    const groups: ReviewGroup[] = reviewGroups(review, order);
-    if (order === "student") {
-        return [
-            ...review.exercises.flatMap(observationStops),
-            ...groups.flatMap((group) => group.single.map((a) => a.item.sheet_id)),
-        ];
-    }
-    return groups.flatMap(({ exercise, single, blank }) => [
-        ...(exercise ? observationStops(exercise) : []),
+export function reviewStops(review: Review): Stop[] {
+    return reviewGroups(review).flatMap(({ exercise, single, blank }) => [
+        ...(currentObservations(exercise).length > 0
+            ? [exerciseStop("observations", exercise.exercise_id)]
+            : []),
         ...single.map((a) => a.item.sheet_id),
-        ...(exercise && blank.length > 0 ? [exerciseStop("blank", exercise.exercise_id)] : []),
+        ...(blank.length > 0 ? [exerciseStop("blank", exercise.exercise_id)] : []),
     ]);
 }
 
@@ -219,4 +187,27 @@ export function reviewDone(progress: ReviewProgress): boolean {
         progress.outOfDate === 0 &&
         progress.regrading === 0
     );
+}
+
+/** How an answer's points in the table came about; "ai": they count as the AI gave them, and
+ * nobody has to check them. The last two have no points that count yet. */
+export const CELL_STATES = ["ai", "to_check", "approved", "own", "by_hand", "waiting"] as const;
+export type CellState = (typeof CELL_STATES)[number];
+
+export function cellState(answer: AnswerResult, item: ReviewItem | undefined): CellState {
+    if (!answer.own) {
+        if (answer.state === "failed") {
+            return "by_hand";
+        }
+        if (answer.state === "stale" || answer.state === "open") {
+            return "waiting";
+        }
+    }
+    if (item?.state === "open") {
+        return "to_check";
+    }
+    if (answer.own) {
+        return "own";
+    }
+    return item?.state === "approved" ? "approved" : "ai";
 }

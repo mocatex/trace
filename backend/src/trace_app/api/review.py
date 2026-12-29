@@ -5,13 +5,14 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.grading import (
     AnswerDetailOut,
     ExerciseAnswersOut,
+    StudentNameOut,
     answer_result,
     exercise_answers_out,
 )
@@ -20,9 +21,10 @@ from trace_app.db.models.exam import Exam
 from trace_app.domain.jobs import FINISHED, JobStatus
 from trace_app.domain.points import Points
 from trace_app.domain.review import OverrideReason, ReviewReason, ReviewState
-from trace_app.services import cohort, exercise_regrades, grading_results, review
+from trace_app.services import cohort, exercise_regrades, grading_results, matching, review
 from trace_app.services.exams import get_exam
 from trace_app.services.review import OwnPoints
+from trace_app.services.totals import copy_totals
 
 router = APIRouter(tags=["review"], responses=ERROR_RESPONSES)
 
@@ -49,6 +51,23 @@ class ReviewOut(BaseModel):
     """Form by form, in their order, with every answer and the AI's observations."""
     regrades: list[ExerciseRegradeOut]
     """Exercises being graded again from here."""
+    copies: list[CopyTotalOut]
+    """By copy number."""
+    absent: list[StudentNameOut]
+    """Students without a copy, by name. Shown by name only when the teacher asks for names."""
+
+
+class CopyTotalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    copy_id: int
+    points: Points
+    """So far: missing answers are left out."""
+    max_points: Points
+    missing: int
+    """Answers without points yet (to grade by hand, or out of date)."""
+    mark: Points | None
+    """None while something is missing."""
 
 
 class ExerciseRegradeOut(BaseModel):
@@ -93,6 +112,11 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
                     or any(r.state == "stale" for r in answers[exercise_id])
                 )
             )
+        ],
+        copies=[CopyTotalOut.model_validate(obj=t) for t in copy_totals(exam, answers)],
+        absent=[
+            StudentNameOut(id=s.id, last_name=s.last_name, first_name=s.first_name)
+            for s in matching.absent_students(session, exam_id)
         ],
     )
 
