@@ -163,6 +163,26 @@ export interface ReviewProgress {
     regrading: number;
 }
 
+/** Answers of the exercise to grade (again), and its comparison if it has to be made again. */
+function outOfDateIn(exercise: ExerciseAnswers): number {
+    const answers = exercise.answers.filter(
+        (a) => !a.own && (a.state === "stale" || a.state === "open"),
+    );
+    return answers.length + (exercise.cohort === "to_do" ? 1 : 0);
+}
+
+/** Everything there was to check for the exercise is checked; false if there was nothing. */
+export function groupDone(review: Review, { exercise, single, blank }: ReviewGroup): boolean {
+    const observations = currentObservations(exercise);
+    return (
+        single.length + blank.length + observations.length > 0 &&
+        [...single, ...blank].every((a) => a.item.state !== "open") &&
+        observations.every((o) => o.acknowledged_at !== null) &&
+        outOfDateIn(exercise) === 0 &&
+        !isBeingRegraded(review, exercise.exercise_id)
+    );
+}
+
 export function reviewProgress(review: Review): ReviewProgress {
     const observations = review.exercises.flatMap(currentObservations);
     const settled = review.exercises.filter((e) => !isBeingRegraded(review, e.exercise_id));
@@ -171,11 +191,7 @@ export function reviewProgress(review: Review): ReviewProgress {
         checked: review.items.filter((item) => item.state !== "open").length,
         observations: observations.length,
         seen: observations.filter((o) => o.acknowledged_at !== null).length,
-        outOfDate:
-            settled
-                .flatMap((exercise) => exercise.answers)
-                .filter((a) => !a.own && (a.state === "stale" || a.state === "open")).length +
-            settled.filter((exercise) => exercise.cohort === "to_do").length,
+        outOfDate: settled.reduce((sum, exercise) => sum + outOfDateIn(exercise), 0),
         regrading: review.exercises.length - settled.length,
     };
 }

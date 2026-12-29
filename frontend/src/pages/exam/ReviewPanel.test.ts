@@ -345,30 +345,35 @@ describe("ReviewPanel", () => {
         expect(find("[data-back]")).toBeNull();
     });
 
-    it("confirms the open blank answers together", async () => {
-        vi.mocked(approveGrades).mockResolvedValue(review({ 7: "approved", 8: "approved" }));
+    it("has a line for the blank answers, to confirm them and take that back", async () => {
+        const confirmed = review({ 7: "approved", 8: "approved" });
+        vi.mocked(approveGrades).mockResolvedValue(confirmed);
         await mountPanel(review({ 7: "approved" }));
-        expect(document.querySelectorAll("[data-thumb]")).toHaveLength(1);
-
-        find("[data-confirm-blank]")?.click();
-        await flushPromises();
-
+        expect(find("[data-blank-line]")?.dataset.done).toBe("false");
+        await click("[data-blank-line]");
+        await click("[data-main='blank']");
         expect(approveGrades).toHaveBeenCalledWith(3, [108]);
-        expect(find("[data-confirm-blank]")).toBeNull();
-        expect(find("[data-undo-blank]")).not.toBeNull();
+        wrapper?.unmount();
+
+        await mountPanel(confirmed); // later: nothing decided in this panel yet
+        expect(find("[data-blank-line]")?.dataset.done).toBe("true");
+        await click("[data-blank-line]");
+        vi.mocked(takeBackApprovals).mockResolvedValue(review());
+        await press("z");
+        expect(takeBackApprovals).toHaveBeenCalledWith(3, [107, 108]);
+        expect(find("[data-review-blank]")).not.toBeNull();
     });
 
-    it("ticks an observation off as seen", async () => {
-        vi.mocked(seeObservation).mockResolvedValue(
-            review({}, { observations: [observation("2026-12-29T10:00:00Z")] }),
-        );
-        await mountPanel(review());
+    it("folds an exercise once everything is checked", async () => {
+        const answers = { 1: "approved", 2: "approved", 7: "approved", 8: "approved" } as const;
+        await mountPanel(review(answers));
+        expect(find("[data-observations-line]")?.textContent).toContain("0 of 1 seen");
+        wrapper?.unmount();
 
-        find("[data-seen]")?.click();
-        await flushPromises();
-
-        expect(seeObservation).toHaveBeenCalledWith(3, 40, true);
-        expect(find("[data-seen]")?.getAttribute("aria-pressed")).toBe("true");
+        await mountPanel(review(answers, { observations: [observation("2026-12-29")] }));
+        expect(find("[data-review-answer]")).toBeNull();
+        await click("[data-fold='true']");
+        expect(document.querySelectorAll("[data-review-answer]")).toHaveLength(2);
     });
 
     it("says when everything is checked", async () => {
@@ -387,7 +392,7 @@ describe("ReviewPanel", () => {
         await mountPanel(review({}, { cohort: "to_do" }));
 
         expect(find("[data-out-of-date-note]")).not.toBeNull();
-        expect(find("[data-seen]")).toBeNull();
+        expect(find("[data-observations-line]")).toBeNull();
     });
 
     describe("the table", () => {

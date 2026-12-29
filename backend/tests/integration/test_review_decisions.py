@@ -153,6 +153,24 @@ def test_own_points_are_the_result_and_the_ai_grade_stays(
     assert refused.json()["code"] == "answer_has_own_points"
 
 
+def test_own_points_of_one_answer_can_be_taken_back(
+    exam: Ready, client: TestClient, graded: list[Json]
+) -> None:
+    sheet: int = scored(client, graded)
+    before: Json = detail(client, sheet)
+    assert approve(client, exam.id, before["grade"]["id"]).status_code == 200
+    given: Json = own(client, sheet).json()
+    back: Response = client.post(
+        url=f"/api/exams/{exam.id}/review/own-grades/take-back",
+        json={"own_grade_ids": [given["own_grade"]["id"]]},
+    )
+    assert back.status_code == 200
+    assert detail(client, sheet)["answer"] == before["answer"]
+    approved: Json | None = item(client, exam.id, sheet)
+    assert approved is not None
+    assert approved["state"] == "approved"  # as before the own points
+
+
 def test_own_points_count_in_the_exercise_average(
     exam: Ready, client: TestClient, graded: list[Json]
 ) -> None:

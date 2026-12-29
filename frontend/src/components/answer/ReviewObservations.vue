@@ -16,13 +16,13 @@ import {
     type RegradeInput,
 } from "@/api/review";
 import { comparedResults, isBlank, type ComparedResult } from "@/comparison";
+import type { Scope } from "@/composables/useActionScope";
 import { useResource } from "@/composables/useResource";
 import type { Observation, OpenForm } from "@/composables/useReviewing";
 import { errorMessage } from "@/i18n";
 import { OBSERVATION_ICONS } from "@/results";
 import { currentObservations } from "@/review";
 
-import type { Scope } from "./ActionScope.vue";
 import AnswerComparison from "./AnswerComparison.vue";
 import FullPointsForm from "./FullPointsForm.vue";
 import RegradeForm from "./RegradeForm.vue";

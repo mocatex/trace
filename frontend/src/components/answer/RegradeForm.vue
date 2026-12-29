@@ -8,8 +8,9 @@ import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Comparison, RegradeInput } from "@/api/review";
+import { useActionScope, type Scope } from "@/composables/useActionScope";
 
-import ActionScope, { type Scope } from "./ActionScope.vue";
+import ActionScope from "./ActionScope.vue";
 import { FORM_ID } from "./panelForm";
 
 const props = defineProps<{
@@ -23,13 +24,7 @@ const emit = defineEmits<{ send: [input: RegradeInput] }>();
 
 const { t } = useI18n();
 
-const chosen = ref<Scope>(props.picked.length > 0 ? props.scope : "everyone");
-const scope = computed<Scope>({
-    get: () => (props.picked.length > 0 ? chosen.value : "everyone"),
-    set: (value) => {
-        chosen.value = value;
-    },
-});
+const scope = useActionScope(props);
 
 /** What the rubric says already is there to change; a note is only added to. */
 const before: string = props.comparison.clarification;

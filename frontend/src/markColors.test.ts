@@ -4,7 +4,7 @@ import { markColor } from "./markColors";
 
 describe("markColor", () => {
     it("changes exactly at the limits; 4 is the first pass", () => {
-        const marks = [6, 5.5, 5.49, 5, 4.5, 4, 3.99, 3, 2.99, 1];
+        const marks = [6, 5.5, 5.49, 5, 4.5, 4, 3.99, 3.5, 3.49, 1];
         const bands = marks.map((mark) => markColor(mark));
 
         expect(bands[0]).toBe(bands[1]);

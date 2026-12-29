@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from trace_app.db.models.cohort import CohortObservation
 from trace_app.db.models.exam import Exam, RubricVersion
 from trace_app.db.models.grading import AIGrade
-from trace_app.db.models.review import HumanGrade, ReviewItem
+from trace_app.db.models.review import HumanGrade
 from trace_app.domain.json import JSONObject
 from trace_app.domain.review import OverrideReason, ReviewReason
 from trace_app.domain.rubric import Rubric
@@ -31,6 +31,8 @@ from trace_app.services.review import (
     check_in_review,
     checked_own,
     review_set_of,
+    settle_own,
+    store_own,
 )
 
 
@@ -103,29 +105,11 @@ def give(session: Session, exercise_id: int, given: FullPoints) -> list[HumanGra
             reason=_reason(observation) if changed else None,
             note=observation.description if observation is not None else "",
         )
-        session.add(instance=own)
-        session.flush()  # gives it its id
-        if whole or result.answer.sheet.id in checked:
-            session.add(
-                instance=ReviewItem(
-                    answer_sheet_id=result.answer.sheet.id,
-                    ai_grade_id=grade.id,
-                    human_grade_id=own.id,
-                    reason=in_set.get(result.answer.sheet.id),
-                    outcome="overridden",
-                )
-            )
-        audit.record(
-            session,
-            entity=own,
-            action="created",
-            payload={
-                "points": float(points),
-                "ai_points": float(grade.points) if grade.points is not None else None,
-                "reason": own.reason,
-                "full_points_on": [c.id for c in rubric.criteria if c.id in chosen],
-            },
+        store_own(
+            session, own, grade, full_points_on=[c.id for c in rubric.criteria if c.id in chosen]
         )
+        if whole or result.answer.sheet.id in checked:
+            settle_own(session, own, in_set.get(result.answer.sheet.id))
         new.append(own)
     if not new:
         raise ConflictError(
@@ -138,9 +122,9 @@ def give(session: Session, exercise_id: int, given: FullPoints) -> list[HumanGra
 
 
 def take_back(session: Session, exam_id: int, own_ids: Sequence[int]) -> None:
-    """Takes own points back (a slip with many answers at once): what the answers had before
-    counts again. All or none: 404 if they aren't the exam's, 409 `points_replaced` if an answer
-    got other points since, and those of `check_in_review`. Commits."""
+    """Takes own points back, one answer's or those given to several at once: what the answers
+    had before counts again. All or none: 404 if they aren't the exam's, 409 `points_replaced` if
+    an answer got other points since, and those of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
     sheet_ids: list[int] = [a.sheet.id for a in answers_of_exam(session, exam)]

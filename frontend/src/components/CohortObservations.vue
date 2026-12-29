@@ -3,8 +3,7 @@
  * What the cohort pass found for one exercise (spec §4.5, pass 2), above its answers on the
  * Grading step: observations (a common mistake, a question read two ways, a gap in the rubric)
  * and consistency warnings, each with the answers it names (a click opens one). Those of an
- * older pass stay visible, greyed, until the next run makes a new one. On the Review step each is
- * ticked off as seen.
+ * older pass stay visible, greyed, until the next run makes a new one.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -13,12 +12,8 @@ import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import InfoTip from "@/components/InfoTip.vue";
 import { OBSERVATION_ICONS, showNames, whose } from "@/results";
 
-const props = defineProps<{
-    found: ExerciseAnswers;
-    /** Each has a button to tick it off. */
-    tickable?: boolean;
-}>();
-const emit = defineEmits<{ open: [sheetId: number]; seen: [id: number, seen: boolean] }>();
+const props = defineProps<{ found: ExerciseAnswers }>();
+const emit = defineEmits<{ open: [sheetId: number] }>();
 
 const { t } = useI18n();
 
@@ -92,19 +87,6 @@ function label(pseudonym: string): string {
                     <p class="min-w-0 flex-1 text-sm text-pretty text-highlighted">
                         {{ observation.description }}
                     </p>
-                    <UButton
-                        v-if="tickable && !outOfDate"
-                        size="xs"
-                        :color="observation.acknowledged_at ? 'primary' : 'neutral'"
-                        :variant="observation.acknowledged_at ? 'soft' : 'outline'"
-                        :icon="observation.acknowledged_at ? 'i-lucide-check' : 'i-lucide-eye'"
-                        :label="
-                            observation.acknowledged_at ? t('review.seen') : t('review.markSeen')
-                        "
-                        :aria-pressed="observation.acknowledged_at !== null"
-                        data-seen
-                        @click="emit('seen', observation.id, observation.acknowledged_at === null)"
-                    />
                 </div>
                 <div v-if="observation.pseudonyms.length > 0" class="flex flex-wrap gap-1">
                     <template v-for="pseudonym in observation.pseudonyms" :key="pseudonym">

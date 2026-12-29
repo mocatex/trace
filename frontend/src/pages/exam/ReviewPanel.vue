@@ -1,36 +1,28 @@
 <script setup lang="ts">
 /**
- * The review of an exam (spec §4.6): how far it is, then per exercise the answers to
- * check, the blank ones to confirm together, and the AI's observations to tick off; or the table
+ * The review of an exam (spec §4.6): how far it is, then per exercise what there is to check
+ * (ReviewGroupSection), decided on in the panel; or the table
  * of everyone's points and marks. "Continue" leads through everything to check in the panel, from
  * the first one still open, and ends in the table.
  */
 import type { TabsItem } from "@nuxt/ui";
-import { useToast } from "@nuxt/ui/composables";
 import { useLocalStorage } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import { FINISHED } from "@/api/jobs";
-import {
-    approveGrades,
-    fetchReview,
-    seeObservation,
-    takeBackApprovals,
-    type Review,
-} from "@/api/review";
+import { fetchReview, type Review } from "@/api/review";
 import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
-import BlankAnswers from "@/components/BlankAnswers.vue";
-import CohortObservations from "@/components/CohortObservations.vue";
 import JobProgress from "@/components/JobProgress.vue";
-import ReviewAnswerCard from "@/components/ReviewAnswerCard.vue";
+import ReviewGroupSection from "@/components/ReviewGroupSection.vue";
 import ReviewTable from "@/components/ReviewTable.vue";
 import { useExerciseRegrades } from "@/composables/useExerciseRegrades";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { showNames } from "@/results";
 import {
+    groupDone,
     nextOpen,
     isOpen,
     reviewDone,
@@ -48,7 +40,6 @@ import { SWITCH_UI } from "@/switches";
 const props = defineProps<{ exam: Exam }>();
 
 const { t } = useI18n();
-const toast = useToast();
 
 const review = useResource<Review>(() => fetchReview(props.exam.id));
 
@@ -102,22 +93,6 @@ const reviewing = computed<Reviewing | undefined>(
     () => review.data.value && { examId: props.exam.id, review: review.data.value, goOn: true },
 );
 
-const busy = ref<boolean>(false);
-async function change(action: () => Promise<Review>): Promise<void> {
-    if (busy.value) {
-        return;
-    }
-    busy.value = true;
-    try {
-        review.data.value = await action();
-    } catch (error: unknown) {
-        toast.add({ title: errorMessage(error), color: "error", icon: "i-lucide-circle-alert" });
-        void review.reload();
-    } finally {
-        busy.value = false;
-    }
-}
-
 function variantOf(formExercise: number): string | undefined {
     const form = props.exam.forms.find((f) => f.exercises.some((e) => e.id === formExercise));
     return form?.kind === "variant" ? (form.label ?? undefined) : undefined;
@@ -127,10 +102,6 @@ function titleOf({ exercise }: ReviewGroup): string {
     const variant: string | undefined = variantOf(exercise.exercise_id);
     const label: string = t("regions.check.exercise", { label: exercise.label });
     return variant ? `${variant} · ${label}` : label;
-}
-
-function checkedIn(group: ReviewGroup): number {
-    return [...group.single, ...group.blank].filter((a) => a.item.state !== "open").length;
 }
 </script>
 
@@ -239,68 +210,16 @@ function checkedIn(group: ReviewGroup): number {
                 @open="open"
             />
 
-            <section
-                v-for="group in view === 'exercise' ? groups : []"
-                :key="group.exercise.exercise_id"
-                class="flex flex-col gap-3"
-                :data-review-group="group.exercise.exercise_id"
-            >
-                <h2 class="flex items-baseline gap-2 font-semibold text-highlighted">
-                    {{ titleOf(group) }}
-                    <span class="min-w-0 truncate text-sm font-normal text-muted">{{
-                        group.exercise.title
-                    }}</span>
-                    <span
-                        v-if="group.single.length + group.blank.length > 0"
-                        class="ms-auto shrink-0 text-sm font-normal text-muted tabular-nums"
-                        >{{
-                            t("review.groupProgress", {
-                                n: checkedIn(group),
-                                of: group.single.length + group.blank.length,
-                            })
-                        }}</span
-                    >
-                </h2>
-                <p v-if="group.single.length + group.blank.length === 0" class="text-sm text-muted">
-                    {{ t("review.nothing") }}
-                </p>
-                <ul
-                    v-if="group.single.length > 0"
-                    class="grid gap-2"
-                    style="grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr))"
-                >
-                    <li v-for="found in group.single" :key="found.item.sheet_id">
-                        <ReviewAnswerCard :of="found" @open="open(found.item.sheet_id)" />
-                    </li>
-                </ul>
-                <BlankAnswers
-                    v-if="group.blank.length > 0"
-                    :answers="group.blank"
-                    :busy="busy"
-                    @open="
-                        (id) =>
-                            open(
-                                id,
-                                group.blank.map((a) => a.item.sheet_id),
-                            )
-                    "
-                    @confirm="(ids) => void change(() => approveGrades(exam.id, ids))"
-                    @undo="(ids) => void change(() => takeBackApprovals(exam.id, ids))"
+            <div v-if="view === 'exercise' && review.data.value" class="flex flex-col gap-6">
+                <ReviewGroupSection
+                    v-for="group in groups"
+                    :key="group.exercise.exercise_id"
+                    :group="group"
+                    :title="titleOf(group)"
+                    :done="groupDone(review.data.value, group)"
+                    @open="(stop) => open(stop)"
                 />
-                <CohortObservations
-                    v-if="group.exercise.cohort !== 'too_few'"
-                    :found="group.exercise"
-                    tickable
-                    @open="
-                        (id) =>
-                            open(
-                                id,
-                                group.exercise.answers.map((a) => a.sheet_id),
-                            )
-                    "
-                    @seen="(id, seen) => void change(() => seeObservation(exam.id, id, seen))"
-                />
-            </section>
+            </div>
         </template>
 
         <AnswerResultPanel

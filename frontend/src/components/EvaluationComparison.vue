@@ -177,7 +177,7 @@ const order = computed<number[]>(() => listed.value.map((a) => a.answer.sheet_id
             <SectionTitle>{{ t("evaluation.perExercise") }}</SectionTitle>
             <div class="overflow-x-auto rounded-xl border border-default">
                 <table class="w-full text-sm" data-exercise-table>
-                    <thead class="bg-elevated/50 text-xs text-muted uppercase">
+                    <thead class="bg-elevated text-muted">
                         <tr>
                             <th class="px-4 py-2.5 text-start font-medium">
                                 {{ t("evaluation.columns.exercise") }}
@@ -323,7 +323,7 @@ const order = computed<number[]>(() => listed.value.map((a) => a.answer.sheet_id
                 class="trace-chart overflow-x-auto rounded-xl border border-default"
             >
                 <table class="w-full text-sm" data-marks-table>
-                    <thead class="bg-elevated/50 text-xs text-muted uppercase">
+                    <thead class="bg-elevated text-muted">
                         <tr>
                             <th class="px-4 py-2.5 text-start font-medium">
                                 {{ t("evaluation.student") }}

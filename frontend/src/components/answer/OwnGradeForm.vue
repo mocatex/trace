@@ -36,6 +36,8 @@ interface Row {
     adjusted: boolean;
 }
 
+/** The AI grade the teacher sees here; a newer one, in meanwhile, has to be looked at first. */
+const seenGradeId: number = props.detail.grade?.id ?? 0;
 /** A blank or failed answer has no points of the AI worth starting from. */
 const graded = props.detail.grade?.outcome === "graded" ? props.detail.grade : undefined;
 
@@ -130,7 +132,7 @@ async function save(): Promise<void> {
         return;
     }
     emit("save", {
-        ai_grade_id: props.detail.grade?.id ?? 0,
+        ai_grade_id: seenGradeId,
         breakdown: Object.fromEntries(
             rows.value.map((row) => [row.id, { points: row.points ?? 0, comment: row.comment }]),
         ),

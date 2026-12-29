@@ -4667,6 +4667,8 @@ export interface components {
          * @description The teacher's own points: they count instead of the AI's.
          */
         OwnGradeOut: {
+            /** Id */
+            id: number;
             /** Points */
             points: number;
             /** Breakdown */

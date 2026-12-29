@@ -10,9 +10,10 @@ import { useI18n } from "vue-i18n";
 import type { Comparison, FullPointsInput } from "@/api/review";
 import { gaining } from "@/comparison";
 import InlineCode from "@/components/InlineCode.vue";
+import { useActionScope, type Scope } from "@/composables/useActionScope";
 import { useFormat } from "@/composables/useFormat";
 
-import ActionScope, { type Scope } from "./ActionScope.vue";
+import ActionScope from "./ActionScope.vue";
 import { FORM_ID } from "./panelForm";
 
 const props = defineProps<{
@@ -29,13 +30,7 @@ const emit = defineEmits<{ give: [input: FullPointsInput] }>();
 const { t } = useI18n();
 const format = useFormat();
 
-const chosen = ref<Scope>(props.picked.length > 0 ? props.scope : "everyone");
-const scope = computed<Scope>({
-    get: () => (props.picked.length > 0 ? chosen.value : "everyone"),
-    set: (value) => {
-        chosen.value = value;
-    },
-});
+const scope = useActionScope(props);
 
 const all: string[] = props.comparison.criteria.map((c) => c.id);
 const criteria = ref<string[]>(all.length === 1 ? all : []);

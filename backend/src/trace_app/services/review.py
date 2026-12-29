@@ -17,6 +17,7 @@ from trace_app.db.models.review import HumanGrade, ReviewItem
 from trace_app.domain.exam_settings import ExamSettings
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.grading import points_problems
+from trace_app.domain.json import JSONValue
 from trace_app.domain.review import (
     AnswerToReview,
     OverrideReason,
@@ -254,17 +255,17 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
         note=given.note.strip(),
     )
     asked: ReviewReason | None = review_set_of(session, exam.id).get(sheet_id)
+    store_own(session, own, grade)
+    settle_own(session, own, asked)
+    session.commit()
+    return own
+
+
+def store_own(session: Session, own: HumanGrade, grade: AIGrade, **more: JSONValue) -> None:
+    """Adds own points and their audit entry (with `more`). `grade`: the answer's latest AI
+    grade. Whether the answer counts as checked is up to `settle_own`."""
     session.add(instance=own)
     session.flush()  # gives it its id
-    session.add(
-        instance=ReviewItem(
-            answer_sheet_id=sheet_id,
-            ai_grade_id=grade.id,
-            human_grade_id=own.id,
-            reason=asked,
-            outcome="overridden",
-        )
-    )
     audit.record(
         session,
         entity=own,
@@ -273,10 +274,22 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
             "points": float(own.points),
             "ai_points": float(grade.points) if grade.points is not None else None,
             "reason": own.reason,
+            **more,
         },
     )
-    session.commit()
-    return own
+
+
+def settle_own(session: Session, own: HumanGrade, asked: ReviewReason | None) -> None:
+    """The answer is checked, with these own points. `asked`: why it's in the review set."""
+    session.add(
+        instance=ReviewItem(
+            answer_sheet_id=own.answer_sheet.id,
+            ai_grade_id=own.ai_grade_id,
+            human_grade_id=own.id,
+            reason=asked,
+            outcome="overridden",
+        )
+    )
 
 
 def see_observation(session: Session, exam_id: int, observation_id: int, seen: bool) -> None:

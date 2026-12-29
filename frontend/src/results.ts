@@ -51,14 +51,6 @@ export function resultLook(answer: Pick<AnswerResult, "state" | "flags" | "own">
         : looks[answer.state];
 }
 
-/** The kinds of a cohort observation, in the order the AI's prompt names them. */
-export const OBSERVATION_TYPES = [
-    "common_mistake",
-    "ambiguous_question",
-    "rubric_gap",
-    "consistency",
-] as const;
-
 /** "Keller Ben" when names are shown, else the pseudonym ("K7M2-Q9XD"). */
 export function whose(answer: AnswerResult, names: boolean): string {
     return names && answer.student

@@ -129,7 +129,7 @@ function flagLabel(type: string): string {
             v-else
             :title="t('results.breakdown')"
             :about="
-                grade.rubric_version
+                (grade.rubric_version ?? 1) > 1
                     ? t('results.rubricVersion', {
                           n: grade.rubric_version,
                       })

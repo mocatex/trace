@@ -30,13 +30,6 @@ def exam_scale(exam: Exam, total: Decimal) -> GradeScale:
     return SwissScale(points_for_top_mark=settings.points_for_top_mark or total)
 
 
-def counting_points(result: AnswerResult) -> Decimal | None:
-    """The points that count now: never an AI grade that is out of date."""
-    if result.own is not None or result.state in ("graded", "blank"):
-        return result.points
-    return None
-
-
 def copy_totals(exam: Exam, answers: dict[int, list[AnswerResult]]) -> list[CopyTotal]:
     """Every copy's total, by copy number. `answers` by exercise, as `answers_by_exercise`."""
     max_points: dict[int, Decimal] = {e.id: e.max_points for f in exam.forms for e in f.exercises}
@@ -45,7 +38,7 @@ def copy_totals(exam: Exam, answers: dict[int, list[AnswerResult]]) -> list[Copy
         by_copy.setdefault(result.answer.sheet.submission_id, []).append(result)
     totals: list[CopyTotal] = []
     for copy_id, results in by_copy.items():
-        given: list[Decimal] = [p for r in results if (p := counting_points(r)) is not None]
+        given: list[Decimal] = [p for r in results if (p := r.counting_points) is not None]
         points: Decimal = sum(given, start=Decimal(0))
         total: Decimal = sum(
             (max_points[r.answer.sheet.exercise_id] for r in results), start=Decimal(0)

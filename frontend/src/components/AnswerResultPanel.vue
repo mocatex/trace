@@ -12,7 +12,7 @@
  * again: G), take the last decision back (Z).
  */
 import { useToast } from "@nuxt/ui/composables";
-import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
+import { useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -20,20 +20,20 @@ import { fetchAnswerDetail, type AnswerDetail, type AnswerResult } from "@/api/g
 import type { Review } from "@/api/review";
 import AnswerCalls from "@/components/answer/AnswerCalls.vue";
 import AnswerGrade from "@/components/answer/AnswerGrade.vue";
+import AnswerHeadline from "@/components/answer/AnswerHeadline.vue";
 import AnswerPictures from "@/components/answer/AnswerPictures.vue";
 import AnswerThumbs from "@/components/answer/AnswerThumbs.vue";
 import ExampleGrade from "@/components/answer/ExampleGrade.vue";
 import ExerciseAside from "@/components/answer/ExerciseAside.vue";
-import { FORM_ID } from "@/components/answer/panelForm";
 import ReviewBar from "@/components/answer/ReviewBar.vue";
 import ReviewObservations from "@/components/answer/ReviewObservations.vue";
 import TeacherNote from "@/components/answer/TeacherNote.vue";
-import { useFormat } from "@/composables/useFormat";
+import { usePanelKeys } from "@/composables/usePanelKeys";
 import { isRegrading, useRegrades } from "@/composables/useRegrades";
 import { useResource } from "@/composables/useResource";
 import { useReviewing, type OpenForm } from "@/composables/useReviewing";
 import { errorMessage } from "@/i18n";
-import { resultLook, showNames } from "@/results";
+import { showNames } from "@/results";
 import type { Reviewing, Stop } from "@/review";
 
 const props = defineProps<{
@@ -55,7 +55,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const toast = useToast();
-const format = useFormat();
 
 const sheetId = computed<number | undefined>(() =>
     typeof stop.value === "number" ? stop.value : undefined,
@@ -249,88 +248,29 @@ function go(step: number, event?: MouseEvent): void {
     }
 }
 
-function isOn(event: KeyboardEvent, selector: string): boolean {
-    return event.target instanceof HTMLElement && event.target.matches(selector);
-}
-
-useEventListener(document, "keydown", (event: KeyboardEvent) => {
-    if (open.value && (form.value ? formKey(event) : panelKey(event))) {
-        event.preventDefault();
-    }
-});
-
-/** Keys while a form is open; everything else is typing. Whether it was one. */
-function formKey(event: KeyboardEvent): boolean {
-    if (event.key === "Escape") {
-        closeForm();
-        return true;
-    }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.repeat) {
-        const shown = document.getElementById(FORM_ID);
-        if (shown instanceof HTMLFormElement) {
-            shown.requestSubmit();
+usePanelKeys(
+    () => {
+        if (!open.value) {
+            return undefined;
         }
-        return true;
-    }
-    return false;
-}
-
-/** Whether it was one of the panel's keys. In a text field they are just typed. */
-function panelKey(event: KeyboardEvent): boolean {
-    if (event.metaKey || event.ctrlKey || event.altKey || isOn(event, "input, textarea")) {
-        return false;
-    }
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        go(event.key === "ArrowLeft" ? -1 : 1);
-        return true;
-    }
-    if (event.key.toLowerCase() === "s" && !event.repeat) {
-        aside.value = !aside.value;
-        return true;
-    }
-    if (!props.reviewing || editingNote.value || event.repeat) {
-        return false;
-    }
-    switch (event.key.toLowerCase()) {
-        case "enter":
-            if (isOn(event, "button, a")) {
-                return false; // presses that button
-            }
-            doMain();
-            return true;
-        case "e":
-            openForm("own");
-            return true;
-        case "g":
-            openForm("regrade");
-            return true;
-        case "p":
-            openForm("points");
-            return true;
-        case "z":
-            void review.takeBack();
-            return true;
-        default:
-            return false;
-    }
-}
+        if (form.value) {
+            return "form";
+        }
+        return props.reviewing && !editingNote.value ? "review" : "look";
+    },
+    {
+        closeForm,
+        go,
+        toggleAside: () => {
+            aside.value = !aside.value;
+        },
+        main: doMain,
+        openForm,
+        takeBack: () => void review.takeBack(),
+    },
+);
 
 const answer = computed<AnswerResult | undefined>(() => detail.data.value?.answer);
-const total = computed<number | null | undefined>(() => answer.value?.points);
-/** On the badge: whose result it is, or what's open about it. */
-const stateLabel = computed<string>(() => {
-    const shown: AnswerResult | undefined = answer.value;
-    if (!shown) {
-        return "";
-    }
-    if (shown.own) {
-        return t("review.yourPoints");
-    }
-    return shown.state === "graded" && shown.flags.length > 0
-        ? t("grading.counts.flagged")
-        : t(STATE_KEYS[shown.state]);
-});
-
 const title = computed<string>(() => {
     const shown = exerciseShown.value;
     if (shown) {
@@ -357,14 +297,6 @@ const whoseLine = computed<string>(() => {
         ? `${shown.student.last_name} ${shown.student.first_name} · ${shown.pseudonym}`
         : shown.pseudonym;
 });
-
-const STATE_KEYS = {
-    graded: "results.state.graded",
-    blank: "results.state.blank",
-    failed: "results.state.failed",
-    stale: "results.state.stale",
-    open: "results.state.open",
-} as const;
 </script>
 
 <template>
@@ -496,39 +428,11 @@ const STATE_KEYS = {
                         />
 
                         <div class="order-1 flex min-w-0 flex-col gap-6 lg:order-2">
-                            <div class="flex flex-wrap items-center gap-3">
-                                <p
-                                    v-if="total != null"
-                                    class="text-3xl font-semibold text-highlighted tabular-nums"
-                                    data-total
-                                >
-                                    {{
-                                        t("results.points", {
-                                            points: format.points(total),
-                                            max: format.points(detail.data.value.max_points),
-                                        })
-                                    }}
-                                </p>
-                                <UBadge
-                                    v-if="answer"
-                                    :color="resultLook(answer).color"
-                                    :icon="resultLook(answer).icon"
-                                    variant="subtle"
-                                    :label="stateLabel"
-                                    data-state-badge
-                                />
-                                <UButton
-                                    v-if="canRegrade && !editingNote && form === undefined"
-                                    class="ms-auto"
-                                    size="sm"
-                                    color="neutral"
-                                    variant="outline"
-                                    icon="i-lucide-refresh-cw"
-                                    :label="t('notes.gradeAgain')"
-                                    data-grade-again
-                                    @click="editingNote = true"
-                                />
-                            </div>
+                            <AnswerHeadline
+                                :detail="detail.data.value"
+                                :can-regrade="canRegrade && !editingNote && form === undefined"
+                                @regrade="editingNote = true"
+                            />
 
                             <TeacherNote
                                 v-model:editing="editingNote"

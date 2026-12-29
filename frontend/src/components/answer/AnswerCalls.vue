@@ -56,7 +56,7 @@ function raw(text: string): string {
 </script>
 
 <template>
-    <FoldedSection icon="i-lucide-cpu" data-calls>
+    <FoldedSection icon="i-lucide-cpu" quiet data-calls>
         <template #title>{{ t("results.calls.title", { n: calls.length }) }}</template>
         <ul class="flex flex-col gap-3">
             <li

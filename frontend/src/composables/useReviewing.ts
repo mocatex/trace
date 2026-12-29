@@ -65,8 +65,8 @@ export interface ReviewActions {
     unfold: (observationId: number) => void;
     form: Ref<OpenForm | undefined>;
     busy: Ref<boolean>;
-    /** The answer shown is approved, or something was decided before: `takeBack` undoes it. */
-    canTakeBack: ComputedRef<boolean>;
+    /** What `takeBack` undoes: the approval of what is shown, or the last decision made here. */
+    canTakeBack: ComputedRef<"shown" | "last" | undefined>;
     /** Where the answer shown was opened from. */
     cameFrom: ComputedRef<Stop | undefined>;
     /** Opens an answer from the stop shown, to come back to it. */
@@ -89,6 +89,8 @@ interface Decision {
     key: string;
     stop: Stop;
     undo: (examId: number) => Promise<Review>;
+    /** Undoing it gives answers other points. */
+    points?: boolean;
 }
 
 const gradeKey = (gradeId: number): string => `grade-${String(gradeId)}`;
@@ -350,6 +352,7 @@ export function useReviewing(options: {
                         ? seeObservation(id, about.id, false)
                         : back;
                 },
+                points: true,
             });
             form.value = undefined;
             options.reviewed(given.review);
@@ -362,17 +365,27 @@ export function useReviewing(options: {
         });
     }
 
-    /** The approval of the answer shown, else the last decision. */
-    const toTakeBack = computed<Decision | undefined>(() => {
+    /** The approval of what is shown: an answer, or an exercise's blank ones together. */
+    const approvalShown = computed<Decision | undefined>(() => {
         const shown: ReviewItem | undefined = item.value;
-        return shown?.state === "approved"
-            ? {
-                  key: gradeKey(shown.grade_id),
-                  stop: shown.sheet_id,
-                  undo: (id) => takeBackApprovals(id, [shown.grade_id]),
-              }
-            : decisions.value.at(-1);
+        if (shown?.state === "approved") {
+            return {
+                key: gradeKey(shown.grade_id),
+                stop: shown.sheet_id,
+                undo: (id) => takeBackApprovals(id, [shown.grade_id]),
+            };
+        }
+        const at: Stop | undefined = stop();
+        const blank = exerciseShown.value?.kind === "blank" ? exerciseShown.value.blank : [];
+        if (at === undefined || blank.length === 0 || openBlank.value.length > 0) {
+            return undefined;
+        }
+        const gradeIds: number[] = blank.map((a) => a.item.grade_id);
+        return { key: String(at), stop: at, undo: (id) => takeBackApprovals(id, gradeIds) };
     });
+    const toTakeBack = computed<Decision | undefined>(
+        () => approvalShown.value ?? decisions.value.at(-1),
+    );
 
     async function takeBack(): Promise<void> {
         const last: Decision | undefined = toTakeBack.value;
@@ -382,8 +395,13 @@ export function useReviewing(options: {
         await decide(async (examId) => {
             forget(last.key); // also if it can't be undone any more, e.g. graded again meanwhile
             options.reviewed(await last.undo(examId));
+            if (last.points) {
+                options.changed();
+            }
             if (last.stop !== stop()) {
                 leave(last.stop);
+            } else if (last.points) {
+                options.reload();
             }
         });
     }
@@ -396,6 +414,15 @@ export function useReviewing(options: {
         await decide(async () => {
             const saved: AnswerDetail = await saveOwnGrade(shown.answer.sheet_id, own);
             forget(gradeKey(own.ai_grade_id));
+            const ownId: number | undefined = saved.own_grade?.id;
+            if (ownId !== undefined) {
+                decisions.value.push({
+                    key: `points-${String(ownId)}`,
+                    stop: shown.answer.sheet_id,
+                    undo: (id) => takePointsBack(id, [ownId]),
+                    points: true,
+                });
+            }
             form.value = undefined;
             detail.value = saved;
             options.changed();
@@ -412,7 +439,12 @@ export function useReviewing(options: {
         unfold,
         form,
         busy,
-        canTakeBack: computed(() => reviewing() !== undefined && toTakeBack.value !== undefined),
+        canTakeBack: computed(() => {
+            if (reviewing() === undefined || toTakeBack.value === undefined) {
+                return undefined;
+            }
+            return approvalShown.value ? "shown" : "last";
+        }),
         cameFrom,
         openFrom,
         leave,

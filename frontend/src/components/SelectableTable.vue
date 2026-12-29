@@ -84,8 +84,8 @@ const expanded = ref<Record<string, boolean>>({});
 /** The look: a rounded card, a soft header, selected rows tinted with a bar on the left. */
 const TABLE_UI = {
     root: "rounded-xl border border-default bg-default",
-    thead: "bg-elevated/50",
-    th: "py-2.5 text-xs font-medium tracking-wide text-muted uppercase",
+    thead: "bg-elevated",
+    th: "py-2.5 text-sm font-medium text-muted",
     tbody: "select-none",
     tr: "data-[selected=true]:bg-primary/10! data-[selected=true]:shadow-[inset_3px_0_0_var(--ui-primary)]",
     td: "py-3",

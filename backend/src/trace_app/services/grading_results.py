@@ -60,6 +60,11 @@ class AnswerResult:
             return self.own.points
         return self.grade.points if self.grade is not None else None
 
+    @property
+    def counting_points(self) -> Decimal | None:
+        """The points that count now: never an AI grade that is out of date."""
+        return self.points if self.own is not None or self.state in ("graded", "blank") else None
+
 
 @dataclass(frozen=True)
 class ExerciseResult:
@@ -200,12 +205,7 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
 
 def _summary(exercise: Exercise, results: list[AnswerResult]) -> ExerciseResult:
     states: Counter[AnswerState] = Counter(r.state for r in results)
-    scored: list[Decimal] = [
-        points
-        for r in results
-        if (r.own is not None or r.state in ("graded", "blank"))
-        and (points := r.points) is not None
-    ]
+    scored: list[Decimal] = [p for r in results if (p := r.counting_points) is not None]
     return ExerciseResult(
         exercise=exercise,
         states=states,

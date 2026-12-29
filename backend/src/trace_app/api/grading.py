@@ -364,6 +364,7 @@ class GradeOut(BaseModel):
 class OwnGradeOut(BaseModel):
     """The teacher's own points: they count instead of the AI's."""
 
+    id: int
     points: Points
     breakdown: list[CriterionResultOut]
     feedback: str
@@ -569,6 +570,7 @@ def _own_grade_out(detail: AnswerDetail) -> OwnGradeOut | None:
     if own is None:
         return None
     return OwnGradeOut(
+        id=own.id,
         points=own.points,
         breakdown=_breakdown(own.breakdown, detail.own_rubric),
         feedback=own.feedback,

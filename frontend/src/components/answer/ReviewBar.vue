@@ -24,7 +24,8 @@ const props = defineProps<{
     observing: boolean;
     form: OpenForm | undefined;
     busy: boolean;
-    canTakeBack: boolean;
+    /** The approval of what is shown, or the last decision; undefined: nothing. */
+    canTakeBack: "shown" | "last" | undefined;
     /** After saving, the next open answer comes up. */
     goOn: boolean;
 }>();
@@ -140,7 +141,7 @@ const line = computed<{ icon: string; text: string; class: string } | undefined>
                 color="neutral"
                 variant="ghost"
                 icon="i-lucide-undo-2"
-                :label="item?.state === 'approved' ? t('review.takeBack') : t('review.undoLast')"
+                :label="canTakeBack === 'shown' ? t('review.takeBack') : t('review.undoLast')"
                 :disabled="busy"
                 data-take-back
                 @click="emit('takeBack')"

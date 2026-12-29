@@ -2,30 +2,39 @@
 /** A part of an answer's result that is folded at first: one line that opens on click. */
 import { ref } from "vue";
 
-defineProps<{ icon: string }>();
+defineProps<{
+    icon: string;
+    /** A small grey line without a box: for what is rarely needed. */
+    quiet?: boolean;
+}>();
 defineSlots<{ title: () => unknown; default: () => unknown }>();
 
 const open = ref<boolean>(false);
 </script>
 
 <template>
-    <section class="rounded-lg ring-1 ring-default">
+    <section :class="{ 'rounded-lg ring-1 ring-default': !quiet }">
         <UCollapsible v-model:open="open">
             <button
                 type="button"
-                class="flex w-full items-center gap-2 p-3 text-start text-sm font-medium text-highlighted"
+                class="flex items-center gap-2 text-start"
+                :class="
+                    quiet
+                        ? 'text-xs text-muted hover:text-highlighted'
+                        : 'w-full p-3 text-sm font-medium text-highlighted'
+                "
                 data-toggle
             >
                 <UIcon :name="icon" class="size-4 text-muted" />
                 <slot name="title" />
                 <UIcon
                     name="i-lucide-chevron-down"
-                    class="ms-auto size-4 text-muted transition"
-                    :class="{ 'rotate-180': open }"
+                    class="size-4 text-muted transition"
+                    :class="{ 'rotate-180': open, 'ms-auto': !quiet }"
                 />
             </button>
             <template #content>
-                <div class="border-t border-default p-3"><slot /></div>
+                <div :class="quiet ? 'pt-3' : 'border-t border-default p-3'"><slot /></div>
             </template>
         </UCollapsible>
     </section>

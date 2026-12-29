@@ -30,9 +30,11 @@ html {
     }
 }
 
-/* Darker green in light mode, so green text stays readable on white (Nuxt UI's default is 500). */
+/* Darker green and amber in light mode, so text in them stays readable on white and on their own
+ * pale tints (Nuxt UI's default is 500). */
 :root:not(.dark) {
     --ui-primary: var(--ui-color-primary-600);
+    --ui-warning: var(--ui-color-warning-700);
 }
 
 /*

@@ -122,7 +122,7 @@ function share(result: ExerciseResult): number {
         <template v-else>
             <div class="overflow-x-auto rounded-lg border border-default">
                 <table class="w-full text-sm">
-                    <thead class="bg-elevated/50 text-xs text-muted uppercase">
+                    <thead class="bg-elevated text-muted">
                         <tr>
                             <th class="px-3 py-2 text-start font-medium">
                                 {{ t("results.exercise") }}

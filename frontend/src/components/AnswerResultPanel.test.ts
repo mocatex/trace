@@ -9,6 +9,7 @@ import {
     approveGrades,
     saveOwnGrade,
     takeBackApprovals,
+    takePointsBack,
     type Review,
     type ReviewItem,
 } from "@/api/review";
@@ -519,6 +520,60 @@ describe("AnswerResultPanel in the review", () => {
         expect(stop.value).toBe(20);
     });
 
+    it("takes own points back with Z, not the decision before them", async () => {
+        vi.mocked(approveGrades).mockResolvedValue(reviewWith({ 10: "approved" }));
+        vi.mocked(saveOwnGrade).mockImplementation((id) =>
+            Promise.resolve({
+                ...own(id),
+                own_grade: {
+                    id: 70,
+                    points: 3,
+                    breakdown: [],
+                    feedback: "",
+                    reason: null,
+                    note: "",
+                    created_at: "2026-12-29T10:00:00Z",
+                },
+            }),
+        );
+        vi.mocked(takePointsBack).mockResolvedValue(reviewWith({ 10: "approved" }));
+        await mountPanel(10, (id) => own(id));
+        await press("Enter");
+        await press("e");
+        await press("Enter", { metaKey: true });
+        expect(saveOwnGrade).toHaveBeenCalledOnce();
+        expect(stop.value).toBe(30);
+
+        await press("z");
+
+        expect(takePointsBack).toHaveBeenCalledWith(3, [70]);
+        expect(takeBackApprovals).not.toHaveBeenCalled();
+        expect(stop.value).toBe(20);
+    });
+
+    it("saves own points for the AI grade the form was opened on", async () => {
+        vi.mocked(saveOwnGrade).mockImplementation((id) => Promise.resolve(own(id)));
+        await mountPanel(10, (id) => own(id));
+        await press("e");
+        vi.mocked(fetchAnswerDetail).mockImplementation((id) =>
+            Promise.resolve(own(id, { id: 99 })),
+        );
+        const newer: Review = reviewWith({});
+        reviewing.value = {
+            examId: 3,
+            goOn: true,
+            review: {
+                ...newer,
+                items: newer.items.map((i) => (i.sheet_id === 10 ? { ...i, grade_id: 99 } : i)),
+            },
+        };
+        await flushPromises();
+        await press("Enter", { metaKey: true });
+
+        const [, sent] = vi.mocked(saveOwnGrade).mock.calls[0] ?? [];
+        expect(sent?.ai_grade_id).toBe(11); // the backend then says it was replaced
+    });
+
     it("shows points it had to adjust before saving them", async () => {
         vi.mocked(saveOwnGrade).mockImplementation((id) => Promise.resolve(own(id)));
         await mountPanel(10, (id) => own(id));
@@ -547,6 +602,7 @@ describe("AnswerResultPanel in the review", () => {
             ...own(id),
             answer: { ...own(id).answer, own: true, points: 1.5 },
             own_grade: {
+                id: 70,
                 points: 1.5,
                 breakdown: own(id).grade?.breakdown ?? [],
                 feedback: "From the teacher",

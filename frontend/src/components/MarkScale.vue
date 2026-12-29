@@ -90,7 +90,7 @@ watch(
         <template v-else>
             <div class="overflow-hidden rounded-lg border border-default">
                 <table class="w-full text-sm">
-                    <thead class="bg-elevated/50 text-xs text-muted uppercase">
+                    <thead class="bg-elevated text-muted">
                         <tr>
                             <th class="px-3 py-1.5 text-start font-medium">
                                 {{ t("examSettings.mark") }}
