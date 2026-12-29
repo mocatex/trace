@@ -31,7 +31,7 @@ from trace_app.domain.calibration import (
 from trace_app.domain.exam_settings import ExamSettings
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.grading import points_problems
-from trace_app.domain.rubric import Rubric
+from trace_app.domain.rubric import Rubric, differ_only_in_clarification
 from trace_app.services import audit, blanks
 from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -46,9 +46,17 @@ def is_on(exam: Exam) -> bool:
 
 
 def is_graded(example: CalibrationExample, exercise: Exercise) -> bool:
-    """Graded on the exercise's confirmed rubric (a new rubric version needs new points)."""
+    """Graded on the exercise's confirmed rubric. A new version needs new points, unless it only
+    adds the teacher's clarification (which the AI is told to put before the examples)."""
     rubric: RubricVersion | None = exercise.confirmed_rubric
-    return rubric is not None and example.rubric_version_id == rubric.id and bool(example.breakdown)
+    if rubric is None or not example.breakdown:
+        return False
+    if example.rubric_version_id == rubric.id:
+        return True
+    graded_on: RubricVersion | None = next(
+        (v for v in exercise.rubric_versions if v.id == example.rubric_version_id), None
+    )
+    return graded_on is not None and differ_only_in_clarification(graded_on.rubric, rubric.rubric)
 
 
 def sent_examples(exercise: Exercise) -> list[CalibrationExample]:

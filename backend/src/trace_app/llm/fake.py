@@ -195,7 +195,9 @@ class FakeProvider:
 
 
 def _grade(request: GradeRequest, settings: FakeSettings) -> JSONObject:
-    rng = Random(f"{request.pseudonym}|{request.attempt}")
+    # A clarified rubric gives other points, so grading an exercise again shows a difference.
+    clarified: str = f"|{c}" if (c := request.rubric.clarification) else ""
+    rng = Random(f"{request.pseudonym}|{request.attempt}{clarified}")
     texts: dict[str, str] = _TEXTS[request.language]
     step: Decimal = request.point_step
     breakdown: list[JSONValue] = []

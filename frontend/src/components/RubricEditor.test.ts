@@ -26,6 +26,7 @@ function rubric(): Rubric {
         common_mistakes: [],
         follow_on_errors: "",
         notes: "",
+        clarification: "",
     };
 }
 

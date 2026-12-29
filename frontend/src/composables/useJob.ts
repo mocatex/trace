@@ -39,11 +39,13 @@ export interface JobHandle {
 /**
  * A job's state, fetched every second until it's finished (also while paused or scheduled:
  * it may continue by itself). Pause, resume and cancel show the new state at once; a refused
- * one (e.g. the job just ended) says why in a toast. `onFinished` runs once when it ends.
+ * one (e.g. the job just ended) says why in a toast. `onFinished` runs once when it ends;
+ * `unfinished`: the page knows it wasn't yet, so also if it has by the first answer.
  */
 export function useJob(
     id: MaybeRefOrGetter<number | undefined>,
     onFinished?: (job: Job) => void,
+    unfinished = false,
 ): JobHandle {
     const toast = useToast();
     const job = ref<Job>();
@@ -57,7 +59,7 @@ export function useJob(
     let latest = 0;
 
     function show(next: Job): void {
-        const wasRunning: boolean = job.value !== undefined && !FINISHED.includes(job.value.status);
+        const wasRunning: boolean = job.value ? !FINISHED.includes(job.value.status) : unfinished;
         job.value = next;
         if (wasRunning && FINISHED.includes(next.status)) {
             onFinished?.(next);

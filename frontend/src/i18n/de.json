@@ -708,7 +708,9 @@
         "draftSchemePlaceholder": "z. B.\n2 P: Schleife läuft von 1 bis 10\n1 P: jede Zahl ausgegeben\n−0,5 pro Syntaxfehler",
         "draftFromText": "Die KI macht aus deinem Schema das Bewertungsraster, so wie du es geschrieben hast, und vermerkt, was nicht aufgeht. Sie prüft auch Aufgabe und Musterlösung.",
         "draftFromTask": "Ohne Schema entwirft die KI das Bewertungsraster aus Aufgabe, Musterlösung und Punkten. Sie prüft auch beide.",
-        "draftStart": "Entwurf starten"
+        "draftStart": "Entwurf starten",
+        "clarification": "In der Durchsicht ergänzt",
+        "clarificationHint": "Dein Kommentar aus der Durchsicht einer früheren Prüfung. Er geht dem Rest des Rasters vor."
     },
     "settings": {
         "appearance": "Darstellung",
@@ -1052,7 +1054,13 @@
         "grade_out_of_date": "Einige dieser Bewertungen der KI sind veraltet: Lass diese Antworten zuerst neu bewerten.",
         "grade_failed": "Die KI hat für einige dieser Antworten keine Punkte: Gib deine eigenen ein.",
         "answer_has_own_points": "Einige dieser Antworten haben schon deine eigenen Punkte.",
-        "reason_missing": "Gib an, warum du die Punkte der KI geändert hast."
+        "reason_missing": "Gib an, warum du die Punkte der KI geändert hast.",
+        "exercise_regrade_running": "Diese Aufgabe wird bereits neu bewertet.",
+        "comment_unchanged": "Das steht schon im Bewertungsraster: Ändere zuerst den Kommentar.",
+        "note_too_long": "Zusammen mit der Notiz, die eine Antwort schon hat, ist der Kommentar zu lang.",
+        "criterion_unknown": "Dieses Kriterium gibt es im Raster nicht mehr. Lade die Seite neu.",
+        "nobody_gains": "Alle diese Antworten haben dort schon die volle Punktzahl.",
+        "points_replaced": "Eine Antwort hat inzwischen andere Punkte, deshalb lässt sich das nicht zurücknehmen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1573,6 +1581,12 @@
             "to_do": "Noch nicht gemacht",
             "done": "Fertig",
             "failed": "Kein brauchbares Ergebnis"
+        },
+        "questions": {
+            "common_mistake": "Ist es ein Fehler, oder war die Aufgabe nicht klar genug? Die KI nennt nur Beispiele: Schau auch die ganze Klasse an.",
+            "ambiguous_question": "Einige haben die Aufgabe anders verstanden. Soll ihr Weg auch zählen?",
+            "rubric_gap": "Das Raster sagt nicht, wie das zu bewerten ist. Was soll zählen?",
+            "consistency": "Ähnliche Antworten mit verschiedenen Punkten. Welche Punkte stimmen?"
         }
     },
     "calibration": {
@@ -1658,7 +1672,8 @@
         },
         "note": "Notiz für dich",
         "markSeen": "Als gesehen markieren",
-        "seen": "Gesehen"
+        "seen": "Gesehen",
+        "approveOwn": "Punkte stimmen"
     },
     "notes": {
         "gradeAgain": "Neu bewerten",
@@ -1674,5 +1689,59 @@
         "queued": "Wartet auf die neue Bewertung …",
         "waiting": "Wird noch neu bewertet. {state}",
         "failed": "Die neue Bewertung ist fehlgeschlagen"
+    },
+    "compare": {
+        "whose": "Welche Antworten",
+        "named": "Genannte ({n})",
+        "class": "Ganze Klasse ({n})",
+        "shows": "Was der Vergleich zeigt",
+        "picture": "Bild",
+        "text": "Text",
+        "criterion": "Kriterium",
+        "answerRow": "Antwort",
+        "textRow": "Was die KI gelesen hat",
+        "wholeClass": "Ganze Klasse",
+        "pick": "Kopie {n} auswählen",
+        "open": "Kopie {n} öffnen",
+        "differs": "Punkte verschieden",
+        "full": "{n} von {of} mit voller Punktzahl",
+        "mean": "Durchschnitt {points} von {max}",
+        "total": "Total",
+        "pointsShort": "P"
+    },
+    "observationActions": {
+        "nothing": "Nichts ändern",
+        "regrade": "Mit Kommentar neu bewerten",
+        "points": "Volle Punkte geben",
+        "send": "Neu bewerten",
+        "give": "Volle Punkte geben",
+        "whom": "Für wen?",
+        "everyone": "Alle",
+        "picked": "Nur die {n} ausgewählte Antwort | Nur die {n} ausgewählten Antworten",
+        "nonePicked": "Wähle zuerst Antworten im Vergleich aus.",
+        "comment": "Was soll zählen?",
+        "commentHelp": "Nie einen Namen: Der Kommentar geht an die KI.",
+        "commentPlaceholder": "z. B. Ich habe keine for-Schleife verlangt: Jede Art von Schleife gibt volle Punkte.",
+        "commentMissing": "Schreibe, was die KI anders machen soll.",
+        "calls": "{n} KI-Aufruf | {n} KI-Aufrufe",
+        "regradeEveryone": "{calls}. Dein Kommentar wird Teil des Bewertungsrasters.",
+        "regradePicked": "{calls}. Dein Kommentar gilt nur für diese Antworten; das Raster bleibt, wie es ist.",
+        "regradeNote": "Deine eigenen Punkte bleiben. Antworten, die du bestätigt hast, musst du nach der neuen Bewertung nochmals prüfen.",
+        "regrading": "Aufgabe {label} wird neu bewertet",
+        "goOn": "Du kannst inzwischen mit dem Rest weitermachen.",
+        "regraded": "Aufgabe {label} ist neu bewertet",
+        "regradedChanges": "Mehr Punkte: {more} · weniger: {fewer}",
+        "onWhat": "Volle Punkte für",
+        "whole": "Die ganze Aufgabe",
+        "criteriaMissing": "Wähle mindestens ein Kriterium.",
+        "pointsEveryone": "Jede Antwort, die dort jetzt weniger Punkte hat.",
+        "pointsPicked": "Die anderen Antworten behalten ihre Punkte.",
+        "blankToo": "Auch die {n} leere Antwort | Auch die {n} leeren Antworten",
+        "sentence": "Satz für die Lernenden",
+        "sentencePlaceholder": "z. B. Hier zählt jede Art von Schleife.",
+        "sentenceHelp": "Ersetzt den Kommentar der KI dort, wo Punkte dazukommen. Leer: Dieser Kommentar wird entfernt.",
+        "gains": "Keine Antwort bekommt mehr Punkte. | {n} Antwort bekommt mehr Punkte, niemand verliert welche. | {n} Antworten bekommen mehr Punkte, niemand verliert welche.",
+        "given": "{n} Antwort hat jetzt mehr Punkte | {n} Antworten haben jetzt mehr Punkte",
+        "regradedSame": "Keine Punkte haben sich geändert."
     }
 }

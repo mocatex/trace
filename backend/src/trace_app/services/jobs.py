@@ -26,6 +26,9 @@ GRADE_JOB: Final[str] = "grade"
 """A grading run (services/grading.py): payload {}."""
 REGRADE_JOB: Final[str] = "regrade"
 """Grades one answer again (services/teacher_notes.py): payload {"sheet_id"}."""
+REGRADE_EXERCISE_JOB: Final[str] = "regrade_exercise"
+"""Grades an exercise again from the review, all of it or some answers
+(services/exercise_regrades.py): payload {"exercise_id", "sheet_ids"}."""
 
 
 def create_job(

@@ -15,6 +15,7 @@ from tests.integration.test_pseudonymization import Ready
 from trace_app.jobs.grade_answers import GradeAnswers
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.regrade_answer import RegradeAnswer
+from trace_app.jobs.regrade_exercise import RegradeExercise
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import (
     AiRequest,
@@ -25,7 +26,7 @@ from trace_app.llm.backend import (
     TextBlock,
 )
 from trace_app.llm.fake import FakeBackend, FakeSettings
-from trace_app.services.jobs import GRADE_JOB, REGRADE_JOB
+from trace_app.services.jobs import GRADE_JOB, REGRADE_EXERCISE_JOB, REGRADE_JOB
 from trace_app.storage.data_dir import DataDir
 
 type Json = Any
@@ -54,7 +55,7 @@ def text(request: GradeRequest) -> str:
 
 @pytest.fixture
 def work(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[GraderBackend], None]:
-    """Runs every waiting grading run and re-run to its end, in this thread."""
+    """Runs every waiting grading run and re-grade to its end, in this thread."""
 
     def run(grader: GraderBackend) -> None:
         worker = JobWorker(
@@ -62,6 +63,7 @@ def work(sessions: sessionmaker[Session], data_dir: DataDir) -> Callable[[Grader
             handlers={
                 GRADE_JOB: GradeAnswers(),
                 REGRADE_JOB: RegradeAnswer(),
+                REGRADE_EXERCISE_JOB: RegradeExercise(),
             },
         )
         while worker.run_next():

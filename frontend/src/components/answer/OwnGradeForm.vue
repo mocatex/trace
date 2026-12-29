@@ -16,7 +16,7 @@ import PointsInput from "@/components/PointsInput.vue";
 import { useFormat } from "@/composables/useFormat";
 import { OVERRIDE_REASONS } from "@/review";
 
-import { FORM_ID } from "./ownGrade";
+import { FORM_ID } from "./panelForm";
 
 const props = defineProps<{ detail: AnswerDetail }>();
 const emit = defineEmits<{ save: [own: OwnGrade] }>();

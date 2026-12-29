@@ -25,6 +25,7 @@ const RUBRIC: Rubric = {
     common_mistakes: [],
     follow_on_errors: "",
     notes: "",
+    clarification: "",
 };
 
 function version(number: number, confirmedAt: string | null): RubricVersion {

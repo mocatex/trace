@@ -7,9 +7,11 @@
  * that grade is in, also if another answer is shown by then.
  *
  * While the exam is reviewed (`reviewing`), the panel also shows an exercise's observations and
- * its blank answers (review.ts, `Stop`), and a bar at the bottom decides: approve, mark as seen
- * or confirm (Enter), own points (E), take the last decision back (Z).
+ * its blank answers (review.ts, `Stop`), and a bar at the bottom decides: approve or confirm
+ * (Enter), own points (E), what to do about an observation (nothing: Enter, full points: P, grade
+ * again: G), take the last decision back (Z).
  */
+import { useToast } from "@nuxt/ui/composables";
 import { useEventListener, useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -22,14 +24,14 @@ import AnswerPictures from "@/components/answer/AnswerPictures.vue";
 import AnswerThumbs from "@/components/answer/AnswerThumbs.vue";
 import ExampleGrade from "@/components/answer/ExampleGrade.vue";
 import ExerciseAside from "@/components/answer/ExerciseAside.vue";
-import { FORM_ID } from "@/components/answer/ownGrade";
+import { FORM_ID } from "@/components/answer/panelForm";
 import ReviewBar from "@/components/answer/ReviewBar.vue";
 import ReviewObservations from "@/components/answer/ReviewObservations.vue";
 import TeacherNote from "@/components/answer/TeacherNote.vue";
 import { useFormat } from "@/composables/useFormat";
 import { isRegrading, useRegrades } from "@/composables/useRegrades";
 import { useResource } from "@/composables/useResource";
-import { useReviewing } from "@/composables/useReviewing";
+import { useReviewing, type OpenForm } from "@/composables/useReviewing";
 import { errorMessage } from "@/i18n";
 import { resultLook, showNames } from "@/results";
 import type { Reviewing, Stop } from "@/review";
@@ -50,6 +52,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const toast = useToast();
 const format = useFormat();
 
 const sheetId = computed<number | undefined>(() =>
@@ -112,8 +115,34 @@ const review = useReviewing({
     changed: () => {
         emit("changed");
     },
+    told: {
+        regrading: ({ label }) => {
+            toast.add({
+                title: t("observationActions.regrading", { label }),
+                description: t("observationActions.goOn"),
+                icon: "i-lucide-refresh-cw",
+            });
+        },
+        points: (n) => {
+            toast.add({
+                title: t("observationActions.given", { n }, n),
+                color: "success",
+                icon: "i-lucide-check",
+            });
+        },
+    },
 });
-const { editing: editingOwn, exerciseShown } = review;
+const { form, exerciseShown } = review;
+/** The answer's grade was replaced meanwhile (its exercise was graded again): show the new one. */
+watch(
+    () => review.item.value?.grade_id,
+    (id) => {
+        const shown: number | undefined = detail.data.value?.grade?.id;
+        if (id !== undefined && shown !== undefined && id !== shown) {
+            void detail.reload();
+        }
+    },
+);
 
 /** The exercise with its sample solution: a column of its own where there's room (shown unless
  * hidden, remembered), else above the answer, once asked for. */
@@ -150,11 +179,21 @@ function focusOnOpen(event: Event): void {
     focusPanel();
 }
 
-function enterOwn(): void {
-    if (props.reviewing && detail.data.value?.grade && !review.busy.value) {
+/** Own points are for an answer, the other two are about an observation. */
+function openForm(which: OpenForm): void {
+    const possible: boolean =
+        which === "own"
+            ? detail.data.value?.grade != null
+            : exerciseShown.value !== undefined && review.observation.value !== undefined;
+    if (props.reviewing && possible && !review.busy.value) {
         editingNote.value = false;
-        editingOwn.value = true;
+        form.value = which;
     }
+}
+
+function closeForm(): void {
+    form.value = undefined;
+    focusPanel();
 }
 
 function doMain(): void {
@@ -163,17 +202,13 @@ function doMain(): void {
             void review.approve();
             break;
         case "own":
-            enterOwn();
+            openForm("own");
             break;
-        case "seen": {
-            const first = exerciseShown.value?.exercise.observations.find(
-                (o) => o.acknowledged_at === null,
-            );
-            if (first) {
-                void review.see(first.id, true);
+        case "seen":
+            if (review.observation.value) {
+                void review.see(review.observation.value.id, true);
             }
             break;
-        }
         case "blank":
             void review.confirmBlank();
             break;
@@ -201,7 +236,7 @@ const index = computed<number>(() =>
 function go(step: number, event?: MouseEvent): void {
     // An answer opened from an exercise's observations or blank ones: both lead back there.
     const next: Stop | undefined = review.cameFrom.value ?? props.order[index.value + step];
-    if (next !== undefined && !editingOwn.value) {
+    if (next !== undefined && form.value === undefined) {
         review.leave(next);
     }
     if (event && event.detail > 0) {
@@ -214,22 +249,21 @@ function isOn(event: KeyboardEvent, selector: string): boolean {
 }
 
 useEventListener(document, "keydown", (event: KeyboardEvent) => {
-    if (open.value && (editingOwn.value ? ownFormKey(event) : panelKey(event))) {
+    if (open.value && (form.value ? formKey(event) : panelKey(event))) {
         event.preventDefault();
     }
 });
 
-/** Keys while own points are entered; everything else is typing. Whether it was one. */
-function ownFormKey(event: KeyboardEvent): boolean {
+/** Keys while a form is open; everything else is typing. Whether it was one. */
+function formKey(event: KeyboardEvent): boolean {
     if (event.key === "Escape") {
-        editingOwn.value = false;
-        focusPanel();
+        closeForm();
         return true;
     }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.repeat) {
-        const form = document.getElementById(FORM_ID);
-        if (form instanceof HTMLFormElement) {
-            form.requestSubmit();
+        const shown = document.getElementById(FORM_ID);
+        if (shown instanceof HTMLFormElement) {
+            shown.requestSubmit();
         }
         return true;
     }
@@ -260,7 +294,13 @@ function panelKey(event: KeyboardEvent): boolean {
             doMain();
             return true;
         case "e":
-            enterOwn();
+            openForm("own");
+            return true;
+        case "g":
+            openForm("regrade");
+            return true;
+        case "p":
+            openForm("points");
             return true;
         case "z":
             void review.takeBack();
@@ -327,7 +367,7 @@ const STATE_KEYS = {
         v-model:open="open"
         :title="title"
         :description="whoseLine"
-        :dismissible="!editingOwn"
+        :dismissible="form === undefined"
         :content="{ onOpenAutoFocus: focusOnOpen }"
         :ui="{
             content: aside && wide ? 'sm:max-w-[min(120rem,calc(100vw-3rem))]' : 'sm:max-w-6xl',
@@ -347,7 +387,7 @@ const STATE_KEYS = {
                     variant="ghost"
                     size="sm"
                     :label="t('review.back')"
-                    :disabled="editingOwn"
+                    :disabled="form !== undefined"
                     data-back
                     @click="(event: MouseEvent) => go(-1, event)"
                 />
@@ -372,7 +412,7 @@ const STATE_KEYS = {
                     color="neutral"
                     variant="ghost"
                     size="sm"
-                    :disabled="index <= 0 || editingOwn"
+                    :disabled="index <= 0 || form !== undefined"
                     :aria-label="t('results.previous')"
                     data-previous
                     @click="(event: MouseEvent) => go(-1, event)"
@@ -382,7 +422,7 @@ const STATE_KEYS = {
                     color="neutral"
                     variant="ghost"
                     size="sm"
-                    :disabled="index < 0 || index >= order.length - 1 || editingOwn"
+                    :disabled="index < 0 || index >= order.length - 1 || form !== undefined"
                     :aria-label="t('results.next')"
                     data-next
                     @click="(event: MouseEvent) => go(1, event)"
@@ -400,7 +440,7 @@ const STATE_KEYS = {
                     :exercise-id="exerciseId"
                     :class="
                         wide
-                            ? 'sticky top-0 scrollbar-none max-h-[calc(100dvh-12rem)] overflow-y-auto border-e border-default pe-6'
+                            ? 'sticky top-0 scrollbar-none max-h-[calc(100dvh-12rem)] overflow-y-auto border-e border-default py-px ps-px pe-6'
                             : 'border-b border-default pb-6'
                     "
                 />
@@ -409,9 +449,14 @@ const STATE_KEYS = {
                         <ReviewObservations
                             v-if="exerciseShown.kind === 'observations'"
                             :exercise="exerciseShown.exercise"
+                            :open="review.observation.value"
+                            :form="form"
                             :busy="review.busy.value"
-                            @open="review.openFrom"
+                            @unfold="review.unfold"
+                            @open-answer="review.openFrom"
                             @seen="(id, seen) => void review.see(id, seen)"
+                            @regrade="(input) => void review.gradeAgain(input)"
+                            @points="(input) => void review.givePoints(input)"
                         />
                         <div v-else class="flex flex-col gap-4" data-review-blank>
                             <p class="text-sm text-muted">{{ t("review.blankHint") }}</p>
@@ -468,7 +513,7 @@ const STATE_KEYS = {
                                     data-state-badge
                                 />
                                 <UButton
-                                    v-if="canRegrade && !editingNote && !editingOwn"
+                                    v-if="canRegrade && !editingNote && form === undefined"
                                     class="ms-auto"
                                     size="sm"
                                     color="neutral"
@@ -506,7 +551,7 @@ const STATE_KEYS = {
 
                             <AnswerGrade
                                 :detail="detail.data.value"
-                                :editing="editingOwn"
+                                :editing="form === 'own'"
                                 @save="(own) => void review.saveOwn(own)"
                             />
 
@@ -531,14 +576,15 @@ const STATE_KEYS = {
                 :item="review.item.value"
                 :main="review.main.value"
                 :blank="review.openBlank.value.length"
-                :editing="editingOwn"
+                :observing="review.observation.value !== undefined"
+                :form="form"
                 :busy="review.busy.value"
                 :can-take-back="review.canTakeBack.value"
                 :go-on="reviewing.goOn"
                 @main="doMain"
-                @own="enterOwn"
+                @open="openForm"
                 @take-back="void review.takeBack()"
-                @cancel="editingOwn = false"
+                @cancel="closeForm"
             />
         </template>
     </USlideover>

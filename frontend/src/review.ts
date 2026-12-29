@@ -4,6 +4,7 @@
  * By student: every exercise's observations, then each copy's answers (blank ones among them).
  */
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
+import { FINISHED } from "@/api/jobs";
 import type { OverrideReason, Review, ReviewItem } from "@/api/review";
 
 export type ReviewOrder = "exercise" | "student";
@@ -110,6 +111,14 @@ export function reviewGroups(review: Review, order: ReviewOrder): ReviewGroup[] 
         .toSorted((a, b) => (a.copy?.copy_number ?? 0) - (b.copy?.copy_number ?? 0));
 }
 
+/** The exercise is being graded again (with the teacher's comment): its answers wait for their
+ * new grades, so there's nothing to decide on them. */
+export function isBeingRegraded(review: Review, exerciseId: number): boolean {
+    return review.regrades.some(
+        (r) => r.exercise_id === exerciseId && !FINISHED.includes(r.job.status),
+    );
+}
+
 /** An exercise's current observations; those of an older cohort pass don't count. */
 export function currentObservations(exercise: ExerciseAnswers): ExerciseAnswers["observations"] {
     return exercise.cohort === "done" ? exercise.observations : [];
@@ -147,7 +156,15 @@ export function blankAnswers(review: Review, exerciseId: number): ReviewAnswer[]
 export function isOpen(review: Review, stop: Stop): boolean {
     const of = exerciseOfStop(stop);
     if (!of) {
-        return review.items.some((item) => item.sheet_id === stop && item.state === "open");
+        return review.items.some(
+            (item) =>
+                item.sheet_id === stop &&
+                item.state === "open" &&
+                !isBeingRegraded(review, item.exercise_id),
+        );
+    }
+    if (isBeingRegraded(review, of.exerciseId)) {
+        return false;
     }
     if (of.kind === "blank") {
         return blankAnswers(review, of.exerciseId).some((a) => a.item.state === "open");
@@ -174,20 +191,24 @@ export interface ReviewProgress {
     seen: number;
     /** Answers to grade (again) and exercises to compare (again), on the Grading step. */
     outOfDate: number;
+    /** Exercises being graded again from here. */
+    regrading: number;
 }
 
 export function reviewProgress(review: Review): ReviewProgress {
     const observations = review.exercises.flatMap(currentObservations);
+    const settled = review.exercises.filter((e) => !isBeingRegraded(review, e.exercise_id));
     return {
         answers: review.items.length,
         checked: review.items.filter((item) => item.state !== "open").length,
         observations: observations.length,
         seen: observations.filter((o) => o.acknowledged_at !== null).length,
         outOfDate:
-            review.exercises
+            settled
                 .flatMap((exercise) => exercise.answers)
                 .filter((a) => !a.own && (a.state === "stale" || a.state === "open")).length +
-            review.exercises.filter((exercise) => exercise.cohort === "to_do").length,
+            settled.filter((exercise) => exercise.cohort === "to_do").length,
+        regrading: review.exercises.length - settled.length,
     };
 }
 
@@ -195,6 +216,7 @@ export function reviewDone(progress: ReviewProgress): boolean {
     return (
         progress.checked === progress.answers &&
         progress.seen === progress.observations &&
-        progress.outOfDate === 0
+        progress.outOfDate === 0 &&
+        progress.regrading === 0
     );
 }

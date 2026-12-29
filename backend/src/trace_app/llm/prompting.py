@@ -223,6 +223,13 @@ def rubric_text(rubric: Rubric) -> str:
         lines += ["", f"Follow-on errors: {rubric.follow_on_errors.strip()}"]
     if rubric.notes.strip():
         lines += ["", f"Notes: {rubric.notes.strip()}"]
+    if rubric.clarification.strip():
+        lines += [
+            "",
+            "Clarification by the teacher, added after seeing the class's answers. Where it "
+            "differs from anything above (or from the points of a calibration example), the "
+            f"clarification counts: {rubric.clarification.strip()}",
+        ]
     return "\n".join(lines)
 
 

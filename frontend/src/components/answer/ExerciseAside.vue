@@ -1,12 +1,17 @@
 <script setup lang="ts">
-/** The exercise beside its answers: the task and the sample solution, as in the reports. */
-import { watch } from "vue";
+/** The exercise beside its answers: the task and the sample solution, as in the reports, and,
+ * folded, the rubric the AI grades with. */
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchExercise, type Exercise } from "@/api/exercises";
 import MarkdownView from "@/components/MarkdownView.vue";
+import RubricView from "@/components/RubricView.vue";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
+import type { Rubric } from "@/rubric";
+
+import FoldedSection from "./FoldedSection.vue";
 
 const props = defineProps<{ exerciseId: number }>();
 
@@ -19,6 +24,11 @@ watch(
         exercise.data.value = undefined;
         void exercise.reload();
     },
+);
+
+/** The confirmed one: the latest grading uses. */
+const rubric = computed<Rubric | undefined>(
+    () => exercise.data.value?.rubric_versions.findLast((v) => v.confirmed_at !== null)?.rubric,
 );
 </script>
 
@@ -49,6 +59,10 @@ watch(
                     :empty="t('results.noSampleSolution')"
                 />
             </section>
+            <FoldedSection v-if="rubric" icon="i-lucide-list-checks" data-aside-rubric>
+                <template #title>{{ t("rubric.title") }}</template>
+                <RubricView :rubric="rubric" />
+            </FoldedSection>
         </template>
     </aside>
 </template>

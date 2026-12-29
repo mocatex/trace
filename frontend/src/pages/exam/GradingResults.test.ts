@@ -113,7 +113,7 @@ describe("GradingResults", () => {
     });
 
     it("loads the review only while a normal exam is reviewed", async () => {
-        vi.mocked(fetchReview).mockResolvedValue({ items: [], exercises: [] });
+        vi.mocked(fetchReview).mockResolvedValue({ items: [], exercises: [], regrades: [] });
         await mountResults(false, { status: "grading" });
         wrapper?.unmount();
         await mountResults(false, { status: "review", is_evaluation: true });

@@ -122,6 +122,15 @@ def test_the_rubric_in_plain_words_with_each_criterions_id() -> None:
     )
 
 
+def test_the_teachers_clarification_comes_last_and_counts_first() -> None:
+    plain: str = rubric_text(RUBRIC)
+    clarified: str = rubric_text(
+        RUBRIC.model_copy(update={"clarification": " Jede Notation zählt. "})
+    )
+    assert clarified.startswith(f"{plain}\n\nClarification by the teacher")
+    assert clarified.endswith("the clarification counts: Jede Notation zählt.")
+
+
 def test_the_answer_is_named_only_by_its_pseudonym_its_pictures_in_order() -> None:
     request: GradeRequest = grade_request(exercise(), ANSWER)
     assert request.prompt_version == PROMPT_VERSION

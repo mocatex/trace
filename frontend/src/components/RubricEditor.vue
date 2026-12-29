@@ -40,6 +40,10 @@ const model = defineModel<Rubric>({ required: true });
 const { t } = useI18n();
 const format = useFormat();
 
+/** Only a rubric copied from an exam that was reviewed has one (spec §4.6): shown to keep,
+ * change or empty it. */
+const clarified: boolean = model.value.clarification !== "";
+
 const distributed = computed<number>(() => distributedPoints(model.value.criteria));
 const places = computed<ProblemPlaces>(() => problemPlaces(props.problems));
 const messages = computed<string[]>(() =>
@@ -359,6 +363,15 @@ function addAlternative(): void {
                 :placeholder="t('rubric.notesPlaceholder')"
                 class="w-full"
             />
+        </UFormField>
+        <UFormField v-if="clarified" data-clarification>
+            <template #label>
+                <InfoLabel
+                    :label="t('rubric.clarification')"
+                    :info="t('rubric.clarificationHint')"
+                />
+            </template>
+            <UTextarea v-model="model.clarification" autoresize :rows="2" class="w-full" />
         </UFormField>
     </div>
 </template>

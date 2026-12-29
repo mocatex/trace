@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from trace_app.db.base import utc_now
@@ -87,15 +87,18 @@ def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
     ids: list[int] = [sheet.id for sheet in sheets]
     latest: dict[int, AIGrade] = latest_grades(session, ids)
     own: dict[int, HumanGrade] = own_grades(session, ids)
-    approved: set[int] = _approved(session, [grade.id for grade in latest.values()])
+    approved: set[int] = approved_grades(session, [grade.id for grade in latest.values()])
+    checked: set[int] = checked_own(session, [grade.id for grade in own.values()])
     entries: list[ReviewEntry] = []
     for sheet in sheets:
         grade: AIGrade | None = latest.get(sheet.id)
         if grade is None:
             continue
-        state: ReviewState = (
-            "overridden" if sheet.id in own else "approved" if grade.id in approved else "open"
-        )
+        state: ReviewState = "open"
+        if (given := own.get(sheet.id)) is not None:
+            state = "overridden" if given.id in checked else "open"
+        elif grade.id in approved:
+            state = "approved"
         reason: ReviewReason | None = asked.get(sheet.id)
         if reason is not None or state != "open":
             entries.append(ReviewEntry(sheet, reason, state, grade))
@@ -103,12 +106,14 @@ def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
 
 
 def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
-    """The teacher agrees with these AI grades (several at once: an exercise's blank answers).
-    Those approved already stay so. All or none: 409 `grade_replaced` (not the answer's latest
-    any more), `grade_out_of_date`, `grade_failed` (needs own points), `answer_has_own_points`,
-    and those of `_check_open`. Commits."""
+    """The teacher agrees with these AI grades (several at once: an exercise's blank answers);
+    or, where they gave full points on some criteria to several answers at once
+    (services/full_points.py), with the points the answer has now. Those approved already stay
+    so. All or none: 409 `grade_replaced` (not the answer's latest any more),
+    `grade_out_of_date`, `grade_failed` (needs own points), `answer_has_own_points`, and those of
+    `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
-    _check_open(session, exam)
+    check_in_review(session, exam)
     answers: dict[int, Answer] = {a.sheet.id: a for a in answers_of_exam(session, exam)}
     latest: dict[int, AIGrade] = {
         grade.id: grade for grade in latest_grades(session, list(answers)).values()
@@ -118,6 +123,7 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
     grades: list[AIGrade] = [latest[id] for id in dict.fromkeys(grade_ids)]
     rubrics: dict[int, int | None] = confirmed_rubrics(exam)
     own: dict[int, HumanGrade] = own_grades(session, [g.answer_sheet_id for g in grades])
+    checked: set[int] = checked_own(session, [given.id for given in own.values()])
     refused: dict[str, tuple[str, list[int]]] = {
         "grade_out_of_date": (
             "These answers have to be graded again first",
@@ -125,28 +131,34 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
         ),
         "grade_failed": (
             "The AI has no points for these answers: enter your own",
-            [g.id for g in grades if g.outcome == "failed"],
+            [g.id for g in grades if g.outcome == "failed" and g.answer_sheet_id not in own],
         ),
         "answer_has_own_points": (
             "These answers have the teacher's own points",
-            [g.id for g in grades if g.answer_sheet_id in own],
+            [
+                g.id
+                for g in grades
+                if g.answer_sheet_id in own and own[g.answer_sheet_id].id in checked
+            ],
         ),
     }
     for code, (message, ids) in refused.items():
         if ids:
             raise ConflictError(code=code, message=message, ids=ids)
     asked: dict[int, ReviewReason] = review_set_of(session, exam_id)
-    before: set[int] = _approved(session, [g.id for g in grades])
-    new: list[AIGrade] = [g for g in grades if g.id not in before]
-    session.add_all(
-        ReviewItem(
-            answer_sheet_id=g.answer_sheet_id,
-            ai_grade_id=g.id,
-            reason=asked.get(g.answer_sheet_id),
-            outcome="approved",
+    before: set[int] = approved_grades(session, [g.id for g in grades])
+    new: list[AIGrade] = [g for g in grades if g.answer_sheet_id in own or g.id not in before]
+    for g in new:
+        given: HumanGrade | None = own.get(g.answer_sheet_id)
+        session.add(
+            instance=ReviewItem(
+                answer_sheet_id=g.answer_sheet_id,
+                ai_grade_id=g.id,
+                human_grade_id=given.id if given is not None else None,
+                reason=asked.get(g.answer_sheet_id),
+                outcome="approved" if given is None else "overridden",
+            )
         )
-        for g in new
-    )
     if new:
         audit.record(
             session, entity=exam, action="grades_approved", payload={"grades": [g.id for g in new]}
@@ -155,16 +167,18 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
 
 
 def take_back(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
-    """Takes approvals back (a slip of the keyboard): the answers are open again. Grades of the
-    exam that aren't approved are left alone. 409 of `_check_open`. Commits."""
+    """Takes approvals back (a slip of the keyboard): the answers are open again, also those
+    approved with the teacher's own points (which stay). Grades of the exam that aren't approved
+    are left alone. 409 of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
-    _check_open(session, exam)
+    check_in_review(session, exam)
     sheet_ids: list[int] = [a.sheet.id for a in answers_of_exam(session, exam)]
+    own: list[int] = [given.id for given in own_grades(session, sheet_ids).values()]
     items: Sequence[ReviewItem] = session.scalars(
         select(ReviewItem).where(
             ReviewItem.ai_grade_id.in_(grade_ids),
             ReviewItem.answer_sheet_id.in_(sheet_ids),
-            ReviewItem.outcome == "approved",
+            or_(ReviewItem.outcome == "approved", ReviewItem.human_grade_id.in_(own)),
         )
     ).all()
     for item in items:
@@ -198,12 +212,12 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
 
     409 `grade_replaced` (the AI graded it again meanwhile), `points_invalid` (they don't fit
     the confirmed rubric), `reason_missing` (the AI's points were changed), and those of
-    `_check_open`. Commits."""
+    `check_in_review`. Commits."""
     sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
     if sheet is None:
         raise NotFoundError("answer_sheet", sheet_id)
     exam: Exam = get_exam(session, sheet.submission.exam_id)
-    _check_open(session, exam)
+    check_in_review(session, exam)
     grade: AIGrade | None = latest_grades(session, [sheet_id]).get(sheet_id)
     if grade is None or grade.id != ai_grade_id:
         raise _replaced([ai_grade_id])
@@ -267,9 +281,9 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
 
 def see_observation(session: Session, exam_id: int, observation_id: int, seen: bool) -> None:
     """The teacher has seen an AI observation (or takes that back). 404 if it isn't of one of the
-    exam's current cohort passes; 409 of `_check_open`. Commits."""
+    exam's current cohort passes; 409 of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
-    _check_open(session, exam)
+    check_in_review(session, exam)
     current: dict[int, CohortObservation] = {
         observation.id: observation
         for found in cohort.states(session, exam).values()
@@ -289,7 +303,7 @@ def see_observation(session: Session, exam_id: int, observation_id: int, seen: b
     session.commit()
 
 
-def _check_open(session: Session, exam: Exam) -> None:
+def check_in_review(session: Session, exam: Exam) -> None:
     """409 `class_archived`, `module_archived`, `exam_not_in_review` (an evaluation exam never
     is: there the teacher's points are for comparing, services/reference_points.py)."""
     check_course_active(session, exam)
@@ -301,7 +315,7 @@ def _check_open(session: Session, exam: Exam) -> None:
         )
 
 
-def _approved(session: Session, grade_ids: Sequence[int]) -> set[int]:
+def approved_grades(session: Session, grade_ids: Sequence[int]) -> set[int]:
     """Those of these AI grades that are approved."""
     return set(
         session.scalars(
@@ -310,6 +324,16 @@ def _approved(session: Session, grade_ids: Sequence[int]) -> set[int]:
             )
         )
     )
+
+
+def checked_own(session: Session, own_ids: Sequence[int]) -> set[int]:
+    """Those of these own points the teacher has looked at the answer for: entered in the panel,
+    or approved there. Full points on some criteria, given to several answers at once, aren't
+    yet: the rest of the answer still has to be checked."""
+    found = session.scalars(
+        select(ReviewItem.human_grade_id).where(ReviewItem.human_grade_id.in_(own_ids))
+    )
+    return {id for id in found if id is not None}
 
 
 def _replaced(grade_ids: list[int]) -> ConflictError:

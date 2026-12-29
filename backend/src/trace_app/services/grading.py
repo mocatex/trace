@@ -64,6 +64,7 @@ from trace_app.services.errors import ConflictError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
 from trace_app.services.jobs import (
     GRADE_JOB,
+    REGRADE_EXERCISE_JOB,
     REGRADE_JOB,
     cancel_job,
     create_job,
@@ -268,9 +269,9 @@ def start(
 
 
 def stop_runs(session: Session, exam_id: int) -> None:
-    """Cancels the exam's unfinished runs and single re-grades (going back to the scans):
-    calls already sent finish and are stored, no new one starts."""
-    for kind in (GRADE_JOB, REGRADE_JOB):
+    """Cancels the exam's unfinished runs and re-grades (going back to the scans): calls already
+    sent finish and are stored, no new one starts."""
+    for kind in (GRADE_JOB, REGRADE_JOB, REGRADE_EXERCISE_JOB):
         for job in unfinished_jobs(session, exam_id, kind):
             cancel_job(session, job.id)
 

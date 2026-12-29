@@ -30,6 +30,7 @@ from trace_app.api import (
     marks,
     matching,
     modules,
+    observations,
     pseudonymization,
     regions,
     review,
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(calibration.router, prefix="/api")
     app.include_router(evaluation.router, prefix="/api")
     app.include_router(review.router, prefix="/api")
+    app.include_router(observations.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:

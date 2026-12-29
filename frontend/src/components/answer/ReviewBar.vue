@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
  * The answer panel's bottom bar in the review: why the answer is checked or what was decided,
- * and the buttons with their keys. While own points are entered: Cancel and Save.
+ * and the buttons with their keys; for an observation, what can be done about it. While a form
+ * is open: Cancel and its button.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { AnswerDetail } from "@/api/grading";
 import type { ReviewItem } from "@/api/review";
-import type { MainAction } from "@/composables/useReviewing";
+import type { MainAction, OpenForm } from "@/composables/useReviewing";
 
-import { FORM_ID } from "./ownGrade";
+import { FORM_ID } from "./panelForm";
 
 const props = defineProps<{
     /** The answer shown; undefined: an exercise's observations or blank answers. */
@@ -19,13 +20,15 @@ const props = defineProps<{
     main: MainAction | undefined;
     /** Blank answers to confirm. */
     blank: number;
-    editing: boolean;
+    /** An observation is shown. */
+    observing: boolean;
+    form: OpenForm | undefined;
     busy: boolean;
     canTakeBack: boolean;
     /** After saving, the next open answer comes up. */
     goOn: boolean;
 }>();
-const emit = defineEmits<{ main: []; own: []; takeBack: []; cancel: [] }>();
+const emit = defineEmits<{ main: []; open: [form: OpenForm]; takeBack: []; cancel: [] }>();
 
 const { t } = useI18n();
 
@@ -33,9 +36,12 @@ const { t } = useI18n();
 const mainButton = computed<{ icon: string; label: string } | undefined>(() => {
     switch (props.main) {
         case "approve":
-            return { icon: "i-lucide-check", label: t("review.approve") };
+            return {
+                icon: "i-lucide-check",
+                label: t(props.detail?.own_grade ? "review.approveOwn" : "review.approve"),
+            };
         case "seen":
-            return { icon: "i-lucide-eye", label: t("review.markSeen") };
+            return { icon: "i-lucide-check", label: t("observationActions.nothing") };
         case "blank":
             return {
                 icon: "i-lucide-check",
@@ -48,8 +54,23 @@ const mainButton = computed<{ icon: string; label: string } | undefined>(() => {
     }
 });
 
+/** The open form's button. */
+const submit = computed<{ icon: string; label: string }>(() => {
+    switch (props.form) {
+        case "regrade":
+            return { icon: "i-lucide-refresh-cw", label: t("observationActions.send") };
+        case "points":
+            return { icon: "i-lucide-check", label: t("observationActions.give") };
+        default:
+            return {
+                icon: "i-lucide-check",
+                label: props.goOn ? t("review.saveAndGoOn") : t("common.save"),
+            };
+    }
+});
+
 const line = computed<{ icon: string; text: string; class: string } | undefined>(() => {
-    if (props.detail?.own_grade) {
+    if (props.detail?.own_grade && props.item?.state !== "open") {
         return { icon: "i-lucide-pen-line", text: t("review.ownCounts"), class: "text-primary" };
     }
     if (props.item?.state === "approved") {
@@ -80,7 +101,7 @@ const line = computed<{ icon: string; text: string; class: string } | undefined>
 
 <template>
     <div class="flex w-full flex-wrap items-center gap-2" data-review-bar>
-        <template v-if="editing">
+        <template v-if="form">
             <UButton
                 class="ms-auto"
                 color="neutral"
@@ -94,8 +115,8 @@ const line = computed<{ icon: string; text: string; class: string } | undefined>
             <UButton
                 type="submit"
                 :form="FORM_ID"
-                icon="i-lucide-check"
-                :label="goOn ? t('review.saveAndGoOn') : t('common.save')"
+                :icon="submit.icon"
+                :label="submit.label"
                 :loading="busy"
                 data-save-own
             >
@@ -134,10 +155,34 @@ const line = computed<{ icon: string; text: string; class: string } | undefined>
                 :label="detail.own_grade ? t('review.changeOwn') : t('review.enterOwn')"
                 :disabled="busy"
                 data-own
-                @click="emit('own')"
+                @click="emit('open', 'own')"
             >
                 <template #trailing><UKbd value="E" size="sm" /></template>
             </UButton>
+            <template v-if="observing">
+                <UButton
+                    color="neutral"
+                    variant="outline"
+                    icon="i-lucide-star"
+                    :label="t('observationActions.points')"
+                    :disabled="busy"
+                    data-give-points
+                    @click="emit('open', 'points')"
+                >
+                    <template #trailing><UKbd value="P" size="sm" /></template>
+                </UButton>
+                <UButton
+                    color="neutral"
+                    variant="outline"
+                    icon="i-lucide-refresh-cw"
+                    :label="t('observationActions.regrade')"
+                    :disabled="busy"
+                    data-regrade
+                    @click="emit('open', 'regrade')"
+                >
+                    <template #trailing><UKbd value="G" size="sm" /></template>
+                </UButton>
+            </template>
             <UButton
                 v-if="mainButton"
                 :icon="mainButton.icon"

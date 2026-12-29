@@ -24,8 +24,9 @@ const pageKey = computed<string>(() =>
 </script>
 
 <template>
-    <!-- Only the Undo toasts show a countdown bar (their own one, see useUndo.ts). -->
-    <UApp :locale="uiLocale" :toaster="{ progress: false }">
+    <!-- Only the Undo toasts show a countdown bar (their own one, see useUndo.ts). At the top:
+         the panels and the pages have their main buttons at the bottom right. -->
+    <UApp :locale="uiLocale" :toaster="{ progress: false, position: 'top-center' }">
         <!-- Sizes in rem, so the sidebar grows with the font size; grey window background. -->
         <UDashboardGroup unit="rem" class="bg-(--trace-shell)">
             <AppSidebar />

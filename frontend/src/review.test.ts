@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
+import type { Job } from "@/api/jobs";
 import type { Review, ReviewItem } from "@/api/review";
 
 import { nextOpen, reviewDone, reviewGroups, reviewProgress, reviewStops } from "./review";
@@ -44,7 +45,7 @@ function item(sheet: number, state: ReviewItem["state"] = "open"): ReviewItem {
     return {
         sheet_id: sheet,
         copy_id: 1,
-        exercise_id: 1,
+        exercise_id: Math.floor(sheet / 10),
         grade_id: sheet,
         outcome: "graded",
         reason: "sample",
@@ -60,6 +61,7 @@ function review(states: Record<number, ReviewItem["state"]> = {}): Review {
             exercise(1, [answer(11, 1), answer(12, 2), answer(13, 3, { state: "blank" })]),
             exercise(2, [answer(21, 1), answer(22, 2)]),
         ],
+        regrades: [],
     };
 }
 
@@ -166,6 +168,22 @@ describe("reviewProgress", () => {
         expect(reviewDone(unseen)).toBe(false);
     });
 
+    it("leaves an exercise that is being graded again for later", () => {
+        const found: Review = observed({ 21: "approved" });
+        const regraded: Review = {
+            ...found,
+            exercises: found.exercises.map((e) =>
+                e.exercise_id === 1 ? { ...e, cohort: "to_do" } : e,
+            ),
+            regrades: [{ exercise_id: 1, job: { id: 9, status: "running" } as Job }],
+        };
+
+        const progress = reviewProgress(regraded);
+        expect(progress).toMatchObject({ regrading: 1, outOfDate: 0 }); // it's on its way
+        expect(reviewDone({ ...progress, checked: progress.answers })).toBe(false);
+        expect(nextOpen(reviewStops(regraded, "exercise"), regraded)).toBe(22);
+    });
+
     it("isn't done while something is out of date", () => {
         const progress = reviewProgress({
             items: [item(11, "approved")],
@@ -173,6 +191,7 @@ describe("reviewProgress", () => {
                 exercise(1, [answer(11, 1), answer(12, 2, { state: "stale" })]),
                 exercise(2, [answer(21, 1, { state: "stale", own: true })], { cohort: "to_do" }),
             ],
+            regrades: [],
         });
 
         expect(progress.outOfDate).toBe(2); // an answer with own points is settled

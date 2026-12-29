@@ -3,7 +3,16 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from trace_app.domain.rubric import Criterion, Level, Mistake, Rubric, new_rubric, problems
+from trace_app.domain.json import json_of
+from trace_app.domain.rubric import (
+    Criterion,
+    Level,
+    Mistake,
+    Rubric,
+    differ_only_in_clarification,
+    new_rubric,
+    problems,
+)
 
 FOUR: Decimal = Decimal(4)
 HALF: Decimal = Decimal("0.5")
@@ -31,6 +40,15 @@ def test_a_complete_rubric_has_no_problems() -> None:
         common_mistakes=[Mistake(description="Sign", criterion="setup", deduction=HALF)],
     )
     assert problems(rubric, max_points=FOUR, point_step=HALF) == []
+
+
+def test_a_clarification_leaves_the_rubric_the_same_for_points_given_on_it() -> None:
+    stored = json_of(model=Rubric(criteria=[criterion("setup", "4")]))
+    clarified = {**stored, "clarification": "Any loop counts."}
+    old = {k: v for k, v in stored.items() if k != "clarification"}  # stored before it existed
+    assert differ_only_in_clarification(clarified, stored)
+    assert differ_only_in_clarification(clarified, old)
+    assert not differ_only_in_clarification(clarified, {**stored, "notes": "Strict."})
 
 
 def test_a_new_rubric_says_follow_on_errors_count_once() -> None:

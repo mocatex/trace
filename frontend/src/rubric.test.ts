@@ -45,6 +45,7 @@ describe("copyRubric", () => {
             common_mistakes: [],
             follow_on_errors: "",
             notes: "",
+            clarification: "",
         };
         const copy: Rubric = copyRubric(rubric);
         expect(copy).toEqual(rubric);

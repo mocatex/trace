@@ -19,6 +19,9 @@ const props = defineProps<{
     /** A waiting or paused job can get a new time: Start now, Change time, Schedule…
      * (grading runs; spec §4.5). */
     schedulable?: boolean;
+    /** It wasn't finished when the page loaded: `finished` comes even if it ends before its
+     * progress is first asked for. */
+    unfinished?: boolean;
 }>();
 const emit = defineEmits<{ finished: [job: Job] }>();
 
@@ -31,6 +34,7 @@ const { job, pause, resume, schedule, cancel } = useJob(
     (ended) => {
         emit("finished", ended);
     },
+    props.unfinished,
 );
 
 const look = computed<JobLook>(() => JOB_LOOK[job.value?.status ?? "queued"]);

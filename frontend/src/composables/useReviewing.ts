@@ -1,8 +1,9 @@
 /**
  * Deciding on what the panel shows, in the review: approving an AI grade or entering own points,
- * ticking off an exercise's observations, confirming its blank answers; and taking the last of
- * these back. After a decision the next open stop comes up; an answer opened from an exercise's
- * observations or blank answers leads back there.
+ * confirming an exercise's blank answers, and what to do about each of its observations (nothing,
+ * having it graded again with a comment, giving full points); and taking the last of these back.
+ * After a decision the next open stop comes up; an answer opened from an exercise's observations
+ * or blank answers leads back there.
  */
 import { useToast } from "@nuxt/ui/composables";
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
@@ -10,10 +11,15 @@ import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { AnswerDetail, ExerciseAnswers } from "@/api/grading";
 import {
     approveGrades,
+    giveFullPoints,
+    regradeExercise,
     saveOwnGrade,
     seeObservation,
     takeBackApprovals,
+    takePointsBack,
+    type FullPointsInput,
     type OwnGrade,
+    type RegradeInput,
     type Review,
     type ReviewItem,
 } from "@/api/review";
@@ -33,6 +39,12 @@ import {
 /** What the main button (and Enter) does with what is shown. */
 export type MainAction = "approve" | "own" | "seen" | "blank" | "next";
 
+/** The form that is open: own points for an answer; or, about an observation, a comment to grade
+ * the exercise again with, or full points for several answers. */
+export type OpenForm = "own" | "regrade" | "points";
+
+export type Observation = ExerciseAnswers["observations"][number];
+
 /** An exercise's observations or blank answers, when the panel shows them. */
 export interface ExerciseShown {
     kind: ExerciseStopKind;
@@ -48,8 +60,10 @@ export interface ReviewActions {
     main: ComputedRef<MainAction | undefined>;
     /** Blank answers not confirmed yet. */
     openBlank: ComputedRef<ReviewAnswer[]>;
-    /** The form for own points is open. */
-    editing: Ref<boolean>;
+    /** The observation that is unfolded: the first one not seen yet, unless one was clicked. */
+    observation: ComputedRef<Observation | undefined>;
+    unfold: (observationId: number) => void;
+    form: Ref<OpenForm | undefined>;
     busy: Ref<boolean>;
     /** The answer shown is approved, or something was decided before: `takeBack` undoes it. */
     canTakeBack: ComputedRef<boolean>;
@@ -62,6 +76,9 @@ export interface ReviewActions {
     approve: () => Promise<void>;
     see: (observationId: number, seen: boolean) => Promise<void>;
     confirmBlank: () => Promise<void>;
+    /** The exercise goes to the AI again; the review goes on with the others. */
+    gradeAgain: (input: RegradeInput) => Promise<void>;
+    givePoints: (input: FullPointsInput) => Promise<void>;
     takeBack: () => Promise<void>;
     saveOwn: (own: OwnGrade) => Promise<void>;
     next: () => void;
@@ -77,6 +94,12 @@ interface Decision {
 const gradeKey = (gradeId: number): string => `grade-${String(gradeId)}`;
 const seenKey = (observationId: number): string => `seen-${String(observationId)}`;
 
+/** What is told in passing: the AI is on it, or how many answers have more points now. */
+export interface Told {
+    regrading: (exercise: ExerciseAnswers) => void;
+    points: (answers: number) => void;
+}
+
 export function useReviewing(options: {
     reviewing: () => Reviewing | undefined;
     stop: () => Stop | undefined;
@@ -90,17 +113,20 @@ export function useReviewing(options: {
     reviewed: (review: Review) => void;
     /** An answer has other points now. */
     changed: () => void;
+    told: Told;
 }): ReviewActions {
     const { reviewing, stop, order, detail } = options;
     const toast = useToast();
-    const editing = ref<boolean>(false);
+    const form = ref<OpenForm>();
+    const unfolded = ref<number>();
     const busy = ref<boolean>(false);
     /** The last one last. */
     const decisions = ref<Decision[]>([]);
     const detour = ref<{ from: Stop; to: number }>();
 
     watch(stop, () => {
-        editing.value = false;
+        form.value = undefined;
+        unfolded.value = undefined;
     });
     const item = computed<ReviewItem | undefined>(() =>
         reviewing()?.review.items.find((i) => i.sheet_id === stop()),
@@ -116,13 +142,25 @@ export function useReviewing(options: {
     const openBlank = computed<ReviewAnswer[]>(
         () => exerciseShown.value?.blank.filter((a) => a.item.state === "open") ?? [],
     );
-    const unseen = computed<ExerciseAnswers["observations"]>(() =>
-        exerciseShown.value
-            ? currentObservations(exerciseShown.value.exercise).filter(
-                  (o) => o.acknowledged_at === null,
-              )
+    const observations = computed<Observation[]>(() =>
+        exerciseShown.value?.kind === "observations"
+            ? currentObservations(exerciseShown.value.exercise)
             : [],
     );
+    const unseen = computed<Observation[]>(() =>
+        observations.value.filter((o) => o.acknowledged_at === null),
+    );
+    const observation = computed<Observation | undefined>(
+        () =>
+            observations.value.find((o) => o.id === unfolded.value) ??
+            unseen.value[0] ??
+            observations.value[0],
+    );
+    function unfold(observationId: number): void {
+        if (form.value === undefined) {
+            unfolded.value = observationId;
+        }
+    }
     const cameFrom = computed<Stop | undefined>(() =>
         detour.value?.to === stop() ? detour.value?.from : undefined,
     );
@@ -141,11 +179,17 @@ export function useReviewing(options: {
             if (exerciseShown.value.kind === "blank") {
                 return openBlank.value.length > 0 ? "blank" : goesOn.value;
             }
-            return unseen.value.length > 0 ? "seen" : goesOn.value;
+            if (observation.value?.acknowledged_at === null) {
+                return "seen";
+            }
+            return unseen.value.length > 0 ? "next" : goesOn.value;
         }
         const shown = detail.value;
         if (!shown?.grade) {
             return undefined;
+        }
+        if (item.value?.state === "open" && shown.own_grade && shown.answer.state !== "stale") {
+            return "approve"; // full points on some criteria, given to several: the rest isn't checked
         }
         if (shown.own_grade || item.value?.state === "approved") {
             return goesOn.value;
@@ -230,6 +274,7 @@ export function useReviewing(options: {
         await decide(async (examId) => {
             const found: Review = await seeObservation(examId, observationId, seen);
             forget(seenKey(observationId));
+            unfolded.value = seen ? undefined : observationId; // seen: the next one opens
             if (seen && at !== undefined) {
                 decisions.value.push({
                     key: seenKey(observationId),
@@ -260,6 +305,54 @@ export function useReviewing(options: {
             });
             options.reviewed(found);
             goOn(found);
+        });
+    }
+
+    async function gradeAgain(input: RegradeInput): Promise<void> {
+        const exercise: ExerciseAnswers | undefined = exerciseShown.value?.exercise;
+        if (!exercise) {
+            return;
+        }
+        await decide(async () => {
+            const found: Review = await regradeExercise(exercise.exercise_id, input);
+            form.value = undefined;
+            options.reviewed(found);
+            options.told.regrading(exercise);
+            leave(nextOpen(order(), found, stop())); // nothing else open: the panel closes
+        });
+    }
+
+    /** The points, and the observation they were about is dealt with. */
+    async function givePoints(input: FullPointsInput): Promise<void> {
+        const at: Stop | undefined = stop();
+        const about: Observation | undefined = observation.value;
+        const exercise: ExerciseAnswers | undefined = exerciseShown.value?.exercise;
+        if (at === undefined || !about || !exercise) {
+            return;
+        }
+        await decide(async (examId) => {
+            const given = await giveFullPoints(exercise.exercise_id, {
+                ...input,
+                observation_id: about.id,
+            });
+            decisions.value.push({
+                key: `points-${given.own_grade_ids.join("-")}`,
+                stop: at,
+                undo: async (id) => {
+                    const back: Review = await takePointsBack(id, given.own_grade_ids);
+                    return about.acknowledged_at === null
+                        ? seeObservation(id, about.id, false)
+                        : back;
+                },
+            });
+            form.value = undefined;
+            options.reviewed(given.review);
+            options.told.points(given.own_grade_ids.length);
+            options.changed();
+            if (about.acknowledged_at === null) {
+                options.reviewed(await seeObservation(examId, about.id, true));
+                unfolded.value = about.id; // stays open: its new points show in the comparison
+            }
         });
     }
 
@@ -297,7 +390,7 @@ export function useReviewing(options: {
         await decide(async () => {
             const saved: AnswerDetail = await saveOwnGrade(shown.answer.sheet_id, own);
             forget(gradeKey(own.ai_grade_id));
-            editing.value = false;
+            form.value = undefined;
             detail.value = saved;
             options.changed();
             goOn(reviewing()?.review);
@@ -309,7 +402,9 @@ export function useReviewing(options: {
         exerciseShown,
         main,
         openBlank,
-        editing,
+        observation,
+        unfold,
+        form,
         busy,
         canTakeBack: computed(() => reviewing() !== undefined && toTakeBack.value !== undefined),
         cameFrom,
@@ -318,10 +413,16 @@ export function useReviewing(options: {
         approve,
         see,
         confirmBlank,
+        gradeAgain,
+        givePoints,
         takeBack,
         saveOwn,
         next: () => {
-            goOn(reviewing()?.review);
+            if (exerciseShown.value && unseen.value.length > 0) {
+                unfolded.value = undefined; // this exercise's next one first
+            } else {
+                goOn(reviewing()?.review);
+            }
         },
     };
 }

@@ -9,6 +9,7 @@ from trace_app.jobs import (
     import_drafts,
     read_names,
     regrade_answer,
+    regrade_exercise,
     render_scans,
 )
 from trace_app.jobs.handler import JobHandler
@@ -19,6 +20,7 @@ HANDLERS: Mapping[str, JobHandler] = {
     read_names.TYPE: read_names.ReadNames(),
     grade_answers.TYPE: grade_answers.GradeAnswers(),
     regrade_answer.TYPE: regrade_answer.RegradeAnswer(),
+    regrade_exercise.TYPE: regrade_exercise.RegradeExercise(),
     exam_import.TYPE: exam_import.ImportExercises(),
     import_drafts.TYPE: import_drafts.DraftExercises(),
     import_drafts.REQUESTED_TYPE: import_drafts.RequestedDrafts(),

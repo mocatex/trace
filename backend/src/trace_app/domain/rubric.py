@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from trace_app.domain.exam_settings import Language
+from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, fits_step
 
 CriterionId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,30}$")]
@@ -65,6 +66,15 @@ class Rubric(_Shape):
     common_mistakes: list[Mistake] = Field(default=[], max_length=50)
     follow_on_errors: Text = ""
     notes: Text = ""
+    clarification: Text = ""
+    """What the teacher added in the review, after seeing the answers, e.g. "Any kind of loop
+    counts": it goes before the rest of the rubric (services/exercise_regrades.py)."""
+
+
+def differ_only_in_clarification(one: JSONObject, other: JSONObject) -> bool:
+    """Of two stored rubrics: the same criteria, so points given on one fit the other."""
+    left, right = ({k: v for k, v in r.items() if k != "clarification"} for r in (one, other))
+    return left == right
 
 
 def new_rubric(language: Language) -> Rubric:

@@ -111,5 +111,12 @@ function criterionNumber(id: string): number | undefined {
             <h3 class="text-sm font-semibold text-highlighted">{{ t("rubric.notes") }}</h3>
             <InlineCode class="text-sm" :text="rubric.notes" />
         </div>
+
+        <div v-if="rubric.clarification" class="flex flex-col gap-2" data-clarification>
+            <h3 class="text-sm font-semibold text-highlighted">
+                {{ t("rubric.clarification") }}
+            </h3>
+            <InlineCode class="text-sm" :text="rubric.clarification" />
+        </div>
     </div>
 </template>

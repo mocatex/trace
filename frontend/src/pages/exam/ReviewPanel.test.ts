@@ -7,11 +7,17 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
 import { fetchAnswerDetail, type AnswerResult, type ExerciseAnswers } from "@/api/grading";
+import { fetchJob, type Job } from "@/api/jobs";
 import {
     approveGrades,
+    fetchComparison,
     fetchReview,
+    giveFullPoints,
+    regradeExercise,
     seeObservation,
     takeBackApprovals,
+    takePointsBack,
+    type Comparison,
     type Review,
     type ReviewItem,
 } from "@/api/review";
@@ -22,6 +28,7 @@ import ReviewPanel from "./ReviewPanel.vue";
 vi.mock("@/api/grading");
 vi.mock("@/api/review");
 vi.mock("@/api/exercises");
+vi.mock("@/api/jobs", { spy: true });
 
 const EXAM = {
     id: 3,
@@ -88,7 +95,42 @@ function review(
                 ...changes,
             },
         ],
+        regrades: [],
     };
+}
+
+/** Answers 1 and 2: the same total, but not on the same criterion. */
+const COMPARISON: Comparison = {
+    criteria: [
+        { id: "k1", description: "Loop", max_points: 2, full: 1, mean: 1.5 },
+        { id: "k2", description: "Output", max_points: 2, full: 2, mean: 2 },
+    ],
+    scored: 2,
+    answers: [1, 2].map((id) => ({
+        sheet_id: id,
+        transcription: `for ${String(id)}`,
+        breakdown: [
+            { criterion_id: "k1", points: id, comment: `why ${String(id)}` },
+            { criterion_id: "k2", points: 2, comment: "" },
+        ],
+        note: null,
+    })),
+    clarification: "",
+    to_ai: 2,
+    compares: false,
+};
+
+/** Two observations; the first names both answers, the second only answer 2. */
+function twoObservations(...seenIds: number[]): ExerciseAnswers["observations"] {
+    const at = (id: number): string | null => (seenIds.includes(id) ? "2026-12-29" : null);
+    return [
+        { ...observation(at(40)), type: "common_mistake", pseudonyms: ["P1", "P2"] },
+        { ...observation(at(41)), id: 41, type: "consistency", pseudonyms: ["P2"] },
+    ];
+}
+
+function job(changes: Partial<Job>): Job {
+    return { id: 9, status: "queued", done: 0, total: 3, error: null, ...changes } as Job;
 }
 
 let wrapper: VueWrapper | undefined;
@@ -107,11 +149,25 @@ async function mountPanel(found: Review): Promise<void> {
     await flushPromises();
 }
 
-async function press(key: string): Promise<void> {
+async function press(key: string, init: KeyboardEventInit = {}): Promise<void> {
     (document.activeElement ?? document.body).dispatchEvent(
-        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
     );
     await flushPromises();
+}
+
+async function click(selector: string): Promise<void> {
+    find(selector)?.click();
+    await flushPromises();
+}
+
+function write(selector: string, value: string): void {
+    const field = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+    if (!field) {
+        throw new Error(`no ${selector}`);
+    }
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function find(selector: string): HTMLElement | null {
@@ -156,6 +212,110 @@ describe("ReviewPanel", () => {
         await press("z");
         expect(takeBackApprovals).toHaveBeenCalledWith(3, [107, 108]);
         expect(find("[data-review-blank]")).not.toBeNull();
+    });
+
+    describe("on an observation", () => {
+        beforeEach(async () => {
+            Element.prototype.scrollIntoView = vi.fn<() => void>(); // jsdom has none
+            vi.mocked(fetchComparison).mockResolvedValue(COMPARISON);
+            await mountPanel(review({}, { observations: twoObservations() }));
+            await click("[data-continue]");
+        });
+        afterEach(() => {
+            Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+        });
+
+        it("compares the answers it names, criterion by criterion", async () => {
+            expect(fetchComparison).toHaveBeenCalledWith(5);
+            expect(find("[data-unfolded='true']")?.dataset.observation).toBe("40");
+            expect(document.querySelectorAll("[data-column]")).toHaveLength(2);
+            expect(find("[data-criterion='k1']")?.dataset.differs).toBe("true");
+            expect(find("[data-criterion='k1']")?.textContent).toContain("why 1");
+            expect(find("[data-criterion='k2']")?.dataset.differs).toBe("false");
+            expect(find("[data-class='k1']")?.textContent).toContain("1 of 2");
+
+            await click("[data-observation='41'] button");
+            expect(find("[data-unfolded='true']")?.dataset.observation).toBe("41");
+            expect(document.querySelectorAll("[data-column]")).toHaveLength(1);
+        });
+
+        it("goes through them one by one when nothing has to change", async () => {
+            vi.mocked(seeObservation).mockResolvedValueOnce(
+                review({}, { observations: twoObservations(40) }),
+            );
+            await press("Enter");
+            expect(seeObservation).toHaveBeenLastCalledWith(3, 40, true);
+            expect(find("[data-unfolded='true']")?.dataset.observation).toBe("41");
+
+            vi.mocked(seeObservation).mockResolvedValueOnce(
+                review({}, { observations: twoObservations(40, 41) }),
+            );
+            await press("Enter");
+            expect(fetchAnswerDetail).toHaveBeenLastCalledWith(1);
+        });
+
+        it("gives full points on a criterion, and takes them back", async () => {
+            await press("p");
+            await press("Enter", { metaKey: true });
+            expect(find("[data-points-error]")).not.toBeNull(); // no criterion chosen
+            await click("[data-choose='k1']");
+            expect(find("[data-gains]")?.textContent).toContain("1 answer");
+            write("[data-sentence]", "Any loop counts.");
+
+            vi.mocked(giveFullPoints).mockResolvedValue({ review: review(), own_grade_ids: [77] });
+            vi.mocked(seeObservation).mockResolvedValue(
+                review({}, { observations: twoObservations(40) }),
+            );
+            await press("Enter", { metaKey: true });
+            expect(giveFullPoints).toHaveBeenCalledWith(5, {
+                criteria: ["k1"],
+                sheet_ids: null,
+                blank: false,
+                comment: "Any loop counts.",
+                observation_id: 40,
+            });
+            expect(seeObservation).toHaveBeenLastCalledWith(3, 40, true);
+            expect(find("[data-points-form]")).toBeNull();
+            expect(find("[data-unfolded='true']")?.dataset.observation).toBe("40");
+
+            vi.mocked(takePointsBack).mockResolvedValue(review());
+            await press("z");
+            expect(takePointsBack).toHaveBeenCalledWith(3, [77]);
+            expect(seeObservation).toHaveBeenLastCalledWith(3, 40, false);
+        });
+
+        it("has the exercise graded again with a comment, and tells what changed", async () => {
+            const running: Review = {
+                ...review({}, { cohort: "to_do" }),
+                regrades: [{ exercise_id: 5, job: job({}) }],
+            };
+            vi.mocked(regradeExercise).mockResolvedValue(running);
+            const answers: ((found: Job) => void)[] = [];
+            vi.mocked(fetchJob).mockReturnValue(
+                new Promise((resolve) => {
+                    answers.push(resolve);
+                }),
+            );
+
+            await press("g");
+            expect(find("[data-regrade-form]")).not.toBeNull();
+            write("[data-comment] textarea, textarea[data-comment]", "Any loop counts.");
+            await press("Enter", { metaKey: true });
+            expect(regradeExercise).toHaveBeenCalledWith(5, {
+                comment: "Any loop counts.",
+                sheet_ids: null,
+            });
+            expect(find("[data-review-observations]")).toBeNull(); // nothing else is left
+            expect(find("[data-regrade-progress]")?.textContent).toContain("Exercise 1");
+
+            vi.mocked(fetchReview).mockResolvedValue(
+                review({}, { answers: [answer(1, { points: 4 }), answer(2, { points: 4 })] }),
+            );
+            answers[0]?.(job({ status: "done", done: 3 }));
+            await flushPromises();
+            expect(find("[data-regrade-progress]")).toBeNull();
+            expect(document.body.textContent).toContain("More points: 2 · fewer: 0");
+        });
     });
 
     it("comes back to the blank answers from one opened there", async () => {

@@ -708,7 +708,9 @@
         "draftSchemePlaceholder": "e.g.\n2 P: loop runs from 1 to 10\n1 P: each number printed\n−0.5 per syntax error",
         "draftFromText": "The AI turns your scheme into the rubric as you wrote it and notes anything that doesn't add up. It also checks the task and sample solution.",
         "draftFromTask": "Without a scheme, the AI drafts the rubric from the task, the sample solution and the points. It also checks both.",
-        "draftStart": "Start drafting"
+        "draftStart": "Start drafting",
+        "clarification": "Added in the review",
+        "clarificationHint": "Your comment from the review of an earlier exam. It counts before the rest of the rubric."
     },
     "settings": {
         "appearance": "Appearance",
@@ -1052,7 +1054,13 @@
         "grade_out_of_date": "Some of these AI grades are out of date: have the AI grade those answers again first.",
         "grade_failed": "The AI has no points for some of these answers: enter your own.",
         "answer_has_own_points": "Some of these answers already have your own points.",
-        "reason_missing": "Say why you changed the AI's points."
+        "reason_missing": "Say why you changed the AI's points.",
+        "exercise_regrade_running": "This exercise is already being graded again.",
+        "comment_unchanged": "The rubric says this already: change the comment first.",
+        "note_too_long": "Together with the note an answer already has, the comment is too long.",
+        "criterion_unknown": "The rubric doesn't have this criterion any more. Load the page again.",
+        "nobody_gains": "All of these answers already have full points there.",
+        "points_replaced": "An answer has other points since, so this can't be taken back."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1573,6 +1581,12 @@
             "to_do": "Not made yet",
             "done": "Done",
             "failed": "No usable result"
+        },
+        "questions": {
+            "common_mistake": "Is it a mistake, or did the task not say it clearly? The AI names only examples: look at the whole class too.",
+            "ambiguous_question": "Some understood the task differently. Should their way count too?",
+            "rubric_gap": "The rubric doesn't say how to grade this. What should count?",
+            "consistency": "Alike answers with different points. Which points are right?"
         }
     },
     "calibration": {
@@ -1658,7 +1672,8 @@
         },
         "note": "Note for yourself",
         "markSeen": "Mark as seen",
-        "seen": "Seen"
+        "seen": "Seen",
+        "approveOwn": "Points are right"
     },
     "notes": {
         "gradeAgain": "Grade again",
@@ -1674,5 +1689,59 @@
         "queued": "In line to be graded again …",
         "waiting": "To be graded again. {state}",
         "failed": "Grading it again failed"
+    },
+    "compare": {
+        "whose": "Which answers",
+        "named": "Named ({n})",
+        "class": "Whole class ({n})",
+        "shows": "What the comparison shows",
+        "picture": "Picture",
+        "text": "Text",
+        "criterion": "Criterion",
+        "answerRow": "Answer",
+        "textRow": "What the AI read",
+        "wholeClass": "Whole class",
+        "pick": "Select copy {n}",
+        "open": "Open copy {n}",
+        "differs": "Points differ",
+        "full": "{n} of {of} with full points",
+        "mean": "Average {points} of {max}",
+        "total": "Total",
+        "pointsShort": "P"
+    },
+    "observationActions": {
+        "nothing": "Nothing to change",
+        "regrade": "Grade again with a comment",
+        "points": "Give full points",
+        "send": "Grade again",
+        "give": "Give full points",
+        "whom": "For whom?",
+        "everyone": "Everyone",
+        "picked": "Only the {n} selected answer | Only the {n} selected answers",
+        "nonePicked": "Select answers in the comparison first.",
+        "comment": "What should count?",
+        "commentHelp": "Never a name: the comment goes to the AI.",
+        "commentPlaceholder": "e.g. I didn't ask for a for loop: any kind of loop gets full points.",
+        "commentMissing": "Write what the AI should do differently.",
+        "calls": "{n} AI call | {n} AI calls",
+        "regradeEveryone": "{calls}. Your comment becomes part of the rubric.",
+        "regradePicked": "{calls}. Your comment goes only with these answers; the rubric stays as it is.",
+        "regradeNote": "Your own points stay. Answers you approved have to be checked again once they're regraded.",
+        "regrading": "Exercise {label} is being graded again",
+        "goOn": "You can go on with the rest meanwhile.",
+        "regraded": "Exercise {label} is graded again",
+        "regradedChanges": "More points: {more} · fewer: {fewer}",
+        "onWhat": "Full points on",
+        "whole": "The whole exercise",
+        "criteriaMissing": "Choose at least one criterion.",
+        "pointsEveryone": "Every answer that has fewer points there now.",
+        "pointsPicked": "The other answers keep their points.",
+        "blankToo": "Also the {n} blank answer | Also the {n} blank answers",
+        "sentence": "Sentence for the students",
+        "sentencePlaceholder": "e.g. Any kind of loop counts here.",
+        "sentenceHelp": "Replaces the AI's comment where points are added. Empty: that comment is removed.",
+        "gains": "No answer gets more points. | {n} answer gets more points, nobody loses any. | {n} answers get more points, nobody loses any.",
+        "given": "{n} answer has more points now | {n} answers have more points now",
+        "regradedSame": "No points changed."
     }
 }

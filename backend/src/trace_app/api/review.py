@@ -15,10 +15,12 @@ from trace_app.api.grading import (
     answer_result,
     exercise_answers_out,
 )
+from trace_app.api.jobs import JobOut
 from trace_app.db.models.exam import Exam
+from trace_app.domain.jobs import FINISHED, JobStatus
 from trace_app.domain.points import Points
 from trace_app.domain.review import OverrideReason, ReviewReason, ReviewState
-from trace_app.services import cohort, grading_results, review
+from trace_app.services import cohort, exercise_regrades, grading_results, review
 from trace_app.services.exams import get_exam
 from trace_app.services.review import OwnPoints
 
@@ -45,6 +47,14 @@ class ReviewOut(BaseModel):
     """By copy and exercise."""
     exercises: list[ExerciseAnswersOut]
     """Form by form, in their order, with every answer and the AI's observations."""
+    regrades: list[ExerciseRegradeOut]
+    """Exercises being graded again from here."""
+
+
+class ExerciseRegradeOut(BaseModel):
+    exercise_id: int
+    job: JobOut
+    """Not finished yet; or failed, while its answers still wait for their new grade."""
 
 
 @router.get(path="/exams/{exam_id}/review")
@@ -71,6 +81,18 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
             exercise_answers_out(exercise, answers[exercise.id], cohorts[exercise.id])
             for form in exam.forms
             for exercise in form.exercises
+        ],
+        regrades=[
+            ExerciseRegradeOut(exercise_id=exercise_id, job=JobOut.model_validate(obj=job))
+            for exercise_id, job in exercise_regrades.latest_jobs(session, exam_id).items()
+            if job.status not in FINISHED
+            or (
+                job.status == JobStatus.FAILED
+                and (
+                    cohorts[exercise_id].state in cohort.OPEN
+                    or any(r.state == "stale" for r in answers[exercise_id])
+                )
+            )
         ],
     )
 

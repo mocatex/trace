@@ -2569,6 +2569,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exercises/{exercise_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Answers
+         * @description Every answer to the exercise with its points per criterion, and the class's on each.
+         */
+        get: operations["compare_answers_api_exercises__exercise_id__comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/regrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regrade Exercise
+         * @description The AI grades the exercise again with the teacher's comment, then compares the class
+         *     again. 409 `exercise_regrade_running`, `note_names_student`, `comment_unchanged`,
+         *     `answer_blank`, `note_too_long`, `grader_unavailable`, `exam_not_in_review`.
+         */
+        post: operations["regrade_exercise_api_exercises__exercise_id__regrade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exercises/{exercise_id}/full-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Full Points
+         * @description Full points on these criteria, as the teacher's own points; nobody loses any. 409
+         *     `criterion_unknown`, `grade_out_of_date`, `nobody_gains`, `exam_not_in_review`.
+         */
+        post: operations["give_full_points_api_exercises__exercise_id__full_points_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/review/own-grades/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Points Back
+         * @description Takes own points back: what the answers had before counts again. 409 `points_replaced`,
+         *     `exam_not_in_review`.
+         */
+        post: operations["take_points_back_api_exams__exam_id__review_own_grades_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -3038,6 +3122,39 @@ export interface components {
             difference: number;
             /** Point Step */
             point_step: number;
+        };
+        /** ComparisonAnswerOut */
+        ComparisonAnswerOut: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Transcription */
+            transcription: string;
+            /** Breakdown */
+            breakdown: components["schemas"]["ComparisonPointsOut"][];
+            /** Note */
+            note: string | null;
+        };
+        /** ComparisonCriterionOut */
+        ComparisonCriterionOut: {
+            /** Id */
+            id: string;
+            /** Description */
+            description: string;
+            /** Max Points */
+            max_points: number;
+            /** Full */
+            full: number;
+            /** Mean */
+            mean: number | null;
+        };
+        /** ComparisonPointsOut */
+        ComparisonPointsOut: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Points */
+            points: number;
+            /** Comment */
+            comment: string;
         };
         /**
          * ConnectionReport
@@ -3569,6 +3686,24 @@ export interface components {
             /** Extra Pages */
             extra_pages: components["schemas"]["ExtraPagesOut"][];
         };
+        /**
+         * ExerciseComparisonOut
+         * @description An exercise's answers side by side, by criterion of its rubric.
+         */
+        ExerciseComparisonOut: {
+            /** Criteria */
+            criteria: components["schemas"]["ComparisonCriterionOut"][];
+            /** Scored */
+            scored: number;
+            /** Answers */
+            answers: components["schemas"]["ComparisonAnswerOut"][];
+            /** Clarification */
+            clarification: string;
+            /** To Ai */
+            to_ai: number;
+            /** Compares */
+            compares: boolean;
+        };
         /** ExerciseEvaluationOut */
         ExerciseEvaluationOut: {
             /** Exercise Id */
@@ -3678,6 +3813,19 @@ export interface components {
             readonly task_html: string;
             /** Sample Solution Html */
             readonly sample_solution_html: string;
+        };
+        /** ExerciseRegradeIn */
+        ExerciseRegradeIn: {
+            /** Comment */
+            comment: string;
+            /** Sheet Ids */
+            sheet_ids?: number[] | null;
+        };
+        /** ExerciseRegradeOut */
+        ExerciseRegradeOut: {
+            /** Exercise Id */
+            exercise_id: number;
+            job: components["schemas"]["JobOut"];
         };
         /** ExerciseResultOut */
         ExerciseResultOut: {
@@ -3904,6 +4052,31 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+        };
+        /** FullPointsIn */
+        FullPointsIn: {
+            /** Criteria */
+            criteria: string[];
+            /** Sheet Ids */
+            sheet_ids?: number[] | null;
+            /**
+             * Blank
+             * @default false
+             */
+            blank: boolean;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /** Observation Id */
+            observation_id?: number | null;
+        };
+        /** FullPointsOut */
+        FullPointsOut: {
+            review: components["schemas"]["ReviewOut"];
+            /** Own Grade Ids */
+            own_grade_ids: number[];
         };
         /** GradeOut */
         GradeOut: {
@@ -4496,6 +4669,11 @@ export interface components {
              */
             created_at: string;
         };
+        /** OwnGradesIn */
+        OwnGradesIn: {
+            /** Own Grade Ids */
+            own_grade_ids: number[];
+        };
         /** PageOut */
         PageOut: {
             /** Id */
@@ -4732,6 +4910,8 @@ export interface components {
             items: components["schemas"]["ReviewItemOut"][];
             /** Exercises */
             exercises: components["schemas"]["ExerciseAnswersOut"][];
+            /** Regrades */
+            regrades: components["schemas"]["ExerciseRegradeOut"][];
         };
         /** @enum {string} */
         ReviewReason: "flag" | "consistency" | "sample";
@@ -4764,6 +4944,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Clarification
+             * @default
+             */
+            clarification: string;
         };
         /** Rubric */
         "Rubric-Output": {
@@ -4792,6 +4977,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Clarification
+             * @default
+             */
+            clarification: string;
         };
         /** RubricVersionOut */
         RubricVersionOut: {
@@ -12143,6 +12333,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_answers_api_exercises__exercise_id__comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseComparisonOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regrade_exercise_api_exercises__exercise_id__regrade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExerciseRegradeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_full_points_api_exercises__exercise_id__full_points_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullPointsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullPointsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_points_back_api_exams__exam_id__review_own_grades_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnGradesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
                 };
             };
             /** @description Not Found */

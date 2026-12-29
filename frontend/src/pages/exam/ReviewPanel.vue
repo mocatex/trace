@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
+import { FINISHED } from "@/api/jobs";
 import {
     approveGrades,
     fetchReview,
@@ -22,7 +23,9 @@ import {
 import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
 import BlankAnswers from "@/components/BlankAnswers.vue";
 import CohortObservations from "@/components/CohortObservations.vue";
+import JobProgress from "@/components/JobProgress.vue";
 import ReviewAnswerCard from "@/components/ReviewAnswerCard.vue";
+import { useExerciseRegrades } from "@/composables/useExerciseRegrades";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
 import { showNames, whose } from "@/results";
@@ -74,13 +77,22 @@ const next = computed<Stop | undefined>(
     () => review.data.value && nextOpen(steps.value, review.data.value),
 );
 
-/** What the panel shows, and the order ← and → go through. */
+/** What the panel shows, and the order ← and → go through: the guided review as it is now (an
+ * exercise graded again brings new stops), unless it was opened from a list of its own. */
 const shown = ref<Stop>();
-const order = ref<Stop[]>([]);
-function open(stop: Stop, among: Stop[]): void {
-    order.value = among.includes(stop) ? among : [stop];
+const ownList = ref<Stop[]>();
+const order = computed<Stop[]>(() => ownList.value ?? steps.value);
+function open(stop: Stop, among?: Stop[]): void {
+    ownList.value = (among ?? steps.value).includes(stop) ? among : [stop];
     shown.value = stop;
 }
+
+const { finished: regraded } = useExerciseRegrades(review.data, () => review.reload());
+
+function labelOf(exerciseId: number): string {
+    return review.data.value?.exercises.find((e) => e.exercise_id === exerciseId)?.label ?? "";
+}
+
 const reviewing = computed<Reviewing | undefined>(
     () => review.data.value && { examId: props.exam.id, review: review.data.value, goOn: true },
 );
@@ -179,12 +191,12 @@ function checkedIn(group: ReviewGroup): number {
                         size="lg"
                         icon="i-lucide-play"
                         :label="
-                            left === steps.length
+                            progress.checked + progress.seen === 0
                                 ? t('review.start')
                                 : t('review.continue', { n: left })
                         "
                         data-continue
-                        @click="open(next, steps)"
+                        @click="open(next)"
                     />
                 </div>
                 <p
@@ -203,6 +215,16 @@ function checkedIn(group: ReviewGroup): number {
                     />
                 </p>
             </section>
+
+            <JobProgress
+                v-for="{ exercise_id: id, job } in review.data.value?.regrades"
+                :key="job.id"
+                :job-id="job.id"
+                :title="t('observationActions.regrading', { label: labelOf(id) })"
+                :unfinished="!FINISHED.includes(job.status)"
+                data-regrade-progress
+                @finished="(ended) => void regraded(id, ended)"
+            />
 
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <UTabs
@@ -271,7 +293,7 @@ function checkedIn(group: ReviewGroup): number {
                         <ReviewAnswerCard
                             :of="found"
                             :by-student="orderBy === 'student'"
-                            @open="open(found.item.sheet_id, steps)"
+                            @open="open(found.item.sheet_id)"
                         />
                     </li>
                 </ul>
