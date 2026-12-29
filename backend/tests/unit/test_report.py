@@ -14,6 +14,7 @@ from trace_app.domain import markdown
 from trace_app.domain.veto_file import VetoFile, is_reason
 from trace_app.reports.render import (
     Contest,
+    Regraded,
     Report,
     ReportCriterion,
     ReportExercise,
@@ -43,6 +44,7 @@ EXERCISE = ReportExercise(
     ],
     feedback="Good start.",
 )
+CONTEST = Contest(token="kT3vX9aQ2m", hand_in="Upload it in Teams.", deadline=None)
 REPORT = Report(
     language="en",
     address="sie",
@@ -58,7 +60,7 @@ REPORT = Report(
     top_points=Decimal(4),
     mark=Decimal("4.13"),
     exercises=[EXERCISE],
-    contest=Contest(token="kT3vX9aQ2m", hand_in="Upload it in Teams.", deadline=None),
+    contest=CONTEST,
 )
 FIXTURES: Path = Path(__file__).parents[1] / "fixtures" / "reports"
 
@@ -147,6 +149,25 @@ def test_a_german_report_addresses_the_student_like_the_feedback(
     assert "Provisorische, KI-gestützte Bewertung" in text
 
 
+def test_the_final_report_shows_what_was_graded_again() -> None:
+    again = replace(EXERCISE, regraded=Regraded("Line 2 <is> right", Decimal("1.50")))
+    html: str = render(replace(REPORT, contest=None, exercises=[again, EXERCISE]))
+    text: str = body(html)
+    for part in (
+        "Final assessment, AI-assisted",
+        "2.5 of 4 points Graded again",
+        "Line 2 &lt;is&gt; right",
+        "In the first report: 1.5 of 4 points.",
+        "Your teacher&#39;s answer Good start.",
+        "Feedback Good start.",
+        "This is the final result.",
+    ):
+        assert part in text, part
+    assert "rovisional," not in text
+    assert "contest-" not in html[html.index("<main>") :]
+    assert "katex.render" in html
+
+
 def test_what_is_missing_in_a_preview() -> None:
     open_one = replace(EXERCISE, points=None, criteria=[], feedback="", transcription="")
     text: str = body(render(replace(REPORT, mark=None, exercises=[open_one], preview=True)))
@@ -163,7 +184,7 @@ def test_fewer_points_than_the_maximum_for_a_6_are_explained() -> None:
 
 def test_a_deadline_is_named_once_there_is_one() -> None:
     assert "You can contest until 10 November 2026." in body(
-        render(replace(REPORT, contest=replace(REPORT.contest, deadline=date(2026, 11, 10))))
+        render(replace(REPORT, contest=replace(CONTEST, deadline=date(2026, 11, 10))))
     )
 
 
@@ -178,7 +199,7 @@ def test_the_form_s_script_is_tested_on_the_page_a_report_has() -> None:
     report = replace(
         REPORT,
         exercises=[EXERCISE, replace(EXERCISE, id=15, label="2a", title="<Classes>")],
-        contest=replace(REPORT.contest, deadline=date(2026, 11, 10)),
+        contest=replace(CONTEST, deadline=date(2026, 11, 10)),
     )
     html: str = render(report)
     page: str = html[html.index("<main>") : html.index("<script>")]

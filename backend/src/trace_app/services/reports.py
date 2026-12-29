@@ -7,7 +7,7 @@ these reports, also when a file is made again later.
 """
 
 import io
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -29,6 +29,7 @@ from trace_app.domain.rubric import Criterion, Rubric
 from trace_app.domain.veto_file import PREVIEW_TOKEN
 from trace_app.reports.render import (
     Contest,
+    Regraded,
     Report,
     ReportCriterion,
     ReportExercise,
@@ -44,6 +45,7 @@ from trace_app.services.grading_results import AnswerResult, answers_by_exercise
 from trace_app.services.released import check_exam_open
 from trace_app.services.review import check_in_review
 from trace_app.services.totals import CopyTotal, copy_totals
+from trace_app.services.veto_items import items_of
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
 
@@ -60,9 +62,9 @@ class ReportCopy:
     variant: str | None
 
 
-def report_copies(session: Session, exam: Exam) -> list[ReportCopy]:
-    """Every copy that gets a report, by copy number."""
-    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=False)
+def report_copies(session: Session, exam: Exam, *, vetoes: bool = False) -> list[ReportCopy]:
+    """Every copy that gets a report, by copy number; `vetoes`: with the final results."""
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=vetoes)
     first: dict[int, AnswerResult] = {}
     for results in answers.values():
         for result in results:
@@ -145,9 +147,41 @@ class _Draft:
 def make_reports(
     session: Session, data_dir: DataDir, exam: Exam, contests: Mapping[int, Contest | None]
 ) -> Iterator[tuple[int, str]]:
-    """The HTML of these copies' reports, with their copy ids; None instead of a contest form:
-    a preview. Reads everything first and ends the session's transaction."""
-    drafts: list[_Draft] = _drafts(session, data_dir, exam, contests)
+    """The HTML of these copies' first reports, with their copy ids; None instead of a contest
+    form: a preview. Reads everything first and ends the session's transaction."""
+    return _finished(session, data_dir, _drafts(session, data_dir, exam, contests))
+
+
+def make_final_reports(
+    session: Session, data_dir: DataDir, exam: Exam, copy_ids: Collection[int]
+) -> Iterator[tuple[int, str]]:
+    """`make_reports` for the final ones: with what was graded again after a veto, without the
+    form, and without the message that came with the first report."""
+    drafts: list[_Draft] = _drafts(
+        session, data_dir, exam, dict.fromkeys(copy_ids), vetoes=_vetoes(session, exam)
+    )
+    return _finished(session, data_dir, drafts)
+
+
+type _Vetoes = Mapping[tuple[int, int], Regraded]
+"""By copy and exercise."""
+
+
+def _vetoes(session: Session, exam: Exam) -> _Vetoes:
+    before: dict[tuple[int, int], Decimal | None] = {
+        (result.answer.sheet.submission_id, exercise_id): result.counting_points
+        for exercise_id, results in answers_by_exercise(session, exam, vetoes=False).items()
+        for result in results
+    }
+    return {
+        (key := (item.submission_id, item.exercise_id)): Regraded(item.reason, before[key])
+        for item in items_of(session, exam.id)
+    }
+
+
+def _finished(
+    session: Session, data_dir: DataDir, drafts: list[_Draft]
+) -> Iterator[tuple[int, str]]:
     end_transaction(session)
 
     def finish(draft: _Draft) -> tuple[int, str]:
@@ -162,9 +196,15 @@ def make_reports(
 
 
 def _drafts(
-    session: Session, data_dir: DataDir, exam: Exam, contests: Mapping[int, Contest | None]
+    session: Session,
+    data_dir: DataDir,
+    exam: Exam,
+    contests: Mapping[int, Contest | None],
+    vetoes: _Vetoes | None = None,
 ) -> list[_Draft]:
-    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=False)
+    """`vetoes`: for the final reports; None for the first ones."""
+    final: bool = vetoes is not None
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=final)
     settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
     scale: GradeScaleSettings = GradeScaleSettings.model_validate(obj=exam.grade_scale)
     variants: dict[int, str | None] = _variants(exam)
@@ -195,14 +235,22 @@ def _drafts(
             exam_code=exam.exam_code,
             course=f"{course.module.code} · {course.school_class.name}",
             variant=variants[results[0][0].id],
-            message=exam.report_message,
+            message="" if final else exam.report_message,
             points=total.points,
             max_points=total.max_points,
             top_points=scale.points_for_top_mark or total.max_points,
             mark=total.mark,
-            exercises=[_exercise(e, r, rubrics, texts[e.id]) for e, r in results],
-            contest=contest or Contest(PREVIEW_TOKEN, hand_in_of(exam), deadline=None),
-            preview=contest is None,
+            exercises=[
+                replace(
+                    _exercise(e, r, rubrics, texts[e.id]),
+                    regraded=(vetoes or {}).get((total.copy_id, e.id)),
+                )
+                for e, r in results
+            ],
+            contest=None
+            if final
+            else contest or Contest(PREVIEW_TOKEN, hand_in_of(exam), deadline=None),
+            preview=contest is None and not final,
         )
         parts: list[Sequence[Part]] = [result.answer.parts for _, result in results]
         drafts.append(_Draft(total.copy_id, report, parts))

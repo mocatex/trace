@@ -64,6 +64,10 @@ class DataDir:
         """An exam's student reports after the release, one HTML file per student."""
         return self.root / "reports" / exam_code / "provisional"
 
+    def final_reports(self, exam_code: str) -> Path:
+        """An exam's final reports, once it's finished."""
+        return self.root / "reports" / exam_code / "final"
+
     @property
     def models(self) -> Path:
         """Downloaded models: the name reader's, downloaded on first use."""

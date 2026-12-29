@@ -18,6 +18,7 @@ from trace_app.db.models.exam import Exam
 from trace_app.domain.points import Points, PositivePoints
 from trace_app.services import veto_regrades, vetoes
 from trace_app.services.exams import get_exam
+from trace_app.services.release import reports_of
 from trace_app.services.review import OwnPoints
 from trace_app.services.scans import copies_in_strip_order
 from trace_app.services.veto_regrades import Contested, Overview, ToRegrade, VetoState
@@ -65,6 +66,8 @@ class VetoesOut(BaseModel):
     """In the exam's order, then by copy number."""
     marks: list[MarkChangeOut]
     """The copies whose contested exercises are all compared."""
+    contest_until: date | None
+    """The last day anyone can contest; None: no deadline is set."""
 
 
 class VetoTextIn(BaseModel):
@@ -105,6 +108,10 @@ def get_vetoes(exam_id: int, session: SessionDep) -> VetoesOut:
     return VetoesOut(
         items=[_item_out(c) for c in found.items],
         marks=[MarkChangeOut.model_validate(obj=m) for m in found.marks],
+        contest_until=max(
+            (r.deadline for r in reports_of(session, exam_id) if r.deadline is not None),
+            default=None,
+        ),
     )
 
 
@@ -119,6 +126,7 @@ def import_vetoes(exam_id: int, body: VetoImportIn, session: SessionDep) -> Veto
         results=[ImportResultOut.model_validate(obj=r) for r in results],
         items=now.items,
         marks=now.marks,
+        contest_until=now.contest_until,
     )
 
 

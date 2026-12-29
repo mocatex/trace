@@ -1,3 +1,4 @@
+{% set final = report.contest is none %}
 {# The deadline; once it has passed, the script shows the second line instead. #}
 {% macro until() %}
 {% if deadline is not none %}
@@ -56,7 +57,7 @@
       <p class="big">{{ report.points | points }}<span class="max"> / {{ report.max_points | points }}</span></p>
     </div>
   </div>
-  <p><span class="tag">{{ t.provisional_long }}</span></p>
+  <p><span class="tag">{{ t.final_long if final else t.provisional_long }}</span></p>
   {% if report.mark is none %}
   <p class="quiet">{{ t.missing }}</p>
   {% elif report.top_points < report.max_points %}
@@ -72,30 +73,34 @@
 {% endif %}
 
 <table class="overview">
-  <thead><tr><th>{{ t.exercise }}</th><th class="number">{{ t.points }}</th><th class="pick" data-form hidden>{{ t.contest }}</th></tr></thead>
+  <thead><tr><th>{{ t.exercise }}</th><th class="number">{{ t.points }}</th>{% if not final %}<th class="pick" data-form hidden>{{ t.contest }}</th>{% endif %}</tr></thead>
   <tbody>
   {% for exercise in report.exercises %}
   <tr>
     <td><a href="#exercise-{{ loop.index }}" aria-label="{{ t.jump.format(label=exercise.label) }}"><strong>{{ exercise.label }}</strong>{% if exercise.title %} {{ exercise.title }}{% endif %}</a></td>
     <td class="number">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ exercise.points | points }} / {{ exercise.max_points | points }}{% endif %}</td>
+    {% if not final %}
     <td class="pick" data-form hidden><input type="checkbox" data-contest="{{ exercise.id }}" aria-label="{{ t.contest }}: {{ t.exercise }} {{ exercise.label }}"></td>
+    {% endif %}
   </tr>
   {% endfor %}
   </tbody>
-  <tfoot><tr><th>{{ t.total }}</th><th class="number">{{ report.points | points }} / {{ report.max_points | points }}</th><th class="pick" data-form hidden></th></tr></tfoot>
+  <tfoot><tr><th>{{ t.total }}</th><th class="number">{{ report.points | points }} / {{ report.max_points | points }}</th>{% if not final %}<th class="pick" data-form hidden></th>{% endif %}</tr></tfoot>
 </table>
+{% if not final %}
 <div class="quiet hint">
   <p data-no-form>{{ t.needs_browser }}</p>
   <p data-form hidden>{{ t.contest_hint }}</p>
   {{ until() }}
 </div>
+{% endif %}
 
 {% for exercise in report.exercises %}
 {% set exercise_number = loop.index %}
 <article id="exercise-{{ exercise_number }}">
   <div class="head">
     <h2>{{ t.exercise }} {{ exercise.label }}{% if exercise.title %} <span class="title">{{ exercise.title }}</span>{% endif %}</h2>
-    <p class="score">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ t.of.format(points=exercise.points | points, max=exercise.max_points | points) }}{% endif %} <span class="tag">{{ t.provisional }}</span></p>
+    <p class="score">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ t.of.format(points=exercise.points | points, max=exercise.max_points | points) }}{% endif %}{% if not final %} <span class="tag">{{ t.provisional }}</span>{% elif exercise.regraded %} <span class="tag">{{ t.regraded }}</span>{% endif %}</p>
   </div>
 
   {% if exercise.task %}
@@ -119,7 +124,7 @@
   {% if exercise.transcription %}
   <details>
     <summary>{{ t.read }}</summary>
-    <p class="quiet">{{ t.read_hint }}</p>
+    <p class="quiet">{{ t.read_hint_final if final else t.read_hint }}</p>
     <pre class="read">{{ exercise.transcription }}</pre>
   </details>
   {% endif %}
@@ -141,8 +146,15 @@
   </ul>
   {% endif %}
 
+  {% if exercise.regraded %}
+  <h3>{{ t.your_reason }}</h3>
+  <p class="lines">{{ exercise.regraded.reason }}</p>
+  {% if exercise.regraded.before is not none %}
+  <p class="quiet">{{ t.before.format(points=exercise.regraded.before | points, max=exercise.max_points | points) }}</p>
+  {% endif %}
+  {% endif %}
   {% if exercise.feedback %}
-  <h3>{{ t.feedback }}</h3>
+  <h3>{{ t.reply if exercise.regraded else t.feedback }}</h3>
   <p class="feedback lines">{{ exercise.feedback | code }}</p>
   {% endif %}
 
@@ -153,14 +165,16 @@
   </details>
   {% endif %}
 
+  {% if not final %}
   {{ contest(exercise, t.contest_this) }}
+  {% endif %}
 </article>
 {% endfor %}
 
 <section class="rules">
   <h2>{{ t.rules_title }}</h2>
   <ul>
-    {% for rule in t.rules %}
+    {% for rule in (t.final_rules if final else t.rules) %}
     <li>{{ rule }}</li>
     {% endfor %}
   </ul>
@@ -168,6 +182,7 @@
 <footer class="quiet">{{ report.exam_code }} · TRACE</footer>
 </main>
 
+{% if not final %}
 <div class="bar" id="contest-bar" hidden>
   <p id="contest-count" role="status"></p>
   <button type="button" id="contest-check">{{ t.check }}</button>
@@ -193,12 +208,18 @@
   <p class="done" id="contest-done" role="status" hidden></p>
   <textarea class="read" id="contest-text" rows="8" readonly hidden aria-label="{{ t.copy }}"></textarea>
 </dialog>
+{% endif %}
 {% if katex_js is not none %}
 <script>{{ katex_js }}</script>
 {% endif %}
+{% if not final %}
 <script type="application/json" id="contest-form">{{ form | tojson }}</script>
 <script>
 {% include "report.js" %}
+</script>
+{% endif %}
+<script>
+{% include "page.js" %}
 </script>
 </body>
 </html>

@@ -149,12 +149,7 @@ def set_deadline(
 @router.get(path="/exams/{exam_id}/reports.zip", response_class=Response)
 def download_reports(exam_id: int, session: SessionDep, data_dir: DataDirDep) -> Response:
     """All reports in one file. 409 `exam_not_released`."""
-    file: ReportFile = release.all_files(session, data_dir, exam_id)
-    return Response(
-        content=file.content,
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{file.name}"'},
-    )
+    return zip_response(release.all_files(session, data_dir, exam_id))
 
 
 @router.put(path="/exams/{exam_id}/reports/sent")
@@ -181,10 +176,22 @@ def get_report(
     it, as it would be now. 409 `exam_not_in_review` before that."""
     file: ReportFile | None = release.report_file(session, data_dir, copy_id)
     if file is not None:
-        shown: str = "attachment" if download else "inline"
-        named: dict[str, str] = {"Content-Disposition": f'{shown}; filename="{file.name}"'}
-        return HTMLResponse(content=file.content, headers=HEADERS | named)
+        return file_response(file, download)
     return HTMLResponse(content=reports.preview(session, data_dir, copy_id), headers=HEADERS)
+
+
+def file_response(file: ReportFile, download: bool) -> HTMLResponse:
+    shown: str = "attachment" if download else "inline"
+    named: dict[str, str] = {"Content-Disposition": f'{shown}; filename="{file.name}"'}
+    return HTMLResponse(content=file.content, headers=HEADERS | named)
+
+
+def zip_response(file: ReportFile) -> Response:
+    return Response(
+        content=file.content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{file.name}"'},
+    )
 
 
 def _copy_out(copy: ReportCopy, report: Report | None) -> ReportCopyOut:

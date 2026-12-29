@@ -1072,7 +1072,11 @@
         "copies_contested": "Lernende fechten schon Aufgaben aus diesen Berichten an: Die Freigabe lässt sich nicht mehr zurücknehmen.",
         "veto_regraded": "Diese Aufgabe hast du schon neu bewertet.",
         "veto_compared": "Die bisherigen Punkte wurden schon gezeigt: Die neuen lassen sich nicht mehr ändern.",
-        "vetoes_open": "Es sind noch nicht alle angefochtenen Antworten neu bewertet."
+        "vetoes_open": "Es sind noch nicht alle angefochtenen Antworten neu bewertet.",
+        "exam_final": "Die Prüfung ist abgeschlossen. Öffne sie zuerst wieder.",
+        "exam_not_final": "Die Prüfung ist noch nicht abgeschlossen.",
+        "vetoes_not_compared": "Vergleiche zuerst die neuen Punkte mit den bisherigen.",
+        "late_exam_open": "Eine Nachprüfung ist noch unterwegs."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1867,7 +1871,8 @@
         "download": "Datei",
         "downloadOf": "Bericht von {name} herunterladen",
         "downloadAll": "Alle herunterladen (ZIP)",
-        "releasedHint": "So bekommt ihn die Person"
+        "releasedHint": "So bekommt ihn die Person",
+        "finalHint": "Das sind die ersten, provisorischen Berichte. Die endgültigen Ergebnisse stehen bei den Anfechtungen."
     },
     "contested": {
         "open": "Anfechtungen öffnen",
@@ -1917,5 +1922,42 @@
         "compareText": "Du siehst dann für jede Antwort die bisherigen und die neuen Punkte. Die neuen Punkte gelten ab dann und lassen sich nicht mehr korrigieren.",
         "marks": "Noten nach der Anfechtung",
         "marksInfo": "Links die Note im ersten Bericht, rechts die neue. Die ersten Berichte ändern sich nicht."
+    },
+    "final": {
+        "title": "Prüfung abschliessen",
+        "help": "Danach gelten die Ergebnisse als endgültig, und du siehst alle Noten mit Namen. TRACE erstellt für jede Person einen Schlussbericht.",
+        "finish": "Abschliessen",
+        "finishTitle": "Prüfung abschliessen?",
+        "finishText": "TRACE erstellt die Schlussberichte, und die Prüfung lässt sich nur noch lesen. Falls nötig, kannst du sie wieder öffnen.",
+        "finished": "Prüfung abgeschlossen",
+        "open": "{n} angefochtene Antwort ist noch nicht neu bewertet | {n} angefochtene Antworten sind noch nicht neu bewertet",
+        "notCompared": "Vergleiche zuerst die neuen Punkte mit den bisherigen: Erst dann zählen sie",
+        "lateExam": "Eine Nachprüfung ist noch unterwegs",
+        "noDeadline": "Es ist keine Frist zum Anfechten gesetzt",
+        "deadlineAhead": "Lernende können noch bis {date} anfechten",
+        "unsent": "{n} Bericht ist nicht als verschickt abgehakt | {n} Berichte sind nicht als verschickt abgehakt",
+        "list": "Endgültige Ergebnisse",
+        "listInfo": "Zuerst alle, die etwas angefochten haben: Nur in ihrem Schlussbericht steht etwas Neues, darum hakst du nur diese als verschickt ab.",
+        "contested": "Angefochten",
+        "absent": "abwesend",
+        "report": "Schlussbericht",
+        "downloadAll": "Schlussberichte (ZIP)",
+        "sentToAll": "Alle Schlussberichte nach einer Anfechtung verschickt",
+        "reopen": "Wieder öffnen",
+        "reopenTitle": "Prüfung wieder öffnen?",
+        "reopenText": "Du kannst dann weitere Anfechtungen übernehmen. Die Schlussberichte werden gelöscht und beim nächsten Abschluss neu erstellt.",
+        "reopenSent": "Schon verschickt an: {names}.",
+        "copy": "Für Excel kopieren",
+        "copyChoose": "Auswählen, was kopiert wird",
+        "copyWhat": {
+            "namesAndMarks": "Nur Namen und Noten",
+            "marks": "Nur Noten"
+        },
+        "copied": "Kopiert: In Excel einfügen",
+        "copyFailed": "Kopieren hat nicht geklappt",
+        "columns": {
+            "lastName": "Nachname",
+            "firstName": "Vorname"
+        }
     }
 }

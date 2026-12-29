@@ -6,6 +6,7 @@ import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
+import { fetchFinal, finishExam, reopenExam, type Final } from "@/api/final";
 import {
     compareVetoes,
     fetchVeto,
@@ -30,6 +31,12 @@ vi.mock("@/api/vetoes", async (original) => ({
     importVetoes: vi.fn(),
     regradeVeto: vi.fn(),
     removeVeto: vi.fn(),
+}));
+vi.mock("@/api/final", async (original) => ({
+    ...(await original()),
+    fetchFinal: vi.fn(),
+    finishExam: vi.fn(),
+    reopenExam: vi.fn(),
 }));
 vi.mock("@/api/exercises", async (original) => ({
     ...(await original()),
@@ -107,17 +114,42 @@ async function save(): Promise<void> {
     await flushPromises();
 }
 
+const moved = vi.fn();
 let wrapper: VueWrapper;
+
+/** The button of the open question. */
+async function sayYes(label: string): Promise<void> {
+    const buttons = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")];
+    buttons.find((b) => b.textContent.trim() === label)?.click();
+    await flushPromises();
+}
+
+const FINAL: Final = {
+    copies: [1, 2].map((id) => ({
+        copy_id: id,
+        student: { id, last_name: ["Berg", "Zeller"][id - 1] ?? "", first_name: "Kim" },
+        variant: null,
+        answers: [{ exercise_id: 1, label: "1", max_points: 4, points: 2.5, vetoed: id === 2 }],
+        points: 2.5,
+        max_points: 4,
+        mark: 4.13,
+        contested: id === 2,
+        report: { file_name: "x.html", sent_at: id === 2 ? "2027-02-01T10:00:00Z" : null },
+    })),
+    absent: [{ id: 9, last_name: "Muster", first_name: "Anna" }],
+};
 
 async function show(
     items: VetoItem[],
     status: Exam["status"] = "released",
     marks: Vetoes["marks"] = [],
+    until: string | null = null,
 ): Promise<void> {
-    vi.mocked(fetchVetoes).mockResolvedValue({ items, marks });
+    vi.mocked(fetchVetoes).mockResolvedValue({ items, marks, contest_until: until });
     const exam = {
         id: 3,
         status,
+        progress: { reports_to_send: 0 },
         course: { school_class: { archived_at: null }, module: { archived_at: null } },
     } as unknown as Exam;
     const router = createRouter({
@@ -125,7 +157,7 @@ async function show(
         routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
     });
     wrapper = mount(
-        defineComponent(() => () => h(UApp, () => h(ContestedPanel, { exam }))),
+        defineComponent(() => () => h(UApp, () => h(ContestedPanel, { exam, onMoved: moved }))),
         { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
     );
     await flushPromises();
@@ -173,6 +205,7 @@ describe("ContestedPanel", () => {
         vi.mocked(importVetoes).mockResolvedValue({
             items: [item(1, 1)],
             marks: [],
+            contest_until: null,
             results: [
                 result({ added: 1, changed: 2 }),
                 result({ outcome: "unreadable", name: "veto_1.json" }),
@@ -198,7 +231,12 @@ describe("ContestedPanel", () => {
 
     it("leaves a late file to the teacher", async () => {
         await show([]);
-        vi.mocked(importVetoes).mockResolvedValueOnce({ items: [], marks: [], results: [LATE] });
+        vi.mocked(importVetoes).mockResolvedValueOnce({
+            items: [],
+            marks: [],
+            contest_until: null,
+            results: [LATE],
+        });
         await drop("late");
         expect(outcomes()[0]).toContain(
             "veto_0.json: Late: made on 16.01.2027, the deadline was 15.01.2027",
@@ -208,6 +246,7 @@ describe("ContestedPanel", () => {
         vi.mocked(importVetoes).mockResolvedValueOnce({
             items: [item(1, 2, { late: true })],
             marks: [],
+            contest_until: null,
             results: [{ ...LATE, outcome: "imported" }],
         });
         await wrapper.get("[data-accept-late]").trigger("click");
@@ -232,6 +271,7 @@ describe("ContestedPanel", () => {
         vi.mocked(importVetoes).mockResolvedValueOnce({
             items: [],
             marks: [],
+            contest_until: null,
             results: [result({ name: "", outcome: "nothing_new" })],
         });
         await wrapper.get("[data-import-pasted]").trigger("click");
@@ -243,7 +283,7 @@ describe("ContestedPanel", () => {
     it("takes an exercise off the list after asking, but none graded again", async () => {
         await show([item(1, 1), item(2, 1, { state: "regraded" })]);
         expect(wrapper.find("[data-remove='2']").exists()).toBe(false);
-        vi.mocked(removeVeto).mockResolvedValue({ items: [], marks: [] });
+        vi.mocked(removeVeto).mockResolvedValue({ items: [], marks: [], contest_until: null });
         await wrapper.get("[data-remove='1']").trigger("click");
         await flushPromises();
         expect(removeVeto).not.toHaveBeenCalled();
@@ -255,6 +295,7 @@ describe("ContestedPanel", () => {
     });
 
     it("only shows the list once the exam is final", async () => {
+        vi.mocked(fetchFinal).mockResolvedValue(FINAL);
         await show([item(1, 1)], "final");
         expect(wrapper.find("[data-drop-area]").exists()).toBe(false);
         expect(wrapper.find("[data-remove]").exists()).toBe(false);
@@ -278,7 +319,11 @@ describe("ContestedPanel", () => {
         expect(document.body.textContent).toContain("Please write a short answer.");
 
         const done = { ...items[0], state: "regraded" } as VetoItem;
-        vi.mocked(regradeVeto).mockResolvedValue({ items: [done, item(2, 2)], marks: [] });
+        vi.mocked(regradeVeto).mockResolvedValue({
+            items: [done, item(2, 2)],
+            marks: [],
+            contest_until: null,
+        });
         const reply = panel("[data-own-feedback]");
         type(reply.querySelector("textarea") ?? (reply as HTMLTextAreaElement), "You're right.");
         await save();
@@ -296,6 +341,7 @@ describe("ContestedPanel", () => {
         vi.mocked(compareVetoes).mockResolvedValue({
             items: [item(1, 1, { state: "compared", points: { before: 2.5, after: 3.5 } })],
             marks: [{ copy_id: 101, copy_number: 1, mark: { before: 4.5, after: 4.75 } }],
+            contest_until: null,
         });
         await wrapper.get("[data-compare]").trigger("click");
         await flushPromises();
@@ -307,5 +353,73 @@ describe("ContestedPanel", () => {
         expect(text(wrapper.get("[data-mark='101']"))).toBe("Copy 14.50→4.75");
         expect(wrapper.find("[data-regrade]").exists()).toBe(false);
         expect(wrapper.find("[data-compare]").exists()).toBe(false);
+    });
+
+    it("finishes the exam only once every new result counts", async () => {
+        await show([item(1, 1), item(2, 2, { state: "regraded" })]);
+        const button = (): HTMLButtonElement =>
+            wrapper.get<HTMLButtonElement>("[data-finish]").element;
+        expect(button().disabled).toBe(true);
+        expect(wrapper.findAll("[data-missing]").map(text)).toEqual([
+            "1 contested answer isn't graded again yet",
+        ]);
+        wrapper.unmount();
+
+        await show([item(1, 1, { state: "regraded" })], "released", [], "2999-01-15");
+        expect(button().disabled).toBe(true);
+        expect(text(wrapper.get("[data-missing]"))).toContain("Compare the new points");
+        expect(text(wrapper.get("[data-hint]"))).toBe(
+            "Students can still contest until 15.01.2999",
+        );
+        wrapper.unmount();
+
+        await show([], "released", [], "2020-01-15");
+        expect(wrapper.find("[data-hint]").exists()).toBe(false);
+        button().click();
+        await flushPromises();
+        expect(finishExam).not.toHaveBeenCalled();
+        await sayYes("Finish");
+        expect(finishExam).toHaveBeenCalledExactlyOnceWith(3);
+        expect(moved).toHaveBeenCalledOnce();
+    });
+
+    it("shows everyone's final result with names, to copy into a spreadsheet", async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal("navigator", { clipboard: { writeText }, userAgent: "" });
+        vi.mocked(fetchFinal).mockResolvedValue(FINAL);
+        await show([item(1, 2, { state: "compared" })], "final");
+        expect(wrapper.findAll("[data-final-row] th").map(text)).toEqual([
+            "Zeller Kim Contested",
+            "Berg Kim",
+            "Muster Anna",
+        ]);
+        expect(wrapper.findAll("[data-sent]")).toHaveLength(1);
+        expect(wrapper.find("[data-finish]").exists()).toBe(false);
+
+        await wrapper.get("[data-copy]").trigger("click");
+        await flushPromises();
+        expect(writeText).toHaveBeenCalledExactlyOnceWith(
+            [
+                "Last name\tFirst name\tExercise 1\tTotal\tMark",
+                "Berg\tKim\t2.5\t2.5\t4.13",
+                "Muster\tAnna\t\t\t",
+                "Zeller\tKim\t2.5\t2.5\t4.13",
+            ].join("\n"),
+        );
+        vi.unstubAllGlobals();
+    });
+
+    it("opens a finished exam again, naming who has a final report", async () => {
+        vi.mocked(fetchFinal).mockResolvedValue(FINAL);
+        vi.mocked(reopenExam).mockResolvedValue({ copies: [], absent: [] });
+        await show([], "final");
+        await wrapper.get("[data-reopen]").trigger("click");
+        await flushPromises();
+        expect(document.querySelector("[role=dialog]")?.textContent).toContain(
+            "Sent already to: Zeller Kim.",
+        );
+        await sayYes("Open again");
+        expect(reopenExam).toHaveBeenCalledExactlyOnceWith(3);
+        expect(moved).toHaveBeenCalledOnce();
     });
 });

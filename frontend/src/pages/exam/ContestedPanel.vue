@@ -3,16 +3,19 @@
  * What the students of a released exam contest: the import of their files (ContestedImport), and
  * per exercise the contested answers with their reasons, to grade them again (RegradePanel).
  * Without names, and without the old points until all are graded again: then the teacher has them
- * shown beside the new ones, with the marks, and the new points count.
+ * shown beside the new ones, with the marks, and the new points count. Then the exam can be
+ * finished (FinishCard); a finished one shows everyone's final results on top (FinalOverview).
  */
 import { useToast } from "@nuxt/ui/composables";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import { compareVetoes, fetchVetoes, removeVeto, type VetoItem, type Vetoes } from "@/api/vetoes";
 import ContestedImport from "@/components/ContestedImport.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import FinalOverview from "@/components/FinalOverview.vue";
+import FinishCard from "@/components/FinishCard.vue";
 import RegradePanel from "@/components/RegradePanel.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import { useConfirm } from "@/composables/useConfirm";
@@ -23,6 +26,8 @@ import { errorMessage } from "@/i18n";
 import { MARK_TEXT, markColor } from "@/markColors";
 
 const props = defineProps<{ exam: Exam }>();
+/** The exam was finished or opened again. */
+const emit = defineEmits<{ moved: [] }>();
 
 const { t } = useI18n();
 const format = useFormat();
@@ -63,6 +68,18 @@ const groups = computed<Group[]>(() => {
     }
     return [...found.values()];
 });
+
+/** Once finished, the results on top are what counts: the button was at the bottom. */
+const page = useTemplateRef<HTMLElement>("page");
+watch(
+    () => props.exam.status,
+    async (now) => {
+        if (now === "final") {
+            await nextTick();
+            page.value?.scrollIntoView({ block: "start" });
+        }
+    },
+);
 
 const shown = ref<number>();
 
@@ -105,7 +122,8 @@ function look({ points: change }: VetoItem): string {
 </script>
 
 <template>
-    <div class="flex flex-col gap-8">
+    <div ref="page" class="flex scroll-mt-6 flex-col gap-8">
+        <FinalOverview v-if="exam.status === 'final'" :exam="exam" @reopened="emit('moved')" />
         <ContestedImport
             v-if="!readOnly"
             :exam-id="exam.id"
@@ -270,6 +288,13 @@ function look({ points: change }: VetoItem): string {
                 </ul>
             </section>
         </template>
+
+        <FinishCard
+            v-if="!readOnly && vetoes.data.value"
+            :exam="exam"
+            :vetoes="vetoes.data.value"
+            @finished="emit('moved')"
+        />
 
         <RegradePanel
             v-model:shown="shown"

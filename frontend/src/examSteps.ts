@@ -71,7 +71,7 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
  * first of Scans, Regions and Students not done yet; once all three are, Grading (its
  * confirmation comes first), so Students gets its tick. The review is done once everything in it
  * is checked: then it's the reports' turn, until all are ticked as sent, and then that of what
- * students contest. */
+ * students contest, where the exam is finished too. */
 export function currentStep(exam: StepsOf): StepKey {
     switch (exam.status) {
         case "setup":
@@ -89,6 +89,9 @@ export function currentStep(exam: StepsOf): StepKey {
         case "final":
             if (exam.is_evaluation) {
                 return "evaluation";
+            }
+            if (exam.status === "final") {
+                return "contested"; // its overview of the final results
             }
             return exam.progress.reports_to_send > 0 ? "reports" : "contested";
     }

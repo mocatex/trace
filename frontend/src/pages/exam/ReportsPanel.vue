@@ -109,6 +109,13 @@ async function open(copyId: number): Promise<void> {
         />
         <USkeleton v-else-if="!reports.data.value" class="h-64 w-full" />
         <template v-else>
+            <p
+                v-if="exam.status === 'final'"
+                class="flex items-center gap-2 text-sm text-muted"
+                data-final-hint
+            >
+                <UIcon name="i-lucide-info" class="size-4 shrink-0" />{{ t("reports.finalHint") }}
+            </p>
             <ReleaseCard
                 :exam-id="exam.id"
                 :reports="reports.data.value"

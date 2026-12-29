@@ -27,6 +27,7 @@ from trace_app.services.errors import ConflictError
 from trace_app.services.exams import (
     IngestProgress,
     check_course_active,
+    check_not_final,
     check_status_change,
     get_exam,
     ingest_progress,
@@ -104,6 +105,7 @@ def back_to_released(session: Session, exam_id: int) -> Exam:
             message=f"The reports of exam {exam.exam_code} aren't out",
             ids=[exam.id],
         )
+    check_not_final(exam)  # that one is opened again (services/final.py)
     check_status_change(exam, new=ExamStatus.RELEASED)
     late: list[Submission] = _new_copies(session, exam)
     if late or ingest_progress(session, exam).uploads_not_ready > 0:

@@ -27,7 +27,7 @@ from trace_app.services.release import exam_with_reports
 from trace_app.services.review import OwnPoints, own_points, store_own
 from trace_app.services.scans import copies_in_strip_order
 from trace_app.services.totals import CopyTotal, copy_totals
-from trace_app.services.vetoes import items_of, regraded
+from trace_app.services.veto_items import items_of, regraded
 
 type VetoState = Literal["open", "regraded", "compared"]
 

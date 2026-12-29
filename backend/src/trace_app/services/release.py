@@ -31,7 +31,13 @@ from trace_app.domain.report_files import report_file_name
 from trace_app.reports.render import Contest
 from trace_app.services import audit, cohort
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_course_active, check_status_change, get_exam, set_status
+from trace_app.services.exams import (
+    check_course_active,
+    check_not_final,
+    check_status_change,
+    get_exam,
+    set_status,
+)
 from trace_app.services.grading_results import answers_by_exercise
 from trace_app.services.jobs import grading_jobs
 from trace_app.services.reports import hand_in_of, make_reports, report_copies
@@ -294,11 +300,16 @@ def all_files(session: Session, data_dir: DataDir, exam_id: int) -> ReportFile:
     reports: list[Report] = reports_of(session, exam_id)
     if not reports:
         raise _not_released(exam)
+    return zipped(exam, _files(session, data_dir, exam, reports))
+
+
+def zipped(exam: Exam, files: Sequence[ReportFile]) -> ReportFile:
+    """Named after the exam, with the suffix the files have."""
     out = io.BytesIO()
     with zipfile.ZipFile(file=out, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for file in _files(session, data_dir, exam, reports):
+        for file in files:
             archive.writestr(file.name, data=file.content)
-    suffix: str = Path(reports[0].file_name).stem.rsplit("_", maxsplit=1)[-1]
+    suffix: str = Path(files[0].name).stem.rsplit("_", maxsplit=1)[-1]
     return ReportFile(name=f"{exam.exam_code}_{suffix}.zip", content=out.getvalue())
 
 
@@ -348,12 +359,13 @@ def _report_of(session: Session, copy_id: int) -> Report:
 
 
 def exam_with_reports(session: Session, exam_id: int) -> Exam:
-    """409 `exam_not_released`. Also while it's back in an earlier step for a late exam: the
-    class's reports can be sent and contested meanwhile."""
+    """409 `exam_not_released`, `exam_final`. Also while it's back in an earlier step for a late
+    exam: the class's reports can be sent and contested meanwhile."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
-    if not exam.released or ExamStatus(exam.status) == ExamStatus.FINAL:
+    if not exam.released:
         raise _not_released(exam)
+    check_not_final(exam)
     return exam
 
 

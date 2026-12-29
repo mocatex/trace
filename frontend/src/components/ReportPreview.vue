@@ -6,11 +6,14 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { finalReportUrl } from "@/api/final";
 import { reportUrl } from "@/api/reports";
 
 const props = defineProps<{
     /** `released`: the report is out, shown as the student gets it. */
     reports: readonly { copyId: number; name: string; released: boolean }[];
+    /** The final reports of a finished exam, not the first ones. */
+    final?: boolean;
 }>();
 /** The copy whose report is shown; undefined: closed. */
 const shown = defineModel<number | undefined>({ required: true });
@@ -18,6 +21,10 @@ const shown = defineModel<number | undefined>({ required: true });
 const { t } = useI18n();
 
 const index = computed<number>(() => props.reports.findIndex((r) => r.copyId === shown.value));
+const url = computed<string>(() => {
+    const id: number = shown.value ?? 0;
+    return props.final ? finalReportUrl(id) : reportUrl(id);
+});
 const open = computed<boolean>({
     get: () => index.value >= 0,
     set: (value) => {
@@ -56,7 +63,7 @@ function go(step: number): void {
                     variant="ghost"
                     size="sm"
                     :label="t('reports.newTab')"
-                    :to="reportUrl(shown)"
+                    :to="url"
                     external
                     target="_blank"
                     class="me-3"
@@ -91,7 +98,7 @@ function go(step: number): void {
             <iframe
                 v-if="shown !== undefined"
                 :key="shown"
-                :src="reportUrl(shown)"
+                :src="url"
                 :title="t('reports.previewOf', { name: reports[index]?.name ?? '' })"
                 sandbox="allow-scripts allow-popups allow-downloads"
                 class="w-full flex-1 border-0 bg-white"

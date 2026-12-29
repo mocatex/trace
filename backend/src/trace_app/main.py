@@ -23,6 +23,7 @@ from trace_app.api import (
     exams,
     exercises,
     figures,
+    final,
     grading,
     health,
     jobs,
@@ -172,6 +173,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(review.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
     app.include_router(vetoes.router, prefix="/api")
+    app.include_router(final.router, prefix="/api")
     app.include_router(observations.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")

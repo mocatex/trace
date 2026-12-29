@@ -515,6 +515,14 @@ def check_status_change(exam: Exam, new: ExamStatus) -> None:
         raise ConflictError(code="exam_status_change", message=str(error), ids=[exam.id]) from error
 
 
+def check_not_final(exam: Exam) -> None:
+    """409 `exam_final`: a finished exam is read-only until it's opened again."""
+    if ExamStatus(exam.status) == ExamStatus.FINAL:
+        raise ConflictError(
+            code="exam_final", message=f"Exam {exam.exam_code} is finished", ids=[exam.id]
+        )
+
+
 def set_status(session: Session, exam: Exam, new: ExamStatus) -> Exam:
     audit.record(
         session,

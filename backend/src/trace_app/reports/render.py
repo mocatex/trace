@@ -2,9 +2,10 @@
 and, only if a text has formulas, KaTeX with its fonts are inside. It loads nothing from
 elsewhere; its own Content-Security-Policy makes sure of that.
 
-Every result is labeled provisional alike: the report doesn't say which ones the teacher
-checked. Texts from students, the AI and the teacher are escaped; only the task and the sample
-solution are HTML, from TRACE's Markdown renderer (domain/markdown.py).
+In the first report every result is labeled provisional alike: it doesn't say which ones the
+teacher checked. The final report has no form to contest, and shows what was graded again. Texts
+from students, the AI and the teacher are escaped; only the task and the sample solution are
+HTML, from TRACE's Markdown renderer (domain/markdown.py).
 """
 
 import base64
@@ -41,6 +42,16 @@ class ReportCriterion:
 
 
 @dataclass(frozen=True)
+class Regraded:
+    """The student contested the exercise, and the teacher graded it again."""
+
+    reason: str
+    """The student's words."""
+    before: Decimal | None
+    """The points in the first report."""
+
+
+@dataclass(frozen=True)
 class ReportExercise:
     id: int
     label: str
@@ -59,6 +70,8 @@ class ReportExercise:
     max_points: Decimal
     criteria: list[ReportCriterion]
     feedback: str
+    """After a veto: the teacher's answer to the student."""
+    regraded: Regraded | None = None
 
 
 @dataclass(frozen=True)
@@ -93,7 +106,8 @@ class Report:
     """From here on the mark is a 6."""
     mark: Decimal | None
     exercises: list[ReportExercise]
-    contest: Contest
+    contest: Contest | None
+    """None: the final report, where nothing can be contested any more."""
     preview: bool = False
     """Not released yet: a line on top says so."""
 
@@ -107,7 +121,7 @@ def render(report: Report) -> str:
     formulas: bool = any(
         'class="math' in html for e in report.exercises for html in (e.task, e.solution or "")
     )
-    contest: Contest = report.contest
+    contest: Contest | None = report.contest
     t: Texts = texts_for(report.language, report.address)
     return (
         _environment()
@@ -116,10 +130,12 @@ def render(report: Report) -> str:
             report=report,
             t=t,
             exam_date=date_text(report.exam_date, report.language),
-            deadline=date_text(contest.deadline, report.language) if contest.deadline else None,
+            deadline=date_text(contest.deadline, report.language)
+            if contest is not None and contest.deadline is not None
+            else None,
             min_letters=veto_file.MIN_REASON_LETTERS,
             max_length=veto_file.MAX_REASON_LENGTH,
-            form=_form(report, t),
+            form=_form(report, contest, t) if contest is not None else None,
             code_styles=Markup(_light_code_styles()),
             katex_css=Markup(_katex_css()) if formulas else None,
             katex_js=Markup(_read("katex/katex.min.js")) if formulas else None,
@@ -127,14 +143,14 @@ def render(report: Report) -> str:
     )
 
 
-def _form(report: Report, t: Texts) -> dict[str, object]:
+def _form(report: Report, contest: Contest, t: Texts) -> dict[str, object]:
     """What the form's script needs (templates/report.js)."""
-    deadline: date | None = report.contest.deadline
+    deadline: date | None = contest.deadline
     return {
         "format": veto_file.FORMAT,
         "version": veto_file.VERSION,
         "exam_code": report.exam_code,
-        "report_token": report.contest.token,
+        "report_token": contest.token,
         "deadline": deadline.isoformat() if deadline else None,
         "min_letters": veto_file.MIN_REASON_LETTERS,
         "exercises": [{"id": str(e.id), "label": e.label} for e in report.exercises],

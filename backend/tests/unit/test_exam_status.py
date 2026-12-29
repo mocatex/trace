@@ -19,7 +19,7 @@ def test_back_to_grading_after_a_rubric_change() -> None:
     argvalues=[
         (ExamStatus.SETUP, ExamStatus.GRADING),  # no skipping
         (ExamStatus.RELEASED, ExamStatus.GRADING),
-        (ExamStatus.FINAL, ExamStatus.RELEASED),
+        (ExamStatus.FINAL, ExamStatus.REVIEW),
     ],
 )
 def test_refused_changes(current: ExamStatus, new: ExamStatus) -> None:

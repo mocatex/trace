@@ -16,12 +16,11 @@ from typing import Literal
 
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from trace_app.db.models.answer_sheet import AnswerSheet
-from trace_app.db.models.exam import Exam, Exercise
+from trace_app.db.models.exam import Exam
 from trace_app.db.models.report import Report
-from trace_app.db.models.review import HumanGrade
 from trace_app.db.models.scan import Submission
 from trace_app.db.models.veto import VetoItem
 from trace_app.domain.veto_file import PREVIEW_TOKEN, ContestedExercise, VetoFile
@@ -29,6 +28,7 @@ from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
 from trace_app.services.release import KIND, exam_with_reports
+from trace_app.services.veto_items import regraded
 
 type Outcome = Literal[
     "imported",
@@ -64,19 +64,6 @@ class ImportResult:
     deadline: date | None = None
     exam_code: str | None = None
     """The exam it belongs to, if that's another one."""
-
-
-def items_of(session: Session, exam_id: int) -> list[VetoItem]:
-    """The exam's contested exercises, in the exam's order: that's how they are graded again."""
-    found = session.scalars(
-        select(VetoItem)
-        .join(VetoItem.submission)
-        .join(VetoItem.exercise)
-        .where(Submission.exam_id == exam_id)
-        .options(joinedload(VetoItem.submission), joinedload(VetoItem.exercise))
-        .order_by(Exercise.form_id, Exercise.position, Exercise.id, VetoItem.id)
-    )
-    return list(found)
 
 
 def import_files(session: Session, exam_id: int, files: Sequence[VetoText]) -> list[ImportResult]:
@@ -213,15 +200,3 @@ def _exercises(session: Session, copy: Submission) -> set[int]:
     return set(
         session.scalars(select(AnswerSheet.exercise_id).where(AnswerSheet.submission_id == copy.id))
     )
-
-
-def regraded(session: Session, copy_ids: set[int]) -> set[tuple[int, int]]:
-    """(copy, exercise) of the answers graded again after a veto."""
-    return {
-        (copy, exercise)
-        for copy, exercise in session.execute(
-            select(AnswerSheet.submission_id, AnswerSheet.exercise_id)
-            .join(HumanGrade, HumanGrade.answer_sheet_id == AnswerSheet.id)
-            .where(HumanGrade.kind == "veto_regrade", AnswerSheet.submission_id.in_(copy_ids))
-        )
-    }

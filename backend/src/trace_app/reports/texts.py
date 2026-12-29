@@ -12,6 +12,11 @@ from trace_app.domain.exam_settings import Address, Language
 class Texts:
     provisional: str
     provisional_long: str
+    final_long: str
+    regraded: str
+    your_reason: str
+    before: str
+    reply: str
     preview: str
     variant: str
     mark: str
@@ -31,11 +36,13 @@ class Texts:
     blank: str
     read: str
     read_hint: str
+    read_hint_final: str
     grading: str
     feedback: str
     solution: str
     rules_title: str
     rules: tuple[str, ...]
+    final_rules: tuple[str, ...]
     deadline: str
     no_deadline: str
     too_late: str
@@ -66,6 +73,11 @@ class Texts:
 _EN: Final = Texts(
     provisional="Provisional",
     provisional_long="Provisional, AI-assisted assessment",
+    final_long="Final assessment, AI-assisted",
+    regraded="Graded again",
+    your_reason="Why you contested this exercise",
+    before="In the first report: {points} of {max} points.",
+    reply="Your teacher's answer",
     preview="Preview for the teacher: this report hasn't been released.",
     variant="Variant {label}",
     mark="Mark",
@@ -85,6 +97,7 @@ _EN: Final = Texts(
     blank="No answer was found here, so it counts as blank.",
     read="What the AI read",
     read_hint="The AI graded this text. If it misread something important, contest the exercise.",
+    read_hint_final="The AI graded this text.",
     grading="How the points came about",
     feedback="Feedback",
     solution="Sample solution",
@@ -96,6 +109,13 @@ _EN: Final = Texts(
         "grades it again personally, without looking at the first result.",
         "The new result replaces the first one. It can be higher or lower.",
         "You can contest once per exam, with as many exercises as you need.",
+    ),
+    final_rules=(
+        "An AI helped to produce these results, using your teacher's grading criteria. The AI "
+        "got your answers without your name.",
+        "Your teacher graded contested exercises again personally, without looking at the first "
+        "result. The new result replaces the first one.",
+        "This is the final result. It replaces the provisional report.",
     ),
     deadline="You can contest until {date}.",
     no_deadline="Your teacher will tell you until when you can contest.",
@@ -131,6 +151,11 @@ _EN: Final = Texts(
 _DE_DU: Final = Texts(
     provisional="Provisorisch",
     provisional_long="Provisorische, KI-gestützte Bewertung",
+    final_long="Endgültige, KI-gestützte Bewertung",
+    regraded="Neu bewertet",
+    your_reason="Warum du diese Aufgabe angefochten hast",
+    before="Im ersten Bericht: {points} von {max} Punkten.",
+    reply="Antwort deiner Lehrperson",
     preview="Vorschau für die Lehrperson: Dieser Bericht ist noch nicht freigegeben.",
     variant="Variante {label}",
     mark="Note",
@@ -151,6 +176,7 @@ _DE_DU: Final = Texts(
     read="Was die KI gelesen hat",
     read_hint="Diesen Text hat die KI bewertet. Hat sie etwas Wichtiges falsch gelesen, "
     "fechte die Aufgabe an.",
+    read_hint_final="Diesen Text hat die KI bewertet.",
     grading="So kommen die Punkte zustande",
     feedback="Rückmeldung",
     solution="Musterlösung",
@@ -163,6 +189,13 @@ _DE_DU: Final = Texts(
         "Lehrperson bewertet sie dann persönlich neu, ohne das erste Ergebnis anzuschauen.",
         "Das neue Ergebnis ersetzt das erste. Es kann höher oder tiefer sein.",
         "Du kannst pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
+    ),
+    final_rules=(
+        "Diese Ergebnisse sind mit Hilfe einer KI entstanden, nach den Bewertungskriterien "
+        "deiner Lehrperson. Die KI hat deine Antworten ohne deinen Namen erhalten.",
+        "Angefochtene Aufgaben hat deine Lehrperson persönlich neu bewertet, ohne das erste "
+        "Ergebnis anzuschauen. Das neue Ergebnis ersetzt das erste.",
+        "Das ist das endgültige Ergebnis. Es ersetzt den provisorischen Bericht.",
     ),
     deadline="Du kannst bis {date} anfechten.",
     no_deadline="Deine Lehrperson sagt dir, bis wann du anfechten kannst.",
@@ -200,6 +233,11 @@ _DE_DU: Final = Texts(
 _DE_SIE: Final = Texts(
     provisional=_DE_DU.provisional,
     provisional_long=_DE_DU.provisional_long,
+    final_long=_DE_DU.final_long,
+    regraded=_DE_DU.regraded,
+    your_reason="Warum Sie diese Aufgabe angefochten haben",
+    before=_DE_DU.before,
+    reply="Antwort Ihrer Lehrperson",
     preview=_DE_DU.preview,
     variant=_DE_DU.variant,
     mark=_DE_DU.mark,
@@ -220,6 +258,7 @@ _DE_SIE: Final = Texts(
     read=_DE_DU.read,
     read_hint="Diesen Text hat die KI bewertet. Hat sie etwas Wichtiges falsch gelesen, "
     "fechten Sie die Aufgabe an.",
+    read_hint_final=_DE_DU.read_hint_final,
     grading=_DE_DU.grading,
     feedback=_DE_DU.feedback,
     solution=_DE_DU.solution,
@@ -232,6 +271,13 @@ _DE_SIE: Final = Texts(
         "Lehrperson bewertet sie dann persönlich neu, ohne das erste Ergebnis anzuschauen.",
         "Das neue Ergebnis ersetzt das erste. Es kann höher oder tiefer sein.",
         "Sie können pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
+    ),
+    final_rules=(
+        "Diese Ergebnisse sind mit Hilfe einer KI entstanden, nach den Bewertungskriterien "
+        "Ihrer Lehrperson. Die KI hat Ihre Antworten ohne Ihren Namen erhalten.",
+        "Angefochtene Aufgaben hat Ihre Lehrperson persönlich neu bewertet, ohne das erste "
+        "Ergebnis anzuschauen. Das neue Ergebnis ersetzt das erste.",
+        "Das ist das endgültige Ergebnis. Es ersetzt den provisorischen Bericht.",
     ),
     deadline="Sie können bis {date} anfechten.",
     no_deadline="Ihre Lehrperson sagt Ihnen, bis wann Sie anfechten können.",

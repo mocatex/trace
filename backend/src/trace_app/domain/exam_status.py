@@ -13,7 +13,7 @@ class ExamStatus(StrEnum):
     RELEASED = "released"
     """Provisional reports are out; the veto window is open."""
     FINAL = "final"
-    """Read-only."""
+    """Finished: the final reports are made, and everything is read-only."""
 
 
 ALLOWED: dict[ExamStatus, frozenset[ExamStatus]] = {
@@ -27,7 +27,8 @@ ALLOWED: dict[ExamStatus, frozenset[ExamStatus]] = {
     # Back to the review only while no report of the last release was sent (services/release.py),
     # to ingest for a late exam: what's released stays fixed (services/released.py).
     ExamStatus.RELEASED: frozenset({ExamStatus.REVIEW, ExamStatus.INGEST, ExamStatus.FINAL}),
-    ExamStatus.FINAL: frozenset(),
+    # Opened again by the teacher, e.g. for a contest file that came late (services/final.py).
+    ExamStatus.FINAL: frozenset({ExamStatus.RELEASED}),
 }
 
 
