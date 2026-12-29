@@ -203,6 +203,7 @@
         "grading": "Grading",
         "review": "Review",
         "reports": "Reports",
+        "continueHere": "Continue here",
         "later": "Comes in a later version of TRACE",
         "about": {
             "regions": "Draw once where each answer is on the page and where the names are; TRACE cuts every copy's answers from that and masks the names.",
@@ -1044,7 +1045,13 @@
         "note_names_student": "The note contains a student's name. It goes to the AI, so leave the name out.",
         "answer_blank": "A blank answer isn't sent to the AI.",
         "regrade_running": "This answer is already being graded again.",
-        "exam_not_graded": "This exam's answers can only be graded again while it's being graded or reviewed."
+        "exam_not_graded": "This exam's answers can only be graded again while it's being graded or reviewed.",
+        "exam_not_in_review": "This only works while the exam is in the review.",
+        "grade_replaced": "The AI has graded this answer again meanwhile. Look at the new grade first.",
+        "grade_out_of_date": "Some of these AI grades are out of date: have the AI grade those answers again first.",
+        "grade_failed": "The AI has no points for some of these answers: enter your own.",
+        "answer_has_own_points": "Some of these answers already have your own points.",
+        "reason_missing": "Say why you changed the AI's points."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1379,7 +1386,7 @@
     },
     "gradeLoss": {
         "title": "Delete the AI grades of copy {copies}? | Delete the AI grades of copies {copies}?",
-        "description": "The copy already has AI grades, made for it as it is now. This change deletes them, and the next grading run grades the copy again. The calls sent to the AI stay stored. Undo brings the change back, not the grades. | These copies already have AI grades, made for them as they are now. This change deletes them, and the next grading run grades the copies again. The calls sent to the AI stay stored. Undo brings the change back, not the grades.",
+        "description": "The copy already has AI grades, made for it as it is now. This change deletes them, with any points of your own for it, and the next grading run grades the copy again. The calls sent to the AI stay stored. Undo brings the change back, not the grades. | These copies already have AI grades, made for them as they are now. This change deletes them, with any points of your own for them, and the next grading run grades the copies again. The calls sent to the AI stay stored. Undo brings the change back, not the grades.",
         "confirm": "Delete grades and change",
         "upload": "{n} of its copies already has AI grades: those are deleted too. | {n} of its copies already have AI grades: those are deleted too."
     },

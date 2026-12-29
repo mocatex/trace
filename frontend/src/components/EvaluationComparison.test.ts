@@ -30,6 +30,7 @@ function compared(sheet: number, exercise: number, teacher: number, ai: number):
             flags: [],
             warnings: [],
             parts: [],
+            own: false,
             example: false,
         },
         exercise_id: exercise,

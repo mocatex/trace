@@ -23,6 +23,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         points: 3,
         flags: [],
         warnings: [],
+        own: false,
         example: false,
         parts: [
             {

@@ -1,5 +1,4 @@
-"""Calibration examples (spec §4.5): which answers TRACE suggests, and the checks of the
-teacher's points.
+"""Calibration examples (spec §4.5): which answers TRACE suggests.
 
 TRACE suggests answers that differ: a short, a medium and a long one, by how much is written
 (the ink measured for blank answers). Blank answers are never suggested.
@@ -7,11 +6,7 @@ TRACE suggests answers that differ: a short, a medium and a long one, by how muc
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
 from typing import Final
-
-from trace_app.domain.points import fits_step, points_text
-from trace_app.domain.rubric import Rubric
 
 SUGGESTED: Final[int] = 3
 """Examples TRACE suggests per exercise."""
@@ -69,26 +64,3 @@ def replacement(
         key=lambda s: abs(ranked.index(s) - position),
     )
     return others[0] if others else None
-
-
-def points_problems(rubric: Rubric, point_step: Decimal, points: dict[str, Decimal]) -> list[str]:
-    """What's wrong with the teacher's points per criterion (by criterion id); [] if they fit
-    the rubric: every criterion once, from 0 to its maximum, in the point step."""
-    problems: list[str] = []
-    known: set[str] = {c.id for c in rubric.criteria}
-    problems += [f"There is no criterion {c!r}" for c in points if c not in known]
-    for criterion in rubric.criteria:
-        given: Decimal | None = points.get(criterion.id)
-        if given is None:
-            problems.append(f"Criterion {criterion.id!r} has no points")
-        elif not Decimal(0) <= given <= criterion.max_points:
-            problems.append(
-                f"Criterion {criterion.id!r}: {points_text(given)} isn't between 0 and "
-                f"{points_text(criterion.max_points)}"
-            )
-        elif not fits_step(given, point_step):
-            problems.append(
-                f"Criterion {criterion.id!r}: {points_text(given)} isn't a multiple of "
-                f"{points_text(point_step)}"
-            )
-    return problems

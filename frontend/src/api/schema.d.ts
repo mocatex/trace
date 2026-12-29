@@ -2466,6 +2466,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review
+         * @description The review set, and every other answer the teacher decided on.
+         */
+        get: operations["get_review_api_exams__exam_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/review/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Approves AI grades, all or none. 409 `grade_replaced`, `grade_out_of_date`,
+         *     `grade_failed`, `answer_has_own_points`, `exam_not_in_review`.
+         */
+        post: operations["approve_api_exams__exam_id__review_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/review/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back
+         * @description Takes approvals back. 409 `exam_not_in_review`.
+         */
+        post: operations["take_back_api_exams__exam_id__review_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/answer-sheets/{sheet_id}/own-grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Own Grade
+         * @description The teacher's own points: the answer's result from now on. 409 `points_invalid`,
+         *     `reason_missing`, `grade_replaced`, `exam_not_in_review`.
+         */
+        post: operations["enter_own_grade_api_answer_sheets__sheet_id__own_grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -2561,6 +2643,7 @@ export interface components {
             /** Max Points */
             max_points: number;
             grade: components["schemas"]["GradeOut"] | null;
+            own_grade: components["schemas"]["OwnGradeOut"] | null;
             /** Calls */
             calls: components["schemas"]["CallOut"][];
             /** Warnings */
@@ -2600,6 +2683,8 @@ export interface components {
             state: "graded" | "blank" | "failed" | "stale" | "open";
             /** Points */
             points: number | null;
+            /** Own */
+            own: boolean;
             /** Flags */
             flags: components["schemas"]["FlagOut"][];
             /** Warnings */
@@ -3797,6 +3882,8 @@ export interface components {
         };
         /** GradeOut */
         GradeOut: {
+            /** Id */
+            id: number;
             /** Outcome */
             outcome: string;
             /** Points */
@@ -3843,6 +3930,11 @@ export interface components {
         };
         /** @enum {string} */
         GraderBackendName: "fake" | "cli" | "api";
+        /** GradesIn */
+        GradesIn: {
+            /** Grade Ids */
+            grade_ids: number[];
+        };
         /**
          * GradingOut
          * @description Counts of the exam's answers by their current result.
@@ -4336,6 +4428,49 @@ export interface components {
             /** Acknowledged At */
             acknowledged_at: string | null;
         };
+        /** @enum {string} */
+        OverrideReason: "misread" | "too_strict" | "too_generous" | "rubric_unclear" | "other";
+        /** OwnCriterionIn */
+        OwnCriterionIn: {
+            /** Points */
+            points: number | string;
+            /** @default  */
+            comment: components["schemas"]["Text"];
+        };
+        /** OwnGradeIn */
+        OwnGradeIn: {
+            /** Ai Grade Id */
+            ai_grade_id: number;
+            /** Breakdown */
+            breakdown: {
+                [key: string]: components["schemas"]["OwnCriterionIn"];
+            };
+            /** @default  */
+            feedback: components["schemas"]["Text"];
+            reason?: components["schemas"]["OverrideReason"] | null;
+            /** @default  */
+            note: components["schemas"]["Text"];
+        };
+        /**
+         * OwnGradeOut
+         * @description The teacher's own points: they count instead of the AI's.
+         */
+        OwnGradeOut: {
+            /** Points */
+            points: number;
+            /** Breakdown */
+            breakdown: components["schemas"]["CriterionResultOut"][];
+            /** Feedback */
+            feedback: string;
+            reason: components["schemas"]["OverrideReason"] | null;
+            /** Note */
+            note: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** PageOut */
         PageOut: {
             /** Id */
@@ -4551,6 +4686,32 @@ export interface components {
              */
             margin_pixels: number;
         };
+        /** ReviewItemOut */
+        ReviewItemOut: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Copy Id */
+            copy_id: number;
+            /** Exercise Id */
+            exercise_id: number;
+            /** Grade Id */
+            grade_id: number;
+            /** Outcome */
+            outcome: string;
+            reason: components["schemas"]["ReviewReason"] | null;
+            state: components["schemas"]["ReviewState"];
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Items */
+            items: components["schemas"]["ReviewItemOut"][];
+            /** Open */
+            open: number;
+        };
+        /** @enum {string} */
+        ReviewReason: "flag" | "consistency" | "sample";
+        /** @enum {string} */
+        ReviewState: "open" | "approved" | "overridden";
         /** Rubric */
         "Rubric-Input": {
             /**
@@ -4878,6 +5039,7 @@ export interface components {
             /** Regions */
             regions: components["schemas"]["RegionIn"][];
         };
+        Text: string;
         /** UploadOut */
         UploadOut: {
             /** Id */
@@ -11689,6 +11851,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_api_exams__exam_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_exams__exam_id__review_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_api_exams__exam_id__review_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_own_grade_api_answer_sheets__sheet_id__own_grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnGradeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerDetailOut"];
                 };
             };
             /** @description Not Found */

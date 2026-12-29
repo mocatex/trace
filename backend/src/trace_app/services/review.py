@@ -1,14 +1,33 @@
-"""The teacher's review of an exam (spec §4.6). So far: which answers are in the review set."""
+"""The teacher's review of an exam (spec §4.6): which answers are in the review set, approving
+AI grades, and the teacher's own points."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from trace_app.db.models.exam import Exam
+from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.db.models.exam import Exam, Exercise, RubricVersion
+from trace_app.db.models.grading import AIGrade
+from trace_app.db.models.review import HumanGrade, ReviewItem
 from trace_app.domain.exam_settings import ExamSettings
-from trace_app.domain.review import AnswerToReview, ReviewReason, review_set
-from trace_app.services import cohort
-from trace_app.services.answer_sheets import answers_of_exam
-from trace_app.services.exams import get_exam
-from trace_app.services.grading import latest_grades
+from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.grading import points_problems
+from trace_app.domain.review import (
+    AnswerToReview,
+    OverrideReason,
+    ReviewReason,
+    ReviewState,
+    review_set,
+)
+from trace_app.domain.rubric import Rubric
+from trace_app.services import audit, cohort
+from trace_app.services.answer_sheets import Answer, answers_of_exam
+from trace_app.services.errors import ConflictError, NotFoundError
+from trace_app.services.exams import check_course_active, get_exam
+from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades
 
 
 def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
@@ -39,4 +58,243 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
         ],
         sample_percent=ExamSettings.model_validate(obj=exam.settings).review_sample_percent,
         seed=exam.review_seed,
+    )
+
+
+# ---- Decisions: approving a grade, or entering own points --------------------------------------
+
+
+@dataclass(frozen=True)
+class ReviewEntry:
+    """An answer of the review set, or one the teacher decided on without being asked to."""
+
+    sheet: AnswerSheet
+    reason: ReviewReason | None
+    """None: not in the review set."""
+    state: ReviewState
+    grade: AIGrade
+    """The latest AI grade: the one to approve."""
+
+
+def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
+    """The review set with what the teacher decided so far, by copy and exercise."""
+    asked: dict[int, ReviewReason] = review_set_of(session, exam_id)
+    sheets: list[AnswerSheet] = [
+        a.sheet for a in answers_of_exam(session, get_exam(session, exam_id))
+    ]
+    ids: list[int] = [sheet.id for sheet in sheets]
+    latest: dict[int, AIGrade] = latest_grades(session, ids)
+    own: dict[int, HumanGrade] = own_grades(session, ids)
+    approved: set[int] = _approved(session, [grade.id for grade in latest.values()])
+    entries: list[ReviewEntry] = []
+    for sheet in sheets:
+        grade: AIGrade | None = latest.get(sheet.id)
+        if grade is None:
+            continue
+        state: ReviewState = (
+            "overridden" if sheet.id in own else "approved" if grade.id in approved else "open"
+        )
+        reason: ReviewReason | None = asked.get(sheet.id)
+        if reason is not None or state != "open":
+            entries.append(ReviewEntry(sheet, reason, state, grade))
+    return entries
+
+
+def own_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, HumanGrade]:
+    """The teacher's own points that count, by answer sheet: the latest of each."""
+    found = session.scalars(
+        select(HumanGrade).where(HumanGrade.answer_sheet_id.in_(sheet_ids)).order_by(HumanGrade.id)
+    )
+    return {grade.answer_sheet_id: grade for grade in found}  # a later one replaces an earlier
+
+
+def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
+    """The teacher agrees with these AI grades (several at once: an exercise's blank answers).
+    Those approved already stay so. All or none: 409 `grade_replaced` (not the answer's latest
+    any more), `grade_out_of_date`, `grade_failed` (needs own points), `answer_has_own_points`,
+    and those of `_check_open`. Commits."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_open(session, exam)
+    answers: dict[int, Answer] = {a.sheet.id: a for a in answers_of_exam(session, exam)}
+    latest: dict[int, AIGrade] = {
+        grade.id: grade for grade in latest_grades(session, list(answers)).values()
+    }
+    if replaced := [id for id in grade_ids if id not in latest]:
+        raise _replaced(replaced)
+    grades: list[AIGrade] = [latest[id] for id in dict.fromkeys(grade_ids)]
+    rubrics: dict[int, int | None] = confirmed_rubrics(exam)
+    own: dict[int, HumanGrade] = own_grades(session, [g.answer_sheet_id for g in grades])
+    refused: dict[str, tuple[str, list[int]]] = {
+        "grade_out_of_date": (
+            "These answers have to be graded again first",
+            [g.id for g in grades if not is_current(g, answers[g.answer_sheet_id], rubrics)],
+        ),
+        "grade_failed": (
+            "The AI has no points for these answers: enter your own",
+            [g.id for g in grades if g.outcome == "failed"],
+        ),
+        "answer_has_own_points": (
+            "These answers have the teacher's own points",
+            [g.id for g in grades if g.answer_sheet_id in own],
+        ),
+    }
+    for code, (message, ids) in refused.items():
+        if ids:
+            raise ConflictError(code=code, message=message, ids=ids)
+    asked: dict[int, ReviewReason] = review_set_of(session, exam_id)
+    before: set[int] = _approved(session, [g.id for g in grades])
+    new: list[AIGrade] = [g for g in grades if g.id not in before]
+    session.add_all(
+        ReviewItem(
+            answer_sheet_id=g.answer_sheet_id,
+            ai_grade_id=g.id,
+            reason=asked.get(g.answer_sheet_id),
+            outcome="approved",
+        )
+        for g in new
+    )
+    if new:
+        audit.record(
+            session, entity=exam, action="grades_approved", payload={"grades": [g.id for g in new]}
+        )
+    session.commit()
+
+
+def take_back(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
+    """Takes approvals back (a slip of the keyboard): the answers are open again. Grades of the
+    exam that aren't approved are left alone. 409 of `_check_open`. Commits."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_open(session, exam)
+    sheet_ids: list[int] = [a.sheet.id for a in answers_of_exam(session, exam)]
+    items: Sequence[ReviewItem] = session.scalars(
+        select(ReviewItem).where(
+            ReviewItem.ai_grade_id.in_(grade_ids),
+            ReviewItem.answer_sheet_id.in_(sheet_ids),
+            ReviewItem.outcome == "approved",
+        )
+    ).all()
+    for item in items:
+        session.delete(instance=item)
+    if items:
+        audit.record(
+            session,
+            entity=exam,
+            action="approvals_taken_back",
+            payload={"grades": [item.ai_grade_id for item in items]},
+        )
+    session.commit()
+
+
+@dataclass(frozen=True)
+class OwnPoints:
+    """What the teacher enters for an answer."""
+
+    points: dict[str, Decimal]
+    """By criterion id of the confirmed rubric."""
+    comments: dict[str, str]
+    """By criterion id, for the student; a missing one is empty."""
+    feedback: str
+    reason: OverrideReason | None
+    note: str
+
+
+def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints) -> HumanGrade:
+    """The teacher's own points for an answer, in the review set or not: from now on its result.
+    Entering them again adds a row. `ai_grade_id`: the AI grade the teacher saw.
+
+    409 `grade_replaced` (the AI graded it again meanwhile), `points_invalid` (they don't fit
+    the confirmed rubric), `reason_missing` (the AI's points were changed), and those of
+    `_check_open`. Commits."""
+    sheet: AnswerSheet | None = session.get(entity=AnswerSheet, ident=sheet_id)
+    if sheet is None:
+        raise NotFoundError("answer_sheet", sheet_id)
+    exam: Exam = get_exam(session, sheet.submission.exam_id)
+    _check_open(session, exam)
+    grade: AIGrade | None = latest_grades(session, [sheet_id]).get(sheet_id)
+    if grade is None or grade.id != ai_grade_id:
+        raise _replaced([ai_grade_id])
+    exercise: Exercise = session.get_one(entity=Exercise, ident=sheet.exercise_id)
+    version: RubricVersion | None = exercise.confirmed_rubric
+    assert version is not None  # a graded exercise has one, and it's never deleted
+    rubric: Rubric = Rubric.model_validate(obj=version.rubric)
+    problems: list[str] = points_problems(rubric, exercise.point_step, given.points)
+    if problems:
+        raise ConflictError(code="points_invalid", message="; ".join(problems), ids=[sheet_id])
+    changed: bool = grade.outcome == "graded" and given.points != {
+        str(item["criterion_id"]): Decimal(str(item["points"])) for item in grade.breakdown
+    }
+    if changed and given.reason is None:
+        raise ConflictError(
+            code="reason_missing", message="Say why the AI's points are changed", ids=[sheet_id]
+        )
+    own = HumanGrade(
+        answer_sheet=sheet,
+        ai_grade_id=grade.id,
+        rubric_version_id=version.id,
+        kind="review_override",
+        points=sum(given.points.values(), start=Decimal(0)),
+        breakdown=[
+            {
+                "criterion_id": c.id,
+                "points": float(given.points[c.id]),
+                "comment": given.comments.get(c.id, "").strip(),
+            }
+            for c in rubric.criteria
+        ],
+        feedback=given.feedback.strip(),
+        reason=given.reason if changed else None,
+        note=given.note.strip(),
+    )
+    asked: ReviewReason | None = review_set_of(session, exam.id).get(sheet_id)
+    session.add(instance=own)
+    session.flush()  # gives it its id
+    session.add(
+        instance=ReviewItem(
+            answer_sheet_id=sheet_id,
+            ai_grade_id=grade.id,
+            human_grade_id=own.id,
+            reason=asked,
+            outcome="overridden",
+        )
+    )
+    audit.record(
+        session,
+        entity=own,
+        action="created",
+        payload={
+            "points": float(own.points),
+            "ai_points": float(grade.points) if grade.points is not None else None,
+            "reason": own.reason,
+        },
+    )
+    session.commit()
+    return own
+
+
+def _check_open(session: Session, exam: Exam) -> None:
+    """409 `class_archived`, `module_archived`, `exam_not_in_review` (an evaluation exam never
+    is: there the teacher's points are for comparing, services/reference_points.py)."""
+    check_course_active(session, exam)
+    if exam.is_evaluation or ExamStatus(exam.status) != ExamStatus.REVIEW:
+        raise ConflictError(
+            code="exam_not_in_review",
+            message=f"Exam {exam.exam_code} isn't in the review",
+            ids=[exam.id],
+        )
+
+
+def _approved(session: Session, grade_ids: Sequence[int]) -> set[int]:
+    """Those of these AI grades that are approved."""
+    return set(
+        session.scalars(
+            select(ReviewItem.ai_grade_id).where(
+                ReviewItem.ai_grade_id.in_(grade_ids), ReviewItem.outcome == "approved"
+            )
+        )
+    )
+
+
+def _replaced(grade_ids: list[int]) -> ConflictError:
+    return ConflictError(
+        code="grade_replaced", message="The answer has a newer AI grade", ids=grade_ids
     )

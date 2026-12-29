@@ -104,13 +104,8 @@ async function open(path: string): Promise<VueWrapper> {
 /** The step bar's steps: name, and whether it's done (✓), current (●) or later (○). */
 function stepBar(page: VueWrapper): string[] {
     return page.findAll("nav[aria-label='Steps of the exam'] li").map((li) => {
-        const marker: string = li.find("a > span").classes().join(" ");
-        const state: string = marker.includes("bg-primary/15")
-            ? "✓"
-            : marker.includes("bg-primary")
-              ? "●"
-              : "○";
-        return `${state} ${li.text()}`;
+        const marks: Record<string, string> = { done: "✓", current: "●", later: "○" };
+        return `${marks[li.attributes("data-state") ?? ""] ?? "?"} ${li.get("a").text()}`;
     });
 }
 
@@ -140,6 +135,19 @@ describe("ExamLayout", () => {
         ]);
         expect(page.get("[aria-current=step]").text()).toBe("Scans");
         expect(page.text()).toContain("Back to setup");
+        expect(page.text()).not.toContain("Continue here"); // it's the page shown
+    });
+
+    it("on another step's page, fills that step and says where the work goes on", async () => {
+        vi.mocked(fetchExam).mockResolvedValue(exam({ status: "ingest" }));
+        const page = await open("/exams/5/exercises");
+
+        const shown = page.get("[aria-current=step]");
+        expect(shown.text()).toBe("Exercises");
+        expect(shown.get("span").classes()).toContain("bg-primary");
+        const goesOn = page.findAll("li").filter((li) => li.text().includes("Continue here"));
+        expect(goesOn.map((li) => li.get("a").text())).toEqual(["Scans"]);
+        expect(goesOn[0]?.get("a > span").classes()).not.toContain("bg-primary");
     });
 
     it("starts the scans: drafts are fine, the step bar follows at once", async () => {

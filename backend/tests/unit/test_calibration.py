@@ -5,7 +5,8 @@ from dataclasses import replace
 from decimal import Decimal
 
 from tests.unit.test_prompting import RUBRIC, exercise, texts
-from trace_app.domain.calibration import Candidate, points_problems, replacement, suggest
+from trace_app.domain.calibration import Candidate, replacement, suggest
+from trace_app.domain.grading import points_problems
 from trace_app.llm.backend import ImageBlock
 from trace_app.llm.prompting import ExampleForGrading, exercise_blocks
 

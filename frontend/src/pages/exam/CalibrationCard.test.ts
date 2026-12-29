@@ -48,6 +48,7 @@ function example(id: number, points: number | null = null): CalibrationExample {
             flags: [],
             warnings: [],
             parts: [{ page: 1, on_copy: true, picture_url: "/p", grid_url: "/g", frame: null }],
+            own: false,
             example: true,
         },
         graded: points !== null,

@@ -16,6 +16,10 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 type ReviewReason = Literal["flag", "consistency", "sample"]
+type ReviewState = Literal["open", "approved", "overridden"]
+"""Not checked yet; the latest AI grade approved; the teacher's own points."""
+type OverrideReason = Literal["misread", "too_strict", "too_generous", "rubric_unclear", "other"]
+"""Why the teacher changed the AI's points."""
 
 SEEDS: Final[int] = 2**31
 """An exam's seed is a random number below this."""

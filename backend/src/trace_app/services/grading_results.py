@@ -1,6 +1,6 @@
 """What a grading run found, on the Grading step: per exercise, every answer of an exercise with
 its points, and one answer in full (transcription, points per criterion, feedback, flags and the
-AI calls behind it). Read only; the review (M11) adds approving and overriding.
+AI calls behind it), and the teacher's own points where they entered some (services/review.py).
 """
 
 from collections import Counter
@@ -16,6 +16,7 @@ from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade, LLMCall
+from trace_app.db.models.review import HumanGrade
 from trace_app.db.models.school_class import Student
 from trace_app.domain.rubric import Rubric
 from trace_app.services import calibration
@@ -23,6 +24,7 @@ from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam
 from trace_app.services.errors import NotFoundError
 from trace_app.services.exams import get_exam
 from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades
+from trace_app.services.review import own_grades
 from trace_app.services.scans import copies_in_strip_order
 
 AnswerState = Literal["graded", "blank", "failed", "stale", "open"]
@@ -49,10 +51,14 @@ class AnswerResult:
     example: CalibrationExample | None = None
     """A calibration example: the teacher graded it too, as a hint for the AI. The AI's
     result still counts."""
+    own: HumanGrade | None = None
+    """The teacher's own points from the review: they count instead of the AI's."""
 
     @property
     def points(self) -> Decimal | None:
-        """The AI's points (None without a grade)."""
+        """The answer's result: the teacher's own points, else the AI's (None without)."""
+        if self.own is not None:
+            return self.own.points
         return self.grade.points if self.grade is not None else None
 
 
@@ -63,8 +69,8 @@ class ExerciseResult:
     flagged: int
     """Graded by the AI, with a flag."""
     mean: Decimal | None
-    """Average points of the answers with a current result (blank ones count as 0), rounded to
-    two places; None while there are none."""
+    """Average points of the answers with a current result or the teacher's own points (blank
+    ones count as 0), rounded to two places; None while there are none."""
 
 
 def exercise_results(session: Session, exam_id: int) -> list[ExerciseResult]:
@@ -101,6 +107,8 @@ class AnswerDetail:
     rubric: Rubric | None
     """The rubric the grade was made with (its criteria name the breakdown's ids)."""
     rubric_version: int | None
+    own_rubric: Rubric | None
+    """The rubric the teacher's own points were given on; None without own points."""
     calls: list[LLMCall]
     """Every request about this answer, newest first."""
 
@@ -131,6 +139,11 @@ def answer_detail(session: Session, sheet_id: int) -> AnswerDetail:
         exercise=exercise,
         rubric=Rubric.model_validate(obj=version.rubric) if version is not None else None,
         rubric_version=version.version if version is not None else None,
+        own_rubric=None
+        if result.own is None
+        else Rubric.model_validate(
+            obj=session.get_one(entity=RubricVersion, ident=result.own.rubric_version_id).rubric
+        ),
         calls=[call for call in calls if sheet.pseudonym in call.pseudonyms],
     )
 
@@ -151,6 +164,7 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
         )
     }
     examples: dict[int, CalibrationExample] = calibration.example_sheets(session, exam)
+    own: dict[int, HumanGrade] = own_grades(session, [a.sheet.id for a in answers])
     results: list[AnswerResult] = []
     for answer in answers:
         grade: AIGrade | None = latest.get(answer.sheet.id)
@@ -172,6 +186,7 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
                 state=state,
                 grade=grade,
                 example=example,
+                own=own.get(answer.sheet.id),
             )
         )
     return results
@@ -182,7 +197,8 @@ def _summary(exercise: Exercise, results: list[AnswerResult]) -> ExerciseResult:
     scored: list[Decimal] = [
         points
         for r in results
-        if r.state in ("graded", "blank") and (points := r.points) is not None
+        if (r.own is not None or r.state in ("graded", "blank"))
+        and (points := r.points) is not None
     ]
     return ExerciseResult(
         exercise=exercise,

@@ -25,12 +25,12 @@ from trace_app.domain.calibration import (
     MIN_EXAMPLES,
     SUGGESTED,
     Candidate,
-    points_problems,
     replacement,
     suggest,
 )
 from trace_app.domain.exam_settings import ExamSettings
 from trace_app.domain.exam_status import ExamStatus
+from trace_app.domain.grading import points_problems
 from trace_app.domain.rubric import Rubric
 from trace_app.services import audit, blanks
 from trace_app.services.answer_sheets import Answer, answers_of_exam

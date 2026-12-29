@@ -478,7 +478,7 @@ def test_setting_a_graded_copy_aside_asks_first_then_deletes_only_its_grades(
     event: AuditEvent = session.scalars(
         select(AuditEvent).where(AuditEvent.action == "grades_deleted")
     ).one()
-    assert event.payload == {"copies": [copy], "grades": 2}
+    assert event.payload == {"copies": [copy], "grades": 2, "own_grades": 0}
 
 
 def test_in_the_page_strip_turning_makes_grades_stale_but_moving_pages_asks(

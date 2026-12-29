@@ -203,6 +203,7 @@
         "grading": "Bewertung",
         "review": "Durchsicht",
         "reports": "Berichte",
+        "continueHere": "Hier geht's weiter",
         "later": "Kommt in einer späteren Version von TRACE",
         "about": {
             "regions": "Zeichne einmal ein, wo auf der Seite jede Antwort steht und wo die Namen sind; TRACE schneidet daraus die Antworten jeder Kopie aus und deckt die Namen ab.",
@@ -1044,7 +1045,13 @@
         "note_names_student": "Die Notiz enthält den Namen einer oder eines Lernenden. Sie geht an die KI, also lass den Namen weg.",
         "answer_blank": "Eine leere Antwort wird nicht an die KI geschickt.",
         "regrade_running": "Diese Antwort wird schon neu bewertet.",
-        "exam_not_graded": "Die Antworten dieser Prüfung können nur während der Bewertung oder Durchsicht neu bewertet werden."
+        "exam_not_graded": "Die Antworten dieser Prüfung können nur während der Bewertung oder Durchsicht neu bewertet werden.",
+        "exam_not_in_review": "Das geht nur, während die Prüfung in der Durchsicht ist.",
+        "grade_replaced": "Die KI hat diese Antwort inzwischen neu bewertet. Schau dir zuerst die neue Bewertung an.",
+        "grade_out_of_date": "Einige dieser Bewertungen der KI sind veraltet: Lass diese Antworten zuerst neu bewerten.",
+        "grade_failed": "Die KI hat für einige dieser Antworten keine Punkte: Gib deine eigenen ein.",
+        "answer_has_own_points": "Einige dieser Antworten haben schon deine eigenen Punkte.",
+        "reason_missing": "Gib an, warum du die Punkte der KI geändert hast."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1379,7 +1386,7 @@
     },
     "gradeLoss": {
         "title": "Bewertungen der KI von Kopie {copies} löschen? | Bewertungen der KI von den Kopien {copies} löschen?",
-        "description": "Die Kopie hat schon Bewertungen der KI, gemacht für die Kopie, wie sie jetzt ist. Diese Änderung löscht sie, und der nächste Bewertungsdurchgang bewertet die Kopie neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen. | Diese Kopien haben schon Bewertungen der KI, gemacht für die Kopien, wie sie jetzt sind. Diese Änderung löscht sie, und der nächste Bewertungsdurchgang bewertet die Kopien neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen.",
+        "description": "Die Kopie hat schon Bewertungen der KI, gemacht für die Kopie, wie sie jetzt ist. Diese Änderung löscht sie, samt deinen eigenen Punkten dafür, und der nächste Bewertungsdurchgang bewertet die Kopie neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen. | Diese Kopien haben schon Bewertungen der KI, gemacht für die Kopien, wie sie jetzt sind. Diese Änderung löscht sie, samt deinen eigenen Punkten dafür, und der nächste Bewertungsdurchgang bewertet die Kopien neu. Die Anfragen an die KI bleiben gespeichert. «Rückgängig» holt die Änderung zurück, nicht die Bewertungen.",
         "confirm": "Bewertungen löschen und ändern",
         "upload": "{n} ihrer Kopien hat schon Bewertungen der KI: Diese werden mitgelöscht. | {n} ihrer Kopien haben schon Bewertungen der KI: Diese werden mitgelöscht."
     },

@@ -4,6 +4,7 @@ the recent runs of every exam (the sidebar's run indicator)."""
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
+from typing import cast
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
@@ -19,6 +20,7 @@ from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
 from trace_app.domain.points import Points, PositivePoints
+from trace_app.domain.review import OverrideReason
 from trace_app.domain.rubric import Rubric
 from trace_app.services import calibration, cohort, grading, grading_results, teacher_notes
 from trace_app.services.cohort import CohortState, ExerciseCohort
@@ -269,7 +271,10 @@ class AnswerResultOut(BaseModel):
     """Shown only when the teacher asks for names."""
     state: AnswerState
     points: Points | None
-    """The latest grade's (also a stale one's); None without points."""
+    """The answer's result: the teacher's own points, else the latest AI grade's (also a stale
+    one's); None without points."""
+    own: bool
+    """The points are the teacher's own."""
     flags: list[FlagOut]
     warnings: list[int]
     """Ids of the current consistency warnings that name this answer."""
@@ -321,6 +326,7 @@ class CriterionResultOut(BaseModel):
 
 
 class GradeOut(BaseModel):
+    id: int
     outcome: str
     """"graded", "blank" or "failed" (graded by hand in the review)."""
     points: Points | None
@@ -331,6 +337,17 @@ class GradeOut(BaseModel):
     rubric_version: int | None
     teacher_context: str | None
     """The teacher's note this grade was made with (re-run with context)."""
+    created_at: datetime
+
+
+class OwnGradeOut(BaseModel):
+    """The teacher's own points: they count instead of the AI's."""
+
+    points: Points
+    breakdown: list[CriterionResultOut]
+    feedback: str
+    reason: OverrideReason | None
+    note: str
     created_at: datetime
 
 
@@ -359,7 +376,8 @@ class AnswerDetailOut(BaseModel):
     title: str | None
     max_points: PositivePoints
     grade: GradeOut | None
-    """The latest grade, also a stale one (`answer.state` says which)."""
+    """The latest AI grade, also a stale one (`answer.state` says which)."""
+    own_grade: OwnGradeOut | None
     calls: list[CallOut]
     """Every AI request about this answer, newest first."""
     warnings: list[ObservationOut]
@@ -398,6 +416,7 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
         title=detail.exercise.title,
         max_points=detail.exercise.max_points,
         grade=None if grade is None else _grade_out(grade, detail),
+        own_grade=_own_grade_out(detail),
         calls=[
             _call_out(call, of_grade=grade is not None and call.id == grade.llm_call_id)
             for call in detail.calls
@@ -464,6 +483,7 @@ def answer_out(
         ),
         state=result.state,
         points=result.points,
+        own=result.own is not None,
         flags=_flags(grade.flags) if grade is not None else [],
         example=result.example is not None,
         warnings=[o.id for o in (warnings or {}).get(result.answer.sheet.pseudonym, [])],
@@ -505,6 +525,7 @@ def _breakdown(
 
 def _grade_out(grade: AIGrade, detail: AnswerDetail) -> GradeOut:
     return GradeOut(
+        id=grade.id,
         outcome=grade.outcome,
         points=grade.points,
         transcription=grade.transcription,
@@ -514,6 +535,20 @@ def _grade_out(grade: AIGrade, detail: AnswerDetail) -> GradeOut:
         rubric_version=detail.rubric_version,
         teacher_context=grade.teacher_context,
         created_at=grade.created_at,
+    )
+
+
+def _own_grade_out(detail: AnswerDetail) -> OwnGradeOut | None:
+    own = detail.result.own
+    if own is None:
+        return None
+    return OwnGradeOut(
+        points=own.points,
+        breakdown=_breakdown(own.breakdown, detail.own_rubric),
+        feedback=own.feedback,
+        reason=cast("OverrideReason | None", own.reason),  # one of them (CHECK on the column)
+        note=own.note,
+        created_at=own.created_at,
     )
 
 
