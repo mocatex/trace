@@ -1956,5 +1956,17 @@
             "mark": "Noten kopiert, nach Nachnamen sortiert"
         },
         "copyFailed": "Kopieren hat nicht geklappt"
+    },
+    "gradebook": {
+        "title": "Noten",
+        "info": "Die Noten einer Prüfung erscheinen, sobald ihre Berichte freigegeben sind. Die Modulnote ist ihr Durchschnitt nach Gewicht, auf halbe Noten gerundet; klein daneben steht der genaue Durchschnitt.",
+        "module": "Modulnote",
+        "weight": "Gewicht",
+        "weightOf": "Gewicht von {exam}: {weight}",
+        "changeWeight": "Gewicht ändern",
+        "weightHelp": "2 zählt doppelt, 0 zählt nicht.",
+        "copy": "Alle Modulnoten kopieren, z. B. für Excel",
+        "copied": "Modulnoten kopiert, in der Reihenfolge der Tabelle",
+        "provisional": "Provisorisch: Die Prüfung ist noch nicht abgeschlossen"
     }
 }

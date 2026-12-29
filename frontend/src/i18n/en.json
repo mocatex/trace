@@ -1956,5 +1956,17 @@
             "mark": "Marks copied, sorted by last name"
         },
         "copyFailed": "Copying didn't work"
+    },
+    "gradebook": {
+        "title": "Marks",
+        "info": "An exam's marks appear once its reports are released. The module mark is their average by weight, rounded to half marks; the exact average is small beside it.",
+        "module": "Module mark",
+        "weight": "Weight",
+        "weightOf": "Weight of {exam}: {weight}",
+        "changeWeight": "Change the weight",
+        "weightHelp": "2 counts double, 0 doesn't count.",
+        "copy": "Copy all module marks, e.g. for Excel",
+        "copied": "Module marks copied, in the table's order",
+        "provisional": "Provisional: the exam isn't finished yet"
     }
 }

@@ -2993,6 +2993,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{course_id}/gradebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Gradebook */
+        get: operations["get_gradebook_api_courses__course_id__gradebook_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Weight
+         * @description How much the exam counts for the module mark. 409 `class_archived`, `module_archived`.
+         */
+        put: operations["set_weight_api_exams__exam_id__weight_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exercises/{exercise_id}/comparison": {
         parameters: {
             query?: never;
@@ -4652,6 +4689,47 @@ export interface components {
             /** Points For Top Mark */
             points_for_top_mark?: number | null;
         };
+        /** GradebookExamOut */
+        GradebookExamOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /**
+             * Exam Date
+             * Format: date
+             */
+            exam_date: string;
+            /** Weight */
+            weight: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "provisional" | "final";
+        };
+        /** GradebookOut */
+        GradebookOut: {
+            /** Exams */
+            exams: components["schemas"]["GradebookExamOut"][];
+            /** Rows */
+            rows: components["schemas"]["GradebookRowOut"][];
+        };
+        /** GradebookRowOut */
+        GradebookRowOut: {
+            student: components["schemas"]["StudentNameOut"];
+            /** Left */
+            left: boolean;
+            /** Marks */
+            marks: {
+                [key: string]: number;
+            };
+            module: components["schemas"]["ModuleMarkOut"] | null;
+            /** Missing */
+            missing: number;
+        };
         /** @enum {string} */
         GraderBackendName: "fake" | "cli" | "api";
         /** GradesIn */
@@ -5110,6 +5188,13 @@ export interface components {
             code: string;
             /** Name */
             name?: string | null;
+        };
+        /** ModuleMarkOut */
+        ModuleMarkOut: {
+            /** Average */
+            average: number;
+            /** Mark */
+            mark: number;
         };
         /** ModuleOut */
         ModuleOut: {
@@ -6099,6 +6184,11 @@ export interface components {
          * @enum {string}
          */
         WarningCode: "copy_page_count" | "fewer_copies" | "more_copies";
+        /** WeightIn */
+        WeightIn: {
+            /** Weight */
+            weight: number | string;
+        };
         /** VariantIn */
         trace_app__api__exams__VariantIn: {
             /** Copy From */
@@ -14436,6 +14526,108 @@ export interface operations {
                 };
                 content: {
                     "text/html": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_gradebook_api_courses__course_id__gradebook_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradebookOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_weight_api_exams__exam_id__weight_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradebookOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Validation Error */

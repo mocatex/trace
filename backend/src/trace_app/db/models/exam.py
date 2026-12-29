@@ -41,6 +41,7 @@ class Exam(UpdatedAtMixin, Base):
     __tablename__ = "exam"
     __table_args__: tuple[CheckConstraint, ...] = (
         CheckConstraint("language IN ('de', 'en')", name="language"),
+        CheckConstraint("weight >= 0", name="weight"),
         CheckConstraint("mode IN ('class', 'variants')", name="mode"),
         CheckConstraint(
             "status IN ('setup', 'ingest', 'grading', 'review', 'released', 'final')",
@@ -85,6 +86,10 @@ class Exam(UpdatedAtMixin, Base):
     """From the teacher to the class, on top of every student report; empty: none."""
     hand_in_hint: Mapped[str] = mapped_column(default="", server_default="")
     """Where students hand their veto file in; empty: the default text (reports/texts.py)."""
+
+    weight: Mapped[Decimal] = mapped_column(default=Decimal(1), server_default="1")
+    """How much its mark counts for the module mark, next to the course's other exams; 0: not
+    at all. Can change at any time: it's about the course, not about the exam's results."""
 
     course: Mapped[Course] = relationship()
     copied_from: Mapped[Exam | None] = relationship(remote_side="Exam.id")

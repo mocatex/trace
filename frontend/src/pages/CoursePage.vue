@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { fetchCourse } from "@/api/courses";
 import { fetchExamsOfCourse, type ExamSummary } from "@/api/exams";
 import AppPage from "@/components/AppPage.vue";
+import CourseGradebook from "@/components/CourseGradebook.vue";
 import ExamCard from "@/components/ExamCard.vue";
 import LinkCard from "@/components/LinkCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
@@ -17,14 +18,17 @@ import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
 
-/** One course: its class and module, and its exams (newest first). */
+/** One course: its class and module, its exams (newest first) and the gradebook. */
 const props = defineProps<{ id: number }>();
 
 const { t } = useI18n();
 const undo = useUndo();
 const course = useResource(() => fetchCourse(props.id));
 const exams = useResource(() => fetchExamsOfCourse(props.id));
-const { openExamModal, openExamFileModal, menu } = useExamActions(exams.reload);
+const gradebook = useTemplateRef("gradebook");
+const { openExamModal, openExamFileModal, menu } = useExamActions(async () => {
+    await Promise.all([exams.reload(), gradebook.value?.reload()]);
+});
 
 /** Exams waiting to be deleted (Undo still possible) are hidden. */
 const shownExams = computed<ExamSummary[]>(() =>
@@ -135,6 +139,7 @@ const title = computed<string>(() => {
                     {{ t("exams.none") }}
                 </p>
             </section>
+            <CourseGradebook ref="gradebook" :course-id="id" :read-only="readOnly" />
         </template>
     </AppPage>
 </template>

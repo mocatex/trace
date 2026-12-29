@@ -58,3 +58,31 @@ def points_needed(
             points += point_step
         needed.append((mark, points))
     return needed
+
+
+HALF: Decimal = Decimal("0.5")
+
+
+@dataclass(frozen=True)
+class ModuleMark:
+    """What a student's exams in a course come to."""
+
+    average: Decimal
+    """By weight, rounded to two places, half up, like every mark."""
+    mark: Decimal
+    """The average rounded to half marks, half up: 4.75 → 5.0."""
+
+
+def module_mark(weighted: Sequence[tuple[Decimal, Decimal]]) -> ModuleMark | None:
+    """From (mark, weight) of each exam; None if none of them counts.
+
+    The half mark comes from the average with its two places, the one people see: next to
+    "4.75" there is always a 5.0.
+    """
+    total: Decimal = sum((weight for _, weight in weighted), start=Decimal(0))
+    if total == 0:
+        return None
+    added: Decimal = sum((mark * weight for mark, weight in weighted), start=Decimal(0))
+    average: Decimal = (added / total).quantize(exp=TWO_PLACES, rounding=ROUND_HALF_UP)
+    halves: Decimal = (average / HALF).quantize(exp=Decimal(1), rounding=ROUND_HALF_UP)
+    return ModuleMark(average=average, mark=halves * HALF)
