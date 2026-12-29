@@ -44,6 +44,15 @@ describe("results", () => {
         expect(resultLook(answer(1, { state: "stale" })).icon).toBe("i-lucide-history");
     });
 
+    it("shows an answer with own points as settled, whatever the AI said", () => {
+        const own = answer(1, { state: "failed", points: 2, own: true });
+
+        expect(resultLook(own)).toEqual({ color: "primary", icon: "i-lucide-pen-line" });
+        expect(resultOrder([own, answer(2, { flags: [FLAG] })]).map((a) => a.copy_number)).toEqual([
+            2, 1,
+        ]);
+    });
+
     it("names the student only when names are shown", () => {
         expect(whose(answer(7), false)).toBe("P7");
         expect(whose(answer(7), true)).toBe("Keller Ben");

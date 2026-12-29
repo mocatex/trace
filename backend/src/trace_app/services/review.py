@@ -8,7 +8,9 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from trace_app.db.base import utc_now
 from trace_app.db.models.answer_sheet import AnswerSheet
+from trace_app.db.models.cohort import CohortObservation
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.review import HumanGrade, ReviewItem
@@ -27,7 +29,7 @@ from trace_app.services import audit, cohort
 from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_course_active, get_exam
-from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades
+from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades, own_grades
 
 
 def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
@@ -98,14 +100,6 @@ def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
         if reason is not None or state != "open":
             entries.append(ReviewEntry(sheet, reason, state, grade))
     return entries
-
-
-def own_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, HumanGrade]:
-    """The teacher's own points that count, by answer sheet: the latest of each."""
-    found = session.scalars(
-        select(HumanGrade).where(HumanGrade.answer_sheet_id.in_(sheet_ids)).order_by(HumanGrade.id)
-    )
-    return {grade.answer_sheet_id: grade for grade in found}  # a later one replaces an earlier
 
 
 def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
@@ -269,6 +263,30 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
     )
     session.commit()
     return own
+
+
+def see_observation(session: Session, exam_id: int, observation_id: int, seen: bool) -> None:
+    """The teacher has seen an AI observation (or takes that back). 404 if it isn't of one of the
+    exam's current cohort passes; 409 of `_check_open`. Commits."""
+    exam: Exam = get_exam(session, exam_id)
+    _check_open(session, exam)
+    current: dict[int, CohortObservation] = {
+        observation.id: observation
+        for found in cohort.states(session, exam).values()
+        for observation in cohort.current_observations(found)
+    }
+    observation: CohortObservation | None = current.get(observation_id)
+    if observation is None:
+        raise NotFoundError("cohort_observation", observation_id)
+    if seen != (observation.acknowledged_at is not None):
+        observation.acknowledged_at = utc_now() if seen else None
+        audit.record(
+            session,
+            entity=exam,
+            action="observation_seen" if seen else "observation_unseen",
+            payload={"observation": observation.id, "type": observation.type},
+        )
+    session.commit()
 
 
 def _check_open(session: Session, exam: Exam) -> None:

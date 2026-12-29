@@ -11,6 +11,7 @@ import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
 import GradingStep from "@/pages/exam/GradingStep.vue";
 import LaterStep from "@/pages/exam/LaterStep.vue";
 import RegionsStep from "@/pages/exam/RegionsStep.vue";
+import ReviewStep from "@/pages/exam/ReviewStep.vue";
 import ScansStep from "@/pages/exam/ScansStep.vue";
 import StudentsStep from "@/pages/exam/StudentsStep.vue";
 import ExamsPage from "@/pages/ExamsPage.vue";
@@ -37,6 +38,7 @@ const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
     regions: RegionsStep,
     students: StudentsStep,
     grading: GradingStep,
+    review: ReviewStep,
     evaluation: EvaluationStep,
 };
 

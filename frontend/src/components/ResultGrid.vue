@@ -53,10 +53,10 @@ const sizes = computed<TabsItem[]>(() => [
     { label: "L", value: "l", "aria-label": t("scans.strip.large") },
 ]);
 
-/** "3 / 4", "Blank", "By hand", "Not graded yet". */
+/** "3 / 4", "By hand", "Not graded yet". */
 function pointsText(answer: AnswerResult): string {
     const max: number = found.data.value?.max_points ?? 0;
-    if (answer.state === "failed") {
+    if (answer.state === "failed" && !answer.own) {
         return t("results.byHand");
     }
     if (answer.state === "open") {
@@ -146,7 +146,11 @@ function attention(answer: AnswerResult): boolean {
                             : attention(answer)
                               ? 'ring-warning/50'
                               : 'ring-default',
-                        { 'opacity-60': answer.state === 'stale' || answer.state === 'open' },
+                        {
+                            'opacity-60':
+                                !answer.own &&
+                                (answer.state === 'stale' || answer.state === 'open'),
+                        },
                     ]"
                     :data-answer="answer.sheet_id"
                     :data-state="answer.state"
@@ -199,7 +203,11 @@ function attention(answer: AnswerResult): boolean {
                         class="self-start"
                         data-consistency
                     />
-                    <p v-if="answer.state === 'stale'" class="text-xs text-muted" data-stale-note>
+                    <p
+                        v-if="answer.state === 'stale' && !answer.own"
+                        class="text-xs text-muted"
+                        data-stale-note
+                    >
                         {{ t("results.staleShort") }}
                     </p>
                     <!-- pointer-events-none: a click on a picture opens the answer too. -->

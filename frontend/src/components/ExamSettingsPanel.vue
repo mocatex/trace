@@ -149,7 +149,13 @@ async function save(): Promise<void> {
                         <UFormField :label="t('exams.date')" required>
                             <DateInput v-model="form.examDate" :disabled="readOnly" />
                         </UFormField>
-                        <UFormField :label="t('examSettings.language')">
+                        <UFormField>
+                            <template #label>
+                                <InfoLabel
+                                    :label="t('examSettings.language')"
+                                    :info="t('examSettings.languageInfo')"
+                                />
+                            </template>
                             <USelect
                                 v-model="form.language"
                                 :items="languages"

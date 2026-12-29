@@ -2527,6 +2527,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/review/observations/{observation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * See Observation
+         * @description The teacher has seen an AI observation, or takes that back. 404 for one of an older
+         *     cohort pass; 409 `exam_not_in_review`.
+         */
+        put: operations["see_observation_api_exams__exam_id__review_observations__observation_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/answer-sheets/{sheet_id}/own-grade": {
         parameters: {
             query?: never;
@@ -2644,6 +2665,10 @@ export interface components {
             max_points: number;
             grade: components["schemas"]["GradeOut"] | null;
             own_grade: components["schemas"]["OwnGradeOut"] | null;
+            /** Point Step */
+            point_step: number;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
             /** Calls */
             calls: components["schemas"]["CallOut"][];
             /** Warnings */
@@ -4705,8 +4730,8 @@ export interface components {
         ReviewOut: {
             /** Items */
             items: components["schemas"]["ReviewItemOut"][];
-            /** Open */
-            open: number;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseAnswersOut"][];
         };
         /** @enum {string} */
         ReviewReason: "flag" | "consistency" | "sample";
@@ -4839,6 +4864,11 @@ export interface components {
             start_at?: string | null;
             /** End At */
             end_at?: string | null;
+        };
+        /** SeenIn */
+        SeenIn: {
+            /** Seen */
+            seen: boolean;
         };
         /** SelfTestIn */
         SelfTestIn: {
@@ -11996,6 +12026,60 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GradesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    see_observation_api_exams__exam_id__review_observations__observation_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+                observation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
             };
         };
         responses: {

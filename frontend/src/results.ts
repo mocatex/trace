@@ -18,6 +18,9 @@ export function resultOrder(answers: readonly AnswerResult[]): AnswerResult[] {
 }
 
 function rank(answer: AnswerResult): number {
+    if (answer.own) {
+        return 2;
+    }
     if (answer.state === "failed") {
         return 0;
     }
@@ -32,7 +35,10 @@ export interface ResultLook {
     icon: string;
 }
 
-export function resultLook(answer: Pick<AnswerResult, "state" | "flags">): ResultLook {
+export function resultLook(answer: Pick<AnswerResult, "state" | "flags" | "own">): ResultLook {
+    if (answer.own) {
+        return { color: "primary", icon: "i-lucide-pen-line" };
+    }
     const looks: Record<AnswerState, ResultLook> = {
         graded: { color: "primary", icon: "i-lucide-sparkles" },
         blank: { color: "neutral", icon: "i-lucide-circle-slash" },
@@ -59,3 +65,11 @@ export function whose(answer: AnswerResult, names: boolean): string {
         ? `${answer.student.last_name} ${answer.student.first_name}`
         : answer.pseudonym;
 }
+
+/** What the cohort pass found, by its type. */
+export const OBSERVATION_ICONS: Record<string, string> = {
+    common_mistake: "i-lucide-repeat",
+    ambiguous_question: "i-lucide-circle-help",
+    rubric_gap: "i-lucide-list-x",
+    consistency: "i-lucide-scale",
+};

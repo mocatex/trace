@@ -25,6 +25,7 @@ import {
     scatterPoints,
 } from "@/evaluationView";
 import { studentName } from "@/matching";
+import type { Stop } from "@/review";
 
 const props = defineProps<{
     evaluation: Evaluation;
@@ -147,7 +148,7 @@ const disagreeing = computed<ComparedAnswer[]>(() => disagreements(shown.value))
 const listed = computed<ComparedAnswer[]>(() =>
     showAll.value ? disagreeing.value : disagreeing.value.slice(0, FIRST),
 );
-const openSheet = ref<number | undefined>(undefined);
+const openSheet = ref<Stop>();
 const order = computed<number[]>(() => listed.value.map((a) => a.answer.sheet_id));
 </script>
 
@@ -489,6 +490,6 @@ const order = computed<number[]>(() => listed.value.map((a) => a.answer.sheet_id
             />
         </section>
 
-        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" @changed="emit('changed')" />
+        <AnswerResultPanel v-model:stop="openSheet" :order="order" @changed="emit('changed')" />
     </div>
 </template>

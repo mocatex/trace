@@ -37,6 +37,7 @@ from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.job import Job
+from trace_app.db.models.review import HumanGrade
 from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.grading import (
@@ -120,6 +121,14 @@ def confirmed_rubrics(exam: Exam) -> dict[int, int | None]:
     }
 
 
+def own_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, HumanGrade]:
+    """The teacher's own points that count, by answer sheet: the latest of each."""
+    found = session.scalars(
+        select(HumanGrade).where(HumanGrade.answer_sheet_id.in_(sheet_ids)).order_by(HumanGrade.id)
+    )
+    return {grade.answer_sheet_id: grade for grade in found}  # a later one replaces an earlier
+
+
 def is_current(grade: AIGrade | None, answer: Answer, rubric_ids: dict[int, int | None]) -> bool:
     return (
         grade is not None
@@ -146,7 +155,7 @@ class GradingProgress:
     """By the AI (current results)."""
     blank: int
     by_hand: int
-    """No usable result: the teacher grades them in the review."""
+    """No usable result, and no points of the teacher yet: graded by hand in the review."""
     flagged: int
     """Graded by the AI, with a flag."""
     stale: int
@@ -162,6 +171,7 @@ def progress(session: Session, exam_id: int) -> GradingProgress:
     answers: list[Answer] = answers_of_exam(session, exam)
     latest: dict[int, AIGrade] = latest_grades(session, [a.sheet.id for a in answers])
     rubric_ids: dict[int, int | None] = confirmed_rubrics(exam)
+    own: dict[int, HumanGrade] = own_grades(session, [a.sheet.id for a in answers])
     current: list[AIGrade] = []
     stale: int = 0
     for answer in answers:
@@ -175,7 +185,7 @@ def progress(session: Session, exam_id: int) -> GradingProgress:
         answers=len(answers),
         graded=len(graded),
         blank=sum(g.outcome == "blank" for g in current),
-        by_hand=sum(g.outcome == "failed" for g in current),
+        by_hand=sum(g.outcome == "failed" and g.answer_sheet_id not in own for g in current),
         flagged=sum(bool(g.flags) for g in graded),
         stale=stale,
         open=len(answers) - len(current) - stale,

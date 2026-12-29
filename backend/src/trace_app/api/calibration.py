@@ -10,23 +10,16 @@ from sqlalchemy.orm import Session
 
 from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
-from trace_app.api.grading import AnswerResultOut, answer_out
+from trace_app.api.grading import AnswerResultOut, CriterionOut, answer_out, criteria_out
 from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam
 from trace_app.domain.points import Points, PositivePoints
-from trace_app.domain.rubric import Rubric
 from trace_app.services import calibration, grading_results
 from trace_app.services.answer_sheets import answer_of, answers_of_exam
 from trace_app.services.exams import get_exam
 from trace_app.services.grading_results import AnswerResult
 
 router = APIRouter(tags=["calibration"], responses=ERROR_RESPONSES)
-
-
-class CriterionOut(BaseModel):
-    id: str
-    description: str
-    max_points: Points
 
 
 class CalibrationExampleOut(BaseModel):
@@ -133,10 +126,6 @@ def _out(exam: Exam, session: Session) -> CalibrationOut:
     exercises: list[ExerciseCalibrationOut] = []
     for found in calibration.overview(session, exam, answers):
         exercise = found.exercise
-        version = exercise.confirmed_rubric
-        rubric: Rubric | None = (
-            Rubric.model_validate(obj=version.rubric) if version is not None else None
-        )
         exercises.append(
             ExerciseCalibrationOut(
                 exercise_id=exercise.id,
@@ -145,12 +134,7 @@ def _out(exam: Exam, session: Session) -> CalibrationOut:
                 title=exercise.title,
                 max_points=exercise.max_points,
                 point_step=exercise.point_step,
-                criteria=[]
-                if rubric is None
-                else [
-                    CriterionOut(id=c.id, description=c.description, max_points=c.max_points)
-                    for c in rubric.criteria
-                ],
+                criteria=criteria_out(exercise),
                 answers=found.answers,
                 needed=found.needed,
                 ready=found.ready,

@@ -489,6 +489,7 @@
         }
     },
     "examSettings": {
+        "languageInfo": "Die KI schreibt Rückmeldungen, Kommentare und Beobachtungen in dieser Sprache, egal in welcher Sprache TRACE ist. Auch die Berichte an Lernende folgen ihr.",
         "title": "Prüfungseinstellungen",
         "open": "Einstellungen",
         "readOnly": "Die Einstellungen ändern sich nicht mehr: die Bewertung hat begonnen, oder Klasse oder Modul sind archiviert.",
@@ -1302,6 +1303,11 @@
         }
     },
     "grading": {
+        "nothingToDo": {
+            "running": "Du musst hier nichts tun. Sobald die KI fertig ist, führt dich die Durchsicht durch alles, was dich braucht.",
+            "review": "Hier gibt es nichts zu tun: Die KI ist fertig. Du prüfst ihre Bewertungen in der Durchsicht."
+        },
+        "toReview": "Zur Durchsicht",
         "title": "Bewertung",
         "intro": "Jede Antwort wird einzeln bewertet, mit Pseudonym, und gegen das Bewertungsraster geprüft. Leere Antworten erhalten 0 Punkte ohne KI. Danach vergleicht der Klassenvergleich die Antworten jeder Aufgabe.",
         "start": "{n} Antwort bewerten | {n} Antworten bewerten",
@@ -1331,6 +1337,11 @@
         }
     },
     "results": {
+        "exerciseAside": "Aufgabe",
+        "task": "Aufgabe",
+        "sampleSolution": "Musterlösung",
+        "noTask": "Die Aufgabe hat keinen Text.",
+        "noSampleSolution": "Es gibt keine Musterlösung.",
         "title": "Ergebnisse",
         "exercise": "Aufgabe",
         "average": "Durchschnitt",
@@ -1583,6 +1594,71 @@
         "exerciseReady": "Bereit",
         "badge": "Dein Beispiel",
         "panelTitle": "Deine Bewertung als Beispiel"
+    },
+    "review": {
+        "observationsTitle": "Aufgabe {label} · Beobachtungen der KI",
+        "blankTitle": "Aufgabe {label} · {n} leere Antwort | Aufgabe {label} · {n} leere Antworten",
+        "back": "Zurück",
+        "notYet": "Die Durchsicht beginnt, sobald jede Antwort bewertet ist.",
+        "toGrading": "Zur Bewertung",
+        "progress": "{n} von {of} Antworten geprüft",
+        "observations": "{n} von {of} Beobachtungen gesehen",
+        "start": "Durchsicht starten",
+        "continue": "Durchsicht fortsetzen (noch {n})",
+        "done": "Alles ist geprüft.",
+        "nothing": "Keine Antworten zu prüfen.",
+        "order": "Reihenfolge der Antworten",
+        "byExercise": "Nach Aufgabe",
+        "byStudent": "Nach Lernenden",
+        "outOfDate": "{n} Bewertung oder Vergleich ist veraltet: Lass das im Schritt «Bewertung» wiederholen. | {n} Bewertungen oder Vergleiche sind veraltet: Lass sie im Schritt «Bewertung» wiederholen.",
+        "groupProgress": "{n} / {of} geprüft",
+        "why": {
+            "flag": "Mit Hinweis",
+            "consistency": "In einem Hinweis zur Einheitlichkeit genannt",
+            "sample": "Zufällige Stichprobe",
+            "blank": "Leer"
+        },
+        "state": {
+            "open": "Noch nicht geprüft",
+            "approved": "Bestätigt",
+            "overridden": "Deine Punkte"
+        },
+        "openAnswer": "Kopie {copy}, Aufgabe {label}: {state}",
+        "blank": "{n} leere Antwort | {n} leere Antworten",
+        "blankHint": "0 Punkte, nicht an die KI geschickt. Ist eine doch nicht leer? Klicke sie an und gib deine Punkte ein.",
+        "confirmBlank": "{n} leere Antwort bestätigen | {n} leere Antworten bestätigen",
+        "blankConfirmed": "Bestätigt",
+        "undoBlank": "Rückgängig",
+        "approve": "Bestätigen",
+        "approved": "Bestätigt",
+        "takeBack": "Zurücknehmen",
+        "undoLast": "Letzten Schritt zurücknehmen",
+        "nextOpen": "Weiter",
+        "enterOwn": "Eigene Punkte",
+        "changeOwn": "Deine Punkte ändern",
+        "ownCounts": "Deine Punkte zählen",
+        "saveAndGoOn": "Speichern und weiter",
+        "stale": "Veraltet: Lass sie neu bewerten oder gib deine Punkte ein",
+        "yourPoints": "Deine Punkte",
+        "aiGrade": "Die Bewertung der KI",
+        "aiGave": "Die KI gab {points}",
+        "adjusted": "Ausserhalb von 0 bis {max}: auf den nächsten möglichen Wert gesetzt.",
+        "pointsMissing": "Hier fehlen die Punkte.",
+        "commentPlaceholder": "Kommentar für Lernende (optional)",
+        "commentFor": "Kommentar zu: {criterion}",
+        "commentKept": "Du hast die Punkte geändert. Passt der Kommentar der KI noch?",
+        "reason": "Warum anders als die KI?",
+        "reasonHint": "Nur für dich: Es zeigt später, wo die KI danebenliegt. Lernende sehen es nie.",
+        "reasons": {
+            "misread": "Falsch gelesen",
+            "too_strict": "Zu streng",
+            "too_generous": "Zu grosszügig",
+            "rubric_unclear": "Raster unklar",
+            "other": "Anderes"
+        },
+        "note": "Notiz für dich",
+        "markSeen": "Als gesehen markieren",
+        "seen": "Gesehen"
     },
     "notes": {
         "gradeAgain": "Neu bewerten",

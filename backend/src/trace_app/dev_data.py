@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from random import Random
-from typing import Final
+from typing import Final, override
 
 from sqlalchemy import select
 from sqlalchemy.engine.base import Engine
@@ -39,8 +39,10 @@ from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, as_
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
+from trace_app.llm.backend import GradeReply, GradeRequest
 from trace_app.llm.fake import FakeBackend, FakeSettings
 from trace_app.services import (
+    blanks,
     classes,
     courses,
     exams,
@@ -96,7 +98,8 @@ def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
             )
             while worker.run_next():
                 pass
-            _grade_evaluation_exam(session_factory, data_dir, scan_sets)
+            _grade_with_fake(session_factory, data_dir, scan_sets)
+            _add_teacher_points(session_factory)
         finally:
             engine.dispose()
     finally:
@@ -123,6 +126,8 @@ def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
     extra sheet has none, to try fixing one copy. "Test 1: Grundlagen (Auswertung)" is an
     evaluation exam with the clean stack, graded by the fake AI after the rendering jobs, with
     made-up points of the teacher (one answer without; the AI too generous in exercise 2).
+    "Test 1: Grundlagen (Durchsicht)" is the same stack in the review: some answers flagged,
+    failed or marked as blank.
     """
     inf23a: SchoolClass = classes.create_class(session, name="INF23a")
     students.import_students(session, class_id=inf23a.id, text=INF23A, dry_run=False)
@@ -178,8 +183,14 @@ def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
     )
     for exercise in clean.forms[0].exercises:  # the copied rubrics are drafts
         exercises.confirm_rubric(session, exercise.id)
-    evaluation: Exam = _add_evaluation_exam(session, exam_id=clean.id)
-    for exam, stack in [(test_exams[0], "messy"), (clean, "clean"), (evaluation, "clean")]:
+    evaluation: Exam = _add_graded_exam(session, clean.id, EVALUATION_TITLE, is_evaluation=True)
+    review: Exam = _add_graded_exam(session, clean.id, REVIEW_TITLE, is_evaluation=False)
+    for exam, stack in [
+        (test_exams[0], "messy"),
+        (clean, "clean"),
+        (evaluation, "clean"),
+        (review, "clean"),
+    ]:
         exams.start_scans(session, exam_id=exam.id)
         _upload_stack(session, data_dir, exam_id=exam.id, path=_scan_set(scan_sets, stack))
         _draw_regions(session, form=exam.forms[0])
@@ -215,16 +226,16 @@ def add_test_data(session: Session, data_dir: DataDir, scan_sets: Path) -> None:
 
 
 EVALUATION_TITLE: Final[str] = "Test 1: Grundlagen (Auswertung)"
+REVIEW_TITLE: Final[str] = "Test 1: Grundlagen (Durchsicht)"
 
 
-def _add_evaluation_exam(session: Session, exam_id: int) -> Exam:
-    """An evaluation exam: a copy of the clean Test 1, scanned the same; `rebuild` grades it
-    with the fake AI and adds the teacher's points (`_grade_evaluation_exam`)."""
+def _add_graded_exam(session: Session, exam_id: int, title: str, is_evaluation: bool) -> Exam:
+    """A copy of the clean Test 1, scanned the same; `rebuild` grades it (`_grade_with_fake`)."""
     copy: Exam = exams.copy_exam(
         session,
         exam_id=exam_id,
         course_id=exams.get_exam(session, exam_id).course_id,
-        title=EVALUATION_TITLE,
+        title=title,
         exam_date=date(2026, 10, 27),
         exam_code=None,
     )
@@ -239,7 +250,7 @@ def _add_evaluation_exam(session: Session, exam_id: int) -> Exam:
         exam_code=copy.exam_code,
         settings=ExamSettings.model_validate(obj=copy.settings),
         grade_scale=GradeScaleSettings.model_validate(obj=copy.grade_scale),
-        is_evaluation=True,
+        is_evaluation=is_evaluation,
     )
 
 
@@ -247,45 +258,97 @@ GENEROUS_LABEL: Final[str] = "2"
 """The exercise where the AI gives more than the teacher, so the evaluation has a bias to find."""
 
 
-def _grade_evaluation_exam(
+def _grade_with_fake(
     session_factory: sessionmaker[Session], data_dir: DataDir, scan_sets: Path
 ) -> None:
-    """Matches the evaluation exam's copies to their students (from the scan set's manifest),
-    confirms the pseudonymization, grades it with the fake AI and saves made-up points of the
-    teacher: mostly the AI's, some a point step off, a few far off, and the AI too generous in
-    exercise 2."""
+    """Matches the evaluation and the review exam's copies to their students (from the scan
+    set's manifest), confirms the pseudonymization and grades them with the fake AI. In the
+    review exam some answers are marked as blank, though they aren't, and one gets no usable
+    result."""
     manifest = json.loads((scan_sets / "clean" / "manifest.json").read_text(encoding="utf-8"))
     written: list[tuple[str, str]] = [
         (copy["student"]["last_name"], copy["student"]["first_name"])
         for copy in manifest["uploads"][0]["copies"]
     ]
-    with session_factory() as session:
-        exam: Exam = session.scalars(select(Exam).where(Exam.title == EVALUATION_TITLE)).one()
-        class_students: dict[tuple[str, str], int] = {
-            (s.last_name, s.first_name): s.id
-            for s in classes.get_class(session, class_id=exam.course.class_id).students
-        }
-        copies = scans.copies_in_strip_order(session, exam)
-        matching.match_copies(
-            session,
-            exam.id,
-            [
-                Match(copy_id=copy.id, student_id=class_students[name])
-                for copy, name in zip(copies, written, strict=True)
-            ],
+    broken: set[str] = set()
+    """Pseudonyms of the answers without a usable result."""
+    for title in (EVALUATION_TITLE, REVIEW_TITLE):
+        with session_factory() as session:
+            exam: Exam = _exam_titled(session, title)
+            class_students: dict[tuple[str, str], int] = {
+                (s.last_name, s.first_name): s.id
+                for s in classes.get_class(session, class_id=exam.course.class_id).students
+            }
+            copies = scans.copies_in_strip_order(session, exam)
+            matching.match_copies(
+                session,
+                exam.id,
+                [
+                    Match(copy_id=copy.id, student_id=class_students[name])
+                    for copy, name in zip(copies, written, strict=True)
+                ],
+            )
+            if title == REVIEW_TITLE:
+                broken.add(_prepare_review(session, data_dir, exam))
+            pseudonymization.confirm(session, exam.id)
+            grading.start(session, exam.id, grader_ready=True)
+        worker = JobWorker(
+            context=JobContext(
+                session_factory=session_factory, data_dir=data_dir, grader=_Grader(broken)
+            ),
+            handlers=HANDLERS,
         )
-        pseudonymization.confirm(session, exam.id)
-        grading.start(session, exam.id, grader_ready=True)
-        exam_id: int = exam.id
-    fake = FakeBackend(lambda: FakeSettings(flag_percent=10, invalid_percent=0))
-    worker = JobWorker(
-        context=JobContext(session_factory=session_factory, data_dir=data_dir, grader=fake),
-        handlers=HANDLERS,
-    )
-    while worker.run_next():
-        pass
+        while worker.run_next():
+            pass
+
+
+class _Grader(FakeBackend):
+    """The fake AI, with no usable result for the answers in `broken`."""
+
+    def __init__(self, broken: set[str]) -> None:
+        super().__init__(lambda: FakeSettings(flag_percent=10, invalid_percent=0))
+        self._broken: set[str] = broken
+        self._breaking = FakeBackend(lambda: FakeSettings(invalid_percent=100))
+
+    @override
+    def grade(self, request: GradeRequest) -> GradeReply:
+        if request.pseudonym in self._broken:
+            return self._breaking.grade(request)
+        return super().grade(request)
+
+
+MARKED_BLANK: Final[tuple[int, ...]] = (2, 5, 9)
+"""Copies whose exercise 3 is marked as blank in the review exam."""
+TO_GRADE_BY_HAND: Final[int] = 4
+"""The copy whose exercise 1 gets no usable result there."""
+
+
+def _prepare_review(session: Session, data_dir: DataDir, exam: Exam) -> str:
+    """Marks answers as blank; the pseudonym of the one to grade by hand."""
+    numbers: dict[int, int] = {
+        copy.id: n for n, copy in enumerate(scans.copies_in_strip_order(session, exam), start=1)
+    }
+    first, *_others, last = exam.forms[0].exercises
+    by_hand: str = ""
+    for answer in answers_of_exam(session, exam):
+        sheet = answer.sheet
+        number: int = numbers[sheet.submission_id]
+        if sheet.exercise_id == last.id and number in MARKED_BLANK:
+            blanks.set_blank(session, data_dir, sheet.id, blank=True)
+        elif sheet.exercise_id == first.id and number == TO_GRADE_BY_HAND:
+            by_hand = sheet.pseudonym
+    return by_hand
+
+
+def _exam_titled(session: Session, title: str) -> Exam:
+    return session.scalars(select(Exam).where(Exam.title == title)).one()
+
+
+def _add_teacher_points(session_factory: sessionmaker[Session]) -> None:
+    """Made-up points of the teacher for the evaluation exam: mostly the AI's, some a point step
+    off, a few far off, and the AI too generous in exercise 2."""
     with session_factory() as session:
-        exam = exams.get_exam(session, exam_id)
+        exam: Exam = _exam_titled(session, EVALUATION_TITLE)
         teacher: dict[int, dict[int, Decimal]] = {}
         for result in answer_results(session, exam, answers_of_exam(session, exam)):
             if result.student is None or result.grade is None or result.grade.points is None:
@@ -296,7 +359,7 @@ def _grade_evaluation_exam(
             teacher.setdefault(result.student.id, {})[exercise.id] = _teacher_points(
                 exercise, ai=result.grade.points, seed=f"{result.student.id}:{exercise.label}"
             )
-        reference_points.save_points(session, exam_id, teacher)
+        reference_points.save_points(session, exam.id, teacher)
 
 
 def _teacher_points(exercise: Exercise, ai: Decimal, seed: str) -> Decimal:

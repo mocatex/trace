@@ -22,6 +22,10 @@ const props = withDefaults(
     { step: 0.5, min: 0, max: undefined, placeholder: undefined, disabled: false },
 );
 const model = defineModel<number | null>({ required: true });
+const emit = defineEmits<{
+    /** What was typed is outside min–max: the field moved to the nearest limit. */
+    adjusted: [];
+}>();
 
 const { t } = useI18n();
 
@@ -63,6 +67,9 @@ async function tidy(): Promise<void> {
     const value: number | null | undefined = parsePoints(text.value);
     if (value !== undefined) {
         model.value = value === null ? null : clamp(value);
+        if (value !== null && !inRange(value)) {
+            emit("adjusted");
+        }
     }
     await nextTick(); // the page may adjust it, e.g. round a percentage
     text.value = shown(model.value);

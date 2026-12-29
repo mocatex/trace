@@ -24,7 +24,7 @@ export const STEPS: readonly Step[] = [
     { key: "regions", icon: "i-lucide-crop", built: true },
     { key: "students", icon: "i-lucide-user-check", built: true },
     { key: "grading", icon: "i-lucide-sparkles", built: true }, // its confirmation; the run M7
-    { key: "review", icon: "i-lucide-eye", built: false }, // M11
+    { key: "review", icon: "i-lucide-eye", built: true },
     { key: "reports", icon: "i-lucide-file-text", built: false }, // M12
     { key: "evaluation", icon: "i-lucide-chart-column", built: true }, // M9
 ];

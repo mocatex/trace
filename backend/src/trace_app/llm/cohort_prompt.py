@@ -1,5 +1,5 @@
 """Builds the cohort pass's request for one exercise (spec §4.5, pass 2) from its versioned
-prompt (`prompts/cohort_v1.md`): the exercise as pass 1 got it, then every graded answer as
+prompt (`prompts/cohort_v2.md`): the exercise as pass 1 got it, then every graded answer as
 text (what the student wrote, by the grading call's transcription, and its points per
 criterion), named only by its pseudonym. No pictures of the answers: the cohort pass compares
 grades, it doesn't read handwriting again.
@@ -21,7 +21,7 @@ from trace_app.llm.prompting import (
 )
 from trace_app.llm.schema import cohort_schema
 
-PROMPT_VERSION: Final[str] = "cohort_v1"
+PROMPT_VERSION: Final[str] = "cohort_v2"
 PURPOSE: Final[str] = "cohort"
 
 

@@ -18,6 +18,7 @@ from trace_app.services import (
     evaluation,
     exams,
     modules,
+    review,
     scans,
 )
 from trace_app.services.answer_sheets import Answer
@@ -79,6 +80,13 @@ def test_rebuild_replaces_everything_with_a_fresh_database(
         generous = found_evaluation.exercises[1].metrics
         assert generous.bias is not None
         assert generous.bias > 0  # the AI gives too much there
+        # The review exam has something of everything to check.
+        in_review: int = listed["Test 1: Grundlagen (Durchsicht)"]
+        assert exams.get_exam(session, in_review).status == "review"
+        entries: list[review.ReviewEntry] = review.review_entries(session, in_review)
+        outcomes: list[str] = [e.grade.outcome for e in entries]
+        assert (outcomes.count("blank"), outcomes.count("failed")) == (3, 1)
+        assert "sample" in {e.reason for e in entries}
     engine.dispose()
     assert not data_dir.lock_file.exists()  # released again
 

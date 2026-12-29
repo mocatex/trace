@@ -3,27 +3,26 @@
  * What the cohort pass found for one exercise (spec §4.5, pass 2), above its answers on the
  * Grading step: observations (a common mistake, a question read two ways, a gap in the rubric)
  * and consistency warnings, each with the answers it names (a click opens one). Those of an
- * older pass stay visible, greyed, until the next run makes a new one. Acknowledging them comes
- * with the review (M11).
+ * older pass stay visible, greyed, until the next run makes a new one. On the Review step each is
+ * ticked off as seen.
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import InfoTip from "@/components/InfoTip.vue";
-import { showNames, whose } from "@/results";
+import { OBSERVATION_ICONS, showNames, whose } from "@/results";
 
-const props = defineProps<{ found: ExerciseAnswers }>();
-const emit = defineEmits<{ open: [sheetId: number] }>();
+const props = defineProps<{
+    found: ExerciseAnswers;
+    /** Each has a button to tick it off. */
+    tickable?: boolean;
+    /** Instead of "AI observations", e.g. with the exercise. */
+    title?: string;
+}>();
+const emit = defineEmits<{ open: [sheetId: number]; seen: [id: number, seen: boolean] }>();
 
 const { t } = useI18n();
-
-const ICONS: Record<string, string> = {
-    common_mistake: "i-lucide-repeat",
-    ambiguous_question: "i-lucide-circle-help",
-    rubric_gap: "i-lucide-list-x",
-    consistency: "i-lucide-scale",
-};
 
 const byPseudonym = computed<Map<string, AnswerResult>>(
     () => new Map(props.found.answers.map((answer) => [answer.pseudonym, answer])),
@@ -61,7 +60,7 @@ function label(pseudonym: string): string {
         data-observations
     >
         <div class="flex flex-wrap items-center gap-2">
-            <h3 class="font-semibold text-highlighted">{{ t("cohort.title") }}</h3>
+            <h3 class="font-semibold text-highlighted">{{ title ?? t("cohort.title") }}</h3>
             <InfoTip :text="t('cohort.info')" />
             <UBadge
                 v-if="outOfDate"
@@ -88,13 +87,26 @@ function label(pseudonym: string): string {
                         :color="observation.type === 'consistency' ? 'warning' : 'neutral'"
                         variant="subtle"
                         size="sm"
-                        :icon="ICONS[observation.type]"
+                        :icon="OBSERVATION_ICONS[observation.type]"
                         :label="t(`cohort.types.${observation.type}`)"
                         class="shrink-0"
                     />
                     <p class="min-w-0 flex-1 text-sm text-pretty text-highlighted">
                         {{ observation.description }}
                     </p>
+                    <UButton
+                        v-if="tickable && !outOfDate"
+                        size="xs"
+                        :color="observation.acknowledged_at ? 'primary' : 'neutral'"
+                        :variant="observation.acknowledged_at ? 'soft' : 'outline'"
+                        :icon="observation.acknowledged_at ? 'i-lucide-check' : 'i-lucide-eye'"
+                        :label="
+                            observation.acknowledged_at ? t('review.seen') : t('review.markSeen')
+                        "
+                        :aria-pressed="observation.acknowledged_at !== null"
+                        data-seen
+                        @click="emit('seen', observation.id, observation.acknowledged_at === null)"
+                    />
                 </div>
                 <div v-if="observation.pseudonyms.length > 0" class="flex flex-wrap gap-1">
                     <template v-for="pseudonym in observation.pseudonyms" :key="pseudonym">

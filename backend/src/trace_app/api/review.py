@@ -9,10 +9,17 @@ from pydantic import BaseModel, Field
 
 from trace_app.api.deps import SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
-from trace_app.api.grading import AnswerDetailOut, answer_result
+from trace_app.api.grading import (
+    AnswerDetailOut,
+    ExerciseAnswersOut,
+    answer_result,
+    exercise_answers_out,
+)
+from trace_app.db.models.exam import Exam
 from trace_app.domain.points import Points
 from trace_app.domain.review import OverrideReason, ReviewReason, ReviewState
-from trace_app.services import review
+from trace_app.services import cohort, grading_results, review
+from trace_app.services.exams import get_exam
 from trace_app.services.review import OwnPoints
 
 router = APIRouter(tags=["review"], responses=ERROR_RESPONSES)
@@ -36,8 +43,8 @@ class ReviewItemOut(BaseModel):
 class ReviewOut(BaseModel):
     items: list[ReviewItemOut]
     """By copy and exercise."""
-    open: int
-    """Answers still to check."""
+    exercises: list[ExerciseAnswersOut]
+    """Form by form, in their order, with every answer and the AI's observations."""
 
 
 @router.get(path="/exams/{exam_id}/review")
@@ -55,7 +62,17 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
         )
         for entry in review.review_entries(session, exam_id)
     ]
-    return ReviewOut(items=items, open=sum(item.state == "open" for item in items))
+    exam: Exam = get_exam(session, exam_id)
+    cohorts = cohort.states(session, exam)
+    answers = grading_results.answers_by_exercise(session, exam)
+    return ReviewOut(
+        items=items,
+        exercises=[
+            exercise_answers_out(exercise, answers[exercise.id], cohorts[exercise.id])
+            for form in exam.forms
+            for exercise in form.exercises
+        ],
+    )
 
 
 class GradesIn(BaseModel):
@@ -74,6 +91,20 @@ def approve(exam_id: int, body: GradesIn, session: SessionDep) -> ReviewOut:
 def take_back(exam_id: int, body: GradesIn, session: SessionDep) -> ReviewOut:
     """Takes approvals back. 409 `exam_not_in_review`."""
     review.take_back(session, exam_id, body.grade_ids)
+    return get_review(exam_id, session)
+
+
+class SeenIn(BaseModel):
+    seen: bool
+
+
+@router.put(path="/exams/{exam_id}/review/observations/{observation_id}")
+def see_observation(
+    exam_id: int, observation_id: int, body: SeenIn, session: SessionDep
+) -> ReviewOut:
+    """The teacher has seen an AI observation, or takes that back. 404 for one of an older
+    cohort pass; 409 `exam_not_in_review`."""
+    review.see_observation(session, exam_id, observation_id, body.seen)
     return get_review(exam_id, session)
 
 

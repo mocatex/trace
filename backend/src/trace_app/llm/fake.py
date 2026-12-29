@@ -318,10 +318,12 @@ _COHORT_TEXTS: Final[dict[str, dict[str, str]]] = {
     "de": {
         "mistake": "Testgrader: diese Antworten haben die wenigsten Punkte (zum Ausprobieren).",
         "warning": "Testgrader: höchste und tiefste Punktzahl, zum Ausprobieren verglichen.",
+        "group": "Testgrader: drei Antworten als Gruppe, zum Ausprobieren verglichen.",
     },
     "en": {
         "mistake": "Test grader: these answers have the fewest points (to try things out).",
         "warning": "Test grader: the highest and the lowest points, compared to try it out.",
+        "group": "Test grader: three answers as a group, compared to try it out.",
     },
 }
 
@@ -329,7 +331,8 @@ _COHORT_TEXTS: Final[dict[str, dict[str, str]]] = {
 def _cohort(material: JSONObject) -> JSONObject:
     """The cohort pass: an observation naming the two answers with the fewest points, and a
     consistency warning on the highest and the lowest when they're at least two point steps
-    apart. Repeatable: the same grades give the same findings."""
+    apart. With at least 8 answers, a second warning on a group of three in between.
+    Repeatable: the same grades give the same findings."""
     answers: list[tuple[float, str]] = sorted(
         (float(str(a.get("points"))), str(a.get("pseudonym")))
         for a in _objects(material.get("answers"))
@@ -350,6 +353,9 @@ def _cohort(material: JSONObject) -> JSONObject:
             warnings.append(
                 {"description": texts["warning"], "pseudonyms": [answers[-1][1], answers[0][1]]}
             )
+        group: list[tuple[float, str]] = [answers[-2], answers[len(answers) // 2], answers[1]]
+        if len(answers) >= 8 and group[0][0] - group[-1][0] >= 2 * step:
+            warnings.append({"description": texts["group"], "pseudonyms": [p for _, p in group]})
     return {"observations": observations, "consistency_warnings": warnings}
 
 

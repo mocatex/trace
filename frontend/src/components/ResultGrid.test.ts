@@ -164,4 +164,11 @@ describe("ResultGrid", () => {
         expect(document.querySelector("[data-observations]")).toBeNull();
         expect(document.querySelector("[data-cohort-too-few]")).toBeNull();
     });
+
+    it("shows own points, also where the AI gave none", async () => {
+        await mountGrid({ answers: [answer(2, { state: "failed", points: 2, own: true })] });
+
+        expect(cards()[0]?.textContent).toContain("2 / 4");
+        expect(cards()[0]?.textContent).not.toContain("By hand");
+    });
 });

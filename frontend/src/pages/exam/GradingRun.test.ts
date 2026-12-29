@@ -3,6 +3,7 @@ import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, type Component } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 import { fetchAi } from "@/api/ai";
 import type { Exam } from "@/api/exams";
@@ -71,6 +72,13 @@ function grading(counts: Partial<Grading>): Grading {
     };
 }
 
+function router() {
+    return createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/:all(.*)*", component: { render: () => null } }],
+    });
+}
+
 let wrapper: VueWrapper | undefined;
 
 async function mountRun(status = "grading", onChanged = vi.fn()): Promise<VueWrapper> {
@@ -78,7 +86,7 @@ async function mountRun(status = "grading", onChanged = vi.fn()): Promise<VueWra
         defineComponent(
             () => () => h(UApp, () => h(GradingRun, { exam: exam(status), onChanged })),
         ),
-        { global: { plugins: [i18n, ui] }, attachTo: document.body },
+        { global: { plugins: [i18n, ui, router()] }, attachTo: document.body },
     );
     await flushPromises();
     return wrapper;
@@ -200,19 +208,26 @@ describe("GradingRun", () => {
         expect(laterButton()).toBeNull();
     });
 
-    it("tells a finished run in one line, and points out what needs a look", async () => {
+    it("tells a finished run in one line, and that the review comes next", async () => {
         vi.mocked(fetchGrading).mockResolvedValue(
             grading({ graded: 4, flagged: 2, blank: 1, by_hand: 1, run: job("done", 6) }),
         );
         const run = await mountRun("review");
         expect(summary()).toBe("4 answers graded · 2 with a flag · 1 to grade by hand · 1 blank");
-        expect(document.querySelector("[data-part=flagged]")?.className).toContain("text-warning");
-        expect(document.querySelector("[data-part=blank]")?.className).not.toContain(
-            "text-warning",
-        );
+        expect(document.querySelector("[data-nothing-to-do]")).not.toBeNull();
+        expect(document.querySelector("[data-to-review]")).not.toBeNull();
         expect(document.querySelector("[data-complete]")).not.toBeNull();
         expect(startButton()).toBeNull();
         expect(run.findComponent(JobProgress as Component).exists()).toBe(false);
+    });
+
+    it("says while the AI grades that nothing is to do", async () => {
+        vi.mocked(fetchGrading).mockResolvedValue(
+            grading({ graded: 1, open: 5, run: job("running", 1) }),
+        );
+        await mountRun();
+        expect(document.querySelector("[data-nothing-to-do]")).not.toBeNull();
+        expect(document.querySelector("[data-to-review]")).toBeNull();
     });
 
     it("offers in the review to redo what went out of date there", async () => {

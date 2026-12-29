@@ -1,15 +1,25 @@
 import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 
 import { fetchAnswerDetail, regradeAnswer, saveNote, type AnswerDetail } from "@/api/grading";
+import {
+    approveGrades,
+    saveOwnGrade,
+    takeBackApprovals,
+    type Review,
+    type ReviewItem,
+} from "@/api/review";
 import { i18n } from "@/i18n";
+import type { Reviewing, Stop } from "@/review";
 
 import AnswerResultPanel from "./AnswerResultPanel.vue";
 
 vi.mock("@/api/grading");
+vi.mock("@/api/review");
+vi.mock("@/api/exercises");
 
 function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDetail {
     return {
@@ -32,6 +42,11 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
         title: null,
         max_points: 4,
         own_grade: null,
+        point_step: 0.5,
+        criteria: [
+            { id: "setup", description: "Set up correctly", max_points: 3 },
+            { id: "result", description: "Correct result", max_points: 1 },
+        ],
         grade: {
             id: 9,
             outcome: "graded",
@@ -105,23 +120,30 @@ function regrading(status: string, error: string | null = null): AnswerDetail["r
 
 const changed = vi.fn();
 let wrapper: VueWrapper | undefined;
-const sheetId = ref<number | undefined>();
+const stop = ref<Stop | undefined>();
+const reviewing = ref<Reviewing | undefined>();
 
 async function mountPanel(
     open: number,
     make: (id: number) => AnswerDetail = (id) => detail(id),
 ): Promise<void> {
     vi.mocked(fetchAnswerDetail).mockImplementation((id) => Promise.resolve(make(id)));
-    sheetId.value = open;
+    stop.value = open;
     wrapper = mount(
         defineComponent(
             () => () =>
                 h(UApp, () =>
                     h(AnswerResultPanel, {
                         order: [10, 20, 30],
-                        sheetId: sheetId.value,
-                        "onUpdate:sheetId": (id: number | undefined) => (sheetId.value = id),
+                        stop: stop.value,
+                        "onUpdate:stop": (id: Stop | undefined) => (stop.value = id),
                         onChanged: changed,
+                        reviewing: reviewing.value,
+                        onReviewed: (review: Review) => {
+                            if (reviewing.value) {
+                                reviewing.value = { ...reviewing.value, review };
+                            }
+                        },
                     }),
                 ),
         ),
@@ -176,11 +198,10 @@ describe("AnswerResultPanel", () => {
         vi.mocked(fetchAnswerDetail).mockImplementation((id) =>
             Promise.resolve(detail(id, { warnings: [warning] })),
         );
-        sheetId.value = 20;
+        stop.value = 20;
         wrapper = mount(
             defineComponent(
-                () => () =>
-                    h(UApp, () => h(AnswerResultPanel, { order: [20], sheetId: sheetId.value })),
+                () => () => h(UApp, () => h(AnswerResultPanel, { order: [20], stop: stop.value })),
             ),
             { global: { plugins: [i18n, ui] }, attachTo: document.body },
         );
@@ -210,25 +231,24 @@ describe("AnswerResultPanel", () => {
         await mountPanel(20);
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
         await flushPromises();
-        expect(sheetId.value).toBe(30);
+        expect(stop.value).toBe(30);
         expect(fetchAnswerDetail).toHaveBeenLastCalledWith(30);
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
         await flushPromises();
-        expect(sheetId.value).toBe(30); // the last one
+        expect(stop.value).toBe(30); // the last one
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
         await flushPromises();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
         await flushPromises();
-        expect(sheetId.value).toBe(10);
+        expect(stop.value).toBe(10);
     });
 
     it("says when an answer hasn't been graded yet", async () => {
         vi.mocked(fetchAnswerDetail).mockResolvedValue(detail(10, { grade: null, calls: [] }));
-        sheetId.value = 10;
+        stop.value = 10;
         wrapper = mount(
             defineComponent(
-                () => () =>
-                    h(UApp, () => h(AnswerResultPanel, { order: [10], sheetId: sheetId.value })),
+                () => () => h(UApp, () => h(AnswerResultPanel, { order: [10], stop: stop.value })),
             ),
             { global: { plugins: [i18n, ui] }, attachTo: document.body },
         );
@@ -296,7 +316,7 @@ describe("AnswerResultPanel", () => {
         const key = new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true });
         find("[data-note-form] textarea")?.dispatchEvent(key);
         await flushPromises();
-        expect(sheetId.value).toBe(20);
+        expect(stop.value).toBe(20);
         expect(find("[data-note-form]")).not.toBeNull();
     });
 
@@ -319,13 +339,13 @@ describe("AnswerResultPanel", () => {
             await mountPanel(20, (id) =>
                 detail(id, { regrading: id === 20 && running ? regrading("running") : null }),
             );
-            sheetId.value = 30;
+            stop.value = 30;
             await flushPromises();
             expect(changed).not.toHaveBeenCalled();
             running = false;
             await vi.advanceTimersByTimeAsync(1500);
             expect(changed).toHaveBeenCalledOnce();
-            expect(sheetId.value).toBe(30);
+            expect(stop.value).toBe(30);
             expect(find("[data-answer-detail]")).not.toBeNull();
             vi.mocked(fetchAnswerDetail).mockClear();
             await vi.advanceTimersByTimeAsync(5000);
@@ -333,5 +353,210 @@ describe("AnswerResultPanel", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+function item(sheet: number, state: ReviewItem["state"] = "open"): ReviewItem {
+    return {
+        sheet_id: sheet,
+        copy_id: 1,
+        exercise_id: 5,
+        grade_id: sheet + 1,
+        outcome: "graded",
+        reason: "sample",
+        state,
+    };
+}
+
+/** As the backend answers: the decided answers are no longer open. */
+function reviewWith(states: Record<number, ReviewItem["state"]>): Review {
+    return {
+        items: [10, 20, 30].map((id) => item(id, states[id] ?? "open")),
+        exercises: [],
+    };
+}
+
+async function press(key: string, init: KeyboardEventInit = {}): Promise<void> {
+    (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
+    );
+    await flushPromises();
+}
+
+/** With a grade id of its own per answer: the sheet's id + 1. */
+function own(id: number, grade: Partial<NonNullable<AnswerDetail["grade"]>> = {}): AnswerDetail {
+    const found: AnswerDetail = detail(id);
+    return { ...found, grade: found.grade && { ...found.grade, id: id + 1, ...grade } };
+}
+
+function pointsFields(): HTMLInputElement[] {
+    return [...document.querySelectorAll<HTMLInputElement>("[data-own-form] li input")];
+}
+
+async function type(input: HTMLInputElement | undefined, value: string): Promise<void> {
+    if (!input) {
+        throw new Error("no such field");
+    }
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+}
+
+describe("AnswerResultPanel in the review", () => {
+    beforeEach(() => {
+        Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+        reviewing.value = { examId: 3, goOn: true, review: reviewWith({}) };
+    });
+    afterEach(() => {
+        wrapper?.unmount();
+        document.body.innerHTML = "";
+        reviewing.value = undefined;
+        vi.clearAllMocks();
+    });
+
+    it("approves with Enter and goes on to the next open answer", async () => {
+        reviewing.value = { examId: 3, goOn: true, review: reviewWith({ 20: "approved" }) };
+        vi.mocked(approveGrades).mockResolvedValue(reviewWith({ 10: "approved", 20: "approved" }));
+        await mountPanel(10, (id) => own(id));
+
+        await press("Enter");
+
+        expect(approveGrades).toHaveBeenCalledWith(3, [11]);
+        expect(stop.value).toBe(30);
+    });
+
+    it("closes after the last open answer", async () => {
+        vi.mocked(approveGrades).mockResolvedValue(
+            reviewWith({ 10: "approved", 20: "approved", 30: "approved" }),
+        );
+        await mountPanel(30, (id) => own(id));
+
+        await press("Enter");
+
+        expect(stop.value).toBeUndefined();
+    });
+
+    it("stays on the answer outside the Review step", async () => {
+        reviewing.value = { examId: 3, goOn: false, review: reviewWith({}) };
+        vi.mocked(approveGrades).mockResolvedValue(reviewWith({ 10: "approved" }));
+        await mountPanel(10, (id) => own(id));
+
+        await press("Enter");
+
+        expect(stop.value).toBe(10);
+        expect(find("[data-review-line]")?.textContent).toContain("Approved");
+    });
+
+    it("takes the last approval back with Z and returns to it", async () => {
+        vi.mocked(approveGrades).mockResolvedValue(reviewWith({ 10: "approved" }));
+        vi.mocked(takeBackApprovals).mockResolvedValue(reviewWith({}));
+        await mountPanel(10, (id) => own(id));
+        await press("Enter");
+        expect(stop.value).toBe(20);
+
+        await press("z");
+
+        expect(takeBackApprovals).toHaveBeenCalledWith(3, [11]);
+        expect(stop.value).toBe(10);
+    });
+
+    it("ignores the keys of the review when nothing can be decided", async () => {
+        reviewing.value = undefined;
+        await mountPanel(10, (id) => own(id));
+
+        await press("Enter");
+        await press("e");
+
+        expect(approveGrades).not.toHaveBeenCalled();
+        expect(find("[data-own-form]")).toBeNull();
+        expect(find("[data-review-bar]")).toBeNull();
+    });
+
+    it("doesn't approve an answer without a usable result: Enter opens the own points", async () => {
+        await mountPanel(10, (id) => {
+            const failed = own(id, { outcome: "failed", points: null, breakdown: [] });
+            return { ...failed, answer: { ...failed.answer, state: "failed", points: null } };
+        });
+
+        await press("Enter");
+
+        expect(approveGrades).not.toHaveBeenCalled();
+        expect(pointsFields().map((input) => input.value)).toEqual(["", ""]);
+    });
+
+    it("asks for a reason once the AI's points change, then saves and goes on", async () => {
+        vi.mocked(saveOwnGrade).mockImplementation((id) => Promise.resolve(own(id)));
+        await mountPanel(10, (id) => own(id));
+        await press("e");
+        expect(pointsFields().map((input) => input.value)).toEqual(["2", "1"]);
+        expect(find("[data-reason]")).toBeNull();
+
+        await type(pointsFields()[0], "0.5");
+        expect(find("[data-own-total]")?.textContent).toContain("1.5");
+        expect(find("[data-comment-kept]")).not.toBeNull();
+        await press("Enter", { ctrlKey: true });
+        expect(saveOwnGrade).not.toHaveBeenCalled();
+
+        document.querySelectorAll<HTMLElement>("[data-reason] [role=radio]")[2]?.click();
+        await flushPromises();
+        await press("Enter", { ctrlKey: true });
+
+        expect(saveOwnGrade).toHaveBeenCalledWith(10, {
+            ai_grade_id: 11,
+            breakdown: {
+                setup: { points: 0.5, comment: "The loop starts at 1." },
+                result: { points: 1, comment: "" },
+            },
+            feedback: "Good start. Check where the loop begins.",
+            reason: "too_generous",
+            note: "",
+        });
+        expect(changed).toHaveBeenCalled();
+        expect(stop.value).toBe(20);
+    });
+
+    it("shows points it had to adjust before saving them", async () => {
+        vi.mocked(saveOwnGrade).mockImplementation((id) => Promise.resolve(own(id)));
+        await mountPanel(10, (id) => own(id));
+        await press("e");
+        await type(pointsFields()[1], "9");
+        await press("Enter", { metaKey: true });
+        expect(saveOwnGrade).not.toHaveBeenCalled();
+        expect(find("[data-adjusted]")).not.toBeNull();
+
+        await press("Enter", { metaKey: true });
+        expect(saveOwnGrade).toHaveBeenCalledOnce();
+    });
+
+    it("cancels own points with Escape and stays open", async () => {
+        await mountPanel(10, (id) => own(id));
+        await press("e");
+
+        await press("Escape");
+
+        expect(find("[data-own-form]")).toBeNull();
+        expect(stop.value).toBe(10);
+    });
+
+    it("shows own points as the result, with the AI's grade below", async () => {
+        await mountPanel(10, (id) => ({
+            ...own(id),
+            answer: { ...own(id).answer, own: true, points: 1.5 },
+            own_grade: {
+                points: 1.5,
+                breakdown: own(id).grade?.breakdown ?? [],
+                feedback: "From the teacher",
+                reason: "misread",
+                note: "",
+                created_at: "2026-12-29T10:00:00Z",
+            },
+        }));
+
+        expect(find("[data-total]")?.textContent).toContain("1.5");
+        expect(find("[data-state-badge]")?.textContent).toContain("Your points");
+        expect(find("[data-feedback]")?.textContent).toContain("From the teacher");
+        expect(find("[data-own-reason]")?.textContent).toContain("Misread");
+        expect(find("[data-ai-grade]")?.textContent).toContain("3 / 4");
     });
 });

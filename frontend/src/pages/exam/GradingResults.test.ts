@@ -6,11 +6,13 @@ import { defineComponent, h } from "vue";
 
 import type { Exam } from "@/api/exams";
 import { fetchExerciseAnswers, fetchResults, type ExerciseResult } from "@/api/grading";
+import { fetchReview } from "@/api/review";
 import { i18n } from "@/i18n";
 
 import GradingResults from "./GradingResults.vue";
 
 vi.mock("@/api/grading");
+vi.mock("@/api/review");
 
 function result(id: number, changes: Partial<ExerciseResult> = {}): ExerciseResult {
     return {
@@ -33,19 +35,19 @@ function result(id: number, changes: Partial<ExerciseResult> = {}): ExerciseResu
     };
 }
 
-function exam(variants: boolean): Exam {
+function exam(variants: boolean, changes: Partial<Exam> = {}): Exam {
     const forms = variants
         ? [
               { id: 1, kind: "variant", label: "A" },
               { id: 2, kind: "variant", label: "B" },
           ]
         : [{ id: 1, kind: "class", label: null }];
-    return { id: 3, forms } as unknown as Exam;
+    return { id: 3, forms, ...changes } as unknown as Exam;
 }
 
 let wrapper: VueWrapper | undefined;
 
-async function mountResults(variants = false): Promise<void> {
+async function mountResults(variants = false, changes: Partial<Exam> = {}): Promise<void> {
     vi.mocked(fetchResults).mockResolvedValue([
         result(1, { flagged: 1, by_hand: 1, graded: 1, blank: 1 }),
         result(2, { form_id: variants ? 2 : 1, mean_points: null, graded: 0, open: 3 }),
@@ -63,7 +65,8 @@ async function mountResults(variants = false): Promise<void> {
     );
     wrapper = mount(
         defineComponent(
-            () => () => h(UApp, () => h(GradingResults, { exam: exam(variants), version: "" })),
+            () => () =>
+                h(UApp, () => h(GradingResults, { exam: exam(variants, changes), version: "" })),
         ),
         { global: { plugins: [i18n, ui] }, attachTo: document.body },
     );
@@ -81,12 +84,12 @@ describe("GradingResults", () => {
         vi.clearAllMocks();
     });
 
-    it("lists each exercise with its average and counts, pointing out what needs a look", async () => {
+    it("lists each exercise with its average and counts", async () => {
         await mountResults();
         const [first, second] = rows();
         expect(first?.querySelector("[data-average]")?.textContent.trim()).toBe("2.5 / 4");
         expect(second?.querySelector("[data-average]")?.textContent.trim()).toBe("–");
-        expect(first?.querySelector('[data-count="flagged"]')?.className).toContain("text-warning");
+        expect(first?.querySelector('[data-count="flagged"]')?.textContent.trim()).toBe("1");
         expect(second?.querySelector('[data-count="flagged"]')?.className).toContain("text-dimmed");
         // No exercise has an answer out of date: no such column.
         expect(document.querySelector('[data-count="stale"]')).toBeNull();
@@ -107,5 +110,17 @@ describe("GradingResults", () => {
         expect(
             rows().map((r) => r.querySelector("td")?.textContent.replaceAll(/\s+/g, " ").trim()),
         ).toEqual(["A Exercise 1", "B Exercise 2"]);
+    });
+
+    it("loads the review only while a normal exam is reviewed", async () => {
+        vi.mocked(fetchReview).mockResolvedValue({ items: [], exercises: [] });
+        await mountResults(false, { status: "grading" });
+        wrapper?.unmount();
+        await mountResults(false, { status: "review", is_evaluation: true });
+        expect(fetchReview).not.toHaveBeenCalled();
+        wrapper?.unmount();
+
+        await mountResults(false, { status: "review", is_evaluation: false });
+        expect(fetchReview).toHaveBeenCalledWith(3);
     });
 });

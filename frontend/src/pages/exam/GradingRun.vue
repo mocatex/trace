@@ -20,6 +20,7 @@ import { useSchedule } from "@/composables/useSchedule";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import RunUsage from "@/pages/exam/RunUsage.vue";
+import { paths } from "@/router/paths";
 import type { Schedule } from "@/schedule";
 
 const props = defineProps<{
@@ -80,6 +81,17 @@ const complete = computed<boolean>(
     () => !running.value && toGrade.value + cohortToDo.value === 0 && run.value?.status === "done",
 );
 
+/** That this step only shows results: deciding on them comes in the review. */
+const nothingToDo = computed<string | undefined>(() => {
+    if (props.exam.is_evaluation || untouched.value !== false || canStart.value) {
+        return undefined;
+    }
+    if (props.exam.status === "review") {
+        return t("grading.nothingToDo.review");
+    }
+    return running.value ? t("grading.nothingToDo.running") : undefined;
+});
+
 interface Part {
     key: string;
     text: string;
@@ -100,8 +112,8 @@ const summary = computed<Part[]>(() => {
         n > 0 ? [{ key, text: t(`grading.summary.${key}`, { n }, n), attention }] : [];
     return [
         { key: "graded", text: t("grading.summary.graded", { n: found.graded }, found.graded) },
-        ...part("flagged", found.flagged, true),
-        ...part("byHand", found.by_hand, true),
+        ...part("flagged", found.flagged),
+        ...part("byHand", found.by_hand),
         ...part("blank", found.blank),
         ...part("stale", found.stale),
         ...part("open", found.open),
@@ -222,6 +234,21 @@ async function start(schedule?: Schedule): Promise<void> {
 
 <template>
     <section class="flex flex-col gap-4" data-grading-run>
+        <div
+            v-if="nothingToDo"
+            class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-elevated/50 px-4 py-3 text-sm"
+            data-nothing-to-do
+        >
+            <UIcon name="i-lucide-coffee" class="size-5 shrink-0 text-muted" />
+            <p class="min-w-60 flex-1 text-highlighted">{{ nothingToDo }}</p>
+            <UButton
+                v-if="exam.status === 'review'"
+                trailing-icon="i-lucide-arrow-right"
+                :label="t('grading.toReview')"
+                :to="paths.exam(exam.id, 'review')"
+                data-to-review
+            />
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="flex items-center gap-2 text-lg font-semibold text-highlighted">
                 {{ t("grading.title") }}

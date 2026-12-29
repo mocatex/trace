@@ -88,7 +88,7 @@ describe("openingStep", () => {
         expect(openingStep(exam("ingest", DRAWN))).toBe("students");
         expect(openingStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
         expect(openingStep(exam("grading"))).toBe("grading");
-        expect(openingStep(exam("review"))).toBe("grading"); // Review comes later
+        expect(openingStep(exam("review"))).toBe("review");
     });
 });
 

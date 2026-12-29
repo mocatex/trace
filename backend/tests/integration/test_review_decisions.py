@@ -1,6 +1,6 @@
-"""Approving AI grades and entering own points (M11 step 2). An approval is for one AI grade: a
-newer one has to be checked again. Own points stay the answer's result, whatever the AI says
-later. Decisions are never changed, only added to."""
+"""Approving AI grades, entering own points and seeing observations (M11 steps 2 and 3). An
+approval is for one AI grade: a newer one has to be checked again. Own points stay the answer's
+result, whatever the AI says later. Decisions are never changed, only added to."""
 
 from collections.abc import Callable
 from typing import Any
@@ -12,7 +12,8 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from tests.integration.test_grading import sheets
+from tests.integration.test_cohort import Cohort
+from tests.integration.test_grading import sheets, start
 from tests.integration.test_pseudonymization import Ready
 from tests.integration.test_teacher_notes import Recorder, detail, graded, save, work
 from trace_app.db.models.audit import AuditEvent
@@ -20,6 +21,7 @@ from trace_app.db.models.exam import Exam
 from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.review import HumanGrade, ReviewItem
 from trace_app.llm.backend import GraderBackend
+from trace_app.services import cohort
 
 type Json = Any
 
@@ -70,12 +72,11 @@ def test_approving_the_review_set_and_taking_one_back(
     exam: Ready, client: TestClient, graded: list[Json], session: Session
 ) -> None:
     before: Json = overview(client, exam.id)
-    assert before["open"] == len(before["items"]) >= 2  # the blank answer and the sample
+    assert [i["state"] for i in before["items"]] == ["open"] * len(before["items"])
     assert {i["reason"] for i in before["items"]} == {"flag", "sample"}
     grades: list[int] = [i["grade_id"] for i in before["items"]]
 
     done: Json = approve(client, exam.id, *grades).json()
-    assert done["open"] == 0
     assert {i["state"] for i in done["items"]} == {"approved"}
     assert approve(client, exam.id, *grades).status_code == 200  # again: nothing new
     kept: list[ReviewItem] = list(session.scalars(select(ReviewItem)))
@@ -86,7 +87,7 @@ def test_approving_the_review_set_and_taking_one_back(
     back: Json = client.post(
         url=f"/api/exams/{exam.id}/review/take-back", json={"grade_ids": grades[:1]}
     ).json()
-    assert back["open"] == 1
+    assert sum(i["state"] == "open" for i in back["items"]) == 1
     actions: list[str] = list(session.scalars(select(AuditEvent.action)))
     assert actions.count("grades_approved") == actions.count("approvals_taken_back") == 1
 
@@ -265,3 +266,74 @@ def test_decisions_are_never_changed_and_go_with_a_changed_copy(
         select(AuditEvent).where(AuditEvent.action == "grades_deleted")
     ).one()
     assert event.payload["own_grades"] == 1
+
+
+def test_the_overview_has_every_answer_and_the_criteria_for_own_points(
+    exam: Ready, client: TestClient, graded: list[Json]
+) -> None:
+    exercises: Json = overview(client, exam.id)["exercises"]
+    assert [e["exercise_id"] for e in exercises] == list(exam.exercises)
+    for exercise in exercises:
+        assert (
+            exercise == client.get(url=f"/api/exercises/{exercise['exercise_id']}/results").json()
+        )
+    shown: Json = detail(client, graded[0]["sheet_id"])
+    assert [c["id"] for c in shown["criteria"]] == [
+        c["criterion_id"] for c in shown["grade"]["breakdown"]
+    ]
+    assert shown["point_step"] > 0
+
+
+def test_an_answer_graded_by_hand_is_no_longer_to_do(
+    exam: Ready, client: TestClient, graded: list[Json], session: Session
+) -> None:
+    sheet: int = int(graded[0]["sheet_id"])
+    last: AIGrade = session.get_one(entity=AIGrade, ident=detail(client, sheet)["grade"]["id"])
+    failed = AIGrade(
+        answer_sheet_id=sheet,
+        rubric_version_id=last.rubric_version_id,
+        input_version=last.input_version,
+        outcome="failed",
+    )
+    session.add(instance=failed)
+    session.commit()
+    failed_id: int = failed.id
+    session.close()
+
+    def by_hand() -> tuple[int, int]:
+        results: Json = client.get(url=f"/api/exams/{exam.id}/grading/results").json()
+        run: Json = client.get(url=f"/api/exams/{exam.id}/grading").json()
+        return int(run["by_hand"]), sum(int(r["by_hand"]) for r in results)
+
+    assert by_hand() == (1, 1)
+    points: Json = {c["id"]: {"points": 0} for c in detail(client, sheet)["criteria"]}
+    body: Json = {"ai_grade_id": failed_id, "breakdown": points}
+    assert client.post(url=f"/api/answer-sheets/{sheet}/own-grade", json=body).status_code == 201
+    assert by_hand() == (0, 0)
+
+
+def test_seeing_an_observation(
+    exam: Ready,
+    client: TestClient,
+    grade_with: Callable[[GraderBackend], None],
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cohort, "MIN_ANSWERS", 2)
+    assert start(client, exam.id).status_code == 201
+    grade_with(Cohort())
+    first: Json = overview(client, exam.id)["exercises"][0]["observations"][0]
+    assert first["acknowledged_at"] is None
+    url: str = f"/api/exams/{exam.id}/review/observations"
+
+    def seen(answer: Response) -> bool:
+        assert answer.status_code == 200, answer.json()
+        observation: Json = answer.json()["exercises"][0]["observations"][0]
+        return observation["acknowledged_at"] is not None
+
+    assert seen(client.put(url=f"{url}/{first['id']}", json={"seen": True}))
+    assert seen(client.put(url=f"{url}/{first['id']}", json={"seen": True}))
+    assert not seen(client.put(url=f"{url}/{first['id']}", json={"seen": False}))
+    assert client.put(url=f"{url}/99999", json={"seen": True}).status_code == 404
+    actions: list[str] = list(session.scalars(select(AuditEvent.action)))
+    assert (actions.count("observation_seen"), actions.count("observation_unseen")) == (1, 1)

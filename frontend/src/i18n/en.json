@@ -489,6 +489,7 @@
         }
     },
     "examSettings": {
+        "languageInfo": "The AI writes its feedback, comments and observations in this language, whatever language TRACE is in. Student reports use it too.",
         "title": "Exam settings",
         "open": "Settings",
         "readOnly": "Settings can't change any more: grading has started, or the class or module is archived.",
@@ -1302,6 +1303,11 @@
         }
     },
     "grading": {
+        "nothingToDo": {
+            "running": "You don't need to do anything here. Once the AI is done, the review leads you through everything that needs you.",
+            "review": "Nothing to do here: the AI is done. You check its grades in the review."
+        },
+        "toReview": "To the review",
         "title": "Grading run",
         "intro": "Each answer is graded on its own, by pseudonym, and checked against the rubric. Blank answers get 0 points without the AI. Then the cohort pass compares the answers of each exercise.",
         "start": "Grade {n} answer | Grade {n} answers",
@@ -1331,6 +1337,11 @@
         }
     },
     "results": {
+        "exerciseAside": "Exercise",
+        "task": "Exercise",
+        "sampleSolution": "Sample solution",
+        "noTask": "The exercise has no text.",
+        "noSampleSolution": "There is no sample solution.",
         "title": "Results",
         "exercise": "Exercise",
         "average": "Average",
@@ -1583,6 +1594,71 @@
         "exerciseReady": "Ready",
         "badge": "Your example",
         "panelTitle": "Your example grade"
+    },
+    "review": {
+        "observationsTitle": "Exercise {label} · AI observations",
+        "blankTitle": "Exercise {label} · {n} blank answer | Exercise {label} · {n} blank answers",
+        "back": "Back",
+        "notYet": "The review starts once every answer is graded.",
+        "toGrading": "To the grading",
+        "progress": "{n} of {of} answers checked",
+        "observations": "{n} of {of} observations seen",
+        "start": "Start the review",
+        "continue": "Continue the review ({n} left)",
+        "done": "Everything is checked.",
+        "nothing": "No answers to check.",
+        "order": "Order of the answers",
+        "byExercise": "By exercise",
+        "byStudent": "By student",
+        "outOfDate": "{n} grade or comparison is out of date: grade it again on the Grading step. | {n} grades or comparisons are out of date: grade them again on the Grading step.",
+        "groupProgress": "{n} / {of} checked",
+        "why": {
+            "flag": "Flagged",
+            "consistency": "Named in a consistency warning",
+            "sample": "Random sample",
+            "blank": "Blank"
+        },
+        "state": {
+            "open": "Not checked yet",
+            "approved": "Approved",
+            "overridden": "Your points"
+        },
+        "openAnswer": "Copy {copy}, exercise {label}: {state}",
+        "blank": "{n} blank answer | {n} blank answers",
+        "blankHint": "0 points, not sent to the AI. Isn't one of them blank after all? Click it and enter your points.",
+        "confirmBlank": "Confirm {n} blank answer | Confirm {n} blank answers",
+        "blankConfirmed": "Confirmed",
+        "undoBlank": "Undo",
+        "approve": "Approve",
+        "approved": "Approved",
+        "takeBack": "Take back",
+        "undoLast": "Undo last step",
+        "nextOpen": "Go on",
+        "enterOwn": "Enter own points",
+        "changeOwn": "Change your points",
+        "ownCounts": "Your points count",
+        "saveAndGoOn": "Save and go on",
+        "stale": "Out of date: grade it again or enter your points",
+        "yourPoints": "Your points",
+        "aiGrade": "The AI's grade",
+        "aiGave": "The AI gave {points}",
+        "adjusted": "Outside 0 to {max}: moved to the nearest possible value.",
+        "pointsMissing": "Points are missing.",
+        "commentPlaceholder": "Comment for the student (optional)",
+        "commentFor": "Comment on: {criterion}",
+        "commentKept": "You changed the points. Does the AI's comment still fit?",
+        "reason": "Why different from the AI?",
+        "reasonHint": "Only for you: it shows later where the AI goes wrong. Students never see it.",
+        "reasons": {
+            "misread": "Misread",
+            "too_strict": "Too strict",
+            "too_generous": "Too generous",
+            "rubric_unclear": "Rubric unclear",
+            "other": "Other"
+        },
+        "note": "Note for yourself",
+        "markSeen": "Mark as seen",
+        "seen": "Seen"
     },
     "notes": {
         "gradeAgain": "Grade again",

@@ -9,11 +9,13 @@ import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import { fetchResults, type ExerciseResult } from "@/api/grading";
+import { fetchReview, type Review } from "@/api/review";
 import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
 import ResultGrid from "@/components/ResultGrid.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { errorMessage } from "@/i18n";
+import type { Reviewing, Stop } from "@/review";
 
 const props = defineProps<{
     exam: Exam;
@@ -34,6 +36,18 @@ watch(
     () => void results.reload(),
 );
 
+/** While the exam is reviewed, answers can be decided on here too. */
+const review = useResource<Review | null>(() =>
+    props.exam.status === "review" && !props.exam.is_evaluation
+        ? fetchReview(props.exam.id)
+        : Promise.resolve(null),
+);
+const reviewing = computed<Reviewing | undefined>(() =>
+    review.data.value
+        ? { examId: props.exam.id, review: review.data.value, goOn: false }
+        : undefined,
+);
+
 /** "A", "B" for an exam with variants; nothing for a class exam. */
 const variantOf = computed<Map<number, string>>(() => {
     const labels = new Map<number, string>();
@@ -51,12 +65,13 @@ const exerciseId = computed<number | undefined>(
 );
 
 /** The answer open in the side panel, and the grid's order for ← and →. */
-const openSheet = ref<number>();
+const openSheet = ref<Stop>();
 /** Counts up when the answer panel changed an answer (graded again, its note). */
 const panelChanges = ref<number>(0);
 function panelChanged(): void {
     panelChanges.value++;
     void results.reload();
+    void review.reload();
     emit("changed");
 }
 const order = ref<number[]>([]);
@@ -69,14 +84,12 @@ function openAnswer(sheetId: number, shown: number[]): void {
 interface Column {
     key: "graded" | "flagged" | "by_hand" | "blank" | "stale" | "open";
     label: string;
-    /** Worth a look when not 0. */
-    attention?: boolean;
 }
 
 const allColumns = computed<Column[]>(() => [
     { key: "graded", label: t("grading.counts.graded") },
-    { key: "flagged", label: t("grading.counts.flagged"), attention: true },
-    { key: "by_hand", label: t("grading.counts.byHand"), attention: true },
+    { key: "flagged", label: t("grading.counts.flagged") },
+    { key: "by_hand", label: t("grading.counts.byHand") },
     { key: "blank", label: t("grading.counts.blank") },
     { key: "stale", label: t("grading.counts.stale") },
     { key: "open", label: t("grading.counts.open") },
@@ -183,11 +196,7 @@ function share(result: ExerciseResult): number {
                                 :key="column.key"
                                 class="px-3 py-2 text-end tabular-nums"
                                 :class="
-                                    result[column.key] === 0
-                                        ? 'text-dimmed'
-                                        : column.attention
-                                          ? 'font-semibold text-warning'
-                                          : 'text-highlighted'
+                                    result[column.key] === 0 ? 'text-dimmed' : 'text-highlighted'
                                 "
                                 :data-count="column.key"
                             >
@@ -228,6 +237,12 @@ function share(result: ExerciseResult): number {
             />
         </template>
 
-        <AnswerResultPanel v-model:sheet-id="openSheet" :order="order" @changed="panelChanged" />
+        <AnswerResultPanel
+            v-model:stop="openSheet"
+            :order="order"
+            :reviewing="reviewing"
+            @changed="panelChanged"
+            @reviewed="(found) => (review.data.value = found)"
+        />
     </section>
 </template>

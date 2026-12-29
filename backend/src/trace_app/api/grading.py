@@ -15,7 +15,7 @@ from trace_app.api.deps import ProviderDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.jobs import JobOut
 from trace_app.db.models.cohort import CohortObservation
-from trace_app.db.models.exam import Exam
+from trace_app.db.models.exam import Exam, Exercise
 from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.job import Job
 from trace_app.domain.json import JSONObject
@@ -218,7 +218,7 @@ def exercise_results(exam_id: int, session: SessionDep) -> list[ExerciseResultOu
             answers=found.states.total(),
             graded=found.states["graded"],
             flagged=found.flagged,
-            by_hand=found.states["failed"],
+            by_hand=found.by_hand,
             blank=found.states["blank"],
             stale=found.states["stale"],
             open=found.states["open"],
@@ -299,9 +299,13 @@ class ExerciseAnswersOut(BaseModel):
 def exercise_answers(exercise_id: int, session: SessionDep) -> ExerciseAnswersOut:
     """Every copy's answer to the exercise with its latest result."""
     exercise, results = grading_results.answers_of_exercise(session, exercise_id)
-    found: ExerciseCohort = cohort.states(session, get_exam(session, exercise.form.exam_id))[
-        exercise.id
-    ]
+    exam: Exam = get_exam(session, exercise.form.exam_id)
+    return exercise_answers_out(exercise, results, cohort.states(session, exam)[exercise.id])
+
+
+def exercise_answers_out(
+    exercise: Exercise, results: list[AnswerResult], found: ExerciseCohort
+) -> ExerciseAnswersOut:
     warnings: dict[str, list[CohortObservation]] = cohort.current_warnings(found)
     return ExerciseAnswersOut(
         exercise_id=exercise.id,
@@ -314,6 +318,23 @@ def exercise_answers(exercise_id: int, session: SessionDep) -> ExerciseAnswersOu
         if found.latest is not None
         else [],
     )
+
+
+class CriterionOut(BaseModel):
+    id: str
+    description: str
+    max_points: Points
+
+
+def criteria_out(exercise: Exercise) -> list[CriterionOut]:
+    """Of the confirmed rubric, in its order; none without one."""
+    version = exercise.confirmed_rubric
+    if version is None:
+        return []
+    return [
+        CriterionOut(id=c.id, description=c.description, max_points=c.max_points)
+        for c in Rubric.model_validate(obj=version.rubric).criteria
+    ]
 
 
 class CriterionResultOut(BaseModel):
@@ -378,6 +399,9 @@ class AnswerDetailOut(BaseModel):
     grade: GradeOut | None
     """The latest AI grade, also a stale one (`answer.state` says which)."""
     own_grade: OwnGradeOut | None
+    point_step: PositivePoints
+    criteria: list[CriterionOut]
+    """Of the confirmed rubric: what own points are given for."""
     calls: list[CallOut]
     """Every AI request about this answer, newest first."""
     warnings: list[ObservationOut]
@@ -417,6 +441,8 @@ def answer_result(sheet_id: int, session: SessionDep) -> AnswerDetailOut:
         max_points=detail.exercise.max_points,
         grade=None if grade is None else _grade_out(grade, detail),
         own_grade=_own_grade_out(detail),
+        point_step=detail.exercise.point_step,
+        criteria=criteria_out(detail.exercise),
         calls=[
             _call_out(call, of_grade=grade is not None and call.id == grade.llm_call_id)
             for call in detail.calls

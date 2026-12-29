@@ -23,8 +23,7 @@ from trace_app.services import calibration
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam
 from trace_app.services.errors import NotFoundError
 from trace_app.services.exams import get_exam
-from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades
-from trace_app.services.review import own_grades
+from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades, own_grades
 from trace_app.services.scans import copies_in_strip_order
 
 AnswerState = Literal["graded", "blank", "failed", "stale", "open"]
@@ -68,6 +67,8 @@ class ExerciseResult:
     states: Counter[AnswerState]
     flagged: int
     """Graded by the AI, with a flag."""
+    by_hand: int
+    """No usable result from the AI, and no points of the teacher yet."""
     mean: Decimal | None
     """Average points of the answers with a current result or the teacher's own points (blank
     ones count as 0), rounded to two places; None while there are none."""
@@ -76,15 +77,20 @@ class ExerciseResult:
 def exercise_results(session: Session, exam_id: int) -> list[ExerciseResult]:
     """Every exercise of the exam, form by form, in their order."""
     exam: Exam = get_exam(session, exam_id)
-    results: list[AnswerResult] = answer_results(session, exam, answers_of_exam(session, exam))
-    by_exercise: dict[int, list[AnswerResult]] = {}
-    for result in results:
-        by_exercise.setdefault(result.answer.sheet.exercise_id, []).append(result)
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam)
     return [
-        _summary(exercise, by_exercise.get(exercise.id, []))
+        _summary(exercise, answers[exercise.id])
         for form in exam.forms
         for exercise in form.exercises
     ]
+
+
+def answers_by_exercise(session: Session, exam: Exam) -> dict[int, list[AnswerResult]]:
+    """Every exercise's answers by copy number; an exercise without answers has none."""
+    found: dict[int, list[AnswerResult]] = {e.id: [] for f in exam.forms for e in f.exercises}
+    for result in answer_results(session, exam, answers_of_exam(session, exam)):
+        found[result.answer.sheet.exercise_id].append(result)
+    return {e: sorted(results, key=lambda r: r.copy_number) for e, results in found.items()}
 
 
 def answers_of_exercise(session: Session, exercise_id: int) -> tuple[Exercise, list[AnswerResult]]:
@@ -206,5 +212,6 @@ def _summary(exercise: Exercise, results: list[AnswerResult]) -> ExerciseResult:
         flagged=sum(
             r.state == "graded" and r.grade is not None and bool(r.grade.flags) for r in results
         ),
+        by_hand=sum(r.state == "failed" and r.own is None for r in results),
         mean=round(sum(scored, start=Decimal(0)) / len(scored), 2) if scored else None,
     )

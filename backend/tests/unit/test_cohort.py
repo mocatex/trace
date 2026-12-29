@@ -123,5 +123,11 @@ def test_the_fake_grader_names_the_lowest_and_warns_when_far_apart() -> None:
     assert [o["pseudonyms"] for o in output["observations"]] == [["BBBB-2222", "CCCC-3333"]]
     assert [w["pseudonyms"] for w in output["consistency_warnings"]] == [["AAAA-1111", "BBBB-2222"]]
     assert check_cohort(reply.output, SENT).problems == []
+    many = [graded(f"P{n}", str(n / 2)) for n in range(9)]
+    class_wide: Any = FakeBackend().ask(cohort_request(exercise(), many)).output
+    assert [w["pseudonyms"] for w in class_wide["consistency_warnings"]] == [
+        ["P8", "P0"],
+        ["P7", "P4", "P1"],
+    ]
     close = FakeBackend().ask(cohort_request(exercise(), answers[1:]))
     assert json.loads(close.raw)["consistency_warnings"] == []  # 0.5 apart: no warning
