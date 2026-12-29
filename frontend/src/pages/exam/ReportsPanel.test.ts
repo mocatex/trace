@@ -6,7 +6,7 @@ import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
-import { fetchReports, setReportMessage, type ReportCopy } from "@/api/reports";
+import { fetchReports, setReportTexts, type ReportCopy } from "@/api/reports";
 import { i18n } from "@/i18n";
 
 import ReportsPanel from "./ReportsPanel.vue";
@@ -14,7 +14,7 @@ import ReportsPanel from "./ReportsPanel.vue";
 vi.mock("@/api/reports", async (original) => ({
     ...(await original()),
     fetchReports: vi.fn(),
-    setReportMessage: vi.fn(),
+    setReportTexts: vi.fn(),
 }));
 
 function copy(id: number, lastName: string, changes: Partial<ReportCopy> = {}): ReportCopy {
@@ -33,8 +33,10 @@ function copy(id: number, lastName: string, changes: Partial<ReportCopy> = {}): 
 
 let wrapper: VueWrapper;
 
+const DEFAULT = "Upload it in Teams.";
+
 async function show(copies: ReportCopy[], message = ""): Promise<void> {
-    vi.mocked(fetchReports).mockResolvedValue({ message, copies });
+    vi.mocked(fetchReports).mockResolvedValue({ message, hand_in: DEFAULT, copies });
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: "/", component: { render: () => null } }],
@@ -57,8 +59,12 @@ const rows = (): string[] =>
 const frame = (): HTMLIFrameElement | null => document.querySelector("iframe");
 
 beforeEach(() => {
-    vi.mocked(setReportMessage).mockImplementation((_, message) =>
-        Promise.resolve({ message, copies: [] }),
+    vi.mocked(setReportTexts).mockImplementation((_, texts) =>
+        Promise.resolve({
+            message: texts.message,
+            hand_in: texts.hand_in || DEFAULT,
+            copies: [],
+        }),
     );
 });
 
@@ -89,8 +95,25 @@ describe("ReportsPanel", () => {
         await field.setValue(" Well done! ");
         await wrapper.get("[data-preview='1']").trigger("click");
         await flushPromises();
-        expect(setReportMessage).toHaveBeenCalledExactlyOnceWith(3, "Well done!");
+        expect(setReportTexts).toHaveBeenCalledExactlyOnceWith(3, {
+            message: "Well done!",
+            hand_in: DEFAULT,
+        });
         expect(frame()?.getAttribute("src")).toBe("/api/copies/1/report");
+    });
+
+    it("brings the default hand-in text back once the field is left empty", async () => {
+        await show([copy(1, "Muster")]);
+        const field = wrapper.get<HTMLTextAreaElement>("[data-text='hand_in']");
+        expect(field.element.value).toBe(DEFAULT);
+        await field.setValue("By mail");
+        await field.trigger("blur");
+        await flushPromises();
+        await field.setValue("");
+        await field.trigger("blur");
+        await flushPromises();
+        expect(setReportTexts).toHaveBeenLastCalledWith(3, { message: "", hand_in: "" });
+        expect(field.element.value).toBe(DEFAULT);
     });
 
     it("goes through the reports, in a frame that can't reach TRACE", async () => {
@@ -102,6 +125,6 @@ describe("ReportsPanel", () => {
         await flushPromises();
         expect(frame()?.getAttribute("src")).toBe("/api/copies/1/report");
         expect(document.querySelector("[data-next]")?.hasAttribute("disabled")).toBe(true);
-        expect(setReportMessage).not.toHaveBeenCalled();
+        expect(setReportTexts).not.toHaveBeenCalled();
     });
 });

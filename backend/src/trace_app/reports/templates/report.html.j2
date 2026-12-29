@@ -1,3 +1,21 @@
+{# The deadline; once it has passed, the script shows the second line instead. #}
+{% macro until() %}
+{% if deadline is not none %}
+<p data-in-time><strong>{{ t.deadline.format(date=deadline) }}</strong></p>
+<p class="late" data-late hidden>{{ t.too_late.format(date=deadline) }}</p>
+{% endif %}
+{% endmacro %}
+{# An exercise's checkbox and reason: at the exercise and in the panel, kept alike by the script. #}
+{% macro contest(exercise, label) %}
+<div class="contest" data-form hidden>
+  <label><input type="checkbox" data-contest="{{ exercise.id }}"> {{ label }}</label>
+  <div data-reason-of="{{ exercise.id }}" hidden>
+    <textarea rows="3" maxlength="{{ max_length }}" data-reason="{{ exercise.id }}" aria-label="{{ t.reason.format(label=exercise.label) }}" placeholder="{{ t.reason.format(label=exercise.label) }}"></textarea>
+    <p class="quiet">{{ t.reason_hint.format(n=min_letters) }}</p>
+    <p class="error" data-error="{{ exercise.id }}" role="alert" hidden>{{ t.reason_missing.format(n=min_letters) }}</p>
+  </div>
+</div>
+{% endmacro %}
 <!DOCTYPE html>
 <html lang="{{ report.language }}">
 <head>
@@ -52,17 +70,23 @@
 {% endif %}
 
 <table class="overview">
-  <thead><tr><th>{{ t.exercise }}</th><th class="number">{{ t.points }}</th></tr></thead>
+  <thead><tr><th>{{ t.exercise }}</th><th class="number">{{ t.points }}</th><th class="pick" data-form hidden>{{ t.contest }}</th></tr></thead>
   <tbody>
   {% for exercise in report.exercises %}
   <tr>
     <td><a href="#exercise-{{ loop.index }}" aria-label="{{ t.jump.format(label=exercise.label) }}"><strong>{{ exercise.label }}</strong>{% if exercise.title %} {{ exercise.title }}{% endif %}</a></td>
     <td class="number">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ exercise.points | points }} / {{ exercise.max_points | points }}{% endif %}</td>
+    <td class="pick" data-form hidden><input type="checkbox" data-contest="{{ exercise.id }}" aria-label="{{ t.contest }}: {{ t.exercise }} {{ exercise.label }}"></td>
   </tr>
   {% endfor %}
   </tbody>
-  <tfoot><tr><th>{{ t.total }}</th><th class="number">{{ report.points | points }} / {{ report.max_points | points }}</th></tr></tfoot>
+  <tfoot><tr><th>{{ t.total }}</th><th class="number">{{ report.points | points }} / {{ report.max_points | points }}</th><th class="pick" data-form hidden></th></tr></tfoot>
 </table>
+<div class="quiet hint">
+  <p data-no-form>{{ t.needs_browser }}</p>
+  <p data-form hidden>{{ t.contest_hint }}</p>
+  {{ until() }}
+</div>
 
 {% for exercise in report.exercises %}
 {% set exercise_number = loop.index %}
@@ -126,6 +150,8 @@
     <div class="markdown">{{ exercise.solution | html }}</div>
   </details>
   {% endif %}
+
+  {{ contest(exercise, t.contest_this) }}
 </article>
 {% endfor %}
 
@@ -135,16 +161,40 @@
     {% for rule in t.rules %}
     <li>{{ rule }}</li>
     {% endfor %}
-    {% if deadline is not none %}
-    <li><strong>{{ t.deadline.format(date=deadline) }}</strong></li>
-    {% endif %}
   </ul>
 </section>
 <footer class="quiet">{{ report.exam_code }} · TRACE</footer>
 </main>
+
+<div class="bar" id="contest-bar" hidden>
+  <p id="contest-count" role="status"></p>
+  <button type="button" id="contest-check">{{ t.check }}</button>
+</div>
+
+<dialog id="contest-dialog" aria-labelledby="contest-title">
+  <div class="head">
+    <h2 id="contest-title">{{ t.check_title }}</h2>
+    <button type="button" class="plain" id="contest-close">{{ t.close }}</button>
+  </div>
+  <p class="quiet">{{ t.check_hint }}</p>
+  {{ until() }}
+  {% for exercise in report.exercises %}
+  {{ contest(exercise, t.exercise ~ " " ~ exercise.label ~ (" · " ~ exercise.title if exercise.title else "")) }}
+  {% endfor %}
+  <p class="error" id="contest-none" role="alert" hidden>{{ t.none_chosen }}</p>
+  <h3>{{ t.hand_in_title }}</h3>
+  <p class="lines">{{ report.contest.hand_in }}</p>
+  <div class="buttons">
+    <button type="button" id="contest-create">{{ t.create }}</button>
+    <button type="button" class="plain" id="contest-copy">{{ t.copy }}</button>
+  </div>
+  <p class="done" id="contest-done" role="status" hidden></p>
+  <textarea class="read" id="contest-text" rows="8" readonly hidden aria-label="{{ t.copy }}"></textarea>
+</dialog>
 {% if katex_js is not none %}
 <script>{{ katex_js }}</script>
 {% endif %}
+<script type="application/json" id="contest-form">{{ form | tojson }}</script>
 <script>
 {% include "report.js" %}
 </script>

@@ -19,9 +19,10 @@ from typing import Final
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup, escape
 
+from trace_app.domain import veto_file
 from trace_app.domain.exam_settings import Address, Language
 from trace_app.domain.markdown import code_styles_css
-from trace_app.reports.texts import date_text, texts_for
+from trace_app.reports.texts import Texts, date_text, texts_for
 
 _FOLDER: Final[Path] = Path(__file__).parent
 _CODE: Final[re.Pattern[str]] = re.compile(pattern=r"`([^`\n]+)`")
@@ -41,6 +42,7 @@ class ReportCriterion:
 
 @dataclass(frozen=True)
 class ReportExercise:
+    id: int
     label: str
     title: str | None
     task: str
@@ -57,6 +59,18 @@ class ReportExercise:
     max_points: Decimal
     criteria: list[ReportCriterion]
     feedback: str
+
+
+@dataclass(frozen=True)
+class Contest:
+    """The form a student contests exercises with; it makes the veto file (spec §8.1)."""
+
+    token: str
+    """Says whose report it is, without the name."""
+    hand_in: str
+    """Where the file goes, in the teacher's words."""
+    deadline: date | None
+    """The last day; None: not set yet."""
 
 
 @dataclass(frozen=True)
@@ -79,7 +93,7 @@ class Report:
     """From here on the mark is a 6."""
     mark: Decimal | None
     exercises: list[ReportExercise]
-    deadline: date | None = None
+    contest: Contest
     preview: bool = False
     """Not released yet: a line on top says so."""
 
@@ -93,19 +107,46 @@ def render(report: Report) -> str:
     formulas: bool = any(
         'class="math' in html for e in report.exercises for html in (e.task, e.solution or "")
     )
+    contest: Contest = report.contest
+    t: Texts = texts_for(report.language, report.address)
     return (
         _environment()
         .get_template(name="report.html.j2")
         .render(
             report=report,
-            t=texts_for(report.language, report.address),
+            t=t,
             exam_date=date_text(report.exam_date, report.language),
-            deadline=date_text(report.deadline, report.language) if report.deadline else None,
+            deadline=date_text(contest.deadline, report.language) if contest.deadline else None,
+            min_letters=veto_file.MIN_REASON_LETTERS,
+            max_length=veto_file.MAX_REASON_LENGTH,
+            form=_form(report, t),
             code_styles=Markup(_light_code_styles()),
             katex_css=Markup(_katex_css()) if formulas else None,
             katex_js=Markup(_read("katex/katex.min.js")) if formulas else None,
         )
     )
+
+
+def _form(report: Report, t: Texts) -> dict[str, object]:
+    """What the form's script needs (templates/report.js)."""
+    deadline: date | None = report.contest.deadline
+    return {
+        "format": veto_file.FORMAT,
+        "version": veto_file.VERSION,
+        "exam_code": report.exam_code,
+        "report_token": report.contest.token,
+        "deadline": deadline.isoformat() if deadline else None,
+        "min_letters": veto_file.MIN_REASON_LETTERS,
+        "exercises": [{"id": str(e.id), "label": e.label} for e in report.exercises],
+        "texts": {
+            "chosen_one": t.chosen_one,
+            "chosen": t.chosen,
+            "none_chosen": t.none_chosen,
+            "created": t.created,
+            "copied": t.copied,
+            "copy_by_hand": t.copy_by_hand,
+        },
+    }
 
 
 def points_text(points: Decimal) -> str:

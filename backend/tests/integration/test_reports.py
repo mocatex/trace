@@ -97,17 +97,31 @@ def test_the_sample_solution_only_if_the_exam_shows_it(
     assert "<strong>teachers</strong>" in report(client, exam.copies[0])
 
 
-def test_the_message_is_in_every_report(
+def set_texts(client: TestClient, exam_id: int, message: str, hand_in: str) -> Response:
+    return client.put(
+        url=f"/api/exams/{exam_id}/report-texts", json={"message": message, "hand_in": hand_in}
+    )
+
+
+def test_the_teacher_s_texts_are_in_every_report(
     exam: Ready, client: TestClient, graded: list[Json], session: Session
 ) -> None:
-    url: str = f"/api/exams/{exam.id}/report-message"
-    saved: Response = client.put(url=url, json={"message": "  Well done!\nSee you Monday. "})
-    assert saved.json()["message"] == "Well done!\nSee you Monday."
-    assert all("Well done!\nSee you Monday." in report(client, c) for c in exam.copies)
-    client.put(url=url, json={"message": "Well done!\nSee you Monday."})  # no change, no event
-    assert client.put(url=url, json={"message": "x" * 2001}).status_code == 422
+    default: str = str(reports_of(client, exam.id)["hand_in"])
+    assert "Teams" in default
+    assert default in report(client, exam.copies[0])
+    saved: Json = set_texts(client, exam.id, "  Well done!\nMonday. ", " By mail to me ").json()
+    assert (saved["message"], saved["hand_in"]) == ("Well done!\nMonday.", "By mail to me")
+    for copy in exam.copies:
+        html: str = report(client, copy)
+        assert "Well done!\nMonday." in html
+        assert "By mail to me" in html
+        assert default not in html
+    set_texts(client, exam.id, "Well done!\nMonday.", "By mail to me")  # no change, no event
+    assert set_texts(client, exam.id, "x" * 2001, "").status_code == 422
     actions: list[str] = list(session.scalars(select(AuditEvent.action)))
-    assert actions.count("report_message_changed") == 1
+    assert actions.count("report_texts_changed") == 1
+    session.close()
+    assert set_texts(client, exam.id, "", "").json()["hand_in"] == default
 
 
 def test_reports_only_in_the_review(
@@ -116,6 +130,6 @@ def test_reports_only_in_the_review(
     """Before it, there are no results to report."""
     refused: Response = client.get(url=f"/api/copies/{exam.copies[0]}/report")
     assert (refused.status_code, refused.json()["code"]) == (409, "exam_not_in_review")
-    refused = client.put(url=f"/api/exams/{exam.id}/report-message", json={"message": "Hi"})
+    refused = set_texts(client, exam.id, "Hi", "")
     assert (refused.status_code, refused.json()["code"]) == (409, "exam_not_in_review")
     assert client.get(url="/api/copies/9999/report").status_code == 404

@@ -1,15 +1,19 @@
 """The student report as one HTML file (spec §4.7): it holds everything it shows, says what is
 provisional, and runs nothing a text from outside brings along."""
 
+import os
 import re
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from trace_app.domain import markdown
+from trace_app.domain.veto_file import VetoFile, is_reason
 from trace_app.reports.render import (
+    Contest,
     Report,
     ReportCriterion,
     ReportExercise,
@@ -19,6 +23,7 @@ from trace_app.reports.render import (
 )
 
 EXERCISE = ReportExercise(
+    id=14,
     label="1",
     title="Loops",
     task=markdown.to_html(text="Sum up **all** numbers."),
@@ -53,12 +58,14 @@ REPORT = Report(
     top_points=Decimal(4),
     mark=Decimal("4.13"),
     exercises=[EXERCISE],
+    contest=Contest(token="kT3vX9aQ2m", hand_in="Upload it in Teams.", deadline=None),
 )
+FIXTURES: Path = Path(__file__).parents[1] / "fixtures" / "reports"
 
 
 def body(html: str) -> str:
     """What the student reads, without styles, scripts and tags."""
-    shown: str = re.sub(r"<(style|script)>.*?</\1>", "", html, flags=re.DOTALL)
+    shown: str = re.sub(r"<(style|script)\b.*?</\1>", "", html, flags=re.DOTALL)
     return " ".join(re.sub(r"<[^>]+>", " ", shown).split())
 
 
@@ -88,7 +95,7 @@ def test_a_report_loads_nothing_from_elsewhere() -> None:
     formula: str = markdown.to_html(text="Solve $x^2 = 4$.")
     html: str = render(replace(REPORT, exercises=[replace(EXERCISE, task=formula)]))
     assert "default-src 'none'" in html
-    page: str = re.sub(r"<script>.*?</script>", "", html, flags=re.DOTALL)  # KaTeX's code
+    page: str = re.sub(r"<script\b.*?</script>", "", html, flags=re.DOTALL)  # KaTeX's code
     assert not re.search(r"""(src|href)=["'](?!data:|#)""", page)
     assert set(re.findall(r"url\((\w+)", html)) == {"data"}
     assert html.count("font/woff2") == 20
@@ -156,10 +163,49 @@ def test_fewer_points_than_the_maximum_for_a_6_are_explained() -> None:
 
 def test_a_deadline_is_named_once_there_is_one() -> None:
     assert "You can contest until 10 November 2026." in body(
-        render(replace(REPORT, deadline=date(2026, 11, 10)))
+        render(replace(REPORT, contest=replace(REPORT.contest, deadline=date(2026, 11, 10))))
     )
 
 
 def test_points_and_code_are_written_as_in_the_app() -> None:
     assert [points_text(Decimal(p)) for p in ("4.00", "2.50", "0", "10")] == ["4", "2.5", "0", "10"]
     assert inline_code("a `b<c` & d") == "a <code>b&lt;c</code> &amp; d"
+
+
+def test_the_form_s_script_is_tested_on_the_page_a_report_has() -> None:
+    """frontend/src/reportsForm.test.ts runs templates/report.js on this page, without styles.
+    After a change to the template: UPDATE_FIXTURES=1 uv run pytest tests/unit/test_report.py"""
+    report = replace(
+        REPORT,
+        exercises=[EXERCISE, replace(EXERCISE, id=15, label="2a", title="<Classes>")],
+        contest=replace(REPORT.contest, deadline=date(2026, 11, 10)),
+    )
+    html: str = render(report)
+    page: str = html[html.index("<main>") : html.index("<script>")]
+    file: Path = FIXTURES / "form.html"
+    if "UPDATE_FIXTURES" in os.environ:
+        file.write_text(page, encoding="utf-8")
+    assert page == file.read_text(encoding="utf-8")
+
+
+def test_trace_reads_the_file_the_form_makes() -> None:
+    """The same file as in reportsForm.test.ts, which checks that the form makes it."""
+    file = VetoFile.model_validate_json((FIXTURES / "veto.json").read_text(encoding="utf-8"))
+    assert file.report_token == "kT3vX9aQ2m"
+    assert [(i.exercise_id, i.exercise_label) for i in file.items] == [("14", "1"), ("15", "2a")]
+    assert file.created_at.utcoffset() is not None
+
+
+@pytest.mark.parametrize(
+    argnames=("text", "enough"),
+    argvalues=[
+        ("-", False),
+        ("... --- !!! ???", False),
+        ("too short", False),
+        ("Zeile 2 ist richtig", True),
+        ("Üben à 100", False),
+        ("Übung à 1000", True),
+    ],
+)
+def test_a_reason_needs_some_letters(text: str, enough: bool) -> None:
+    assert is_reason(text) is enough

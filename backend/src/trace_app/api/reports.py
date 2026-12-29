@@ -43,12 +43,16 @@ class ReportCopyOut(BaseModel):
 class ReportsOut(BaseModel):
     message: str
     """From the teacher to the class, in every report; empty: none."""
+    hand_in: str
+    """Where students hand their veto file in: the teacher's words, or the default."""
     copies: list[ReportCopyOut]
     """By copy number."""
 
 
-class MessageIn(BaseModel):
+class ReportTextsIn(BaseModel):
     message: Annotated[str, Field(max_length=2000)]
+    hand_in: Annotated[str, Field(max_length=500)]
+    """Empty: the default text."""
 
 
 @router.get(path="/exams/{exam_id}/reports")
@@ -56,14 +60,15 @@ def get_reports(exam_id: int, session: SessionDep) -> ReportsOut:
     exam: Exam = get_exam(session, exam_id)
     return ReportsOut(
         message=exam.report_message,
+        hand_in=exam.hand_in_hint or reports.default_hand_in(exam),
         copies=[_copy_out(copy) for copy in reports.report_copies(session, exam)],
     )
 
 
-@router.put(path="/exams/{exam_id}/report-message")
-def set_message(exam_id: int, body: MessageIn, session: SessionDep) -> ReportsOut:
-    """The teacher's message in every report. 409 `exam_not_in_review`."""
-    reports.set_message(session, exam_id, body.message)
+@router.put(path="/exams/{exam_id}/report-texts")
+def set_texts(exam_id: int, body: ReportTextsIn, session: SessionDep) -> ReportsOut:
+    """The teacher's own texts in every report. 409 `exam_not_in_review`."""
+    reports.set_texts(session, exam_id, body.message, body.hand_in)
     return get_reports(exam_id, session)
 
 

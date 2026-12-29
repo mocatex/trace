@@ -37,6 +37,29 @@ class Texts:
     rules_title: str
     rules: tuple[str, ...]
     deadline: str
+    too_late: str
+    contest: str
+    contest_this: str
+    contest_hint: str
+    needs_browser: str
+    reason: str
+    reason_hint: str
+    reason_missing: str
+    chosen_one: str
+    chosen: str
+    check: str
+    check_title: str
+    check_hint: str
+    none_chosen: str
+    hand_in_title: str
+    hand_in: str
+    """The default for where the file goes; the teacher can word it differently per exam."""
+    create: str
+    created: str
+    copy: str
+    copied: str
+    copy_by_hand: str
+    close: str
 
 
 _EN: Final = Texts(
@@ -74,6 +97,31 @@ _EN: Final = Texts(
         "You can contest once per exam, with as many exercises as you need.",
     ),
     deadline="You can contest until {date}.",
+    too_late="The deadline was on {date}. You can still create the file, but your teacher "
+    "decides whether it counts.",
+    contest="Contest",
+    contest_this="Contest this exercise",
+    contest_hint='Do you think an exercise was graded wrongly? Tick it under "Contest".',
+    needs_browser="To contest an exercise, download this file and open it in a browser such as "
+    "Chrome, Edge, Firefox or Safari.",
+    reason="What was graded wrongly in exercise {label}?",
+    reason_hint="Say briefly what your teacher should look at, in at least {n} letters.",
+    reason_missing="Please give a reason with at least {n} letters.",
+    chosen_one="1 exercise chosen",
+    chosen="{n} exercises chosen",
+    check="Check and create the file",
+    check_title="Contest exercises",
+    check_hint="Check your choice. You can still add or remove exercises. The new result "
+    "replaces the first one and can be higher or lower. You can contest only once.",
+    none_chosen="Choose at least one exercise.",
+    hand_in_title="Where to hand it in",
+    hand_in="Upload the file to the assignment in Teams.",
+    create="Create the file",
+    created="The file {file} was created, usually in your downloads. It isn't handed in yet.",
+    copy="Copy as text instead",
+    copied="Copied. Paste the text where you would hand in the file, without changing it.",
+    copy_by_hand="Select the whole text below and copy it, without changing it.",
+    close="Close",
 )
 
 _DE_DU: Final = Texts(
@@ -113,6 +161,34 @@ _DE_DU: Final = Texts(
         "Du kannst pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
     ),
     deadline="Du kannst bis {date} anfechten.",
+    too_late="Die Frist war am {date}. Du kannst die Datei noch erstellen, aber deine "
+    "Lehrperson entscheidet, ob sie zählt.",
+    contest="Anfechten",
+    contest_this="Diese Aufgabe anfechten",
+    contest_hint="Findest du, eine Aufgabe wurde falsch bewertet? Wähle sie bei «Anfechten» aus.",
+    needs_browser="Um eine Aufgabe anzufechten, lade diese Datei herunter und öffne sie "
+    "in einem Browser wie Chrome, Edge, Firefox oder Safari.",
+    reason="Was wurde bei Aufgabe {label} falsch bewertet?",
+    reason_hint="Schreibe kurz, was deine Lehrperson anschauen soll, mit mindestens "
+    "{n} Buchstaben.",
+    reason_missing="Bitte gib einen Grund mit mindestens {n} Buchstaben an.",
+    chosen_one="1 Aufgabe ausgewählt",
+    chosen="{n} Aufgaben ausgewählt",
+    check="Prüfen und Datei erstellen",
+    check_title="Aufgaben anfechten",
+    check_hint="Prüfe deine Auswahl. Du kannst noch Aufgaben hinzufügen oder entfernen. Das "
+    "neue Ergebnis ersetzt das erste und kann höher oder tiefer sein. Du kannst nur einmal "
+    "anfechten.",
+    none_chosen="Wähle mindestens eine Aufgabe aus.",
+    hand_in_title="Wo abgeben?",
+    hand_in="Lade die Datei beim Auftrag in Teams hoch.",
+    create="Datei erstellen",
+    created="Die Datei {file} wurde erstellt, meist bei den Downloads. Sie ist noch nicht "
+    "abgegeben.",
+    copy="Stattdessen als Text kopieren",
+    copied="Kopiert. Füge den Text dort ein, wo du die Datei abgeben würdest, ohne ihn zu ändern.",
+    copy_by_hand="Markiere den ganzen Text unten und kopiere ihn, ohne ihn zu ändern.",
+    close="Schliessen",
 )
 
 _DE_SIE: Final = Texts(
@@ -152,6 +228,36 @@ _DE_SIE: Final = Texts(
         "Sie können pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
     ),
     deadline="Sie können bis {date} anfechten.",
+    too_late="Die Frist war am {date}. Sie können die Datei noch erstellen, aber Ihre "
+    "Lehrperson entscheidet, ob sie zählt.",
+    contest="Anfechten",
+    contest_this="Diese Aufgabe anfechten",
+    contest_hint="Finden Sie, eine Aufgabe wurde falsch bewertet? "
+    "Wählen Sie sie bei «Anfechten» aus.",
+    needs_browser="Um eine Aufgabe anzufechten, laden Sie diese Datei herunter und öffnen Sie sie "
+    "in einem Browser wie Chrome, Edge, Firefox oder Safari.",
+    reason="Was wurde bei Aufgabe {label} falsch bewertet?",
+    reason_hint="Schreiben Sie kurz, was Ihre Lehrperson anschauen soll, mit mindestens "
+    "{n} Buchstaben.",
+    reason_missing="Bitte geben Sie einen Grund mit mindestens {n} Buchstaben an.",
+    chosen_one="1 Aufgabe ausgewählt",
+    chosen="{n} Aufgaben ausgewählt",
+    check="Prüfen und Datei erstellen",
+    check_title="Aufgaben anfechten",
+    check_hint="Prüfen Sie Ihre Auswahl. Sie können noch Aufgaben hinzufügen oder entfernen. Das "
+    "neue Ergebnis ersetzt das erste und kann höher oder tiefer sein. Sie können nur einmal "
+    "anfechten.",
+    none_chosen="Wählen Sie mindestens eine Aufgabe aus.",
+    hand_in_title="Wo abgeben?",
+    hand_in="Laden Sie die Datei beim Auftrag in Teams hoch.",
+    create="Datei erstellen",
+    created="Die Datei {file} wurde erstellt, meist bei den Downloads. Sie ist noch nicht "
+    "abgegeben.",
+    copy="Stattdessen als Text kopieren",
+    copied="Kopiert. Fügen Sie den Text dort ein, wo Sie die Datei abgeben würden, "
+    "ohne ihn zu ändern.",
+    copy_by_hand="Markieren Sie den ganzen Text unten und kopieren Sie ihn, ohne ihn zu ändern.",
+    close="Schliessen",
 )
 
 _MONTHS: Final[tuple[str, ...]] = (

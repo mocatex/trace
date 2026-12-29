@@ -2633,7 +2633,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/exams/{exam_id}/report-message": {
+    "/api/exams/{exam_id}/report-texts": {
         parameters: {
             query?: never;
             header?: never;
@@ -2642,10 +2642,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set Message
-         * @description The teacher's message in every report. 409 `exam_not_in_review`.
+         * Set Texts
+         * @description The teacher's own texts in every report. 409 `exam_not_in_review`.
          */
-        put: operations["set_message_api_exams__exam_id__report_message_put"];
+        put: operations["set_texts_api_exams__exam_id__report_texts_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4570,11 +4570,6 @@ export interface components {
             /** Students */
             students: components["schemas"]["StudentMatchOut"][];
         };
-        /** MessageIn */
-        MessageIn: {
-            /** Message */
-            message: string;
-        };
         /** MetricsOut */
         MetricsOut: {
             /** Pairs */
@@ -5065,10 +5060,19 @@ export interface components {
             /** Mark */
             mark: number | null;
         };
+        /** ReportTextsIn */
+        ReportTextsIn: {
+            /** Message */
+            message: string;
+            /** Hand In */
+            hand_in: string;
+        };
         /** ReportsOut */
         ReportsOut: {
             /** Message */
             message: string;
+            /** Hand In */
+            hand_in: string;
             /** Copies */
             copies: components["schemas"]["ReportCopyOut"][];
         };
@@ -12753,7 +12757,7 @@ export interface operations {
             };
         };
     };
-    set_message_api_exams__exam_id__report_message_put: {
+    set_texts_api_exams__exam_id__report_texts_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -12764,7 +12768,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MessageIn"];
+                "application/json": components["schemas"]["ReportTextsIn"];
             };
         };
         responses: {

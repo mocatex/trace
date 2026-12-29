@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The exam's student reports: the teacher's message to the class (saved while typing) and a
- * line per student, which opens the report as it would be now. Always with names: a report is
+ * The exam's student reports: the teacher's own texts in them (saved while typing) and a line
+ * per student, which opens the report as it would be now. Always with names: a report is
  * for its student.
  */
 import { useDebounceFn } from "@vueuse/core";
@@ -9,7 +9,13 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
-import { fetchReports, setReportMessage, type ReportCopy, type Reports } from "@/api/reports";
+import {
+    fetchReports,
+    setReportTexts,
+    type ReportCopy,
+    type Reports,
+    type ReportTexts,
+} from "@/api/reports";
 import ReportPreview from "@/components/ReportPreview.vue";
 import SavedNote from "@/components/SavedNote.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
@@ -40,25 +46,41 @@ const copies = computed<ReportCopy[]>(() =>
     ),
 );
 
-const message = ref<string>("");
+type Field = keyof ReportTexts;
+const FIELDS: readonly { key: Field; max: number }[] = [
+    { key: "message", max: 2000 },
+    { key: "hand_in", max: 500 },
+];
+const texts = ref<ReportTexts>({ message: "", hand_in: "" });
 /** What TRACE has stored; undefined until it was loaded. */
-const stored = ref<string>();
+const stored = ref<ReportTexts>();
+/** The field typed in last: the one that says "Saved". */
+const edited = ref<Field>();
 const saved = ref<boolean>(false);
 const error = ref<string>();
 
 watch(reports.data, (loaded) => {
-    if (loaded && stored.value === undefined) {
-        message.value = stored.value = loaded.message;
+    if (loaded && !stored.value) {
+        stored.value = textsOf(loaded);
+        texts.value = textsOf(loaded);
     }
 });
 
+function textsOf({ message, hand_in }: ReportTexts): ReportTexts {
+    return { message, hand_in };
+}
+
 async function save(): Promise<void> {
-    const text: string = message.value.trim();
-    if (stored.value === undefined || text === stored.value) {
+    const now: ReportTexts = {
+        message: texts.value.message.trim(),
+        hand_in: texts.value.hand_in.trim(),
+    };
+    const before: ReportTexts | undefined = stored.value;
+    if (!before || (now.message === before.message && now.hand_in === before.hand_in)) {
         return;
     }
     try {
-        stored.value = (await setReportMessage(props.exam.id, text)).message;
+        stored.value = textsOf(await setReportTexts(props.exam.id, now));
         saved.value = true;
         error.value = undefined;
     } catch (caught: unknown) {
@@ -68,16 +90,24 @@ async function save(): Promise<void> {
 }
 
 const saveSoon = useDebounceFn(save, 600);
-function typed(): void {
+function typed(field: Field): void {
+    edited.value = field;
     saved.value = false;
     void saveSoon();
+}
+/** Left empty, the hand-in text is the default again: show it. */
+async function left(): Promise<void> {
+    await save();
+    if (texts.value.hand_in.trim() === "" && stored.value) {
+        texts.value.hand_in = stored.value.hand_in;
+    }
 }
 onBeforeUnmount(() => void save());
 
 const shown = ref<number>();
 const items = computed(() => copies.value.map((c) => ({ copyId: c.copy_id, name: nameOf(c) })));
 
-/** With the message as it is typed, not as it was a moment ago. */
+/** With the texts as they are typed, not as it was a moment ago. */
 async function open(copyId: number): Promise<void> {
     await save();
     shown.value = copyId;
@@ -95,27 +125,31 @@ async function open(copyId: number): Promise<void> {
         />
         <USkeleton v-else-if="!reports.data.value" class="h-64 w-full" />
         <template v-else>
-            <section class="flex flex-col gap-3">
-                <div class="flex items-center justify-between gap-3">
-                    <SectionTitle :info="t('reports.messageInfo')">{{
-                        t("reports.message")
-                    }}</SectionTitle>
-                    <SavedNote v-if="saved" />
+            <div class="flex flex-col gap-3">
+                <div class="grid gap-6 lg:grid-cols-2">
+                    <section v-for="field in FIELDS" :key="field.key" class="flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <SectionTitle :info="t(`reports.${field.key}Info`)">{{
+                                t(`reports.${field.key}`)
+                            }}</SectionTitle>
+                            <SavedNote v-if="saved && edited === field.key" />
+                        </div>
+                        <UTextarea
+                            v-model="texts[field.key]"
+                            :rows="2"
+                            autoresize
+                            :maxlength="field.max"
+                            :placeholder="t(`reports.${field.key}Placeholder`)"
+                            :aria-label="t(`reports.${field.key}`)"
+                            class="w-full"
+                            :data-text="field.key"
+                            @update:model-value="typed(field.key)"
+                            @blur="left"
+                        />
+                    </section>
                 </div>
-                <UTextarea
-                    v-model="message"
-                    :rows="2"
-                    autoresize
-                    :maxlength="2000"
-                    :placeholder="t('reports.messagePlaceholder')"
-                    :aria-label="t('reports.message')"
-                    class="w-full"
-                    data-message
-                    @update:model-value="typed"
-                    @blur="save"
-                />
                 <UAlert v-if="error" color="error" variant="subtle" :title="error" />
-            </section>
+            </div>
 
             <section class="flex flex-col gap-3">
                 <SectionTitle :count="copies.length" :info="t('reports.listInfo')">{{

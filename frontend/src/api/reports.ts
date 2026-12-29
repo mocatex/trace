@@ -10,12 +10,15 @@ export function fetchReports(examId: number): Promise<Reports> {
     return send(api.GET("/api/exams/{exam_id}/reports", { params: { path: { exam_id: examId } } }));
 }
 
-/** The teacher's message to the class, in every report; empty: none. */
-export function setReportMessage(examId: number, message: string): Promise<Reports> {
+/** The teacher's own texts in every report. */
+export type ReportTexts = components["schemas"]["ReportTextsIn"];
+
+/** An empty message: none; an empty `hand_in`: the default text comes back. */
+export function setReportTexts(examId: number, texts: ReportTexts): Promise<Reports> {
     return send(
-        api.PUT("/api/exams/{exam_id}/report-message", {
+        api.PUT("/api/exams/{exam_id}/report-texts", {
             params: { path: { exam_id: examId } },
-            body: { message },
+            body: texts,
         }),
     );
 }

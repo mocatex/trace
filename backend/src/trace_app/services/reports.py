@@ -1,5 +1,5 @@
-"""Student reports (spec §4.7): what goes into a copy's report, and the teacher's message to the
-class. The HTML itself is made by reports/render.py.
+"""Student reports (spec §4.7): what goes into a copy's report, and the teacher's own texts in
+it. The HTML itself is made by reports/render.py.
 
 While the exam is in the review a report is a preview, always made from the results as they are
 now.
@@ -24,7 +24,16 @@ from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.json import JSONObject
 from trace_app.domain.markdown import FigureImage
 from trace_app.domain.rubric import Criterion, Rubric
-from trace_app.reports.render import Report, ReportCriterion, ReportExercise, data_address, render
+from trace_app.domain.veto_file import PREVIEW_TOKEN
+from trace_app.reports.render import (
+    Contest,
+    Report,
+    ReportCriterion,
+    ReportExercise,
+    data_address,
+    render,
+)
+from trace_app.reports.texts import texts_for
 from trace_app.services import audit
 from trace_app.services.answer_sheets import Part, cut_part
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -66,15 +75,28 @@ def report_copies(session: Session, exam: Exam) -> list[ReportCopy]:
     ]
 
 
-def set_message(session: Session, exam_id: int, message: str) -> Exam:
-    """The teacher's message in every report of the exam; empty: none. 409
-    `exam_not_in_review`."""
+def default_hand_in(exam: Exam) -> str:
+    """Where the veto file goes, unless the teacher words it differently."""
+    settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
+    return texts_for(as_language(exam.language), settings.address).hand_in
+
+
+def set_texts(session: Session, exam_id: int, message: str, hand_in: str) -> Exam:
+    """The teacher's own texts in every report of the exam: the message (empty: none) and where
+    to hand the veto file in (empty: the default). 409 `exam_not_in_review`."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
-    text: str = message.strip()
-    if text != exam.report_message:
-        exam.report_message = text
-        audit.record(session, entity=exam, action="report_message_changed", payload={"text": text})
+    texts: tuple[str, str] = (message.strip(), hand_in.strip())
+    if texts[1] == default_hand_in(exam):
+        texts = (texts[0], "")
+    if texts != (exam.report_message, exam.hand_in_hint):
+        exam.report_message, exam.hand_in_hint = texts
+        audit.record(
+            session,
+            entity=exam,
+            action="report_texts_changed",
+            payload={"message": texts[0], "hand_in": texts[1]},
+        )
         session.commit()
     return exam
 
@@ -127,6 +149,9 @@ def _report(session: Session, data_dir: DataDir, exam: Exam, copy_id: int, form_
             _exercise(data_dir, exercise, result, rubrics, settings.show_sample_solution)
             for exercise, result in results
         ],
+        contest=Contest(
+            token=PREVIEW_TOKEN, hand_in=exam.hand_in_hint or default_hand_in(exam), deadline=None
+        ),
         preview=True,
     )
     end_transaction(session)  # nothing more to read; making the HTML takes a moment
@@ -166,6 +191,7 @@ def _exercise(
         [exercise.task, *(f"![](figure:{name})" for name in exercise.unplaced_figure_names)]
     )
     return ReportExercise(
+        id=exercise.id,
         label=exercise.label,
         title=exercise.title,
         task=markdown.to_html(text=task, figures=figures) if task.strip() else "",
