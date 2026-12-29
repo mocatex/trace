@@ -132,7 +132,7 @@ def release_exam(
 @router.delete(path="/exams/{exam_id}/release")
 def take_release_back(exam_id: int, session: SessionDep, data_dir: DataDirDep) -> ReportsOut:
     """Back to the review; the last release's reports are deleted. 409 `reports_sent`,
-    `exam_not_released`."""
+    `copies_contested`, `exam_not_released`."""
     release.take_back(session, data_dir, exam_id)
     return get_reports(exam_id, session)
 

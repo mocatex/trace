@@ -14,6 +14,7 @@ const READY = {
     students_missing: 0,
     absent: 1,
     copies_released: 0,
+    reports_to_send: 0,
 };
 
 function exam(progress: Partial<typeof READY> = {}, rest: Partial<Exam> = {}): Exam {

@@ -204,6 +204,7 @@
         "grading": "Bewertung",
         "review": "Durchsicht",
         "reports": "Berichte",
+        "contested": "Anfechtungen",
         "continueHere": "Hier geht's weiter",
         "evaluation": "Auswertung"
     },
@@ -1067,7 +1068,9 @@
         "copies_released": "Der Bericht zu dieser Kopie ist freigegeben: Die Kopie lässt sich nicht mehr ändern.",
         "form_released": "Berichte zu dieser Version sind freigegeben: Sie lässt sich nicht mehr ändern.",
         "exam_released": "Berichte dieser Prüfung sind freigegeben: Das lässt sich nicht mehr ändern.",
-        "late_scans_there": "Lösche zuerst die Scans der Nachprüfung."
+        "late_scans_there": "Lösche zuerst die Scans der Nachprüfung.",
+        "copies_contested": "Lernende fechten schon Aufgaben aus diesen Berichten an: Die Freigabe lässt sich nicht mehr zurücknehmen.",
+        "veto_regraded": "Diese Aufgabe hast du schon neu bewertet."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1862,5 +1865,37 @@
         "downloadOf": "Bericht von {name} herunterladen",
         "downloadAll": "Alle herunterladen (ZIP)",
         "releasedHint": "So bekommt ihn die Person"
+    },
+    "contested": {
+        "open": "Anfechtungen öffnen",
+        "notYet": "Hier siehst du, was Lernende anfechten, sobald die Berichte freigegeben sind.",
+        "dropHint": "Zieh die Dateien der Lernenden hierher, auch mehrere auf einmal.",
+        "choose": "Dateien wählen",
+        "paste": "Text einfügen",
+        "pasteHint": "Den ganzen Text aus dem Bericht hier einfügen",
+        "pastedText": "Eingefügter Text",
+        "import": "Übernehmen",
+        "added": "{n} Aufgabe neu angefochten | {n} Aufgaben neu angefochten",
+        "changed": "{n} Begründung ersetzt | {n} Begründungen ersetzt",
+        "lateFile": "Zu spät: erstellt am {filed}, die Frist war am {deadline} ({what})",
+        "acceptLate": "Trotzdem annehmen",
+        "dismiss": "Ausblenden",
+        "outcomes": {
+            "nothing_new": "nichts Neues, schon übernommen",
+            "unreadable": "Das ist keine vollständige Datei aus einem Bericht",
+            "preview": "Mit der Vorschau eines Berichts erstellt, sie gehört niemandem",
+            "unknown_report": "Diesen Bericht gibt es nicht. Vielleicht wurde seine Freigabe zurückgenommen",
+            "other_exam": "Gehört zur Prüfung {exam}: Importiere sie dort"
+        },
+        "none": "Bis jetzt ist nichts angefochten.",
+        "list": "Angefochtene Aufgaben",
+        "listInfo": "Die bisherigen Punkte stehen bewusst nicht hier: So bewertest du die Antworten unvoreingenommen neu.",
+        "exercise": "Aufgabe {label}",
+        "regraded": "Neu bewertet",
+        "late": "Zu spät",
+        "filedAt": "Datei erstellt (Uhr des Geräts)",
+        "remove": "Von der Liste nehmen",
+        "removeTitle": "Aufgabe {label} von der Liste nehmen?",
+        "removeText": "Dann gilt die Aufgabe bei {name} nicht mehr als angefochten. Mit der Datei lässt sie sich wieder importieren."
     }
 }

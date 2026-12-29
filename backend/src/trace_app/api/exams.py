@@ -103,6 +103,8 @@ class ExamSummaryOut(BaseModel):
     start yet."""
     totals_differ: bool
     """Variants with different totals: grading can't start yet."""
+    released: bool
+    """Reports are out: also while the exam is back in an earlier step for a late exam."""
 
 
 class ExamSourceOut(BaseModel):
@@ -145,6 +147,8 @@ class IngestProgressOut(BaseModel):
     """Students marked absent from this exam."""
     copies_released: int
     """Copies whose report is out; once there are any, the others are a late exam's."""
+    reports_to_send: int
+    """Of those, the ones not ticked as sent yet."""
 
 
 class ExamOut(_ExamDetails):

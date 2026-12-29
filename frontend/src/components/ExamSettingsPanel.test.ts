@@ -23,6 +23,7 @@ const exam: Exam = {
     exam_date: "2027-01-20",
     language: "de",
     is_evaluation: false,
+    released: false,
     exam_code: "M319-INF23A-03",
     mode: "class",
     status: "setup",
@@ -70,6 +71,7 @@ const exam: Exam = {
         students_missing: 0,
         absent: 0,
         copies_released: 0,
+        reports_to_send: 0,
     },
 };
 

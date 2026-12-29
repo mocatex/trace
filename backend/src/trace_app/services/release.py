@@ -24,6 +24,7 @@ from trace_app.db.base import utc_now
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.report import Report
 from trace_app.db.models.scan import Submission
+from trace_app.db.models.veto import VetoItem
 from trace_app.domain.exam_settings import as_language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.report_files import report_file_name
@@ -167,8 +168,8 @@ def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | 
 def take_back(session: Session, data_dir: DataDir, exam_id: int) -> None:
     """The exam is in the review again and the reports of its last release are gone (a late
     exam's: the class keeps its own). 409 `reports_sent` once one of them is ticked as sent,
-    `exam_not_released`. Commits."""
-    exam: Exam = _exam_with_reports(session, exam_id)
+    `copies_contested`, `exam_not_released`. Commits."""
+    exam: Exam = exam_with_reports(session, exam_id)
     if ExamStatus(exam.status) != ExamStatus.RELEASED:
         raise _not_released(exam)  # a late exam is on its way: the class keeps its reports
     every: list[Report] = reports_of(session, exam_id)
@@ -180,6 +181,7 @@ def take_back(session: Session, data_dir: DataDir, exam_id: int) -> None:
             message="Some students have their report already",
             ids=sent,
         )
+    _check_not_contested(session, reports)
     check_status_change(exam, new=ExamStatus.REVIEW)
     folder: Path = data_dir.provisional_reports(exam.exam_code)
     files: list[Path] = [folder / report.file_name for report in reports]
@@ -194,12 +196,31 @@ def take_back(session: Session, data_dir: DataDir, exam_id: int) -> None:
         file.unlink(missing_ok=True)
 
 
+def _check_not_contested(session: Session, reports: Sequence[Report]) -> None:
+    """A student who contests something has their report, ticked as sent or not."""
+    contested: list[int] = sorted(
+        set(
+            session.scalars(
+                select(VetoItem.submission_id).where(
+                    VetoItem.submission_id.in_([r.submission_id for r in reports])
+                )
+            )
+        )
+    )
+    if contested:
+        raise ConflictError(
+            code="copies_contested",
+            message="Some students contest exercises of these reports already",
+            ids=contested,
+        )
+
+
 def set_deadline(
     session: Session, data_dir: DataDir, exam_id: int, number: int, deadline: date | None
 ) -> None:
     """Sets, changes or removes a release's deadline. Its reports not sent yet say it from now
     on; those sent keep their file. 404 without this release; 409 `exam_not_released`. Commits."""
-    exam: Exam = _exam_with_reports(session, exam_id)
+    exam: Exam = exam_with_reports(session, exam_id)
     reports: list[Report] = [r for r in reports_of(session, exam_id) if r.release == number]
     if not reports:
         raise NotFoundError(what="release", id=number)
@@ -224,14 +245,14 @@ def set_sent(session: Session, data_dir: DataDir, copy_id: int, sent: bool) -> E
     """The teacher ticks a report off as sent, or takes the tick back (then it gets the deadline
     as it is now). 404 without a report; 409 `exam_not_released`. Commits."""
     report: Report = _report_of(session, copy_id)
-    exam: Exam = _exam_with_reports(session, report.submission.exam_id)
+    exam: Exam = exam_with_reports(session, report.submission.exam_id)
     _tick(session, data_dir, exam, [report], sent)
     return exam
 
 
 def set_all_sent(session: Session, data_dir: DataDir, exam_id: int, sent: bool) -> None:
     """`set_sent` for every report of the exam. 409 `exam_not_released`. Commits."""
-    exam: Exam = _exam_with_reports(session, exam_id)
+    exam: Exam = exam_with_reports(session, exam_id)
     _tick(session, data_dir, exam, reports_of(session, exam_id), sent)
 
 
@@ -326,9 +347,9 @@ def _report_of(session: Session, copy_id: int) -> Report:
     return report
 
 
-def _exam_with_reports(session: Session, exam_id: int) -> Exam:
-    """Also while it's back in an earlier step for a late exam: the class's reports can be sent
-    meanwhile."""
+def exam_with_reports(session: Session, exam_id: int) -> Exam:
+    """409 `exam_not_released`. Also while it's back in an earlier step for a late exam: the
+    class's reports can be sent and contested meanwhile."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
     if not exam.released or ExamStatus(exam.status) == ExamStatus.FINAL:

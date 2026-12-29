@@ -204,6 +204,7 @@
         "grading": "Grading",
         "review": "Review",
         "reports": "Reports",
+        "contested": "Contested",
         "continueHere": "Continue here",
         "evaluation": "Evaluation"
     },
@@ -1067,7 +1068,9 @@
         "copies_released": "The report of this copy is out: the copy can't change any more.",
         "form_released": "Reports on this version are out: it can't change any more.",
         "exam_released": "Reports of this exam are out: this can't change any more.",
-        "late_scans_there": "Delete the late exam's scans first."
+        "late_scans_there": "Delete the late exam's scans first.",
+        "copies_contested": "Students contest exercises of these reports already: the release can't be taken back any more.",
+        "veto_regraded": "You have graded this exercise again already."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1862,5 +1865,37 @@
         "downloadOf": "Download the report for {name}",
         "downloadAll": "Download all (ZIP)",
         "releasedHint": "As the student gets it"
+    },
+    "contested": {
+        "open": "Open contested exercises",
+        "notYet": "Once the reports are released, you see here what students contest.",
+        "dropHint": "Drop the students' files here, several at once if you like.",
+        "choose": "Choose files",
+        "paste": "Paste text",
+        "pasteHint": "Paste the whole text from the report here",
+        "pastedText": "Pasted text",
+        "import": "Import",
+        "added": "{n} exercise newly contested | {n} exercises newly contested",
+        "changed": "{n} reason replaced | {n} reasons replaced",
+        "lateFile": "Late: made on {filed}, the deadline was {deadline} ({what})",
+        "acceptLate": "Accept anyway",
+        "dismiss": "Hide",
+        "outcomes": {
+            "nothing_new": "nothing new, imported already",
+            "unreadable": "This isn't a complete file from a report",
+            "preview": "Made with the preview of a report, so it belongs to nobody",
+            "unknown_report": "There is no such report. Maybe its release was taken back",
+            "other_exam": "Belongs to the exam {exam}: import it there"
+        },
+        "none": "Nothing is contested so far.",
+        "list": "Contested exercises",
+        "listInfo": "The points so far are left out on purpose: this way you grade the answers again without bias.",
+        "exercise": "Exercise {label}",
+        "regraded": "Graded again",
+        "late": "Late",
+        "filedAt": "File made (clock of the device)",
+        "remove": "Take off the list",
+        "removeTitle": "Take exercise {label} off the list?",
+        "removeText": "The exercise then no longer counts as contested by {name}. It can be imported again with the file."
     }
 }

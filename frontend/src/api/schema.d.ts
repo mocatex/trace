@@ -2693,7 +2693,7 @@ export interface paths {
         /**
          * Take Release Back
          * @description Back to the review; the last release's reports are deleted. 409 `reports_sent`,
-         *     `exam_not_released`.
+         *     `copies_contested`, `exam_not_released`.
          */
         delete: operations["take_release_back_api_exams__exam_id__release_delete"];
         options?: never;
@@ -2797,6 +2797,48 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/vetoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vetoes */
+        get: operations["get_vetoes_api_exams__exam_id__vetoes_get"];
+        put?: never;
+        /**
+         * Import Vetoes
+         * @description Reads what students handed in. A late file changes nothing until it comes again with
+         *     `accept_late`. 409 `exam_not_released`.
+         */
+        post: operations["import_vetoes_api_exams__exam_id__vetoes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vetoes/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Veto
+         * @description The exercise isn't contested any more. 409 `veto_regraded`, `exam_not_released`.
+         */
+        delete: operations["remove_veto_api_vetoes__item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3736,6 +3778,8 @@ export interface components {
             open_rubrics: number;
             /** Totals Differ */
             totals_differ: boolean;
+            /** Released */
+            released: boolean;
             settings: components["schemas"]["ExamSettings-Output"];
             grade_scale: components["schemas"]["GradeScaleSettings-Output"];
             /** Forms */
@@ -3865,6 +3909,8 @@ export interface components {
             open_rubrics: number;
             /** Totals Differ */
             totals_differ: boolean;
+            /** Released */
+            released: boolean;
         };
         /** ExampleIn */
         ExampleIn: {
@@ -4519,6 +4565,23 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["ImportNoteOut"][];
         };
+        /** ImportResultOut */
+        ImportResultOut: {
+            /** Name */
+            name: string;
+            outcome: components["schemas"]["Outcome"];
+            student: components["schemas"]["_StudentOut"] | null;
+            /** Added */
+            added: number;
+            /** Changed */
+            changed: number;
+            /** Filed On */
+            filed_on: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Exam Code */
+            exam_code: string | null;
+        };
         /**
          * IngestProgressOut
          * @description How far the work between "Start scans" and grading is, for the step bar.
@@ -4542,6 +4605,8 @@ export interface components {
             absent: number;
             /** Copies Released */
             copies_released: number;
+            /** Reports To Send */
+            reports_to_send: number;
         };
         /** JobOut */
         JobOut: {
@@ -4918,6 +4983,8 @@ export interface components {
             /** Acknowledged At */
             acknowledged_at: string | null;
         };
+        /** @enum {string} */
+        Outcome: "imported" | "late" | "nothing_new" | "unreadable" | "preview" | "unknown_report" | "other_exam";
         /** @enum {string} */
         OverrideReason: "misread" | "too_strict" | "too_generous" | "rubric_unclear" | "other";
         /** OwnCriterionIn */
@@ -5699,11 +5766,74 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VetoImportIn */
+        VetoImportIn: {
+            /** Files */
+            files: components["schemas"]["VetoTextIn"][];
+        };
+        /** VetoImportOut */
+        VetoImportOut: {
+            /** Items */
+            items: components["schemas"]["VetoItemOut"][];
+            /** Results */
+            results: components["schemas"]["ImportResultOut"][];
+        };
+        /** VetoItemOut */
+        VetoItemOut: {
+            /** Id */
+            id: number;
+            /** Copy Id */
+            copy_id: number;
+            student: components["schemas"]["_StudentOut"] | null;
+            /** Exercise Id */
+            exercise_id: number;
+            /** Exercise Label */
+            exercise_label: string;
+            /** Exercise Title */
+            exercise_title: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Filed At
+             * Format: date-time
+             */
+            filed_at: string;
+            /** Late */
+            late: boolean;
+            /** Regraded */
+            regraded: boolean;
+        };
+        /** VetoTextIn */
+        VetoTextIn: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /**
+             * Accept Late
+             * @default false
+             */
+            accept_late: boolean;
+        };
+        /** VetoesOut */
+        VetoesOut: {
+            /** Items */
+            items: components["schemas"]["VetoItemOut"][];
+        };
         /**
          * WarningCode
          * @enum {string}
          */
         WarningCode: "copy_page_count" | "fewer_copies" | "more_copies";
+        /** _StudentOut */
+        _StudentOut: {
+            /** Id */
+            id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+        };
         /** VariantIn */
         trace_app__api__exams__VariantIn: {
             /** Copy From */
@@ -13388,6 +13518,157 @@ export interface operations {
                 };
                 content: {
                     "text/html": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vetoes_api_exams__exam_id__vetoes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_vetoes_api_exams__exam_id__vetoes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VetoImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoImportOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_veto_api_vetoes__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Validation Error */

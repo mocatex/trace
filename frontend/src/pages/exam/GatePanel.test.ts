@@ -34,6 +34,7 @@ const PROGRESS = {
     students_missing: 0,
     absent: 0,
     copies_released: 0,
+    reports_to_send: 0,
 };
 
 function exam(progress: Partial<typeof PROGRESS> = {}, openRubrics = 0): Exam {

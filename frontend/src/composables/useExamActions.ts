@@ -21,7 +21,7 @@ export interface ExamActions {
      * delete after the 10-second Undo. Otherwise say why, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
-     * course page), copy it (also from archived classes: that's how old exams are reused),
+     * course page) or what students contest, copy it (also from archived classes: that's how old exams are reused),
      * then delete (not for exams of archived classes: they're read-only). */
     menu: (selected: ExamSummary[], where: MenuPlace) => DropdownMenuItem[][];
 }
@@ -135,6 +135,14 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                 icon: "i-lucide-library",
                 disabled: !one,
                 onSelect: () => void router.push(paths.course(first.course.id)),
+            });
+        }
+        if (!first.is_evaluation) {
+            open.push({
+                label: t("contested.open"),
+                icon: "i-lucide-message-square-warning",
+                disabled: !one || !first.released,
+                onSelect: () => void router.push(paths.exam(first.id, "contested")),
             });
         }
         const copy: DropdownMenuItem[] = [

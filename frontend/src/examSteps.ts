@@ -9,6 +9,7 @@ export type StepKey =
     | "grading"
     | "review"
     | "reports"
+    | "contested"
     | "evaluation";
 
 export interface Step {
@@ -24,6 +25,7 @@ export const STEPS: readonly Step[] = [
     { key: "grading", icon: "i-lucide-sparkles" },
     { key: "review", icon: "i-lucide-eye" },
     { key: "reports", icon: "i-lucide-file-text" },
+    { key: "contested", icon: "i-lucide-message-square-warning" },
     { key: "evaluation", icon: "i-lucide-chart-column" },
 ];
 
@@ -31,10 +33,10 @@ export const STEPS: readonly Step[] = [
 export type StepsOf = Pick<Exam, "status" | "progress" | "is_evaluation" | "review_done">;
 
 /** An exam's own steps: an evaluation exam (a past exam, to measure the AI) has Evaluation
- * instead of Review and Reports; every other exam has no Evaluation. */
+ * instead of Review, Reports and Contested; every other exam has no Evaluation. */
 export function stepsOf(exam: Pick<Exam, "is_evaluation">): readonly Step[] {
     const left: ReadonlySet<StepKey> = new Set(
-        exam.is_evaluation ? ["review", "reports"] : ["evaluation"],
+        exam.is_evaluation ? ["review", "reports", "contested"] : ["evaluation"],
     );
     return STEPS.filter((step) => !left.has(step.key));
 }
@@ -68,7 +70,8 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
 /** Where the work on an exam continues, and where it opens. While the scans come in, that's the
  * first of Scans, Regions and Students not done yet; once all three are, Grading (its
  * confirmation comes first), so Students gets its tick. The review is done once everything in it
- * is checked: then it's the reports' turn. */
+ * is checked: then it's the reports' turn, until all are ticked as sent, and then that of what
+ * students contest. */
 export function currentStep(exam: StepsOf): StepKey {
     switch (exam.status) {
         case "setup":
@@ -84,7 +87,10 @@ export function currentStep(exam: StepsOf): StepKey {
             return exam.review_done ? "reports" : "review";
         case "released":
         case "final":
-            return exam.is_evaluation ? "evaluation" : "reports";
+            if (exam.is_evaluation) {
+                return "evaluation";
+            }
+            return exam.progress.reports_to_send > 0 ? "reports" : "contested";
     }
 }
 

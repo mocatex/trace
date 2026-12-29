@@ -18,7 +18,7 @@ import { errorMessage } from "@/i18n";
 /**
  * What the teacher does with an exam's reports: release them, take that back, set the deadline
  * and tick off what was sent. `changed` gets the reports afterwards; `moved` loads the exam
- * again, whose status changed.
+ * again, whose status or progress changed.
  */
 export function useRelease(
     examId: () => number,
@@ -113,10 +113,12 @@ export function useRelease(
 
     async function markSent(copyId: number, sent: boolean): Promise<void> {
         await run(() => setReportSent(copyId, sent));
+        await moved(); // once all are sent, it's the next step's turn
     }
 
     async function markAllSent(sent: boolean): Promise<void> {
         await run(() => setAllReportsSent(examId(), sent));
+        await moved();
     }
 
     return { busy, release, takeBack, changeDeadline, markSent, markAllSent };

@@ -6,6 +6,7 @@ import ClassesPage from "@/pages/ClassesPage.vue";
 import ClassPage from "@/pages/ClassPage.vue";
 import CoursePage from "@/pages/CoursePage.vue";
 import CoursesPage from "@/pages/CoursesPage.vue";
+import ContestedStep from "@/pages/exam/ContestedStep.vue";
 import EvaluationStep from "@/pages/exam/EvaluationStep.vue";
 import ExamLayout from "@/pages/exam/ExamLayout.vue";
 import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
@@ -41,6 +42,7 @@ const STEP_PAGES: Record<StepKey, Component> = {
     grading: GradingStep,
     review: ReviewStep,
     reports: ReportsStep,
+    contested: ContestedStep,
     evaluation: EvaluationStep,
 };
 

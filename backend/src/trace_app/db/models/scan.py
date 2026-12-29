@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from trace_app.db.base import Base
 from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.job import Job
+from trace_app.db.models.school_class import Student
 from trace_app.domain.jobs import FINISHED, JobStatus
 from trace_app.domain.scans import UploadStatus
 
@@ -113,6 +114,7 @@ class Submission(Base):
     """The student was filled in by the name reader, as a sure match, and the teacher hasn't
     changed it since."""
 
+    student: Mapped[Student | None] = relationship()
     pages: Mapped[list[Page]] = relationship(
         back_populates="submission", order_by="[Page.position, Page.id]"
     )

@@ -39,6 +39,7 @@ const SOURCE: ExamSummary = {
     empty_forms: 0,
     open_rubrics: 0,
     totals_differ: false,
+    released: true,
 };
 
 const THIS_YEAR: Course = {

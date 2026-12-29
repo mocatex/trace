@@ -276,6 +276,7 @@ def test_the_exam_tells_how_far_its_scans_and_regions_are(
         "students_missing": 3,
         "absent": 0,
         "copies_released": 0,
+        "reports_to_send": 0,
     }
     students |= {"forms_without_name_box": 1}
     assert (

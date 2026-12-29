@@ -25,6 +25,7 @@ from trace_app.db.models.review import HumanGrade, ReviewItem
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
+from trace_app.db.models.veto import VetoItem
 
 __all__: list[str] = [
     "AIGrade",
@@ -57,4 +58,5 @@ __all__: list[str] = [
     "Student",
     "Submission",
     "Upload",
+    "VetoItem",
 ]

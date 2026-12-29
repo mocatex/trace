@@ -20,7 +20,7 @@ are drafts.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -449,17 +449,19 @@ class IngestProgress:
     """Students marked absent from this exam."""
     copies_released: int
     """Copies whose report is out; once there are any, the others are a late exam's."""
+    reports_to_send: int
+    """Of those, the ones not ticked as sent yet."""
 
 
 def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
     copies: Sequence[tuple[int | None, int | None]] = session.execute(
         select(Submission.student_id, Submission.form_id).where(Submission.exam_id == exam.id)
     ).all()
-    released: int | None = session.scalar(
-        select(func.count(Report.submission_id.distinct()))
+    sent: Sequence[datetime | None] = session.scalars(
+        select(Report.sent_at)
         .join(Submission, Submission.id == Report.submission_id)
-        .where(Submission.exam_id == exam.id)
-    )
+        .where(Submission.exam_id == exam.id, Report.kind == "provisional")
+    ).all()
     written: set[int | None] = {form for _, form in copies}
     forms: list[ExamForm] = [
         form for form in exam.forms_in_use if not copies or None in written or form.id in written
@@ -479,7 +481,8 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
     )
     return IngestProgress(
         copies=len(copies),
-        copies_released=released or 0,
+        copies_released=len(sent),
+        reports_to_send=sum(at is None for at in sent),
         uploads_not_ready=session.scalar(
             select(func.count())
             .select_from(Upload)
@@ -656,6 +659,7 @@ def _sorted(session: Session, statement: Select[Exam]) -> list[Exam]:
                 selectinload(Exam.forms)  # for the readiness: exercises and their rubrics
                 .selectinload(ExamForm.exercises)
                 .selectinload(Exercise.rubric_versions),
+                selectinload(Exam.forms).selectinload(ExamForm.submissions),  # for `released`
             ).order_by(Exam.exam_date.desc(), Exam.id.desc())
         )
     )
