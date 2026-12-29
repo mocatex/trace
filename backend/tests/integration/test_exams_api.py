@@ -149,8 +149,6 @@ def test_the_code_locks_with_the_scans_and_everything_with_grading(
     assert (recoded.status_code, recoded.json()["code"]) == (409, "exam_structure_locked")
     variant: Response = client.post(url=f"/api/exams/{exam_id}/variants", json={})
     assert (variant.status_code, variant.json()["code"]) == (409, "exam_structure_locked")
-    deleted: Response = client.post(url="/api/exams/delete", json={"ids": [exam_id]})
-    assert (deleted.status_code, deleted.json()["code"]) == (409, "exam_not_deletable")
 
     session.execute(statement=update(table=Exam).values(status="grading"))
     session.commit()
@@ -179,6 +177,8 @@ def test_deleting_an_exam_keeps_its_deletion_in_the_class_log(
     exam_id: int = create_exam(client, course_id)
     assert client.post(url="/api/exams/delete", json={"ids": [exam_id]}).status_code == 204
     assert client.get(url=f"/api/exams/{exam_id}").status_code == 404
+    [entry] = client.get(url="/api/trash").json()
+    assert client.post(url="/api/trash/delete", json={"ids": [entry["id"]]}).status_code == 204
     events: list[AuditEvent] = list(
         session.scalars(statement=select(AuditEvent).where(AuditEvent.entity_type == "exam"))
     )

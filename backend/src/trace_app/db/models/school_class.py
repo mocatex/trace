@@ -6,10 +6,10 @@ from typing import override
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from trace_app.db.base import Archivable, Base, UpdatedAtMixin
+from trace_app.db.base import Archivable, Base, Trashable, UpdatedAtMixin
 
 
-class SchoolClass(UpdatedAtMixin, Archivable):
+class SchoolClass(UpdatedAtMixin, Trashable, Archivable):
     """A group of students that stays together over the years, e.g. "INF23a".
 
     Archived classes are read-only, with their students and courses.

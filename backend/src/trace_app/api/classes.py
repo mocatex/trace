@@ -7,12 +7,12 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from trace_app.api.common import IdsIn
-from trace_app.api.deps import SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.students import StudentIn, StudentOut
 from trace_app.db.models.school_class import Student
 from trace_app.domain.student_list import ProblemReason
-from trace_app.services import classes, students
+from trace_app.services import classes, students, trash
 from trace_app.services.students import ImportResult
 
 router = APIRouter(prefix="/classes", tags=["classes"], responses=ERROR_RESPONSES)
@@ -40,6 +40,7 @@ class ClassSummaryOut(BaseModel):
     student_count: int
     """Students who haven't left."""
     course_count: int
+    exam_count: int
     created_at: datetime
     archived_at: datetime | None
 
@@ -94,6 +95,7 @@ def list_classes(session: SessionDep, archived: bool = False) -> list[ClassSumma
             name=s.school_class.name,
             student_count=s.student_count,
             course_count=s.course_count,
+            exam_count=s.exam_count,
             created_at=s.school_class.created_at,
             archived_at=s.school_class.archived_at,
         )
@@ -110,6 +112,13 @@ def archive_classes(body: IdsIn, session: SessionDep) -> None:
 @router.post(path="/unarchive", status_code=status.HTTP_204_NO_CONTENT)
 def unarchive_classes(body: IdsIn, session: SessionDep) -> None:
     classes.set_archived(session, class_ids=body.ids, archived=False)
+
+
+@router.post(path="/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_classes(body: IdsIn, session: SessionDep, data_dir: DataDirDep) -> None:
+    """To the trash, with their students, courses and exams; all or none (409 `exam_busy`
+    while TRACE is working on one of the exams)."""
+    trash.trash_classes(session, data_dir, class_ids=body.ids)
 
 
 @router.post(path="", status_code=status.HTTP_201_CREATED)

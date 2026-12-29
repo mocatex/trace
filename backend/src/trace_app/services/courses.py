@@ -8,6 +8,7 @@ from sqlalchemy.engine.result import ScalarResult
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.sql.elements import BinaryExpression
 
+from trace_app.db.base import WITH_TRASH
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.school_class import SchoolClass
@@ -112,8 +113,12 @@ def delete_courses(session: Session, course_ids: Sequence[int]) -> None:
 
 
 def _has_exams(session: Session, course_id: int) -> bool:
+    """Also in the trash: they may be restored."""
     return (
-        session.scalar(statement=select(Exam.id).where(Exam.course_id == course_id).limit(1))
+        session.scalar(
+            statement=select(Exam.id).where(Exam.course_id == course_id).limit(1),
+            execution_options=WITH_TRASH,
+        )
         is not None
     )
 

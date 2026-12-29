@@ -60,13 +60,22 @@ class DataDir:
     def import_file(self, import_id: int, number: int, extension: str) -> Path:
         return self.import_folder(import_id) / f"{number}.{extension}"
 
+    def reports_of(self, exam_code: str) -> Path:
+        """All reports of an exam."""
+        return self.root / "reports" / exam_code
+
     def provisional_reports(self, exam_code: str) -> Path:
         """An exam's student reports after the release, one HTML file per student."""
-        return self.root / "reports" / exam_code / "provisional"
+        return self.reports_of(exam_code) / "provisional"
 
     def final_reports(self, exam_code: str) -> Path:
         """An exam's final reports, once it's finished."""
-        return self.root / "reports" / exam_code / "final"
+        return self.reports_of(exam_code) / "final"
+
+    @property
+    def trash(self) -> Path:
+        """The files of deleted exams and classes: a folder per deletion."""
+        return self.root / "trash"
 
     @property
     def models(self) -> Path:

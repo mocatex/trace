@@ -20,12 +20,12 @@ import ExamsPage from "@/pages/ExamsPage.vue";
 import ExercisePage from "@/pages/ExercisePage.vue";
 import ModulePage from "@/pages/ModulePage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
-import PlaceholderPage from "@/pages/PlaceholderPage.vue";
 import AiTab from "@/pages/settings/AiTab.vue";
 import DeveloperTab from "@/pages/settings/DeveloperTab.vue";
 import ExamsTab from "@/pages/settings/ExamsTab.vue";
 import GeneralTab from "@/pages/settings/GeneralTab.vue";
 import SettingsPage from "@/pages/SettingsPage.vue";
+import TrashPage from "@/pages/TrashPage.vue";
 
 declare module "vue-router" {
     interface RouteMeta {
@@ -99,12 +99,7 @@ export const routes: RouteRecordRaw[] = [
             { path: ":unknown(.*)*", redirect: "/settings/general" },
         ],
     },
-    // Placeholders until each area gets its real pages in a later milestone.
-    {
-        path: "/trash",
-        component: PlaceholderPage,
-        props: { titleKey: "nav.trash", kind: "trash" },
-    },
+    { path: "/trash", component: TrashPage },
     { path: "/:unknown(.*)*", redirect: "/classes" },
 ];
 

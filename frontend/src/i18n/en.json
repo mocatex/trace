@@ -58,7 +58,11 @@
         "created": "Class {name} created",
         "renamed": "Class renamed to {name}",
         "isArchived": "This class is archived: read-only until you unarchive it.",
-        "open": "Open class"
+        "open": "Open class",
+        "confirmTitle": "Delete this class? | Delete {n} classes?",
+        "confirmText": "{names}. Everything goes to the trash together, and can be restored there.",
+        "confirmButton": "Delete class | Delete {n} classes",
+        "deleted": "Class deleted | {n} classes deleted"
     },
     "modules": {
         "new": "New module",
@@ -136,7 +140,7 @@
         "copiedHint": "Its rubrics are drafts: confirm each one again.",
         "copiedFrom": "Copied from",
         "confirmTitle": "Delete this exam? | Delete {n} exams?",
-        "confirmText": "{names}. Only exams in setup can be deleted: they hold no student work yet.",
+        "confirmText": "{names}. It goes to the trash with its scans, grades and reports, and can be restored there. | {names}. They go to the trash with their scans, grades and reports, and can be restored there.",
         "confirmButton": "Delete exam | Delete {n} exams",
         "deleted": "Exam deleted | {n} exams deleted",
         "variantsBadge": "variants",
@@ -919,6 +923,27 @@
             "issueTitle": "Self-test failed: {name} {version}"
         }
     },
+    "trash": {
+        "name": "Name",
+        "contents": "Contents",
+        "deletedOn": "Deleted",
+        "nothing": "The trash is empty.",
+        "empty": "Empty trash",
+        "restore": "Restore",
+        "forGood": "Delete for good",
+        "classFirst": "Restore its class first",
+        "classInTrash": "Its class is in the trash too",
+        "restored": "Restored | {n} items restored",
+        "gone": "Deleted for good | {n} items deleted for good",
+        "confirmTitle": "Delete {name} for good? | Delete {n} items for good?",
+        "confirmText": "{items}. Everything goes: scans, grades, reports and history. Nothing can bring it back.",
+        "more": "and {n} more",
+        "students": "no students | {n} student | {n} students",
+        "courses": "no courses | {n} course | {n} courses",
+        "exams": "no exams | {n} exam | {n} exams",
+        "examsBefore": "{n} exam deleted before | {n} exams deleted before",
+        "copies": "no copies | {n} copy | {n} copies"
+    },
     "errors": {
         "unexpected": "Something went wrong. Please try again.",
         "unreachable": "The backend can't be reached. Is TRACE running?",
@@ -929,19 +954,18 @@
         "module_not_found": "This module doesn't exist (anymore).",
         "module_code_taken": "A module with this code exists already.",
         "module_archived": "This module is archived: unarchive it first.",
-        "module_in_use": "Modules used by a course can't be deleted. Nothing was deleted.",
+        "module_in_use": "Modules used by a course can't be deleted (courses of classes in the trash count too). Nothing was deleted.",
         "student_not_found": "This student doesn't exist (anymore).",
         "student_exists": "This student is already in the class.",
         "student_has_exam_data": "Students with exam data can't be removed: mark them as left instead. Nothing was removed.",
         "course_not_found": "This course doesn't exist (anymore).",
         "course_exists": "The class takes this module in this term already.",
-        "course_has_exams": "Courses with exams can't be deleted. Nothing was deleted.",
+        "course_has_exams": "Courses with exams can't be deleted (exams in the trash count too). Nothing was deleted.",
         "course_locked_by_exams": "This course has exams, so its class and module stay. Only the term can change.",
         "exam_not_found": "This exam doesn't exist (anymore).",
         "form_not_found": "This variant doesn't exist (anymore).",
         "exam_code_taken": "This code is already used by another exam (archived ones included). Choose another one.",
         "exam_code_invalid": "Use letters, digits and single hyphens only, at most 20 characters (18 with variants), e.g. M319-INF23A-01.",
-        "exam_in_use": "These exams can't be deleted. Nothing was deleted.",
         "exam_needs_a_form": "An exam keeps at least one form. Nothing was removed.",
         "too_many_variants": "An exam can have at most 26 variants (A to Z).",
         "exercise_not_found": "This exercise doesn't exist (anymore).",
@@ -968,7 +992,6 @@
         "exam_has_scans": "This exam has scans: delete them on the Scans step to go back to setup.",
         "exam_structure_locked": "The scans of this exam have started: its code, variants and exercises are locked. Go back to setup first (possible while no scan is uploaded).",
         "exam_locked": "Grading of this exam has started, so it can't change here.",
-        "exam_not_deletable": "Only exams in setup can be deleted.",
         "exam_form_empty": "Every variant needs at least one exercise before the scans.",
         "exam_status_change": "The exam has moved on in the meantime. The page shows its current step.",
         "scans_not_started": "Start the scans of this exam first.",
@@ -1077,10 +1100,12 @@
         "exam_final": "The exam is finished. Open it again first.",
         "exam_not_final": "The exam isn't finished yet.",
         "vetoes_not_compared": "Compare the new points with those before first.",
-        "late_exam_open": "A late exam is still on its way."
-    },
-    "placeholder": {
-        "comingSoon": "This page is built in a later milestone."
+        "late_exam_open": "A late exam is still on its way.",
+        "exam_busy": "TRACE is still working on an exam. Wait until that's done, or cancel it. Nothing was deleted.",
+        "exam_code_in_trash": "An exam in the trash has this code. Choose another one, or delete that exam for good.",
+        "class_name_in_trash": "A class in the trash has this name. Restore it, or delete it for good.",
+        "class_in_trash": "The class of an exam is in the trash: restore it first. Nothing was restored.",
+        "trash_not_found": "This isn't in the trash any more."
     },
     "apiStatus": {
         "checking": "Connecting …",

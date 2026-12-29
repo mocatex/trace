@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from trace_app.db.base import Base, UpdatedAtMixin
+from trace_app.db.base import Base, Trashable, UpdatedAtMixin
 from trace_app.db.models.course import Course
 from trace_app.domain.exam_settings import as_language
 from trace_app.domain.figures import EXTENSION_OF
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from trace_app.db.models.scan import Submission, Upload
 
 
-class Exam(UpdatedAtMixin, Base):
+class Exam(UpdatedAtMixin, Trashable, Base):
     """An assessment within one course, e.g. "Test 1" of INF23a · m319 · 2026/27.
 
     A course with exams can't be deleted (`ON DELETE RESTRICT`), and only its term can

@@ -24,6 +24,12 @@ export function renameClass(id: number, name: string): Promise<SchoolClass> {
     );
 }
 
+/** To the trash, with students, courses and exams; all or none (`exam_busy` while TRACE is
+ * working on one of the exams). */
+export function deleteClasses(ids: number[]): Promise<void> {
+    return sendVoid(api.POST("/api/classes/delete", { body: { ids } }));
+}
+
 export function archiveClasses(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/classes/archive", { body: { ids } }));
 }

@@ -19,7 +19,7 @@ from trace_app.domain.exam_file import MAX_FILE_BYTES
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.points import Points
-from trace_app.services import exam_files, exams, import_drafts, release
+from trace_app.services import exam_files, exams, import_drafts, release, trash
 
 router = APIRouter(tags=["exams"], responses=ERROR_RESPONSES)
 
@@ -122,7 +122,7 @@ class _ExamDetails(ExamSummaryOut):
     grade_scale: GradeScaleSettings
     forms: list[FormOut]
     copied_from: ExamSourceOut | None
-    """None also when the source was deleted since."""
+    """None also when the source was deleted since, or is in the trash."""
 
 
 class IngestProgressOut(BaseModel):
@@ -160,6 +160,8 @@ class ExamOut(_ExamDetails):
 def exam_out(session: Session, exam: Exam) -> ExamOut:
     """The exam with its progress, which needs a few counts the exam row doesn't hold."""
     details: _ExamDetails = _ExamDetails.model_validate(obj=exam)
+    if exam.copied_from is not None and exam.copied_from.trash_id is not None:
+        details.copied_from = None  # nothing to open until it's restored
     progress = IngestProgressOut.model_validate(obj=exams.ingest_progress(session, exam))
     return ExamOut(
         **dict(details), progress=progress, review_done=release.review_done(session, exam)
@@ -274,9 +276,9 @@ def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
 
 
 @router.post(path="/exams/delete", status_code=status.HTTP_204_NO_CONTENT)
-def delete_exams(body: IdsIn, session: SessionDep) -> None:
-    """All or none; only exams in setup (409 `exam_not_deletable` otherwise)."""
-    exams.delete_exams(session, exam_ids=body.ids)
+def delete_exams(body: IdsIn, session: SessionDep, data_dir: DataDirDep) -> None:
+    """To the trash; all or none (409 `exam_busy` while TRACE is working on one)."""
+    trash.trash_exams(session, data_dir, exam_ids=body.ids)
 
 
 @router.post(path="/exams/{exam_id}/start-scans")

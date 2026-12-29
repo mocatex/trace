@@ -65,6 +65,7 @@ describe("CourseModal", () => {
                 name: "INF23a",
                 student_count: 12,
                 course_count: 1,
+                exam_count: 0,
                 created_at: "2026-08-01T08:00:00Z",
                 archived_at: null,
             },

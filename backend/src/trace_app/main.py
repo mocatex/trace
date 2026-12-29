@@ -40,6 +40,7 @@ from trace_app.api import (
     review,
     scans,
     students,
+    trash,
     vetoes,
 )
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
@@ -177,6 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(final.router, prefix="/api")
     app.include_router(gradebook.router, prefix="/api")
     app.include_router(observations.router, prefix="/api")
+    app.include_router(trash.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:

@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import ClassVar, override
+from typing import ClassVar, Final, override
 
-from sqlalchemy import DateTime, Dialect, Float, MetaData, Table, event
+from sqlalchemy import DateTime, Dialect, Float, ForeignKey, MetaData, Table, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -111,6 +111,21 @@ class Archivable(Base):
 
     archived_at: Mapped[datetime | None]
     """Set when archived, None while active."""
+
+
+class Trashable:
+    """For tables whose rows can be in the trash (services/trash.py). Every query leaves those
+    rows out by itself (`hide_trash` in db/engine.py), unless it asks for them with
+    `WITH_TRASH`."""
+
+    trash_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="trash_entry.id", ondelete="RESTRICT"), index=True, default=None
+    )
+    """The deletion that put it there; None: not in the trash."""
+
+
+WITH_TRASH: Final[dict[str, bool]] = {"with_trash": True}
+"""Execution options for a query that also finds what's in the trash."""
 
 
 class UpdatedAtMixin:

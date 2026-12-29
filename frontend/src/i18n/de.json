@@ -58,7 +58,11 @@
         "created": "Klasse {name} erstellt",
         "renamed": "Klasse umbenannt in {name}",
         "isArchived": "Diese Klasse ist archiviert: nur lesbar, bis du sie wiederherstellst.",
-        "open": "Klasse öffnen"
+        "open": "Klasse öffnen",
+        "confirmTitle": "Diese Klasse löschen? | {n} Klassen löschen?",
+        "confirmText": "{names}. Alles kommt zusammen in den Papierkorb und lässt sich dort wiederherstellen.",
+        "confirmButton": "Klasse löschen | {n} Klassen löschen",
+        "deleted": "Klasse gelöscht | {n} Klassen gelöscht"
     },
     "modules": {
         "new": "Neues Modul",
@@ -136,7 +140,7 @@
         "copiedHint": "Ihre Bewertungsraster sind Entwürfe: Bestätige jedes noch einmal.",
         "copiedFrom": "Kopiert von",
         "confirmTitle": "Diese Prüfung löschen? | {n} Prüfungen löschen?",
-        "confirmText": "{names}. Nur Prüfungen in Vorbereitung können gelöscht werden: Sie enthalten noch keine Arbeiten von Lernenden.",
+        "confirmText": "{names}. Sie kommt mit Scans, Bewertungen und Berichten in den Papierkorb und lässt sich dort wiederherstellen. | {names}. Sie kommen mit Scans, Bewertungen und Berichten in den Papierkorb und lassen sich dort wiederherstellen.",
         "confirmButton": "Prüfung löschen | {n} Prüfungen löschen",
         "deleted": "Prüfung gelöscht | {n} Prüfungen gelöscht",
         "variantsBadge": "Varianten",
@@ -919,6 +923,27 @@
             "issueTitle": "Selbsttest fehlgeschlagen: {name} {version}"
         }
     },
+    "trash": {
+        "name": "Name",
+        "contents": "Inhalt",
+        "deletedOn": "Gelöscht",
+        "nothing": "Der Papierkorb ist leer.",
+        "empty": "Papierkorb leeren",
+        "restore": "Wiederherstellen",
+        "forGood": "Endgültig löschen",
+        "classFirst": "Zuerst ihre Klasse wiederherstellen",
+        "classInTrash": "Auch ihre Klasse ist im Papierkorb",
+        "restored": "Wiederhergestellt | {n} Einträge wiederhergestellt",
+        "gone": "Endgültig gelöscht | {n} Einträge endgültig gelöscht",
+        "confirmTitle": "{name} endgültig löschen? | {n} Einträge endgültig löschen?",
+        "confirmText": "{items}. Alles wird gelöscht: Scans, Bewertungen, Berichte und Verlauf. Das lässt sich nicht rückgängig machen.",
+        "more": "und {n} weitere",
+        "students": "keine Lernenden | {n} Lernende:r | {n} Lernende",
+        "courses": "keine Kurse | {n} Kurs | {n} Kurse",
+        "exams": "keine Prüfungen | {n} Prüfung | {n} Prüfungen",
+        "examsBefore": "{n} früher gelöschte Prüfung | {n} früher gelöschte Prüfungen",
+        "copies": "keine Arbeiten | {n} Arbeit | {n} Arbeiten"
+    },
     "errors": {
         "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es nochmals.",
         "unreachable": "Das Backend ist nicht erreichbar. Läuft TRACE?",
@@ -929,19 +954,18 @@
         "module_not_found": "Dieses Modul gibt es nicht (mehr).",
         "module_code_taken": "Ein Modul mit diesem Kürzel gibt es schon.",
         "module_archived": "Dieses Modul ist archiviert: zuerst wiederherstellen.",
-        "module_in_use": "Module, die ein Kurs verwendet, können nicht gelöscht werden. Es wurde nichts gelöscht.",
+        "module_in_use": "Module, die ein Kurs verwendet, können nicht gelöscht werden (auch Kurse von Klassen im Papierkorb zählen). Es wurde nichts gelöscht.",
         "student_not_found": "Diese Person gibt es nicht (mehr).",
         "student_exists": "Diese Person ist schon in der Klasse.",
         "student_has_exam_data": "Lernende mit Prüfungsdaten können nicht entfernt werden: markiere sie stattdessen als ausgetreten. Es wurde niemand entfernt.",
         "course_not_found": "Diesen Kurs gibt es nicht (mehr).",
         "course_exists": "Die Klasse besucht dieses Modul in diesem Semester bzw. Schuljahr schon.",
-        "course_has_exams": "Kurse mit Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
+        "course_has_exams": "Kurse mit Prüfungen können nicht gelöscht werden (auch Prüfungen im Papierkorb zählen). Es wurde nichts gelöscht.",
         "course_locked_by_exams": "Dieser Kurs hat Prüfungen, deshalb bleiben Klasse und Modul. Nur der Zeitraum kann sich ändern.",
         "exam_not_found": "Diese Prüfung gibt es nicht (mehr).",
         "form_not_found": "Diese Variante gibt es nicht (mehr).",
         "exam_code_taken": "Dieser Code gehört schon einer anderen Prüfung (auch archivierte zählen). Wähle einen anderen.",
         "exam_code_invalid": "Nur Buchstaben, Ziffern und einzelne Bindestriche, höchstens 20 Zeichen (18 mit Varianten), z. B. M319-INF23A-01.",
-        "exam_in_use": "Diese Prüfungen können nicht gelöscht werden. Es wurde nichts gelöscht.",
         "exam_needs_a_form": "Eine Prüfung behält mindestens eine Form. Es wurde nichts entfernt.",
         "too_many_variants": "Eine Prüfung kann höchstens 26 Varianten haben (A bis Z).",
         "exercise_not_found": "Diese Aufgabe gibt es nicht (mehr).",
@@ -968,7 +992,6 @@
         "exam_has_scans": "Diese Prüfung hat Scans: Lösche sie im Schritt Scans, um zur Vorbereitung zurückzukehren.",
         "exam_structure_locked": "Die Scans dieser Prüfung sind gestartet: Code, Varianten und Aufgaben sind gesperrt. Geh zuerst zurück zur Vorbereitung (möglich, solange kein Scan hochgeladen ist).",
         "exam_locked": "Die Bewertung dieser Prüfung hat begonnen, deshalb ändert sie sich hier nicht mehr.",
-        "exam_not_deletable": "Nur Prüfungen in Vorbereitung lassen sich löschen.",
         "exam_form_empty": "Jede Variante braucht vor den Scans mindestens eine Aufgabe.",
         "exam_status_change": "Die Prüfung ist inzwischen weiter. Die Seite zeigt ihren aktuellen Schritt.",
         "scans_not_started": "Starte zuerst die Scans dieser Prüfung.",
@@ -1077,10 +1100,12 @@
         "exam_final": "Die Prüfung ist abgeschlossen. Öffne sie zuerst wieder.",
         "exam_not_final": "Die Prüfung ist noch nicht abgeschlossen.",
         "vetoes_not_compared": "Vergleiche zuerst die neuen Punkte mit den bisherigen.",
-        "late_exam_open": "Eine Nachprüfung ist noch unterwegs."
-    },
-    "placeholder": {
-        "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
+        "late_exam_open": "Eine Nachprüfung ist noch unterwegs.",
+        "exam_busy": "TRACE arbeitet noch an einer Prüfung. Warte, bis das fertig ist, oder brich es ab. Es wurde nichts gelöscht.",
+        "exam_code_in_trash": "Eine Prüfung im Papierkorb hat diesen Code. Wähle einen anderen oder lösche sie endgültig.",
+        "class_name_in_trash": "Eine Klasse im Papierkorb heisst schon so. Stelle sie wieder her oder lösche sie endgültig.",
+        "class_in_trash": "Die Klasse einer Prüfung ist im Papierkorb: Stelle zuerst sie wieder her. Es wurde nichts wiederhergestellt.",
+        "trash_not_found": "Das ist nicht mehr im Papierkorb."
     },
     "apiStatus": {
         "checking": "Verbinde …",

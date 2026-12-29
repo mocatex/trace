@@ -40,9 +40,8 @@ export function courseArchived(course: ArchivableCourse): boolean {
 
 type ExamState = { status: ExamStatus; course: ArchivableCourse };
 
-/** Whether the exam's structure can change (its code, variants, the list of exercises) or the
- * exam be deleted: only in setup, since scans and regions refer to it, and not while its class
- * or module is archived. The backend checks the same. */
+/** Whether the exam's structure can change (its code, variants, the list of exercises): only in
+ * setup, since scans and regions refer to it, and not while its class or module is archived. The backend checks the same. */
 export function structureChangeable(exam: ExamState): boolean {
     return exam.status === "setup" && !courseArchived(exam.course);
 }

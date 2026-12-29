@@ -5,7 +5,7 @@ from typing import override
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from trace_app.db.base import Archivable, Base, UpdatedAtMixin
+from trace_app.db.base import Archivable, Base, Trashable, UpdatedAtMixin
 from trace_app.db.models.school_class import SchoolClass
 
 
@@ -23,7 +23,7 @@ class Module(UpdatedAtMixin, Archivable):
     """Optional; usually long, so shown small next to the code."""
 
 
-class Course(UpdatedAtMixin, Base):
+class Course(UpdatedAtMixin, Trashable, Base):
     """One class taking one module in one term, e.g. INF23a · m319 · 2026/27.
 
     All students of the class who haven't left take the course. Exams belong to a course.

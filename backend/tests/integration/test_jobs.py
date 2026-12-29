@@ -485,10 +485,13 @@ def test_a_job_goes_with_its_exam(client: TestClient, sessions: sessionmaker[Ses
     exam_id: int = create_exam(client, course_id=course_id)
     with sessions() as session:
         job: Job = jobs.create_job(session, type=demo.TYPE, payload={}, exam_id=exam_id)
+        job.status = "paused"  # work going on would hold the deletion up
         session.commit()
         job_id: int = job.id
 
     assert client.post(url="/api/exams/delete", json={"ids": [exam_id]}).status_code == 204
+    [entry] = client.get(url="/api/trash").json()
+    assert client.post(url="/api/trash/delete", json={"ids": [entry["id"]]}).status_code == 204
     with sessions() as session:
         assert session.get(entity=Job, ident=job_id) is None
 

@@ -1,5 +1,5 @@
-"""Use cases for exams: create, copy, edit, variants, delete, start the scans; the defaults
-for new exams.
+"""Use cases for exams: create, copy, edit, variants, start the scans; the defaults for new
+exams. Deleting: services/trash.py.
 
 Every exam starts as a class exam with one form. "Add variant" turns that form into variant
 A and adds a copy as B; removing variants until one is left makes it a class exam again.
@@ -26,6 +26,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql.elements import BinaryExpression
 
+from trace_app.db.base import WITH_TRASH
 from trace_app.db.models.absence import Absence
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
@@ -46,7 +47,7 @@ from trace_app.domain.exam_status import ExamStatus, StatusChangeError, check_ch
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.names import clean
 from trace_app.services import audit
-from trace_app.services.batch import delete_all_or_nothing, get_all
+from trace_app.services.batch import get_all
 from trace_app.services.classes import get_active_class
 from trace_app.services.courses import get_course
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -272,29 +273,6 @@ def edit_exam(
     audit.record(session, entity=exam, action="edited", payload=changes)
     session.commit()
     return get_exam(session, exam_id)
-
-
-def delete_exams(session: Session, exam_ids: Sequence[int]) -> None:
-    """All of them, or none. Only exams in setup: they hold no student data yet. Later
-    states go through the trash (M14)."""
-    exams: list[Exam] = get_all(session, model=Exam, ids=exam_ids, what="exam")
-    past_setup: list[int] = [exam.id for exam in exams if exam.status != ExamStatus.SETUP]
-    if past_setup:
-        raise ConflictError(
-            code="exam_not_deletable",
-            message="Only exams in setup can be deleted",
-            ids=past_setup,
-        )
-    for exam in exams:
-        check_structure_changeable(session, exam)  # 409 class_archived, module_archived
-    delete_all_or_nothing(
-        session,
-        rows=exams,
-        payload=lambda exam: {"title": exam.title, "code": exam.exam_code},
-        blocked=lambda ids: ConflictError(  # not expected: nothing refers to a setup exam
-            code="exam_in_use", message="These exams can't be deleted", ids=ids
-        ),
-    )
 
 
 def check_structure_changeable(session: Session, exam: Exam) -> None:
@@ -681,10 +659,12 @@ def _valid_code(code: str, variants: bool) -> str:
 
 
 def _taken_codes(session: Session, exam_id: int | None = None) -> set[str]:
-    """Every exam code and marker code of the other exams (all of them: archived too)."""
+    """Every exam code and marker code of the other exams (all of them: archived ones and those
+    in the trash too)."""
     exam_codes = select(Exam.exam_code).where(Exam.id != exam_id)
     markers = select(ExamForm.marker_code).where(ExamForm.exam_id != exam_id)
-    return set(session.scalars(statement=exam_codes)) | set(session.scalars(statement=markers))
+    codes = session.scalars(statement=exam_codes, execution_options=WITH_TRASH)
+    return set(codes) | set(session.scalars(statement=markers))
 
 
 def _check_codes_free(session: Session, codes: Sequence[str], exam_id: int | None = None) -> None:
@@ -693,7 +673,21 @@ def _check_codes_free(session: Session, codes: Sequence[str], exam_id: int | Non
     taken: set[str] = _taken_codes(session, exam_id)
     clashes: list[str] = [code for code in codes if code in taken]
     if clashes:
-        raise ConflictError(code="exam_code_taken", message=f"The code {clashes[0]} is taken")
+        in_trash: bool = clashes[0] in _codes_in_trash(session)
+        raise ConflictError(
+            code="exam_code_in_trash" if in_trash else "exam_code_taken",
+            message=f"The code {clashes[0]} is taken",
+        )
+
+
+def _codes_in_trash(session: Session) -> set[str]:
+    rows = session.execute(
+        select(Exam.exam_code, ExamForm.marker_code)
+        .join(ExamForm, ExamForm.exam_id == Exam.id)
+        .where(Exam.trash_id.is_not(None)),
+        execution_options=WITH_TRASH,
+    )
+    return {code for row in rows for code in row}
 
 
 def _marker(exam_code: str, form: ExamForm) -> str:

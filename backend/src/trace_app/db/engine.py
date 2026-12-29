@@ -4,8 +4,10 @@ import sqlite3
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, create_engine, event, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import ORMExecuteState, Session, sessionmaker, with_loader_criteria
 from sqlalchemy.pool import ConnectionPoolEntry
+
+from trace_app.db.base import Trashable
 
 
 class ForeignKeyViolationError(RuntimeError):
@@ -70,7 +72,29 @@ def check_foreign_keys(connection: Connection) -> None:
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     # Objects stay readable after commit, e.g. to return them from an API route.
-    return sessionmaker(bind=engine, expire_on_commit=False)
+    factory: sessionmaker[Session] = sessionmaker(bind=engine, expire_on_commit=False)
+    event.listen(target=factory, identifier="do_orm_execute", fn=hide_trash)
+    return factory
+
+
+def hide_trash(query: ORMExecuteState) -> None:
+    """Every query, `session.get` included, leaves out classes, courses and exams in the trash:
+    here once, so no list can forget it. A query run with `WITH_TRASH` finds them. Following
+    an object's own links (e.g. `job.exam`) isn't limited."""
+    if (
+        query.is_select
+        and not query.is_column_load
+        and not query.is_relationship_load
+        and not query.execution_options.get("with_trash", False)
+    ):
+        query.statement = query.statement.options(
+            with_loader_criteria(
+                Trashable,
+                lambda row: row.trash_id.is_(None),
+                include_aliases=True,
+                propagate_to_loaders=False,
+            )
+        )
 
 
 def end_transaction(session: Session) -> None:

@@ -7,7 +7,7 @@ import { deleteExams, examFileUrl, type Exam, type ExamSummary } from "@/api/exa
 import ExamFileModal from "@/components/ExamFileModal.vue";
 import ExamModal from "@/components/ExamModal.vue";
 import { useUndo } from "@/composables/useUndo";
-import { structureChangeable } from "@/examState";
+import { courseArchived } from "@/examState";
 import { paths } from "@/router/paths";
 
 export interface ExamActions {
@@ -17,8 +17,8 @@ export interface ExamActions {
     openCopyModal: (source: ExamSummary) => Promise<void>;
     /** Import a TRACE exam file into `courseId`, or a course chosen in the dialog; opens it. */
     openExamFileModal: (courseId?: number) => Promise<void>;
-    /** Only exams that can change (in setup, class and module active): confirm, hide, then
-     * delete after the 10-second Undo. Otherwise say why, without asking first. */
+    /** Confirm, hide, then move to the trash after the 10-second Undo. Exams of an archived class
+     * or module are read-only: say so, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
      * course page) or what students contest, copy it (also from archived classes: that's how old exams are reused),
@@ -86,13 +86,9 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     }
 
     async function removeExams(exams: ExamSummary[]): Promise<void> {
-        const locked: ExamSummary | undefined = exams.find((e) => !structureChangeable(e));
-        if (locked) {
+        if (exams.some((e) => courseArchived(e.course))) {
             toast.add({
-                title:
-                    locked.status === "setup"
-                        ? t("exams.archivedReadOnly")
-                        : t("errors.exam_not_deletable"),
+                title: t("exams.archivedReadOnly"),
                 color: "error",
                 icon: "i-lucide-ban",
             });
@@ -104,9 +100,11 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
             ids,
             confirm: {
                 title: t("exams.confirmTitle", ids.length),
-                description: t("exams.confirmText", {
-                    names: exams.map((e) => `${e.title} (${e.exam_code})`).join(", "),
-                }),
+                description: t(
+                    "exams.confirmText",
+                    { names: exams.map((e) => `${e.title} (${e.exam_code})`).join(", ") },
+                    ids.length,
+                ),
                 confirmLabel: t("exams.confirmButton", ids.length),
             },
             done: t("exams.deleted", ids.length),
@@ -172,7 +170,7 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
                     label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
                     icon: "i-lucide-trash-2",
                     color: "error",
-                    disabled: !selected.every(structureChangeable),
+                    disabled: selected.some((e) => courseArchived(e.course)),
                     onSelect: () => void removeExams(selected),
                 },
             ],

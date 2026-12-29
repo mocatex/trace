@@ -8,7 +8,9 @@ from sqlalchemy.engine.row import Row
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import BinaryExpression
 
+from trace_app.db.base import WITH_TRASH
 from trace_app.db.models.course import Course
+from trace_app.db.models.exam import Exam
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.domain.names import clean, fold, student_key
 from trace_app.services import audit, batch
@@ -22,6 +24,7 @@ class ClassSummary:
     student_count: int
     """Students who haven't left."""
     course_count: int
+    exam_count: int
 
 
 def list_classes(session: Session, archived: bool = False) -> list[ClassSummary]:
@@ -36,14 +39,22 @@ def list_classes(session: Session, archived: bool = False) -> list[ClassSummary]
         .where(Course.class_id == SchoolClass.id)
         .scalar_subquery()
     )
+    exams: ScalarSelect[int] = (
+        select(func.count(expression=Exam.id))
+        .join(target=Exam.course)
+        .where(Course.class_id == SchoolClass.id)
+        .correlate(SchoolClass)
+        .scalar_subquery()
+    )
     is_archived: BinaryExpression[bool] = SchoolClass.archived_at.is_not(other=None)
-    rows: Sequence[Row[SchoolClass, int, int]] = session.execute(
-        statement=select(SchoolClass, students, courses).where(
+    rows: Sequence[Row[SchoolClass, int, int, int]] = session.execute(
+        statement=select(SchoolClass, students, courses, exams).where(
             is_archived if archived else ~is_archived
         )
     ).all()
     summaries: list[ClassSummary] = [
-        ClassSummary(school_class=c, student_count=s, course_count=n) for c, s, n in rows
+        ClassSummary(school_class=c, student_count=s, course_count=n, exam_count=e)
+        for c, s, n, e in rows
     ]
     return sorted(summaries, key=lambda s: fold(text=s.school_class.name))
 
@@ -113,7 +124,11 @@ def set_archived(session: Session, class_ids: Sequence[int], archived: bool) -> 
 
 
 def _check_name_free(session: Session, name: str, ignore_id: int | None = None) -> None:
-    """Names are compared without case and accents: "INF23a" and "inf23a" are the same."""
-    for other in session.scalars(statement=select(SchoolClass)):
+    """Names are compared without case and accents: "INF23a" and "inf23a" are the same. A name
+    in the trash stays taken, so the class can be restored."""
+    for other in session.scalars(statement=select(SchoolClass), execution_options=WITH_TRASH):
         if other.id != ignore_id and fold(text=other.name) == fold(text=name):
-            raise ConflictError(code="class_name_taken", message=f"A class '{other.name}' exists")
+            raise ConflictError(
+                code="class_name_taken" if other.trash_id is None else "class_name_in_trash",
+                message=f"A class '{other.name}' exists",
+            )

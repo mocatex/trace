@@ -5,7 +5,7 @@ import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-import { fetchClasses, type ClassSummary, type SchoolClass } from "@/api/classes";
+import { deleteClasses, fetchClasses, type ClassSummary, type SchoolClass } from "@/api/classes";
 import { fetchCoursesOfClass } from "@/api/courses";
 import AppPage from "@/components/AppPage.vue";
 import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
@@ -17,6 +17,7 @@ import { useArchivableList } from "@/composables/useArchivableList";
 import { useArchiving } from "@/composables/useArchiving";
 import { useFormat } from "@/composables/useFormat";
 import { useSelection } from "@/composables/useSelection";
+import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
@@ -25,11 +26,21 @@ const format = useFormat();
 const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
+const undo = useUndo();
 
 /** The active classes (default) or the archived ones; both loaded for the switch's counts. */
 const classes = useArchivableList(fetchClasses);
 const tab = classes.tab;
-const rows = classes.rows;
+
+/** Classes waiting to be deleted (Undo still possible) are hidden. */
+function visible(list: ClassSummary[] | undefined): ClassSummary[] {
+    return undo.withoutPending("class", list ?? []);
+}
+function count(list: ClassSummary[] | undefined): number | undefined {
+    return list && visible(list).length;
+}
+
+const rows = computed<ClassSummary[]>(() => visible(classes.rows.value));
 const selection = useSelection(() => rows.value.map((c) => c.id));
 const selectedRows = computed<ClassSummary[]>(() =>
     rows.value.filter((c) => selection.selected.value.includes(c.id)),
@@ -69,6 +80,33 @@ function setArchived(selected: ClassSummary[], archived: boolean): Promise<void>
         selected.map((c) => c.id),
         archived,
     );
+}
+
+/** "INF23a (22 students, 3 courses, 5 exams)" */
+function withContents(c: ClassSummary): string {
+    const contents: string[] = [
+        t("trash.students", { n: c.student_count }, c.student_count),
+        t("trash.courses", { n: c.course_count }, c.course_count),
+        t("trash.exams", { n: c.exam_count }, c.exam_count),
+    ];
+    return `${c.name} (${contents.join(", ")})`;
+}
+
+/** To the trash, archived classes too: confirm, hide, then delete after the 10-second Undo. */
+async function remove(selected: ClassSummary[]): Promise<void> {
+    const ids: number[] = selected.map((c) => c.id);
+    await undo.deleteLater({
+        kind: "class",
+        ids,
+        confirm: {
+            title: t("classes.confirmTitle", ids.length),
+            description: t("classes.confirmText", { names: selected.map(withContents).join(", ") }),
+            confirmLabel: t("classes.confirmButton", ids.length),
+        },
+        done: t("classes.deleted", ids.length),
+        run: deleteClasses,
+        after: classes.reload,
+    });
 }
 
 /** The menu for the selected classes (right-click and ⋮); with none selected, for the
@@ -111,6 +149,14 @@ function actions(selected: ClassSummary[]): DropdownMenuItem[][] {
                       onSelect: () => void setArchived(selected, true),
                   },
         ],
+        [
+            {
+                label: one ? t("common.delete") : t("common.deleteN", { n }),
+                icon: "i-lucide-trash-2",
+                color: "error",
+                onSelect: () => void remove(selected),
+            },
+        ],
     ];
 }
 
@@ -130,21 +176,29 @@ function newClass(): void {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <ArchiveSwitch
                 v-model="tab"
-                :active="classes.active.data.value?.length"
-                :archived="classes.archived.data.value?.length"
+                :active="count(classes.active.data.value)"
+                :archived="count(classes.archived.data.value)"
             />
-            <UButton
-                v-if="selectedRows.length > 0"
-                :icon="tab === 'active' ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
-                color="neutral"
-                variant="outline"
-                :label="
-                    t(tab === 'active' ? 'common.archiveN' : 'common.unarchiveN', {
-                        n: selectedRows.length,
-                    })
-                "
-                @click="setArchived(selectedRows, tab === 'active')"
-            />
+            <div v-if="selectedRows.length > 0" class="flex flex-wrap gap-2">
+                <UButton
+                    :icon="tab === 'active' ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
+                    color="neutral"
+                    variant="outline"
+                    :label="
+                        t(tab === 'active' ? 'common.archiveN' : 'common.unarchiveN', {
+                            n: selectedRows.length,
+                        })
+                    "
+                    @click="setArchived(selectedRows, tab === 'active')"
+                />
+                <UButton
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="outline"
+                    :label="t('common.deleteN', { n: selectedRows.length })"
+                    @click="remove(selectedRows)"
+                />
+            </div>
         </div>
 
         <UAlert
@@ -165,6 +219,7 @@ function newClass(): void {
             kind="class"
             expandable
             @open="open"
+            @delete="remove"
         >
             <template #name-cell="{ row }">
                 <span class="font-medium text-highlighted">{{ row.original.name }}</span>

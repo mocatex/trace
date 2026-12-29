@@ -65,7 +65,7 @@ export function copyExam(id: number, copy: ExamCopyInput): Promise<Exam> {
     );
 }
 
-/** All or none; only exams in setup (`exam_not_deletable` otherwise). */
+/** To the trash; all or none (`exam_busy` while TRACE is working on one). */
 export function deleteExams(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/exams/delete", { body: { ids } }));
 }
