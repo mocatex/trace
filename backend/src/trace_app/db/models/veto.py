@@ -36,6 +36,10 @@ class VetoItem(UpdatedAtMixin, Base):
     source_file: Mapped[str]
     """The file's name; empty: pasted as text."""
 
+    compared_at: Mapped[datetime | None] = mapped_column(default=None)
+    """When the teacher, done with all, saw the old points beside the new ones: from then on the
+    new ones count and can't be corrected any more."""
+
     submission: Mapped[Submission] = relationship()
     exercise: Mapped[Exercise] = relationship()
 

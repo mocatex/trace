@@ -107,7 +107,9 @@ _EN: Final = Texts(
     needs_browser="To contest an exercise, download this file and open it in a browser such as "
     "Chrome, Edge, Firefox or Safari.",
     reason="What was graded wrongly in exercise {label}?",
-    reason_hint="Say briefly what your teacher should look at, in at least {n} letters.",
+    reason_hint="Say briefly what your teacher should look at, in at least {n} letters. "
+    "Your teacher reads every exercise on its own, without your other explanations: write "
+    'everything here, not "same as above".',
     reason_missing="Please give a reason with at least {n} letters.",
     chosen_one="1 exercise chosen",
     chosen="{n} exercises chosen",
@@ -173,7 +175,8 @@ _DE_DU: Final = Texts(
     "in einem Browser wie Chrome, Edge, Firefox oder Safari.",
     reason="Was wurde bei Aufgabe {label} falsch bewertet?",
     reason_hint="Schreibe kurz, was deine Lehrperson anschauen soll, mit mindestens "
-    "{n} Buchstaben.",
+    "{n} Buchstaben. Sie liest jede Aufgabe einzeln, ohne deine anderen Begründungen: Schreibe "
+    "alles hier hin, nicht «wie oben».",
     reason_missing="Bitte gib einen Grund mit mindestens {n} Buchstaben an.",
     chosen_one="1 Aufgabe ausgewählt",
     chosen="{n} Aufgaben ausgewählt",
@@ -242,7 +245,8 @@ _DE_SIE: Final = Texts(
     "in einem Browser wie Chrome, Edge, Firefox oder Safari.",
     reason="Was wurde bei Aufgabe {label} falsch bewertet?",
     reason_hint="Schreiben Sie kurz, was Ihre Lehrperson anschauen soll, mit mindestens "
-    "{n} Buchstaben.",
+    "{n} Buchstaben. Sie liest jede Aufgabe einzeln, ohne Ihre anderen Begründungen: Schreiben "
+    "Sie alles hier hin, nicht «wie oben».",
     reason_missing="Bitte geben Sie einen Grund mit mindestens {n} Buchstaben an.",
     chosen_one="1 Aufgabe ausgewählt",
     chosen="{n} Aufgaben ausgewählt",

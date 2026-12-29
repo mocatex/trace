@@ -25,6 +25,7 @@ function compared(copy: number, teacher: number, ai: number, step = 0.5): Compar
             warnings: [],
             parts: [],
             own: false,
+            vetoed: false,
             example: false,
             released: false,
         },

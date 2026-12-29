@@ -279,6 +279,8 @@ class AnswerResultOut(BaseModel):
     warnings: list[int]
     """Ids of the current consistency warnings that name this answer."""
     parts: list[AnswerPartOut]
+    vetoed: bool
+    """The points are from grading it again after a veto."""
     example: bool
     """A calibration example: the teacher graded it too (the AI's points count)."""
     released: bool
@@ -513,6 +515,7 @@ def answer_out(
         state=result.state,
         points=result.points,
         own=result.own is not None,
+        vetoed=result.own is not None and result.own.kind == "veto_regrade",
         flags=_flags(grade.flags) if grade is not None else [],
         example=result.example is not None,
         released=result.answer.released,

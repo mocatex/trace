@@ -1070,7 +1070,9 @@
         "exam_released": "Berichte dieser Prüfung sind freigegeben: Das lässt sich nicht mehr ändern.",
         "late_scans_there": "Lösche zuerst die Scans der Nachprüfung.",
         "copies_contested": "Lernende fechten schon Aufgaben aus diesen Berichten an: Die Freigabe lässt sich nicht mehr zurücknehmen.",
-        "veto_regraded": "Diese Aufgabe hast du schon neu bewertet."
+        "veto_regraded": "Diese Aufgabe hast du schon neu bewertet.",
+        "veto_compared": "Die bisherigen Punkte wurden schon gezeigt: Die neuen lassen sich nicht mehr ändern.",
+        "vetoes_open": "Es sind noch nicht alle angefochtenen Antworten neu bewertet."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1772,7 +1774,8 @@
             "approved": "Bestätigt",
             "own": "Deine Punkte",
             "by_hand": "Von Hand zu bewerten",
-            "waiting": "Wartet auf eine neue Bewertung"
+            "waiting": "Wartet auf eine neue Bewertung",
+            "vetoed": "Nach einer Anfechtung neu bewertet"
         },
         "noSymbol": "Ohne Symbol: Punkte der KI, nicht Teil deiner Prüfung"
     },
@@ -1889,13 +1892,30 @@
         },
         "none": "Bis jetzt ist nichts angefochten.",
         "list": "Angefochtene Aufgaben",
-        "listInfo": "Die bisherigen Punkte stehen bewusst nicht hier: So bewertest du die Antworten unvoreingenommen neu.",
+        "listInfo": "Ohne Namen und bisherige Punkte: So bewertest du die Antworten unvoreingenommen neu. Sind alle neu bewertet, kannst du sie mit den bisherigen Punkten vergleichen.",
         "exercise": "Aufgabe {label}",
         "regraded": "Neu bewertet",
         "late": "Zu spät",
         "filedAt": "Datei erstellt (Uhr des Geräts)",
         "remove": "Von der Liste nehmen",
         "removeTitle": "Aufgabe {label} von der Liste nehmen?",
-        "removeText": "Dann gilt die Aufgabe bei {name} nicht mehr als angefochten. Mit der Datei lässt sie sich wieder importieren."
+        "removeText": "Dann gilt die Aufgabe bei Kopie {copy} nicht mehr als angefochten. Mit der Datei lässt sie sich wieder importieren.",
+        "start": "{n} Antwort neu bewerten | {n} Antworten neu bewerten",
+        "regrade": "Bewerten",
+        "correct": "Korrigieren",
+        "saveNext": "Speichern und weiter",
+        "reason": "Begründung der Person",
+        "reply": "Deine Antwort an die Person",
+        "replyHint": "Steht im Schlussbericht. Schreib kurz, warum sich die Punkte ändern oder nicht.",
+        "replyMissing": "Bitte schreib eine kurze Antwort.",
+        "regradeHint": "Neu bewerten, ohne die bisherigen Punkte zu sehen",
+        "leaveTitle": "Ohne Speichern verlassen?",
+        "leaveText": "Was du hier eingegeben hast, geht verloren.",
+        "leave": "Verlassen",
+        "compare": "Mit bisherigen Punkten vergleichen",
+        "compareTitle": "Bisherige Punkte zeigen?",
+        "compareText": "Du siehst dann für jede Antwort die bisherigen und die neuen Punkte. Die neuen Punkte gelten ab dann und lassen sich nicht mehr korrigieren.",
+        "marks": "Noten nach der Anfechtung",
+        "marksInfo": "Links die Note im ersten Bericht, rechts die neue. Die ersten Berichte ändern sich nicht."
     }
 }

@@ -38,6 +38,7 @@ const LOOKS: Record<CellState, { icon: string; class: string } | undefined> = {
     to_check: { icon: "i-lucide-circle-dot", class: "text-warning" },
     approved: { icon: "i-lucide-check", class: "text-primary" },
     own: { icon: "i-lucide-pen-line", class: "text-primary" },
+    vetoed: { icon: "i-lucide-message-square-warning", class: "text-primary" },
     by_hand: { icon: "i-lucide-hand", class: "text-error" },
     waiting: { icon: "i-lucide-history", class: "text-muted" },
 };

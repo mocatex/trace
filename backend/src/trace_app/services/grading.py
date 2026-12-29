@@ -38,6 +38,7 @@ from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.job import Job
 from trace_app.db.models.review import HumanGrade
+from trace_app.db.models.veto import VetoItem
 from trace_app.domain.exam_settings import ExamSettings, as_language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.grading import (
@@ -123,11 +124,31 @@ def confirmed_rubrics(exam: Exam) -> dict[int, int | None]:
     }
 
 
-def own_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, HumanGrade]:
-    """The teacher's own points that count, by answer sheet: the latest of each."""
-    found = session.scalars(
-        select(HumanGrade).where(HumanGrade.answer_sheet_id.in_(sheet_ids)).order_by(HumanGrade.id)
+def own_grades(
+    session: Session, sheet_ids: Sequence[int], *, vetoes: bool = False
+) -> dict[int, HumanGrade]:
+    """The teacher's own points from the review, by answer sheet: the latest of each. With
+    `vetoes`, those given again after a veto count instead, once they were compared with the old
+    ones: before that nobody sees them beside each other (spec §4.8)."""
+    of_sheets = select(HumanGrade).where(HumanGrade.answer_sheet_id.in_(sheet_ids))
+    found: list[HumanGrade] = list(
+        session.scalars(
+            of_sheets.where(HumanGrade.kind == "review_override").order_by(HumanGrade.id)
+        )
     )
+    if vetoes:
+        found += session.scalars(
+            of_sheets.join(HumanGrade.answer_sheet)
+            .join(
+                VetoItem,
+                and_(
+                    VetoItem.submission_id == AnswerSheet.submission_id,
+                    VetoItem.exercise_id == AnswerSheet.exercise_id,
+                ),
+            )
+            .where(HumanGrade.kind == "veto_regrade", VetoItem.compared_at.is_not(None))
+            .order_by(HumanGrade.id)
+        )
     return {grade.answer_sheet_id: grade for grade in found}  # a later one replaces an earlier
 
 

@@ -5,7 +5,8 @@ A file belongs to the student whose report has its token. It only ever adds: an 
 contested yet comes in, for one already contested the reason of the file made last counts, and
 one graded again already stays as it is. So neither the order of the files nor importing one
 twice matters. A file made after the deadline of the student's report changes nothing until the
-teacher accepts it.
+teacher accepts it. No names here: the teacher grades these answers again
+(services/veto_regrades.py) and shouldn't know whose they are.
 """
 
 from collections.abc import Sequence
@@ -22,7 +23,6 @@ from trace_app.db.models.exam import Exam, Exercise
 from trace_app.db.models.report import Report
 from trace_app.db.models.review import HumanGrade
 from trace_app.db.models.scan import Submission
-from trace_app.db.models.school_class import Student
 from trace_app.db.models.veto import VetoItem
 from trace_app.domain.veto_file import PREVIEW_TOKEN, ContestedExercise, VetoFile
 from trace_app.services import audit
@@ -55,7 +55,6 @@ class VetoText:
 class ImportResult:
     name: str
     outcome: Outcome
-    student: Student | None = None
     added: int = 0
     """Exercises not contested before; of a late file: what accepting it would add."""
     changed: int = 0
@@ -67,37 +66,17 @@ class ImportResult:
     """The exam it belongs to, if that's another one."""
 
 
-@dataclass(frozen=True)
-class Contested:
-    item: VetoItem
-    regraded: bool
-
-
-def contested(session: Session, exam_id: int) -> list[Contested]:
-    """The exam's contested exercises, by student and then in the exam's order."""
-    items: Sequence[VetoItem] = session.scalars(
+def items_of(session: Session, exam_id: int) -> list[VetoItem]:
+    """The exam's contested exercises, in the exam's order: that's how they are graded again."""
+    found = session.scalars(
         select(VetoItem)
         .join(VetoItem.submission)
         .join(VetoItem.exercise)
-        .outerjoin(Submission.student)
         .where(Submission.exam_id == exam_id)
-        .options(
-            joinedload(VetoItem.submission).joinedload(Submission.student),
-            joinedload(VetoItem.exercise),
-        )
-        .order_by(
-            Student.last_name,
-            Student.first_name,
-            VetoItem.submission_id,
-            Exercise.position,
-            Exercise.id,
-        )
-    ).all()
-    regraded: set[tuple[int, int]] = _regraded(session, {item.submission_id for item in items})
-    return [
-        Contested(item, regraded=(item.submission_id, item.exercise_id) in regraded)
-        for item in items
-    ]
+        .options(joinedload(VetoItem.submission), joinedload(VetoItem.exercise))
+        .order_by(Exercise.form_id, Exercise.position, Exercise.id, VetoItem.id)
+    )
+    return list(found)
 
 
 def import_files(session: Session, exam_id: int, files: Sequence[VetoText]) -> list[ImportResult]:
@@ -116,7 +95,7 @@ def remove(session: Session, item_id: int) -> Exam:
     if item is None:
         raise NotFoundError(what="veto", id=item_id)
     exam: Exam = exam_with_reports(session, item.submission.exam_id)
-    if (item.submission_id, item.exercise_id) in _regraded(session, {item.submission_id}):
+    if (item.submission_id, item.exercise_id) in regraded(session, {item.submission_id}):
         raise ConflictError(
             code="veto_regraded",
             message="This exercise has been graded again already",
@@ -152,12 +131,12 @@ def _import(session: Session, exam: Exam, file: VetoText) -> ImportResult:
 
     wanted: dict[int, ContestedExercise] = {int(i.exercise_id): i for i in content.items}
     if not wanted.keys() <= _exercises(session, copy):
-        return ImportResult(file.name, outcome="unreadable", student=copy.student)
+        return ImportResult(file.name, outcome="unreadable")
     before: dict[int, VetoItem] = {
         item.exercise_id: item
         for item in session.scalars(select(VetoItem).where(VetoItem.submission_id == copy.id))
     }
-    done: set[int] = {exercise for _, exercise in _regraded(session, {copy.id})}
+    done: set[int] = {exercise for _, exercise in regraded(session, {copy.id})}
     added: list[int] = [e for e in wanted if e not in before and e not in done]
     changed: list[int] = [
         e
@@ -182,7 +161,6 @@ def _import(session: Session, exam: Exam, file: VetoText) -> ImportResult:
     return ImportResult(
         name=file.name,
         outcome=outcome,
-        student=copy.student,
         added=len(added),
         changed=len(changed),
         filed_on=filed_on,
@@ -237,7 +215,7 @@ def _exercises(session: Session, copy: Submission) -> set[int]:
     )
 
 
-def _regraded(session: Session, copy_ids: set[int]) -> set[tuple[int, int]]:
+def regraded(session: Session, copy_ids: set[int]) -> set[tuple[int, int]]:
     """(copy, exercise) of the answers graded again after a veto."""
     return {
         (copy, exercise)

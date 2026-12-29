@@ -26,6 +26,7 @@ function answer(sheet: number, copy: number, changes: Partial<AnswerResult> = {}
         warnings: [],
         parts: [],
         own: false,
+        vetoed: false,
         example: false,
         released: false,
         ...changes,

@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -243,12 +244,7 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
     if grade is None or grade.id != ai_grade_id:
         raise _replaced([ai_grade_id])
     exercise: Exercise = session.get_one(entity=Exercise, ident=sheet.exercise_id)
-    version: RubricVersion | None = exercise.confirmed_rubric
-    assert version is not None  # a graded exercise has one, and it's never deleted
-    rubric: Rubric = Rubric.model_validate(obj=version.rubric)
-    problems: list[str] = points_problems(rubric, exercise.point_step, given.points)
-    if problems:
-        raise ConflictError(code="points_invalid", message="; ".join(problems), ids=[sheet_id])
+    own: HumanGrade = own_points(sheet, exercise, grade, given, kind="review_override")
     changed: bool = grade.outcome == "graded" and given.points != {
         str(item["criterion_id"]): Decimal(str(item["points"])) for item in grade.breakdown
     }
@@ -256,11 +252,35 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
         raise ConflictError(
             code="reason_missing", message="Say why the AI's points are changed", ids=[sheet_id]
         )
-    own = HumanGrade(
+    if not changed:
+        own.reason = None
+    asked: ReviewReason | None = review_set_of(session, exam.id).get(sheet_id)
+    store_own(session, own, grade)
+    settle_own(session, own, asked)
+    session.commit()
+    return own
+
+
+def own_points(
+    sheet: AnswerSheet,
+    exercise: Exercise,
+    grade: AIGrade,
+    given: OwnPoints,
+    kind: Literal["review_override", "veto_regrade"],
+) -> HumanGrade:
+    """The teacher's points on the confirmed rubric, not stored yet. 409 `points_invalid` if they
+    don't fit it."""
+    version: RubricVersion | None = exercise.confirmed_rubric
+    assert version is not None  # a graded exercise has one, and it's never deleted
+    rubric: Rubric = Rubric.model_validate(obj=version.rubric)
+    problems: list[str] = points_problems(rubric, exercise.point_step, given.points)
+    if problems:
+        raise ConflictError(code="points_invalid", message="; ".join(problems), ids=[sheet.id])
+    return HumanGrade(
         answer_sheet=sheet,
         ai_grade_id=grade.id,
         rubric_version_id=version.id,
-        kind="review_override",
+        kind=kind,
         points=sum(given.points.values(), start=Decimal(0)),
         breakdown=[
             {
@@ -271,14 +291,9 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
             for c in rubric.criteria
         ],
         feedback=given.feedback.strip(),
-        reason=given.reason if changed else None,
+        reason=given.reason,
         note=given.note.strip(),
     )
-    asked: ReviewReason | None = review_set_of(session, exam.id).get(sheet_id)
-    store_own(session, own, grade)
-    settle_own(session, own, asked)
-    session.commit()
-    return own
 
 
 def store_own(session: Session, own: HumanGrade, grade: AIGrade, **more: JSONValue) -> None:

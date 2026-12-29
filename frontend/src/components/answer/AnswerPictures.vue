@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import type { AnswerResult } from "@/api/grading";
 
-defineProps<{ answer: AnswerResult; label: string }>();
+defineProps<{ answer: Pick<AnswerResult, "parts" | "copy_number">; label: string }>();
 
 const { t } = useI18n();
 </script>

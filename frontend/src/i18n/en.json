@@ -1070,7 +1070,9 @@
         "exam_released": "Reports of this exam are out: this can't change any more.",
         "late_scans_there": "Delete the late exam's scans first.",
         "copies_contested": "Students contest exercises of these reports already: the release can't be taken back any more.",
-        "veto_regraded": "You have graded this exercise again already."
+        "veto_regraded": "You have graded this exercise again already.",
+        "veto_compared": "The points before were shown already: the new ones can't change any more.",
+        "vetoes_open": "Some contested answers aren't graded again yet."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1772,7 +1774,8 @@
             "approved": "Approved",
             "own": "Your points",
             "by_hand": "To grade by hand",
-            "waiting": "Waiting for a new grade"
+            "waiting": "Waiting for a new grade",
+            "vetoed": "Graded again after being contested"
         },
         "noSymbol": "No symbol: the AI's points, not part of your check"
     },
@@ -1889,13 +1892,30 @@
         },
         "none": "Nothing is contested so far.",
         "list": "Contested exercises",
-        "listInfo": "The points so far are left out on purpose: this way you grade the answers again without bias.",
+        "listInfo": "Without names and the points so far: this way you grade the answers again without bias. Once all are graded, you can compare them with the points before.",
         "exercise": "Exercise {label}",
         "regraded": "Graded again",
         "late": "Late",
         "filedAt": "File made (clock of the device)",
         "remove": "Take off the list",
         "removeTitle": "Take exercise {label} off the list?",
-        "removeText": "The exercise then no longer counts as contested by {name}. It can be imported again with the file."
+        "removeText": "The exercise then no longer counts as contested for copy {copy}. It can be imported again with the file.",
+        "start": "Grade {n} answer again | Grade {n} answers again",
+        "regrade": "Grade",
+        "correct": "Correct",
+        "saveNext": "Save and next",
+        "reason": "The student's reason",
+        "reply": "Your answer to the student",
+        "replyHint": "It's in the final report. Say briefly why the points change or don't.",
+        "replyMissing": "Please write a short answer.",
+        "regradeHint": "Grade again without seeing the points so far",
+        "leaveTitle": "Leave without saving?",
+        "leaveText": "What you have entered here is lost.",
+        "leave": "Leave",
+        "compare": "Compare with the points before",
+        "compareTitle": "Show the points before?",
+        "compareText": "You then see the old and new points of every answer. From then on the new points count and can't be corrected any more.",
+        "marks": "Marks after contesting",
+        "marksInfo": "On the left the mark in the first report, on the right the new one. The first reports don't change."
     }
 }

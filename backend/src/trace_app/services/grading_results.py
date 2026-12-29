@@ -51,7 +51,8 @@ class AnswerResult:
     """A calibration example: the teacher graded it too, as a hint for the AI. The AI's
     result still counts."""
     own: HumanGrade | None = None
-    """The teacher's own points from the review: they count instead of the AI's."""
+    """The teacher's own points, from the review or after a veto: they count instead of the
+    AI's."""
 
     @property
     def points(self) -> Decimal | None:
@@ -91,10 +92,13 @@ def exercise_results(session: Session, exam_id: int) -> list[ExerciseResult]:
     ]
 
 
-def answers_by_exercise(session: Session, exam: Exam) -> dict[int, list[AnswerResult]]:
-    """Every exercise's answers by copy number; an exercise without answers has none."""
+def answers_by_exercise(
+    session: Session, exam: Exam, *, vetoes: bool = True
+) -> dict[int, list[AnswerResult]]:
+    """Every exercise's answers by copy number; an exercise without answers has none. `vetoes`
+    as in `answer_results`."""
     found: dict[int, list[AnswerResult]] = {e.id: [] for f in exam.forms for e in f.exercises}
-    for result in answer_results(session, exam, answers_of_exam(session, exam)):
+    for result in answer_results(session, exam, answers_of_exam(session, exam), vetoes=vetoes):
         found[result.answer.sheet.exercise_id].append(result)
     return {e: sorted(results, key=lambda r: r.copy_number) for e, results in found.items()}
 
@@ -160,8 +164,11 @@ def answer_detail(session: Session, sheet_id: int) -> AnswerDetail:
     )
 
 
-def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[AnswerResult]:
-    """Each answer with its latest result and its state, its copy number and student."""
+def answer_results(
+    session: Session, exam: Exam, answers: list[Answer], *, vetoes: bool = True
+) -> list[AnswerResult]:
+    """Each answer with its latest result and its state, its copy number and student. Without
+    `vetoes`: as in the first report, whatever was graded again since."""
     latest: dict[int, AIGrade] = latest_grades(session, [a.sheet.id for a in answers])
     rubrics: dict[int, int | None] = confirmed_rubrics(exam)
     copies = copies_in_strip_order(session, exam)
@@ -176,7 +183,7 @@ def answer_results(session: Session, exam: Exam, answers: list[Answer]) -> list[
         )
     }
     examples: dict[int, CalibrationExample] = calibration.example_sheets(session, exam)
-    own: dict[int, HumanGrade] = own_grades(session, [a.sheet.id for a in answers])
+    own: dict[int, HumanGrade] = own_grades(session, [a.sheet.id for a in answers], vetoes=vetoes)
     results: list[AnswerResult] = []
     for answer in answers:
         grade: AIGrade | None = latest.get(answer.sheet.id)

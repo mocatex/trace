@@ -49,6 +49,7 @@ function example(id: number, points: number | null = null): CalibrationExample {
             warnings: [],
             parts: [{ page: 1, on_copy: true, picture_url: "/p", grid_url: "/g", frame: null }],
             own: false,
+            vetoed: false,
             example: true,
             released: false,
         },

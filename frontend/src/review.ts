@@ -222,10 +222,21 @@ export function reviewDone(progress: ReviewProgress): boolean {
 
 /** How an answer's points in the table came about; "ai": they count as the AI gave them, and
  * nobody has to check them. The last two have no points that count yet. */
-export const CELL_STATES = ["ai", "to_check", "approved", "own", "by_hand", "waiting"] as const;
+export const CELL_STATES = [
+    "ai",
+    "to_check",
+    "approved",
+    "own",
+    "vetoed",
+    "by_hand",
+    "waiting",
+] as const;
 export type CellState = (typeof CELL_STATES)[number];
 
 export function cellState(answer: AnswerResult, item: ReviewItem | undefined): CellState {
+    if (answer.vetoed) {
+        return "vetoed";
+    }
     if (!answer.own) {
         if (answer.state === "failed") {
             return "by_hand";

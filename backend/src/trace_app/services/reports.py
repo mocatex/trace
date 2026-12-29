@@ -2,7 +2,8 @@
 it. The HTML itself is made by reports/render.py.
 
 While the exam is in the review a report is a preview, always made from the results as they are
-now; the release makes the files (services/release.py).
+now; the release makes the files (services/release.py). What is graded again after a veto isn't in
+these reports, also when a file is made again later.
 """
 
 import io
@@ -61,7 +62,7 @@ class ReportCopy:
 
 def report_copies(session: Session, exam: Exam) -> list[ReportCopy]:
     """Every copy that gets a report, by copy number."""
-    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam)
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=False)
     first: dict[int, AnswerResult] = {}
     for results in answers.values():
         for result in results:
@@ -163,7 +164,7 @@ def make_reports(
 def _drafts(
     session: Session, data_dir: DataDir, exam: Exam, contests: Mapping[int, Contest | None]
 ) -> list[_Draft]:
-    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam)
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam, vetoes=False)
     settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
     scale: GradeScaleSettings = GradeScaleSettings.model_validate(obj=exam.grade_scale)
     variants: dict[int, str | None] = _variants(exam)

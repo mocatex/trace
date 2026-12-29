@@ -2824,7 +2824,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/vetoes/{item_id}": {
+    "/api/exams/{exam_id}/vetoes/compare": {
         parameters: {
             query?: never;
             header?: never;
@@ -2833,12 +2833,55 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Compare Vetoes
+         * @description Shows the old points; the new ones count from now on and are fixed. 409 `vetoes_open`,
+         *     `exam_not_released`.
+         */
+        post: operations["compare_vetoes_api_exams__exam_id__vetoes_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vetoes/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Veto */
+        get: operations["get_veto_api_vetoes__item_id__get"];
+        put?: never;
         post?: never;
         /**
          * Remove Veto
          * @description The exercise isn't contested any more. 409 `veto_regraded`, `exam_not_released`.
          */
         delete: operations["remove_veto_api_vetoes__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vetoes/{item_id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regrade Veto
+         * @description New points for a contested answer, or a correction of them. 409 `veto_compared`,
+         *     `points_invalid`, `exam_not_released`.
+         */
+        post: operations["regrade_veto_api_vetoes__item_id__grade_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3075,6 +3118,8 @@ export interface components {
             warnings: number[];
             /** Parts */
             parts: components["schemas"]["AnswerPartOut"][];
+            /** Vetoed */
+            vetoed: boolean;
             /** Example */
             example: boolean;
             /** Released */
@@ -3272,6 +3317,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Before */
+            before: number | null;
+            /** After */
+            after: number | null;
         };
         /** CheckOut */
         CheckOut: {
@@ -4384,6 +4436,22 @@ export interface components {
             /** Own Grade Ids */
             own_grade_ids: number[];
         };
+        /** GivenCriterionOut */
+        GivenCriterionOut: {
+            /** Criterion Id */
+            criterion_id: string;
+            /** Points */
+            points: number;
+            /** Comment */
+            comment: string;
+        };
+        /** GivenOut */
+        GivenOut: {
+            /** Breakdown */
+            breakdown: components["schemas"]["GivenCriterionOut"][];
+            /** Feedback */
+            feedback: string;
+        };
         /** GradeOut */
         GradeOut: {
             /** Id */
@@ -4570,7 +4638,6 @@ export interface components {
             /** Name */
             name: string;
             outcome: components["schemas"]["Outcome"];
-            student: components["schemas"]["_StudentOut"] | null;
             /** Added */
             added: number;
             /** Changed */
@@ -4729,6 +4796,14 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** MarkChangeOut */
+        MarkChangeOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Copy Number */
+            copy_number: number;
+            mark: components["schemas"]["ChangeOut"];
         };
         /** MarkScaleOut */
         MarkScaleOut: {
@@ -5766,6 +5841,38 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * VetoAnswerOut
+         * @description A contested answer to grade again: nothing of its old result.
+         */
+        VetoAnswerOut: {
+            /** Id */
+            id: number;
+            /** Copy Number */
+            copy_number: number;
+            /** Exercise Id */
+            exercise_id: number;
+            /** Reason */
+            reason: string;
+            /** Max Points */
+            max_points: number;
+            /** Point Step */
+            point_step: number;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
+            /** Parts */
+            parts: components["schemas"]["AnswerPartOut"][];
+            given: components["schemas"]["GivenOut"] | null;
+        };
+        /** VetoGradeIn */
+        VetoGradeIn: {
+            /** Breakdown */
+            breakdown: {
+                [key: string]: components["schemas"]["OwnCriterionIn"];
+            };
+            /** Feedback */
+            feedback: string;
+        };
         /** VetoImportIn */
         VetoImportIn: {
             /** Files */
@@ -5775,6 +5882,8 @@ export interface components {
         VetoImportOut: {
             /** Items */
             items: components["schemas"]["VetoItemOut"][];
+            /** Marks */
+            marks: components["schemas"]["MarkChangeOut"][];
             /** Results */
             results: components["schemas"]["ImportResultOut"][];
         };
@@ -5784,13 +5893,18 @@ export interface components {
             id: number;
             /** Copy Id */
             copy_id: number;
-            student: components["schemas"]["_StudentOut"] | null;
+            /** Copy Number */
+            copy_number: number;
             /** Exercise Id */
             exercise_id: number;
             /** Exercise Label */
             exercise_label: string;
             /** Exercise Title */
             exercise_title: string | null;
+            /** Variant */
+            variant: string | null;
+            /** Max Points */
+            max_points: number;
             /** Reason */
             reason: string;
             /**
@@ -5800,9 +5914,11 @@ export interface components {
             filed_at: string;
             /** Late */
             late: boolean;
-            /** Regraded */
-            regraded: boolean;
+            state: components["schemas"]["VetoState"];
+            points: components["schemas"]["ChangeOut"] | null;
         };
+        /** @enum {string} */
+        VetoState: "open" | "regraded" | "compared";
         /** VetoTextIn */
         VetoTextIn: {
             /** Name */
@@ -5819,21 +5935,14 @@ export interface components {
         VetoesOut: {
             /** Items */
             items: components["schemas"]["VetoItemOut"][];
+            /** Marks */
+            marks: components["schemas"]["MarkChangeOut"][];
         };
         /**
          * WarningCode
          * @enum {string}
          */
         WarningCode: "copy_page_count" | "fewer_copies" | "more_copies";
-        /** _StudentOut */
-        _StudentOut: {
-            /** Id */
-            id: number;
-            /** Last Name */
-            last_name: string;
-            /** First Name */
-            first_name: string;
-        };
         /** VariantIn */
         trace_app__api__exams__VariantIn: {
             /** Copy From */
@@ -13633,6 +13742,104 @@ export interface operations {
             };
         };
     };
+    compare_vetoes_api_exams__exam_id__vetoes_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_veto_api_vetoes__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoAnswerOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_veto_api_vetoes__item_id__delete: {
         parameters: {
             query?: never;
@@ -13646,6 +13853,59 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetoesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regrade_veto_api_vetoes__item_id__grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VetoGradeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

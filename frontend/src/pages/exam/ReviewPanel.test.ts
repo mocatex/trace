@@ -54,6 +54,7 @@ function answer(sheet: number, changes: Partial<AnswerResult> = {}): AnswerResul
         warnings: [],
         parts: [],
         own: false,
+        vetoed: false,
         example: false,
         released: false,
         ...changes,

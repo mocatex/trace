@@ -24,6 +24,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         flags: [],
         warnings: [],
         own: false,
+        vetoed: false,
         example: false,
         released: false,
         parts: [

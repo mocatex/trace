@@ -2,10 +2,11 @@
 /**
  * The teacher's own points for an answer: points and comment per criterion and the feedback,
  * filled in with what counts now (the teacher's earlier points, else the AI's; empty where the
- * AI has none). Changing the AI's points needs a reason, one click. The buttons are in the
- * panel's action bar (`FORM_ID`).
+ * AI has none). Changing the AI's points needs a reason, one click. For a contested answer
+ * (`reply`) it starts empty, and the feedback is the answer to the student, which is required. The
+ * buttons are in the panel's action bar (`FORM_ID`).
  */
-import { computed, nextTick, onMounted, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { AnswerDetail } from "@/api/grading";
@@ -18,8 +19,18 @@ import { OVERRIDE_REASONS } from "@/review";
 
 import { FORM_ID } from "./panelForm";
 
-const props = defineProps<{ detail: AnswerDetail }>();
-const emit = defineEmits<{ save: [own: OwnGrade] }>();
+type Own = NonNullable<AnswerDetail["own_grade"]>;
+type OwnCriterion = Pick<Own["breakdown"][number], "criterion_id" | "points" | "comment">;
+
+const props = defineProps<{
+    detail: Pick<AnswerDetail, "grade" | "criteria" | "max_points" | "point_step"> & {
+        own_grade:
+            | (Pick<Own, "feedback" | "reason" | "note"> & { breakdown: OwnCriterion[] })
+            | null;
+    };
+    reply?: boolean;
+}>();
+const emit = defineEmits<{ save: [own: OwnGrade]; edited: [] }>();
 
 const { t } = useI18n();
 const format = useFormat();
@@ -60,6 +71,13 @@ const rows = ref<Row[]>(
 const feedback = ref<string>(props.detail.own_grade?.feedback ?? graded?.feedback ?? "");
 const reason = ref<OverrideReason | undefined>(props.detail.own_grade?.reason ?? undefined);
 const note = ref<string>(props.detail.own_grade?.note ?? "");
+watch(
+    [rows, feedback],
+    () => {
+        emit("edited");
+    },
+    { deep: true },
+);
 /** Saving was tried: what's missing shows now. */
 const tried = ref<boolean>(false);
 
@@ -69,6 +87,7 @@ const complete = computed<boolean>(() => rows.value.every((row) => row.points !=
 const changed = computed<boolean>(
     () => graded !== undefined && rows.value.some((row) => row.points !== row.ai?.points),
 );
+const replyMissing = computed<boolean>(() => props.reply && feedback.value.trim() === "");
 const reasons = computed(() =>
     OVERRIDE_REASONS.map((value) => ({ value, label: t(`review.reasons.${value}`) })),
 );
@@ -111,7 +130,9 @@ function toNextPoints(event: KeyboardEvent): void {
 async function showWhatsMissing(): Promise<void> {
     await nextTick();
     form.value
-        ?.querySelector("[data-points-missing], [data-adjusted], [data-reason]")
+        ?.querySelector(
+            "[data-points-missing], [data-adjusted], [data-reason], [data-reply-missing]",
+        )
         ?.scrollIntoView({ block: "center" });
 }
 
@@ -127,7 +148,12 @@ async function save(): Promise<void> {
     tried.value = true;
     const unseen: Row[] = rows.value.filter((row) => row.adjusted && !accepted.has(row.id));
     unseen.forEach((row) => accepted.add(row.id));
-    if (unseen.length > 0 || !complete.value || (changed.value && !reason.value)) {
+    if (
+        unseen.length > 0 ||
+        !complete.value ||
+        replyMissing.value ||
+        (changed.value && !reason.value)
+    ) {
         await showWhatsMissing();
         return;
     }
@@ -232,11 +258,14 @@ function moved(row: Row): void {
             </ul>
         </section>
 
-        <UFormField :label="t('results.feedback')">
+        <UFormField
+            :error="tried && replyMissing ? t('contested.replyMissing') : undefined"
+            :data-reply-missing="tried && replyMissing ? '' : undefined"
+        >
             <template #label>
                 <span class="flex items-center gap-1.5">
-                    {{ t("results.feedback") }}
-                    <InfoTip :text="t('results.feedbackHint')" />
+                    {{ reply ? t("contested.reply") : t("results.feedback") }}
+                    <InfoTip :text="reply ? t('contested.replyHint') : t('results.feedbackHint')" />
                 </span>
             </template>
             <UTextarea

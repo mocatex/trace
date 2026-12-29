@@ -11,7 +11,6 @@ import { importVetoes, type ImportResult, type Vetoes, type VetoText } from "@/a
 import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useFormat } from "@/composables/useFormat";
 import { errorMessage } from "@/i18n";
-import { studentName } from "@/matching";
 
 const props = defineProps<{ examId: number }>();
 const emit = defineEmits<{ imported: [vetoes: Vetoes] }>();
@@ -38,8 +37,8 @@ async function run(files: VetoText[]): Promise<ImportResult[] | undefined> {
     busy.value = true;
     error.value = undefined;
     try {
-        const { results, items } = await importVetoes(props.examId, files);
-        emit("imported", { items });
+        const { results, ...vetoes } = await importVetoes(props.examId, files);
+        emit("imported", vetoes);
         return results;
     } catch (caught: unknown) {
         error.value = errorMessage(caught);
@@ -173,9 +172,7 @@ const shown = computed(() =>
     lines.value.map((line) => ({
         line,
         look: look(line.result),
-        title: line.result.student
-            ? studentName(line.result.student)
-            : line.file.name || t("contested.pastedText"),
+        title: line.file.name || t("contested.pastedText"),
         text: textOf(line.result),
     })),
 );
@@ -264,9 +261,7 @@ const shown = computed(() =>
             >
                 <UIcon :name="entry.look.icon" class="size-4 shrink-0" :class="entry.look.color" />
                 <p class="min-w-0 flex-1 break-words">
-                    <span class="font-medium text-highlighted" :title="entry.line.file.name">{{
-                        entry.title
-                    }}</span>
+                    <span class="font-medium text-highlighted">{{ entry.title }}</span>
                     <span class="text-toned">: {{ entry.text }}</span>
                 </p>
                 <UButton

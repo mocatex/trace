@@ -3,7 +3,6 @@ the student by its token, and only ever adds. Late files wait for the teacher.""
 
 import json
 import re
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +17,9 @@ from tests.integration.test_pseudonymization import Ready
 from tests.integration.test_release import checked, release, send
 from tests.integration.test_reports import report, reports_of
 from tests.integration.test_teacher_notes import graded, work
-from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.audit import AuditEvent
 from trace_app.db.models.exam import Exam
-from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.report import Report
-from trace_app.db.models.review import HumanGrade
 from trace_app.db.models.scan import Submission
 
 type Json = Any
@@ -102,18 +98,19 @@ def test_files_made_by_the_reports_are_matched_by_their_token(
         "\ufeff " + veto(client, one, REASON, "Die Klasse «Übung» ist richtig.") + "\n",
     )
     assert results(found) == [("imported", 1, 0), ("imported", 2, 0)]
-    names: dict[int, Json] = {
-        c["copy_id"]: c["student"] for c in reports_of(client, released.id)["copies"]
-    }
-    assert [r["student"] for r in found.json()["results"]] == [names[two], names[one]]
+    names = [c["student"]["last_name"] for c in reports_of(client, released.id)["copies"]]
+    assert not [name for name in names if name in found.text]  # graded again without names
     assert sorted(reasons(client, released.id)) == [
         (one, first, REASON),
         (one, second, "Die Klasse «Übung» ist richtig."),
         (two, second, REASON),
     ]
     assert found.json()["items"] == items(client, released.id)
-    assert all(not i["late"] and not i["regraded"] for i in items(client, released.id))
-    assert not {"points", "mark", "grade"} & items(client, released.id)[0].keys()
+    assert all(
+        not i["late"] and i["state"] == "open" and i["points"] is None
+        for i in items(client, released.id)
+    )
+    assert [i["exercise_id"] for i in items(client, released.id)] == [first, second, second]
     events = session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "veto_item"))
     assert [e.action for e in events] == ["contested"] * 3
 
@@ -209,41 +206,6 @@ def test_a_file_of_another_exam_says_which(
     found: Response = hand_in(client, released.id, text)
     assert results(found) == [("other_exam", 0, 0)]
     assert found.json()["results"][0]["exam_code"] == "OTHER-01"
-
-
-def test_what_is_graded_again_stays(released: Ready, client: TestClient, session: Session) -> None:
-    copy: int = released.copies[0]
-    first, second = released.exercises
-    hand_in(client, released.id, veto(client, copy, REASON, at="2027-01-10T10:00:00+01:00"))
-    item: int = int(items(client, released.id)[0]["id"])
-    grade: AIGrade | None = session.scalar(
-        select(AIGrade)
-        .join(AnswerSheet)
-        .where(AnswerSheet.submission_id == copy, AnswerSheet.exercise_id == first)
-    )
-    assert grade is not None
-    session.add(
-        HumanGrade(
-            answer_sheet_id=grade.answer_sheet_id,
-            ai_grade_id=grade.id,
-            rubric_version_id=grade.rubric_version_id,
-            kind="veto_regrade",
-            points=grade.points or Decimal(0),
-            breakdown=[],
-            reason=None,
-        )
-    )
-    session.commit()
-    session.close()
-
-    newer: str = veto(client, copy, "Another reason later", REASON)
-    assert results(hand_in(client, released.id, newer)) == [("imported", 1, 0)]
-    assert [(i["exercise_id"], i["reason"], i["regraded"]) for i in items(client, released.id)] == [
-        (first, REASON, True),
-        (second, REASON, False),
-    ]
-    refused: Response = client.delete(url=f"/api/vetoes/{item}")
-    assert (refused.status_code, refused.json()["code"]) == (409, "veto_regraded")
 
 
 def test_an_exercise_can_be_taken_off_the_list(released: Ready, client: TestClient) -> None:

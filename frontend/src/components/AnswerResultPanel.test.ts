@@ -36,6 +36,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             warnings: [],
             parts: [{ page: 1, on_copy: true, picture_url: "/p/1", grid_url: "/g/1", frame: null }],
             own: false,
+            vetoed: false,
             example: false,
             released: false,
         },
