@@ -1937,7 +1937,7 @@
         "deadlineAhead": "Students can still contest until {date}",
         "unsent": "{n} report isn't ticked as sent | {n} reports aren't ticked as sent",
         "list": "Final results",
-        "listInfo": "First everyone who contested something: only their final report says anything new, so you tick only theirs as sent.",
+        "listInfo": "Sorted by last name. Only the final reports of students who contested something say anything new, so you tick only those as sent.",
         "contested": "Contested",
         "absent": "absent",
         "report": "Final report",
@@ -1947,17 +1947,14 @@
         "reopenTitle": "Open the exam again?",
         "reopenText": "You can then import more contested exercises. The final reports are deleted and made again when you finish the next time.",
         "reopenSent": "Sent already to: {names}.",
-        "copy": "Copy for Excel",
-        "copyChoose": "Choose what to copy",
-        "copyWhat": {
-            "namesAndMarks": "Only names and marks",
-            "marks": "Only marks"
+        "copy": {
+            "points": "Copy all points, e.g. for Excel",
+            "mark": "Copy all marks, e.g. for Excel"
         },
-        "copied": "Copied: paste it into Excel",
-        "copyFailed": "Copying didn't work",
-        "columns": {
-            "lastName": "Last name",
-            "firstName": "First name"
-        }
+        "copied": {
+            "points": "Points copied, sorted by last name",
+            "mark": "Marks copied, sorted by last name"
+        },
+        "copyFailed": "Copying didn't work"
     }
 }

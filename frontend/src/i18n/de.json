@@ -1937,7 +1937,7 @@
         "deadlineAhead": "Lernende können noch bis {date} anfechten",
         "unsent": "{n} Bericht ist nicht als verschickt abgehakt | {n} Berichte sind nicht als verschickt abgehakt",
         "list": "Endgültige Ergebnisse",
-        "listInfo": "Zuerst alle, die etwas angefochten haben: Nur in ihrem Schlussbericht steht etwas Neues, darum hakst du nur diese als verschickt ab.",
+        "listInfo": "Nach Nachnamen sortiert. Nur im Schlussbericht von Personen, die etwas angefochten haben, steht etwas Neues: Darum hakst du nur diese als verschickt ab.",
         "contested": "Angefochten",
         "absent": "abwesend",
         "report": "Schlussbericht",
@@ -1947,17 +1947,14 @@
         "reopenTitle": "Prüfung wieder öffnen?",
         "reopenText": "Du kannst dann weitere Anfechtungen übernehmen. Die Schlussberichte werden gelöscht und beim nächsten Abschluss neu erstellt.",
         "reopenSent": "Schon verschickt an: {names}.",
-        "copy": "Für Excel kopieren",
-        "copyChoose": "Auswählen, was kopiert wird",
-        "copyWhat": {
-            "namesAndMarks": "Nur Namen und Noten",
-            "marks": "Nur Noten"
+        "copy": {
+            "points": "Alle Punkte kopieren, z. B. für Excel",
+            "mark": "Alle Noten kopieren, z. B. für Excel"
         },
-        "copied": "Kopiert: In Excel einfügen",
-        "copyFailed": "Kopieren hat nicht geklappt",
-        "columns": {
-            "lastName": "Nachname",
-            "firstName": "Vorname"
-        }
+        "copied": {
+            "points": "Punkte kopiert, nach Nachnamen sortiert",
+            "mark": "Noten kopiert, nach Nachnamen sortiert"
+        },
+        "copyFailed": "Kopieren hat nicht geklappt"
     }
 }

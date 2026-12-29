@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
- * A finished exam (spec §4.9): everyone's points, total and mark, with names, to copy into a
- * spreadsheet; and the final reports. Those who contested something come first: only their
- * report says anything new, so only theirs is ticked off as sent.
+ * A finished exam (spec §4.9): everyone's points, total and mark, by name; the totals and the
+ * marks can be copied into a spreadsheet. And the final reports: only those of students who
+ * contested something say anything new, so only theirs are ticked off as sent.
  */
-import type { DropdownMenuItem } from "@nuxt/ui";
 import { useToast } from "@nuxt/ui/composables";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -28,10 +27,10 @@ import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
 import {
     answerTo,
+    columnText,
     exerciseLabels,
     finalRows,
-    spreadsheetText,
-    type CopyWhat,
+    type Column,
     type FinalRow,
 } from "@/finalTable";
 import { errorMessage } from "@/i18n";
@@ -48,15 +47,9 @@ const confirm = useConfirm();
 const final = useResource<Final>(() => fetchFinal(props.exam.id));
 const readOnly = computed<boolean>(() => courseArchived(props.exam.course));
 
-const byName = computed<FinalRow[]>(() =>
+/** By name, like the copied columns; the absent too. */
+const rows = computed<FinalRow[]>(() =>
     final.data.value ? finalRows(final.data.value, locale.value) : [],
-);
-function place(row: FinalRow): number {
-    return row.copy ? (row.copy.contested ? 0 : 1) : 2;
-}
-/** First who contested something, then the others, and the absent at the end. */
-const rows = computed<FinalRow[]>(
-    () => byName.value.toSorted((a, b) => place(a) - place(b)), // keeps the names' order
 );
 const copies = computed<FinalCopy[]>(() => rows.value.flatMap((row) => row.copy ?? []));
 const labels = computed<string[]>(() => exerciseLabels(copies.value));
@@ -71,18 +64,14 @@ const nameOf = ({ student }: FinalRow): string => `${student.last_name} ${studen
 
 // ---- Copying ----------------------------------------------------------------------------------
 
-async function copyTable(what: CopyWhat): Promise<void> {
-    const text: string = spreadsheetText(what, byName.value, {
-        lastName: t("final.columns.lastName"),
-        firstName: t("final.columns.firstName"),
-        variant: t("reports.variant"),
-        exercise: (label) => t("contested.exercise", { label }),
-        total: t("reviewTable.total"),
-        mark: t("reviewTable.mark"),
-    });
+async function copyColumn(column: Column): Promise<void> {
     try {
-        await navigator.clipboard.writeText(text);
-        toast.add({ title: t("final.copied"), color: "success", icon: "i-lucide-copy" });
+        await navigator.clipboard.writeText(columnText(rows.value, column));
+        toast.add({
+            title: t(`final.copied.${column}`),
+            color: "success",
+            icon: "i-lucide-copy",
+        });
     } catch {
         toast.add({
             title: t("final.copyFailed"),
@@ -91,12 +80,6 @@ async function copyTable(what: CopyWhat): Promise<void> {
         });
     }
 }
-const choices = computed<DropdownMenuItem[]>(() =>
-    (["namesAndMarks", "marks"] as const).map((what) => ({
-        label: t(`final.copyWhat.${what}`),
-        onSelect: () => void copyTable(what),
-    })),
-);
 
 // ---- The reports, and opening the exam again --------------------------------------------------
 
@@ -131,7 +114,7 @@ async function markSent(copy: FinalCopy | undefined, sent: boolean): Promise<voi
 }
 
 async function reopen(): Promise<void> {
-    const have: string[] = byName.value
+    const have: string[] = rows.value
         .filter((row) => row.copy && row.copy.report.sent_at !== null)
         .map(nameOf);
     const sure: boolean = await confirm({
@@ -189,22 +172,6 @@ const previews = computed(() =>
                     external
                     data-download-all
                 />
-                <UFieldGroup>
-                    <UButton
-                        icon="i-lucide-copy"
-                        :label="t('final.copy')"
-                        data-copy
-                        @click="copyTable('all')"
-                    />
-                    <UDropdownMenu :items="choices" :content="{ align: 'end' }">
-                        <UButton
-                            icon="i-lucide-chevron-down"
-                            :aria-label="t('final.copyChoose')"
-                            class="border-s border-inverted/20"
-                            data-copy-choose
-                        />
-                    </UDropdownMenu>
-                </UFieldGroup>
             </div>
         </div>
         <div class="overflow-x-auto rounded-lg ring-1 ring-default">
@@ -227,8 +194,32 @@ const previews = computed(() =>
                             {{ label }}
                             <span class="font-normal text-muted">{{ maxOf(label) }}</span>
                         </th>
-                        <th class="text-end text-highlighted">{{ t("reviewTable.total") }}</th>
-                        <th class="text-end text-highlighted">{{ t("reviewTable.mark") }}</th>
+                        <th class="text-end whitespace-nowrap text-highlighted">
+                            {{ t("reviewTable.total") }}
+                            <UButton
+                                icon="i-lucide-copy"
+                                color="neutral"
+                                variant="ghost"
+                                size="xs"
+                                :aria-label="t('final.copy.points')"
+                                :title="t('final.copy.points')"
+                                data-copy="points"
+                                @click="copyColumn('points')"
+                            />
+                        </th>
+                        <th class="text-end whitespace-nowrap text-highlighted">
+                            {{ t("reviewTable.mark") }}
+                            <UButton
+                                icon="i-lucide-copy"
+                                color="neutral"
+                                variant="ghost"
+                                size="xs"
+                                :aria-label="t('final.copy.mark')"
+                                :title="t('final.copy.mark')"
+                                data-copy="mark"
+                                @click="copyColumn('mark')"
+                            />
+                        </th>
                         <th>
                             <span class="sr-only">{{ t("final.report") }}</span>
                         </th>

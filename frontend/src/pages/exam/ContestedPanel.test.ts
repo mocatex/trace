@@ -389,23 +389,17 @@ describe("ContestedPanel", () => {
         vi.mocked(fetchFinal).mockResolvedValue(FINAL);
         await show([item(1, 2, { state: "compared" })], "final");
         expect(wrapper.findAll("[data-final-row] th").map(text)).toEqual([
-            "Zeller Kim Contested",
             "Berg Kim",
             "Muster Anna",
+            "Zeller Kim Contested",
         ]);
         expect(wrapper.findAll("[data-sent]")).toHaveLength(1);
         expect(wrapper.find("[data-finish]").exists()).toBe(false);
 
-        await wrapper.get("[data-copy]").trigger("click");
-        await flushPromises();
-        expect(writeText).toHaveBeenCalledExactlyOnceWith(
-            [
-                "Last name\tFirst name\tExercise 1\tTotal\tMark",
-                "Berg\tKim\t2.5\t2.5\t4.13",
-                "Muster\tAnna\t\t\t",
-                "Zeller\tKim\t2.5\t2.5\t4.13",
-            ].join("\n"),
-        );
+        for (const column of ["points", "mark"]) {
+            await wrapper.get(`[data-copy=${column}]`).trigger("click");
+        }
+        expect(writeText.mock.calls).toEqual([["2.5\n\n2.5"], ["4.13\n\n4.13"]]);
         vi.unstubAllGlobals();
     });
 

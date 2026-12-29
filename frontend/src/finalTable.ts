@@ -1,5 +1,5 @@
-/** The final results as a table: a column per exercise, a row per student, and as text that a
- * spreadsheet splits into cells. */
+/** The final results as a table: a column per exercise, a row per student; and a column of it as
+ * text for a spreadsheet. */
 import type { Final, FinalCopy } from "@/api/final";
 
 type Student = Final["absent"][number];
@@ -37,54 +37,11 @@ export function answerTo(label: string, copy: FinalCopy | undefined): Answer | u
     return copy?.answers.find((answer) => answer.label === label);
 }
 
-export type CopyWhat = "all" | "namesAndMarks" | "marks";
+export type Column = "points" | "mark";
 
-export interface ColumnNames {
-    lastName: string;
-    firstName: string;
-    variant: string;
-    exercise: (label: string) => string;
-    total: string;
-    mark: string;
-}
-
-/** For the clipboard: cells divided by tabs, as Excel, Numbers and Sheets paste them. Only the
- * marks: without a heading, to paste beside a list of names. */
-export function spreadsheetText(what: CopyWhat, rows: FinalRow[], names: ColumnNames): string {
-    const copies: FinalCopy[] = rows.flatMap((row) => row.copy ?? []);
-    const mark = (row: FinalRow): string => number(row.copy?.mark);
-    if (what === "marks") {
-        return rows.map(mark).join("\n");
-    }
-    const all: boolean = what === "all";
-    const labels: string[] = all ? exerciseLabels(copies) : [];
-    const variants: boolean = all && copies.some((copy) => copy.variant !== null);
-    const heading: string[] = [
-        names.lastName,
-        names.firstName,
-        ...(variants ? [names.variant] : []),
-        ...labels.map((label) => names.exercise(label)),
-        ...(all ? [names.total] : []),
-        names.mark,
-    ];
-    const cells: string[][] = rows.map((row) => [
-        row.student.last_name,
-        row.student.first_name,
-        ...(variants ? [row.copy?.variant ?? ""] : []),
-        ...labels.map((label) => number(answerTo(label, row.copy)?.points)),
-        ...(all ? [number(row.copy?.points)] : []),
-        mark(row),
-    ]);
-    return [heading, ...cells].map((line) => line.map(cell).join("\t")).join("\n");
-}
-
-/** With a point, as a Swiss Excel reads it; empty if there is none. */
-function number(value: number | null | undefined): string {
-    return value === null || value === undefined ? "" : String(value);
-}
-
-/** One cell stays one cell, and is never read as a formula. */
-function cell(text: string): string {
-    const plain: string = text.replaceAll(/\s+/g, " ").trim();
-    return /^[=+@-]/.test(plain) ? `'${plain}` : plain;
+/** A column for the clipboard, a line per row, as Excel, Numbers and Sheets paste it below each
+ * other: without a heading, to go beside a list of names. With a decimal point, as a Swiss Excel
+ * reads it; an empty line for the absent. */
+export function columnText(rows: FinalRow[], column: Column): string {
+    return rows.map(({ copy }) => String(copy?.[column] ?? "")).join("\n");
 }
