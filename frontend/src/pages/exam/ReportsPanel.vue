@@ -12,10 +12,12 @@ import type { Exam } from "@/api/exams";
 import { fetchReports, reportFileUrl, type ReportCopy, type Reports } from "@/api/reports";
 import LateExamButton from "@/components/LateExamButton.vue";
 import LatePlans from "@/components/LatePlans.vue";
+import NameButton from "@/components/NameButton.vue";
 import ReleaseCard from "@/components/ReleaseCard.vue";
 import ReportPreview from "@/components/ReportPreview.vue";
 import ReportTextFields from "@/components/ReportTextFields.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import StudentPanel from "@/components/StudentPanel.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useLateExams } from "@/composables/useLateExams";
 import { useRelease } from "@/composables/useRelease";
@@ -47,6 +49,9 @@ const copies = computed<ReportCopy[]>(() =>
         nameOf(a).localeCompare(nameOf(b), locale.value),
     ),
 );
+
+/** The student in the panel. */
+const student = ref<number>();
 
 /** The copies whose report is out; during a late exam not all of them. */
 const out = computed<ReportCopy[]>(() => copies.value.filter((copy) => copy.report !== null));
@@ -194,7 +199,12 @@ async function open(copyId: number): Promise<void> {
                                 :data-report="copy.copy_id"
                             >
                                 <th class="text-start font-medium text-highlighted">
-                                    {{ nameOf(copy) }}
+                                    <NameButton
+                                        v-if="copy.student"
+                                        :name="nameOf(copy)"
+                                        @click="student = copy.student.id"
+                                    />
+                                    <template v-else>{{ nameOf(copy) }}</template>
                                 </th>
                                 <td v-if="several" class="text-muted">{{ copy.variant }}</td>
                                 <td class="text-end whitespace-nowrap text-highlighted">
@@ -273,6 +283,11 @@ async function open(copyId: number): Promise<void> {
                 </div>
             </section>
             <ReportPreview v-model="shown" :reports="items" />
+            <StudentPanel
+                v-model="student"
+                :order="copies.flatMap((copy) => copy.student?.id ?? [])"
+                @changed="reports.reload"
+            />
         </template>
     </div>
 </template>

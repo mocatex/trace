@@ -7,6 +7,18 @@ export type Gradebook = components["schemas"]["GradebookOut"];
 export type GradebookExam = Gradebook["exams"][number];
 export type GradebookRow = Gradebook["rows"][number];
 
+/** One student's marks in all courses of their class. */
+export type StudentMarks = components["schemas"]["StudentPanelOut"];
+export type StudentCourse = StudentMarks["courses"][number];
+
+export function fetchStudentMarks(studentId: number): Promise<StudentMarks> {
+    return send(
+        api.GET("/api/students/{student_id}/marks", {
+            params: { path: { student_id: studentId } },
+        }),
+    );
+}
+
 export function fetchGradebook(courseId: number): Promise<Gradebook> {
     return send(
         api.GET("/api/courses/{course_id}/gradebook", {

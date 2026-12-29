@@ -391,7 +391,7 @@ describe("ContestedPanel", () => {
         expect(wrapper.findAll("[data-final-row] th").map(text)).toEqual([
             "Berg Kim",
             "Muster Anna",
-            "Zeller Kim Contested",
+            "Zeller KimContested",
         ]);
         expect(wrapper.findAll("[data-sent]")).toHaveLength(1);
         expect(wrapper.find("[data-finish]").exists()).toBe(false);

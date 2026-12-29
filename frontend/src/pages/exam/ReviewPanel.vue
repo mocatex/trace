@@ -252,6 +252,7 @@ function titleOf({ exercise }: ReviewGroup): string {
                 :forms="formsInUse(exam)"
                 :review="review.data.value"
                 @open="open"
+                @renamed="review.reload"
             />
 
             <div v-if="view === 'exercise' && review.data.value" class="flex flex-col gap-6">

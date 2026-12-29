@@ -2,10 +2,10 @@
 /**
  * The gradebook of a course (spec §4.9): a row per student with the mark of every exam and the
  * module mark, their average by the exams' weights. Marks appear with an exam's release, at
- * first as provisional ones. Students who left stay in place, greyed out.
+ * first as provisional ones. A click on a name opens the student panel. Students who left stay in place, greyed out.
  */
 import { useToast } from "@nuxt/ui/composables";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import {
@@ -16,7 +16,9 @@ import {
     type GradebookRow,
 } from "@/api/gradebook";
 import MarkBadge from "@/components/MarkBadge.vue";
+import NameButton from "@/components/NameButton.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import StudentPanel from "@/components/StudentPanel.vue";
 import WeightButton from "@/components/WeightButton.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -38,6 +40,8 @@ const exams = computed<GradebookExam[]>(() =>
     undo.withoutPending("exam", gradebook.data.value?.exams ?? []),
 );
 const rows = computed<GradebookRow[]>(() => gradebook.data.value?.rows ?? []);
+/** The student in the panel. */
+const shown = ref<number>();
 const provisional = computed<ReadonlySet<number>>(
     () => new Set(exams.value.filter((e) => e.state === "provisional").map((e) => e.id)),
 );
@@ -150,7 +154,10 @@ async function copyMarks(): Promise<void> {
                             class="sticky left-0 z-10 bg-default text-start font-medium whitespace-nowrap"
                             :class="row.left ? 'text-muted' : 'text-highlighted'"
                         >
-                            {{ row.student.last_name }} {{ row.student.first_name }}
+                            <NameButton
+                                :name="`${row.student.last_name} ${row.student.first_name}`"
+                                @click="shown = row.student.id"
+                            />
                             <UBadge
                                 v-if="row.left"
                                 :label="t('students.leftBadge')"
@@ -209,5 +216,10 @@ async function copyMarks(): Promise<void> {
             <span class="inline-block h-4 w-6 rounded-sm border-2 border-dashed border-accented" />
             {{ t("gradebook.provisional") }}
         </p>
+        <StudentPanel
+            v-model="shown"
+            :order="rows.map((row) => row.student.id)"
+            @changed="gradebook.reload"
+        />
     </section>
 </template>

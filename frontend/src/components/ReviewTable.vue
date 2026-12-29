@@ -2,24 +2,34 @@
 /**
  * Everyone's results (spec §4.9): a row per copy, a column per exercise with the points and how
  * they came about, then the total and the mark. A table per variant, as their exercises differ.
- * A click on a cell opens the answer; ← and → then go through that copy's answers.
+ * A click on a cell opens the answer; ← and → then go through that copy's answers. A click on a
+ * name (if names are shown) opens the student panel.
  */
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import type { Review } from "@/api/review";
+import NameButton from "@/components/NameButton.vue";
+import StudentPanel from "@/components/StudentPanel.vue";
 import { useFormat } from "@/composables/useFormat";
 import { MARK_TEXT, markColor } from "@/markColors";
 import { showNames, whose } from "@/results";
 import { CELL_STATES, cellState, type CellState } from "@/review";
 
 const props = defineProps<{ forms: Exam["forms"]; review: Review }>();
-const emit = defineEmits<{ open: [sheetId: number, among: number[]] }>();
+const emit = defineEmits<{
+    open: [sheetId: number, among: number[]];
+    /** A student's name was corrected. */
+    renamed: [];
+}>();
 
 const { t, locale } = useI18n();
 const format = useFormat();
+
+/** The student in the panel. */
+const student = ref<number>();
 
 interface Cell {
     exercise: ExerciseAnswers;
@@ -155,11 +165,12 @@ function pointsOf({ answer, state }: Cell): string {
                             <th
                                 class="sticky left-0 z-10 bg-default px-3 py-2 text-start font-normal whitespace-nowrap"
                             >
-                                <span
+                                <NameButton
                                     v-if="showNames && row.copy.student"
                                     class="font-medium text-highlighted"
-                                    >{{ whose(row.copy, true) }}</span
-                                >
+                                    :name="whose(row.copy, true)"
+                                    @click="student = row.copy.student.id"
+                                />
                                 <template v-else>
                                     <span class="font-medium text-highlighted">{{
                                         t("regions.copy", { n: row.copy.copy_number })
@@ -247,5 +258,12 @@ function pointsOf({ answer, state }: Cell): string {
             </span>
             <span v-if="review.absent.length > 0" class="ms-auto" data-absent>{{ absent }}</span>
         </div>
+        <StudentPanel
+            v-model="student"
+            :order="
+                tables.flatMap((table) => table.rows.flatMap((row) => row.copy.student?.id ?? []))
+            "
+            @changed="emit('renamed')"
+        />
     </div>
 </template>

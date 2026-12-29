@@ -3030,6 +3030,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{student_id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Student Marks
+         * @description Their marks in every course of the class, with the reports and what they contested.
+         */
+        get: operations["get_student_marks_api_students__student_id__marks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exercises/{exercise_id}/comparison": {
         parameters: {
             query?: never;
@@ -3650,6 +3670,20 @@ export interface components {
              * @default false
              */
             using_extra_usage: boolean;
+        };
+        /**
+         * ContestedOut
+         * @description A contested exercise, graded again and compared.
+         */
+        ContestedOut: {
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string;
+            /** Before */
+            before: number | null;
+            /** After */
+            after: number | null;
         };
         /** CopyAnswerOut */
         CopyAnswerOut: {
@@ -5903,6 +5937,25 @@ export interface components {
             /** Copy Index */
             copy_index: number | null;
         };
+        /** StudentCourseOut */
+        StudentCourseOut: {
+            /** Id */
+            id: number;
+            /** Module Code */
+            module_code: string;
+            /** Term */
+            term: string;
+            /** Exams */
+            exams: components["schemas"]["StudentExamOut"][];
+            module: components["schemas"]["ModuleMarkOut"] | null;
+            /** Missing */
+            missing: number;
+        };
+        /** StudentExamOut */
+        StudentExamOut: {
+            exam: components["schemas"]["GradebookExamOut"];
+            result: components["schemas"]["StudentResultOut"] | null;
+        };
         /** StudentImportIn */
         StudentImportIn: {
             /** Text */
@@ -5981,6 +6034,15 @@ export interface components {
             /** Left At */
             left_at: string | null;
         };
+        /** StudentPanelOut */
+        StudentPanelOut: {
+            student: components["schemas"]["StudentNameOut"];
+            /** Left */
+            left: boolean;
+            school_class: components["schemas"]["ClassRefOut"];
+            /** Courses */
+            courses: components["schemas"]["StudentCourseOut"][];
+        };
         /** StudentPointsIn */
         StudentPointsIn: {
             /** Student Id */
@@ -5998,6 +6060,23 @@ export interface components {
             points: {
                 [key: string]: number;
             };
+        };
+        /** StudentResultOut */
+        StudentResultOut: {
+            /** Copy Id */
+            copy_id: number;
+            /** Points */
+            points: number;
+            /** Max Points */
+            max_points: number;
+            /** Mark */
+            mark: number | null;
+            /** Final Report */
+            final_report: boolean;
+            /** Contested */
+            contested: components["schemas"]["ContestedOut"][];
+            /** Contested Open */
+            contested_open: number;
         };
         /** SuggestionOut */
         SuggestionOut: {
@@ -14610,6 +14689,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GradebookOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_student_marks_api_students__student_id__marks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPanelOut"];
                 };
             };
             /** @description Not Found */

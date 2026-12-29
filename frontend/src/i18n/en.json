@@ -1104,7 +1104,6 @@
     "students": {
         "add": "Add student",
         "addOne": "Add",
-        "editTitle": "Edit student",
         "lastName": "Last name",
         "firstName": "First name",
         "addedSoFar": "Added: {names}",
@@ -1968,5 +1967,16 @@
         "copy": "Copy all module marks, e.g. for Excel",
         "copied": "Module marks copied, in the table's order",
         "provisional": "Provisional: the exam isn't finished yet"
+    },
+    "studentPanel": {
+        "edit": "Edit name",
+        "previous": "Previous student",
+        "next": "Next student",
+        "report": "Report",
+        "finalReport": "Final report",
+        "contestedOpen": "{n} exercise contested, still open | {n} exercises contested, still open",
+        "open": "No mark yet",
+        "absent": "Not written",
+        "none": "No exams yet."
     }
 }

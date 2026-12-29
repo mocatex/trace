@@ -19,8 +19,10 @@ import {
     type Final,
     type FinalCopy,
 } from "@/api/final";
+import NameButton from "@/components/NameButton.vue";
 import ReportPreview from "@/components/ReportPreview.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
+import StudentPanel from "@/components/StudentPanel.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -47,6 +49,8 @@ const confirm = useConfirm();
 const final = useResource<Final>(() => fetchFinal(props.exam.id));
 const readOnly = computed<boolean>(() => courseArchived(props.exam.course));
 
+/** The student in the panel. */
+const inPanel = ref<number>();
 /** By name, like the copied columns; the absent too. */
 const rows = computed<FinalRow[]>(() =>
     final.data.value ? finalRows(final.data.value, locale.value) : [],
@@ -252,7 +256,7 @@ const previews = computed(() =>
                             class="sticky left-0 z-10 bg-default text-start font-medium whitespace-nowrap"
                             :class="row.copy ? 'text-highlighted' : 'text-muted'"
                         >
-                            {{ nameOf(row) }}
+                            <NameButton :name="nameOf(row)" @click="inPanel = row.student.id" />
                             <UBadge
                                 v-if="row.copy?.contested"
                                 :label="t('final.contested')"
@@ -346,5 +350,10 @@ const previews = computed(() =>
             </table>
         </div>
         <ReportPreview v-model="shown" :reports="previews" final />
+        <StudentPanel
+            v-model="inPanel"
+            :order="rows.map((row) => row.student.id)"
+            @changed="final.reload"
+        />
     </section>
 </template>

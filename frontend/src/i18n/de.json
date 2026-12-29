@@ -1104,7 +1104,6 @@
     "students": {
         "add": "Lernende hinzufügen",
         "addOne": "Hinzufügen",
-        "editTitle": "Lernende bearbeiten",
         "lastName": "Nachname",
         "firstName": "Vorname",
         "addedSoFar": "Hinzugefügt: {names}",
@@ -1968,5 +1967,16 @@
         "copy": "Alle Modulnoten kopieren, z. B. für Excel",
         "copied": "Modulnoten kopiert, in der Reihenfolge der Tabelle",
         "provisional": "Provisorisch: Die Prüfung ist noch nicht abgeschlossen"
+    },
+    "studentPanel": {
+        "edit": "Name bearbeiten",
+        "previous": "Vorherige Person",
+        "next": "Nächste Person",
+        "report": "Bericht",
+        "finalReport": "Schlussbericht",
+        "contestedOpen": "{n} Aufgabe angefochten, noch offen | {n} Aufgaben angefochten, noch offen",
+        "open": "Noch keine Note",
+        "absent": "Nicht geschrieben",
+        "none": "Noch keine Prüfungen."
     }
 }

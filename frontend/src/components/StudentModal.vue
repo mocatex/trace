@@ -2,20 +2,20 @@
 import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { addStudent, editStudent, type Student } from "@/api/students";
+import { addStudent, type Student } from "@/api/students";
 import { errorMessage } from "@/i18n";
 
 /**
  * Add students to class `classId` one after the other (the dialog stays open and clears
- * itself after each one), or edit `student`. Closes with how many were saved.
+ * itself after each one). Closes with how many were added.
  */
-const props = defineProps<{ classId: number; student?: Student }>();
+const props = defineProps<{ classId: number }>();
 const emit = defineEmits<{ close: [saved?: number] }>();
 
 const { t } = useI18n();
 
-const lastName = ref<string>(props.student?.last_name ?? "");
-const firstName = ref<string>(props.student?.first_name ?? "");
+const lastName = ref<string>("");
+const firstName = ref<string>("");
 const error = ref<string>();
 const saving = ref<boolean>(false);
 /** Students added while the dialog was open (shown in the dialog, reported on close). */
@@ -37,11 +37,6 @@ async function save(): Promise<void> {
         first_name: firstName.value.trim(),
     };
     try {
-        if (props.student) {
-            await editStudent(props.student.id, input);
-            emit("close", 1);
-            return;
-        }
         const saved: Student = await addStudent(props.classId, input);
         added.value = [...added.value, `${saved.first_name} ${saved.last_name}`];
         lastName.value = "";
@@ -61,7 +56,7 @@ function close(): void {
 
 <template>
     <UModal
-        :title="student ? t('students.editTitle') : t('students.add')"
+        :title="t('students.add')"
         :close="{ onClick: close }"
         @update:open="(open: boolean) => !open && close()"
     >
@@ -99,7 +94,7 @@ function close(): void {
                 <UButton
                     type="submit"
                     form="student-form"
-                    :label="student ? t('common.save') : t('students.addOne')"
+                    :label="t('students.addOne')"
                     :loading="saving"
                     :disabled="!complete"
                 />

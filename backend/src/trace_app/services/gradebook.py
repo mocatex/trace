@@ -44,11 +44,7 @@ class Gradebook:
 
 def gradebook(session: Session, course_id: int) -> Gradebook:
     course = get_course(session, course_id)
-    exams: list[Exam] = [
-        get_exam(session, exam.id)
-        for exam in reversed(list_exams_of_course(session, course_id))
-        if not exam.is_evaluation
-    ]
+    exams: list[Exam] = exams_with_marks(session, course_id)
     out: list[Exam] = [exam for exam in exams if exam.released]
     marks: dict[int, dict[int, Decimal]] = {exam.id: _marks(session, exam) for exam in out}
     students = session.scalars(
@@ -59,10 +55,24 @@ def gradebook(session: Session, course_id: int) -> Gradebook:
     return Gradebook(exams=exams, rows=[_row(student, out, marks) for student in students])
 
 
+def exams_with_marks(session: Session, course_id: int) -> list[Exam]:
+    """The course's exams, oldest first, without evaluation exams."""
+    return [
+        get_exam(session, exam.id)
+        for exam in reversed(list_exams_of_course(session, course_id))
+        if not exam.is_evaluation
+    ]
+
+
 def _row(student: Student, out: list[Exam], marks: dict[int, dict[int, Decimal]]) -> GradebookRow:
     own: dict[int, Decimal] = {
         exam.id: mark for exam in out if (mark := marks[exam.id].get(student.id)) is not None
     }
+    return row_of(student, out, own)
+
+
+def row_of(student: Student, out: list[Exam], own: dict[int, Decimal]) -> GradebookRow:
+    """`out`: the course's exams whose reports are out; `own`: the student's marks in them."""
     return GradebookRow(
         student=student,
         marks=own,

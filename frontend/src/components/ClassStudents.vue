@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { leaveClass, rejoinClass, removeStudents, type Student } from "@/api/students";
@@ -9,12 +9,13 @@ import ImportStudentsModal from "@/components/ImportStudentsModal.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import StudentModal from "@/components/StudentModal.vue";
+import StudentPanel from "@/components/StudentPanel.vue";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 
 /**
  * The students of a class (class page): a Finder-style table, sorted by last name.
- * Students who left stay in place, greyed out. `reload` loads the class again after a change.
+ * Students who left stay in place, greyed out. Double-click opens the student panel. `reload` loads the class again after a change.
  */
 const props = defineProps<{
     classId: number;
@@ -48,12 +49,19 @@ function rowClass(student: Student): string {
     return student.left_at ? "opacity-55" : "";
 }
 
-async function openStudentModal(student?: Student): Promise<void> {
+/** The student in the panel, and whether it opens with the name's form. */
+const shown = ref<number>();
+const editing = ref<boolean>(false);
+function openPanel(student: Student | undefined, edit = false): void {
+    editing.value = edit;
+    shown.value = student?.id;
+}
+
+async function openStudentModal(): Promise<void> {
     const modal = overlay.create(StudentModal, { destroyOnClose: true });
-    const saved: number | undefined = await modal.open({ classId: props.classId, student }).result;
+    const saved: number | undefined = await modal.open({ classId: props.classId }).result;
     if (saved) {
-        const title = student ? t("students.saved") : t("students.added", saved);
-        toast.add({ title, icon: "i-lucide-check" });
+        toast.add({ title: t("students.added", saved), icon: "i-lucide-check" });
         await props.reload();
     }
 }
@@ -134,10 +142,20 @@ function actions(selected: Student[]): DropdownMenuItem[][] {
     return [
         [
             {
-                label: t("common.edit"),
+                label: t("common.open"),
+                icon: "i-lucide-panel-right-open",
+                disabled: n !== 1,
+                onSelect: () => {
+                    openPanel(first);
+                },
+            },
+            {
+                label: t("studentPanel.edit"),
                 icon: "i-lucide-pencil",
                 disabled: locked || n !== 1,
-                onSelect: () => void openStudentModal(first),
+                onSelect: () => {
+                    openPanel(first, true);
+                },
             },
         ],
         [
@@ -172,12 +190,6 @@ function actions(selected: Student[]): DropdownMenuItem[][] {
             },
         ],
     ];
-}
-
-function open(student: Student): void {
-    if (!props.archived) {
-        void openStudentModal(student);
-    }
 }
 </script>
 
@@ -242,7 +254,7 @@ function open(student: Student): void {
             :actions="actions"
             :row-class="rowClass"
             :empty="t('students.empty')"
-            @open="open"
+            @open="(student) => openPanel(student)"
             @delete="remove"
         >
             <template #last_name-cell="{ row }">
@@ -258,5 +270,11 @@ function open(student: Student): void {
                 </span>
             </template>
         </SelectableTable>
+        <StudentPanel
+            v-model="shown"
+            v-model:editing="editing"
+            :order="rows.map((s) => s.id)"
+            @changed="reload"
+        />
     </section>
 </template>

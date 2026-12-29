@@ -4,11 +4,13 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
+import { fetchStudentMarks } from "@/api/gradebook";
 import { leaveClass, rejoinClass, type Student } from "@/api/students";
 import { i18n } from "@/i18n";
 
 import ClassStudents from "./ClassStudents.vue";
 
+vi.mock("@/api/gradebook");
 vi.mock("@/api/students"); // no real requests: the test decides what the backend "answers"
 
 const STUDENTS: Student[] = [
@@ -96,6 +98,17 @@ describe("ClassStudents", () => {
         expect(leaveClass).toHaveBeenCalledExactlyOnceWith([2]); // Frei has left already
         expect(reload).toHaveBeenCalled();
         expect(document.body.textContent).toContain("1 student marked as left");
+    });
+
+    it("opens the student panel with a double-click, also in an archived class", async () => {
+        vi.mocked(fetchStudentMarks).mockReturnValue(new Promise(() => {})); // still loading
+        const section = await mountSection(STUDENTS, true);
+        section
+            .findAll("tbody tr")[2]
+            ?.element.dispatchEvent(new MouseEvent("click", { detail: 2, bubbles: true }));
+        await flushPromises();
+        expect(fetchStudentMarks).toHaveBeenCalledExactlyOnceWith(3);
+        expect(document.querySelector("[role=dialog]")).not.toBeNull();
     });
 
     it("offers no changes in an archived class", async () => {
