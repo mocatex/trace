@@ -309,6 +309,34 @@ export function onePagePerExercise(
     ];
 }
 
+// ---- Taking over another variant's regions ----
+
+/**
+ * The regions of another variant, for one that has none yet: each answer region goes to the
+ * exercise with the same label, the masks and the name box come along. Left out: exercises this
+ * variant doesn't have, and pages its copies don't have. null when nothing fits.
+ */
+export function takenOver(
+    source: readonly EditRegion[],
+    from: readonly Pick<ExerciseSummary, "id" | "label">[],
+    to: readonly Pick<ExerciseSummary, "id" | "label">[],
+    pages: number,
+): EditRegion[] | null {
+    const labels = new Map(from.map((exercise) => [exercise.id, exercise.label]));
+    const ids = new Map(to.map((exercise) => [exercise.label, exercise.id]));
+    const taken: EditRegion[] = source.flatMap((region) => {
+        if (region.page > pages) {
+            return [];
+        }
+        if (region.exercise_id === null) {
+            return [{ ...region, id: null }];
+        }
+        const id: number | undefined = ids.get(labels.get(region.exercise_id) ?? "");
+        return id === undefined ? [] : [{ ...region, id: null, exercise_id: id }];
+    });
+    return taken.length > 0 ? taken : null;
+}
+
 // ---- Saving and Undo ----
 
 /** A region as the editor works with it: every field there, `id` null for a new one. */

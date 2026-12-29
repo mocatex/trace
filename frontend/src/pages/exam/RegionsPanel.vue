@@ -36,7 +36,7 @@ import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import RegionTargetList from "@/components/RegionTargetList.vue";
 import { useRegionEdits, type Scope } from "@/composables/useRegionEdits";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { courseArchived, formsInUse } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
     answerParts,
@@ -57,6 +57,7 @@ import {
     pageFit,
     sameTarget,
     suggestedTarget,
+    takenOver,
     targetOf,
     withReplacement,
     type Applying,
@@ -100,16 +101,18 @@ const scope = ref<"template" | "copy">("template");
 
 // ---- The form (variant), the copy and the page shown ----
 
+/** Without a variant in preparation for a late exam: it has no copy to draw on yet. */
+const forms = computed<ExamForm[]>(() => formsInUse(props.exam));
 const chosenFormId = ref<number>();
 const form = computed<ExamForm | undefined>(
-    () => props.exam.forms.find((f) => f.id === chosenFormId.value) ?? props.exam.forms[0],
+    () => forms.value.find((f) => f.id === chosenFormId.value) ?? forms.value[0],
 );
 const exercises = computed<ExerciseSummary[]>(() => form.value?.exercises ?? []);
 
 /** Opened by a link to one exercise's check (`?check=<exercise id>`, from the Grading step's
  * warnings): that exercise's answers from every copy. */
 function openLinkedCheck(exerciseId: number): void {
-    const owner: ExamForm | undefined = props.exam.forms.find((f) =>
+    const owner: ExamForm | undefined = forms.value.find((f) =>
         f.exercises.some((e) => e.id === exerciseId),
     );
     if (owner) {
@@ -162,9 +165,18 @@ const ownCounts = computed<Map<number, number>>(() =>
 );
 
 const pageNumber = ref<number>(1);
+/** As printed: the exam's pages per copy; a late variant may be longer than the class exam. */
+const printedPages = computed<number>(() =>
+    Math.max(
+        pagesPerCopy.value ?? 1,
+        ...(form.value?.added_late
+            ? choices.value.filter((c) => c.known).map((c) => c.copy.page_ids.length)
+            : []),
+    ),
+);
 /** The pages to draw on: a copy's own regions may also go on its extra sheet. */
 const pageCount = computed<number>(() => {
-    const printed: number = pagesPerCopy.value ?? 1;
+    const printed: number = printedPages.value;
     return copyScope.value && choice.value
         ? Math.max(printed, choice.value.copy.page_ids.length)
         : printed;
@@ -189,7 +201,7 @@ function goPage(by: -1 | 1): void {
 }
 
 const formTabs = computed<TabsItem[]>(() =>
-    props.exam.forms.map((f) => ({
+    forms.value.map((f) => ({
         label: t("exams.variant", { label: f.label ?? "" }),
         value: String(f.id),
     })),
@@ -243,6 +255,23 @@ const copyItems = computed<SelectItem[]>(() =>
                 .filter((part) => part !== null)
                 .join(" · ") || undefined,
     })),
+);
+
+/** Opens on the first variant without any region: that's the one to do (e.g. a late one). */
+const stopChoosing = watch(
+    [scans.data, regions.data],
+    ([loaded, drawn]) => {
+        if (loaded === undefined || drawn === undefined) {
+            return;
+        }
+        chosenFormId.value ??= forms.value.find(
+            (f) =>
+                loaded.copies.some((copy) => copy.form_id === f.id) &&
+                !drawn.regions.some((r) => r.form_id === f.id && r.submission_id === null),
+        )?.id;
+        stopChoosing();
+    },
+    { flush: "post" },
 );
 
 // ---- The form's regions, as shown ----
@@ -664,6 +693,42 @@ function onePage(): void {
     );
 }
 
+// ---- Taking over another variant's regions ----
+
+/** A variant with regions, to start this one from while it has none. */
+const takeOverFrom = computed<ExamForm | undefined>(() =>
+    form.value && !copyScope.value && templateRegions.value.length === 0
+        ? forms.value.find(
+              (f) => f.id !== form.value?.id && edits.shown({ kind: "form", id: f.id }).length > 0,
+          )
+        : undefined,
+);
+
+/** Its regions, by exercise number, then this variant's to adjust (Undo takes them away). */
+function takeOver(from: ExamForm): void {
+    const to: ExamForm | undefined = form.value;
+    if (to === undefined) {
+        return;
+    }
+    const pages: number = Math.max(0, ...choices.value.map((c) => c.copy.page_ids.length));
+    const taken: EditRegion[] | null = takenOver(
+        edits.shown({ kind: "form", id: from.id }),
+        from.exercises,
+        to.exercises,
+        pages,
+    );
+    if (taken === null) {
+        toast.add({ title: t("regions.takeOver.nothing"), icon: "i-lucide-info" });
+        return;
+    }
+    cancelDraft();
+    void edits.change(
+        t("regions.takeOver.done", { label: from.label ?? "" }),
+        { kind: "form", id: to.id },
+        (list) => (list.length === 0 ? taken : null),
+    );
+}
+
 // ---- The menu's place: beside the region, inside the page ----
 
 const menuRect = computed<Rect | null>(() => {
@@ -855,6 +920,13 @@ const ratio = computed<number>(() => {
             :title="errorMessage(loadError)"
         />
         <template v-else-if="scans.data.value && regions.data.value">
+            <UTabs
+                v-if="choices.length === 0 && forms.length > 1"
+                v-model="formTab"
+                :items="formTabs"
+                :content="false"
+                variant="link"
+            />
             <div v-if="choices.length === 0" class="flex flex-col items-center gap-4">
                 <EmptyState icon="i-lucide-crop" :text="t('regions.needScans')" class="w-full" />
                 <UButton
@@ -878,7 +950,7 @@ const ratio = computed<number>(() => {
                         data-view
                     />
                     <UTabs
-                        v-if="exam.forms.length > 1"
+                        v-if="forms.length > 1"
                         v-model="formTab"
                         :items="formTabs"
                         :content="false"
@@ -892,6 +964,33 @@ const ratio = computed<number>(() => {
                             ? t('exams.archivedReadOnly')
                             : t('exams.readOnly')
                     "
+                />
+
+                <UAlert
+                    v-if="changeable && view === 'draw' && takeOverFrom"
+                    color="neutral"
+                    variant="subtle"
+                    icon="i-lucide-copy"
+                    :title="t('regions.takeOver.title', { label: form?.label ?? '' })"
+                    :description="
+                        t('regions.takeOver.description', { from: takeOverFrom.label ?? '' })
+                    "
+                    orientation="horizontal"
+                    :actions="[
+                        {
+                            label: t('regions.takeOver.action', {
+                                label: takeOverFrom.label ?? '',
+                            }),
+                            color: 'neutral',
+                            variant: 'outline',
+                            onClick: () => {
+                                if (takeOverFrom) {
+                                    takeOver(takeOverFrom);
+                                }
+                            },
+                        },
+                    ]"
+                    data-take-over
                 />
 
                 <AnswerGrid
@@ -987,7 +1086,7 @@ const ratio = computed<number>(() => {
                             v-if="
                                 choice &&
                                 pagesPerCopy !== null &&
-                                choice.copy.page_ids.length > pagesPerCopy
+                                choice.copy.page_ids.length > printedPages
                             "
                             class="-mt-3 text-sm text-muted"
                         >

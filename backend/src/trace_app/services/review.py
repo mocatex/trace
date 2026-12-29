@@ -1,6 +1,7 @@
 """The teacher's review of an exam (spec §4.6): which answers are in the review set, approving
 AI grades, and the teacher's own points."""
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -39,7 +40,8 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
 
     An answer whose grade is out of date keeps its place by that grade until it's graded again,
     so the sample doesn't move meanwhile; one never graded isn't in it yet. Consistency
-    warnings count while their cohort pass is current."""
+    warnings count while their cohort pass is current. A variant with fewer answers per exercise
+    than a cohort pass needs is in it as a whole."""
     exam: Exam = get_exam(session, exam_id)
     answers = answers_of_exam(session, exam)
     latest = latest_grades(session, [a.sheet.id for a in answers])
@@ -48,6 +50,16 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
         for found in cohort.states(session, exam).values()
         for pseudonym in cohort.current_warnings(found)
     }
+    counts: Counter[int] = Counter(answer.sheet.exercise_id for answer in answers)
+    # What the class wrote together counts as one, also once a late variant made it "A".
+    together: bool = sum(not form.added_late for form in exam.forms) == 1
+    few: set[int] = {
+        exercise.id
+        for form in exam.forms
+        if form.added_late or not together
+        for exercise in form.exercises
+        if counts[exercise.id] < cohort.MIN_ANSWERS
+    }
     return review_set(
         [
             AnswerToReview(
@@ -55,6 +67,7 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
                 exercise_id=answer.sheet.exercise_id,
                 flagged=bool(grade.flags) or grade.outcome != "graded",
                 warned=answer.sheet.pseudonym in warned,
+                few=answer.sheet.exercise_id in few,
             )
             for answer in answers
             if (grade := latest.get(answer.sheet.id)) is not None

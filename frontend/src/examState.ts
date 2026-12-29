@@ -1,6 +1,6 @@
 import type { BadgeProps } from "@nuxt/ui";
 
-import type { Exam, ExamStatus, ExamSummary, ExerciseSummary } from "@/api/exams";
+import type { Exam, ExamForm, ExamStatus, ExamSummary, ExerciseSummary } from "@/api/exams";
 
 type Color = NonNullable<BadgeProps["color"]>;
 
@@ -51,6 +51,55 @@ export function structureChangeable(exam: ExamState): boolean {
  * not while the class or module is archived. */
 export function contentChangeable(exam: ExamState): boolean {
     return (exam.status === "setup" || exam.status === "ingest") && !courseArchived(exam.course);
+}
+
+type FormState = Pick<ExamForm, "in_preparation">;
+
+/** Whether an absent student can still write the exam later: the scans have started, and no
+ * reports are out. */
+export function lateExamPossible(exam: ExamState): boolean {
+    return ["ingest", "grading", "review"].includes(exam.status) && !courseArchived(exam.course);
+}
+
+/** Whether this variant's exercises can be added, removed and sorted, and the variant removed:
+ * as the exam's structure, or while it's prepared for a late exam (no scan of it yet). */
+export function formStructureChangeable(exam: ExamState, form: FormState): boolean {
+    return structureChangeable(exam) || (form.in_preparation && lateExamPossible(exam));
+}
+
+/** Whether this variant's texts, points, rubrics and figures can change: as the exam's
+ * content, or while it's prepared for a late exam. */
+export function formContentChangeable(exam: ExamState, form: FormState): boolean {
+    return contentChangeable(exam) || (form.in_preparation && lateExamPossible(exam));
+}
+
+/** The exam's forms without a variant still prepared for a late exam: nobody wrote it yet. */
+export function formsInUse<F extends FormState>(exam: { forms: F[] }): F[] {
+    return exam.forms.filter((form) => !form.in_preparation);
+}
+
+/** What a variant in preparation still needs before its answers can be graded. */
+export function preparationIssues(exam: Pick<Exam, "forms">, form: ExamForm): Issue[] {
+    const open: number = form.exercises.filter((e) => !e.rubric_ready).length;
+    const total: number | undefined = formsInUse(exam)[0]?.total;
+    const issues: Issue[] = [];
+    if (open > 0) {
+        issues.push({
+            key: "exams.issues.openRubrics",
+            n: open,
+            icon: "i-lucide-list-checks",
+            before: "grading",
+        });
+    }
+    if (total !== undefined && total !== form.total) {
+        issues.push({
+            key: "exams.issues.totalsDiffer",
+            n: 0,
+            icon: "i-lucide-scale",
+            before: "grading",
+        });
+    }
+    return issues;
 }
 
 /** The exam's total; with variants, the first one's (they must be equal before grading). */

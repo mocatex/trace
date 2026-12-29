@@ -11,6 +11,8 @@ or module is archived:
   scans locks it, since scans and regions refer to it.
 - **Content** (title, date, settings; tasks, sample solutions, points, rubrics, figures): in
   `setup` and `ingest`, until grading starts.
+- A **variant for a late exam** (services/late_exams.py) can change in both ways until its first
+  scan arrives, also while the others are graded or reviewed.
 
 Any exam can be copied into an active course (to reuse it, e.g. next year); copied rubrics
 are drafts.
@@ -320,6 +322,34 @@ def check_content_changeable(session: Session, exam: Exam) -> None:
     check_course_active(session, exam)
 
 
+LATE_POSSIBLE: frozenset[ExamStatus] = frozenset(
+    {ExamStatus.INGEST, ExamStatus.GRADING, ExamStatus.REVIEW}
+)
+"""While a student can still write the exam later: the scans have started, no reports are out."""
+
+
+def check_form_structure_changeable(session: Session, form: ExamForm) -> None:
+    """For a form's list of exercises, and removing the form: as `check_structure_changeable`,
+    or while it's a late variant in preparation."""
+    if _prepared_late(form):
+        check_course_active(session, form.exam)
+    else:
+        check_structure_changeable(session, form.exam)
+
+
+def check_form_content_changeable(session: Session, form: ExamForm) -> None:
+    """For a form's texts, points, rubrics and figures: as `check_content_changeable`, or while
+    it's a late variant in preparation."""
+    if _prepared_late(form):
+        check_course_active(session, form.exam)
+    else:
+        check_content_changeable(session, form.exam)
+
+
+def _prepared_late(form: ExamForm) -> bool:
+    return ExamStatus(form.exam.status) in LATE_POSSIBLE and form.in_preparation
+
+
 CONFIRMED: frozenset[ExamStatus] = frozenset(
     {ExamStatus.GRADING, ExamStatus.REVIEW, ExamStatus.RELEASED, ExamStatus.FINAL}
 )
@@ -376,6 +406,8 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
             message=f"Exam {exam.exam_code} has scans: delete them to go back to setup",
             ids=[exam.id],
         )
+    for form in exam.forms:
+        form.added_late = False  # in setup, every variant is an ordinary one
     return set_status(session, exam, new=ExamStatus.SETUP)
 
 
@@ -388,7 +420,8 @@ class IngestProgress:
 
     Regions are counted only on the forms that need them: those with copies. Regions are drawn
     on a copy, so a variant nobody wrote couldn't get any. While a copy's variant is still
-    open (or there are no copies yet), every form needs them."""
+    open (or there are no copies yet), every form needs them, but for a late variant still in
+    preparation."""
 
     copies: int
     uploads_not_ready: int
@@ -413,7 +446,7 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
     ).all()
     written: set[int | None] = {form for _, form in copies}
     forms: list[ExamForm] = [
-        form for form in exam.forms if not copies or None in written or form.id in written
+        form for form in exam.forms_in_use if not copies or None in written or form.id in written
     ]
     exercise_ids: list[int] = [e.id for form in forms for e in form.exercises]
     template: Sequence[tuple[int, str, int | None]] = session.execute(
@@ -483,6 +516,15 @@ def add_variant(session: Session, exam_id: int, copy_from: int | None) -> Exam:
     becomes a variant exam first: its form turns into variant A."""
     exam: Exam = get_exam(session, exam_id)
     check_structure_changeable(session, exam)
+    insert_variant(session, exam, copy_from)
+    session.commit()
+    return get_exam(session, exam_id)
+
+
+def insert_variant(
+    session: Session, exam: Exam, copy_from: int | None, late: bool = False
+) -> ExamForm:
+    """`add_variant` without its check and commit, flushed (the form has its id)."""
     source: ExamForm = _source_form(exam, copy_from)
     _valid_code(exam.exam_code, variants=True)  # room for "-A"
     becomes_variants: bool = exam.mode == "class"
@@ -493,7 +535,7 @@ def add_variant(session: Session, exam_id: int, copy_from: int | None) -> Exam:
         codes=[marker_code(exam_code=exam.exam_code, variant=v) for v in ("A", label)]
         if becomes_variants
         else [marker_code(exam_code=exam.exam_code, variant=label)],
-        exam_id=exam_id,
+        exam_id=exam.id,
     )
     if becomes_variants:
         first: ExamForm = exam.forms[0]
@@ -505,6 +547,7 @@ def add_variant(session: Session, exam_id: int, copy_from: int | None) -> Exam:
         kind="variant",
         label=label,
         marker_code=marker_code(exam_code=exam.exam_code, variant=label),
+        added_late=late,
     )
     form.exercises = [_copy(exercise) for exercise in source.exercises]
     exam.forms.append(form)
@@ -512,10 +555,10 @@ def add_variant(session: Session, exam_id: int, copy_from: int | None) -> Exam:
         session,
         entity=form,
         action="created",
-        payload={"label": label, "copied_from": source.label},
+        payload={"label": label, "copied_from": source.label, "late": late},
     )
-    session.commit()
-    return get_exam(session, exam_id)
+    session.flush()
+    return form
 
 
 def delete_forms(session: Session, form_ids: Sequence[int]) -> None:
@@ -525,8 +568,8 @@ def delete_forms(session: Session, form_ids: Sequence[int]) -> None:
     exams: dict[int, Exam] = {
         exam_id: get_exam(session, exam_id) for exam_id in dict.fromkeys(f.exam_id for f in forms)
     }
-    for exam in exams.values():
-        check_structure_changeable(session, exam)
+    for form in forms:
+        check_form_structure_changeable(session, form)
     for exam in exams.values():
         if all(form in forms for form in exam.forms):
             raise ConflictError(

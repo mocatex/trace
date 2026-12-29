@@ -17,6 +17,7 @@ const format = useFormat();
 const ICONS = {
     flag: "i-lucide-flag",
     consistency: "i-lucide-scale",
+    few_answers: "i-lucide-user-round-search",
     sample: "i-lucide-dices",
     blank: "i-lucide-circle-slash",
 } as const;
@@ -58,7 +59,8 @@ const points = computed<string>(() =>
             :class="
                 of.item.state !== 'open'
                     ? 'text-dimmed'
-                    : of.item.reason === 'sample' || of.answer.state === 'blank'
+                    : ['sample', 'few_answers'].includes(of.item.reason ?? '') ||
+                        of.answer.state === 'blank'
                       ? 'text-muted'
                       : 'text-warning'
             "

@@ -40,7 +40,7 @@ import RubricSection from "@/components/RubricSection.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { contentChangeable, courseArchived, rubricBadge } from "@/examState";
+import { courseArchived, formContentChangeable, rubricBadge } from "@/examState";
 import { renameReferences } from "@/figures";
 import { pointsPlural } from "@/format";
 import { errorMessage } from "@/i18n";
@@ -69,9 +69,11 @@ const form = computed<ExamForm | undefined>(() =>
 );
 
 const archived = computed<boolean>(() => (exam.value ? courseArchived(exam.value.course) : false));
-/** Texts, points and the rubric change until grading starts, and not while the class or
- * module is archived. */
-const changeable = computed<boolean>(() => (exam.value ? contentChangeable(exam.value) : false));
+/** Texts, points and the rubric change until grading starts (those of a late variant until its
+ * first scan arrives), and not while the class or module is archived. */
+const changeable = computed<boolean>(() =>
+    exam.value && form.value ? formContentChangeable(exam.value, form.value) : false,
+);
 
 const heading = computed<string>(() =>
     t("exercises.heading", { label: exercise.value?.label ?? "" }),

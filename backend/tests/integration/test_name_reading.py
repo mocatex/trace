@@ -190,6 +190,23 @@ def test_drawing_the_name_box_starts_reading(exam: Exam, reader: FakeReader) -> 
     assert exam.matching()["reader"]["state"] == "idle"
 
 
+def test_an_absent_student_is_filled_in_only_if_they_write_the_exam_later(
+    exam: Exam, client: TestClient, reader: FakeReader
+) -> None:
+    huber: int = exam.students["Huber"]
+    url: str = f"/api/exams/{exam.id}"
+    assert client.put(url=f"{url}/absences/{huber}", json={"absent": True}).status_code == 204
+    reader.answers = [["Keller Ben"], ["Anna Muller"], ["Huber Noah"]]
+    exam.draw_name_box()
+    exam.run()
+    assert exam.copy(2)["student_id"] is None
+    assert exam.copy(2)["suggestion"]["student_id"] != huber  # the only other one left
+
+    planned = {"student_ids": [huber], "form_id": exam.form}
+    assert client.put(url=f"{url}/late-students", json=planned).status_code == 204
+    assert exam.copy(2)["suggestion"]["student_id"] == huber
+
+
 def test_sure_ones_are_filled_in_and_unsure_ones_only_suggested(
     exam: Exam, reader: FakeReader
 ) -> None:

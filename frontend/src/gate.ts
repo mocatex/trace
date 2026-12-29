@@ -1,4 +1,5 @@
 import type { Exam } from "@/api/exams";
+import { formsInUse } from "@/examState";
 import type { StepKey } from "@/examSteps";
 
 /** One item of the checklist before grading. */
@@ -18,6 +19,7 @@ type GateOf = Pick<Exam, "forms" | "open_rubrics" | "totals_differ" | "progress"
  * it's done. */
 export function gateChecks(exam: GateOf): GateCheck[] {
     const p = exam.progress;
+    const variants: boolean = formsInUse(exam).length > 1;
     const list: GateCheck[] = [
         p.copies === 0
             ? { key: "noCopies", n: 0, ok: false, step: "scans" }
@@ -31,7 +33,7 @@ export function gateChecks(exam: GateOf): GateCheck[] {
             ? { key: "regionsMissing", n: p.exercises_without_region, ok: false, step: "regions" }
             : { key: "regions", n: 0, ok: true, step: "regions" },
     ];
-    if (exam.forms.length > 1) {
+    if (variants) {
         list.push(
             p.copies_without_variant > 0
                 ? { key: "variantsOpen", n: p.copies_without_variant, ok: false, step: "students" }
@@ -51,7 +53,7 @@ export function gateChecks(exam: GateOf): GateCheck[] {
             ? { key: "rubricsOpen", n: exam.open_rubrics, ok: false, step: "exercises" }
             : { key: "rubrics", n: 0, ok: true, step: "exercises" },
     );
-    if (exam.forms.length > 1) {
+    if (variants) {
         list.push(
             exam.totals_differ
                 ? { key: "totalsDiffer", n: 0, ok: false, step: "exercises" }

@@ -13,12 +13,12 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.region import Region
-from trace_app.db.models.scan import Submission
+from trace_app.db.models.scan import Page, Submission
 from trace_app.domain.regions import Rect, RegionKind
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -74,7 +74,7 @@ def save_template(session: Session, form_id: int, regions: Sequence[TemplateRegi
         raise NotFoundError(what="form", id=form_id)
     exam: Exam = get_exam(session, form.exam_id)
     check_scans_open(session, exam)  # 409 scans_not_started, exam_locked, …_archived
-    _check(exam, form, regions)
+    _check(session, exam, form, regions)
 
     stored: dict[int, Region] = {
         region.id: region
@@ -206,7 +206,7 @@ def _check_copy(
     _check_one_name(names, [r.page for r in regions if r.kind == "name"])
 
 
-def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> None:
+def _check(session: Session, exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> None:
     per_copy: int | None = exam.pages_per_copy
     if per_copy is None:
         raise ConflictError(
@@ -214,6 +214,8 @@ def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> Non
             message="Upload scans first: regions are drawn on a scanned copy",
             ids=[exam.id],
         )
+    if form.added_late:  # a late variant may be longer than what the class wrote
+        per_copy = max(per_copy, _longest_copy(session, form))
     outside: list[int] = sorted({r.page for r in regions if r.page > per_copy})
     if outside:
         raise ConflictError(
@@ -224,6 +226,17 @@ def _check(exam: Exam, form: ExamForm, regions: Sequence[TemplateRegion]) -> Non
     _check_exercises(form, regions)
     names: list[TemplateRegion] = [r for r in regions if r.kind == "name"]
     _check_one_name(len(names), [r.page for r in names])
+
+
+def _longest_copy(session: Session, form: ExamForm) -> int:
+    """How many pages the form's longest copy has."""
+    pages = (
+        select(func.count(Page.id))
+        .join(Submission, Submission.id == Page.submission_id)
+        .where(Submission.form_id == form.id, Page.set_aside.is_(False))
+        .group_by(Page.submission_id)
+    )
+    return max(session.scalars(pages), default=0)
 
 
 def _check_one_name(names: int, pages: list[int]) -> None:

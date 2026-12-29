@@ -10,6 +10,7 @@ import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { useEventListener, useLocalStorage } from "@vueuse/core";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
 import {
@@ -238,7 +239,7 @@ async function savePagesPerCopy(): Promise<void> {
 const uploading = ref<boolean>(false);
 const dropping = ref<boolean>(false);
 
-async function openUpload(files?: File[]): Promise<void> {
+async function openUpload(files?: File[], lateForm?: number): Promise<void> {
     if (!changeable.value || uploading.value) {
         return;
     }
@@ -251,6 +252,7 @@ async function openUpload(files?: File[]): Promise<void> {
             askPagesPerCopy: uploads.value.length === 0,
             pagesPerCopy: pagesPerCopy.value,
             files,
+            lateForm,
         }).result;
         if (result) {
             scans.data.value = result;
@@ -261,6 +263,23 @@ async function openUpload(files?: File[]): Promise<void> {
         uploading.value = false;
     }
 }
+
+/** Opened by "Upload the scan" of a late exam (`?late=<form id>`): the dialog comes up, once. */
+const route = useRoute();
+const router = useRouter();
+const lateForm = Number(route.query.late);
+const stopLate = watch(
+    scans.data,
+    async (loaded) => {
+        if (loaded === undefined || !lateForm) {
+            return;
+        }
+        stopLate();
+        await router.replace({ query: {} });
+        await openUpload(undefined, lateForm);
+    },
+    { flush: "post" },
+);
 
 // On the window, so a drop anywhere counts; and a drop is never opened by the browser, which
 // would leave TRACE. While the dialog is open, it takes the files itself.

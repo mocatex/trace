@@ -484,6 +484,13 @@
             "none": "Keine leeren Antworten.",
             "how": "Leer: weniger als etwa ein geschriebener Buchstabe im Bereich; gedruckte Linien zählen nicht. Wo im Bereich Text gedruckt ist, entscheidet die KI. Klicke auf ein Abzeichen, um es zu ändern.",
             "failed": "Konnte nicht ändern, ob die Antwort leer ist"
+        },
+        "takeOver": {
+            "title": "Variante {label} hat noch keine Bereiche",
+            "description": "Beginne mit den Bereichen von Variante {from}, nach Aufgabennummer zugeordnet, und passe sie hier an.",
+            "action": "Von {label} übernehmen",
+            "done": "Bereiche von Variante {label} übernommen",
+            "nothing": "Nichts zu übernehmen: Keine Aufgabe hat dieselbe Nummer"
         }
     },
     "examSettings": {
@@ -1057,7 +1064,8 @@
         "note_too_long": "Zusammen mit der Notiz, die eine Antwort schon hat, ist der Kommentar zu lang.",
         "criterion_unknown": "Dieses Kriterium gibt es im Raster nicht mehr. Lade die Seite neu.",
         "nobody_gains": "Alle diese Antworten haben dort schon die volle Punktzahl.",
-        "points_replaced": "Eine Antwort hat inzwischen andere Punkte, deshalb lässt sich das nicht zurücknehmen."
+        "points_replaced": "Eine Antwort hat inzwischen andere Punkte, deshalb lässt sich das nicht zurücknehmen.",
+        "late_exam_not_possible": "Eine Nachprüfung ist möglich vom Start der Scans, bis die Berichte draussen sind."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1625,6 +1633,7 @@
         "why": {
             "flag": "Mit Hinweis",
             "consistency": "In einem Hinweis zur Einheitlichkeit genannt",
+            "few_answers": "Wenige Antworten: kein Vergleich möglich",
             "sample": "Zufällige Stichprobe",
             "blank": "Leer"
         },
@@ -1756,5 +1765,31 @@
             "waiting": "Wartet auf eine neue Bewertung"
         },
         "noSymbol": "Ohne Symbol: Punkte der KI, nicht Teil deiner Prüfung"
+    },
+    "lateExams": {
+        "button": "Nachprüfung",
+        "buttonHint": "Für Lernende, die gefehlt haben und die Prüfung später schreiben",
+        "title": "Nachprüfung",
+        "description": "Für Lernende, die gefehlt haben. Alle anderen Bewertungen und Prüfschritte bleiben, wie sie sind.",
+        "who": "Wer schreibt nach?",
+        "version": "Welche Version?",
+        "sameVersion": "Gleiche Prüfung wie die Klasse",
+        "versionThere": "Die Version, die die Klasse geschrieben hat",
+        "versionLate": "Von einer früheren Nachprüfung",
+        "inPreparation": "Noch in Vorbereitung",
+        "alreadyPlanned": "Schon geplant: {version}",
+        "newVariant": "Neue Variante",
+        "newVariantHint": "Eine Kopie mit geänderten Aufgaben",
+        "copyFrom": "Kopieren von",
+        "createVariant": "Variante erstellen",
+        "onlyNote": "Nur vormerken",
+        "uploadScan": "Scan hochladen",
+        "noted": "Nachprüfung vorgemerkt",
+        "variantAdded": "Variante {label} hinzugefügt: Ändere jetzt ihre Aufgaben",
+        "writesLater": "Schreibt nach: {names}",
+        "editVariant": "Aufgaben bearbeiten",
+        "cancel": "Schreibt doch nicht nach",
+        "variantOpen": "Variante {label}: für eine Nachprüfung",
+        "variantReady": "Bereit. Sie lässt sich ändern, bis ihr erster Scan hochgeladen ist."
     }
 }

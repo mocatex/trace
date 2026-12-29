@@ -276,9 +276,13 @@ def _suggestions(
     session: Session, matching: Matching, readings: Mapping[int, NameReading]
 ) -> dict[int, Suggestion]:
     """A student for each copy without one, among the students of the class who have no copy,
-    aren't marked absent and haven't left."""
+    aren't marked absent (or write the exam later) and haven't left."""
     absent: set[int] = set(
-        session.scalars(select(Absence.student_id).where(Absence.exam_id == matching.exam.id))
+        session.scalars(
+            select(Absence.student_id).where(
+                Absence.exam_id == matching.exam.id, Absence.late_form_id.is_(None)
+            )
+        )
     )
     free: list[name_matching.Student] = [
         name_matching.Student(

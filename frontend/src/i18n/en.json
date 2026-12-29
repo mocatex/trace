@@ -484,6 +484,13 @@
             "none": "No blank answers.",
             "how": "Blank: less than about one written letter inside the region; printed lines don't count. Where text is printed inside, the AI decides. Click a badge to change it.",
             "failed": "Couldn't change whether the answer is blank"
+        },
+        "takeOver": {
+            "title": "Variant {label} has no regions yet",
+            "description": "Start with the regions of variant {from}, matched by exercise number, and adjust them here.",
+            "action": "Take over from {label}",
+            "done": "Regions taken over from variant {label}",
+            "nothing": "Nothing to take over: no exercise has the same number"
         }
     },
     "examSettings": {
@@ -1057,7 +1064,8 @@
         "note_too_long": "Together with the note an answer already has, the comment is too long.",
         "criterion_unknown": "The rubric doesn't have this criterion any more. Load the page again.",
         "nobody_gains": "All of these answers already have full points there.",
-        "points_replaced": "An answer has other points since, so this can't be taken back."
+        "points_replaced": "An answer has other points since, so this can't be taken back.",
+        "late_exam_not_possible": "A late exam is possible from the start of the scans until the reports are out."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1625,6 +1633,7 @@
         "why": {
             "flag": "Flagged",
             "consistency": "Named in a consistency warning",
+            "few_answers": "Few answers: nothing to compare with",
             "sample": "Random sample",
             "blank": "Blank"
         },
@@ -1756,5 +1765,31 @@
             "waiting": "Waiting for a new grade"
         },
         "noSymbol": "No symbol: the AI's points, not part of your check"
+    },
+    "lateExams": {
+        "button": "Late exam",
+        "buttonHint": "For a student who was absent and writes the exam later",
+        "title": "Late exam",
+        "description": "For students who were absent. Everyone else's grades and checks stay as they are.",
+        "who": "Who writes later?",
+        "version": "Which version?",
+        "sameVersion": "Same exam as the class",
+        "versionThere": "The version the class wrote",
+        "versionLate": "From an earlier late exam",
+        "inPreparation": "Still in preparation",
+        "alreadyPlanned": "Planned already: {version}",
+        "newVariant": "New variant",
+        "newVariantHint": "A copy with changed exercises",
+        "copyFrom": "Copy from",
+        "createVariant": "Create the variant",
+        "onlyNote": "Only note it",
+        "uploadScan": "Upload the scan",
+        "noted": "Late exam noted",
+        "variantAdded": "Variant {label} added: change its exercises now",
+        "writesLater": "Later: {names}",
+        "editVariant": "Edit the exercises",
+        "cancel": "Doesn't write it later any more",
+        "variantOpen": "Variant {label}: for a late exam",
+        "variantReady": "Ready. It can change until its first scan is uploaded."
     }
 }

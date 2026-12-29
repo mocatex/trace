@@ -77,7 +77,7 @@ from trace_app.llm.backend import (
 from trace_app.llm.import_prompting import PageForImport, import_request
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_structure_changeable
+from trace_app.services.exams import check_form_structure_changeable
 from trace_app.services.exercises import start_draft
 from trace_app.services.jobs import cancel_job, create_job
 from trace_app.services.llm_calls import Asked, CallAbout, Verdict, ask_twice
@@ -127,7 +127,7 @@ def start_import(
     """Store the files and start the job that reads them. All files or none; one import per
     exam at a time. Only while the exam is in setup: it adds exercises."""
     form: ExamForm = _get_form(session, form_id)
-    check_structure_changeable(session, exam=form.exam)
+    check_form_structure_changeable(session, form=form)
     if not files:
         raise ConflictError(code="import_no_files", message="Choose at least one file")
     if len(files) > MAX_FILES:
@@ -203,7 +203,7 @@ def remove_import(session: Session, data_dir: DataDir, import_id: int) -> None:
     figures). Its waiting jobs are cancelled; a running one must finish first (409
     `import_running`), so nothing it writes can arrive after the removal."""
     record: ExerciseImport = _get_import(session, import_id)
-    check_structure_changeable(session, exam=record.form.exam)
+    check_form_structure_changeable(session, form=record.form)
     jobs: list[Job] = [
         job for job in (_job_of(session, record), _draft_job_of(session, record)) if job is not None
     ]
@@ -309,7 +309,7 @@ def run_import(
         record = session.get(entity=ExerciseImport, ident=import_id)
         if record is None or record.finished_at is not None or _cancelled(session, record):
             return
-        check_structure_changeable(session, exam=record.form.exam)
+        check_form_structure_changeable(session, form=record.form)
         _create(session, data_dir, record, read)
         session.commit()
 

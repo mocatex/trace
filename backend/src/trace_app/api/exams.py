@@ -70,6 +70,11 @@ class FormOut(BaseModel):
     marker_code: str
     total: Points
     """Sum of the exercises' maximum points. Variants must have equal totals before grading."""
+    added_late: bool
+    """Added for a late exam, after the scans had started."""
+    in_preparation: bool
+    """A late variant without any scan yet: its exercises, rubrics and the variant itself can
+    still change, whatever the exam's state; the gate and the results leave it out."""
     exercises: list[ExerciseSummaryOut]
 
 

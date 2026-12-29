@@ -28,6 +28,7 @@ from trace_app.domain.rubric import Problem, Rubric, new_rubric, problems
 
 if TYPE_CHECKING:
     from trace_app.db.models.calibration import CalibrationExample
+    from trace_app.db.models.scan import Submission, Upload
 
 
 class Exam(UpdatedAtMixin, Base):
@@ -91,6 +92,12 @@ class Exam(UpdatedAtMixin, Base):
     )
 
     @property
+    def forms_in_use(self) -> list[ExamForm]:
+        """Without the variants still being prepared for a late exam: nobody wrote them yet, so
+        neither the gate nor the results wait for them."""
+        return [form for form in self.forms if not form.in_preparation]
+
+    @property
     def exercise_count(self) -> int:
         """Of all forms together."""
         return sum(len(form.exercises) for form in self.forms)
@@ -98,17 +105,17 @@ class Exam(UpdatedAtMixin, Base):
     @property
     def empty_forms(self) -> int:
         """Forms without exercises: the scans need at least one exercise per form."""
-        return sum(not form.exercises for form in self.forms)
+        return sum(not form.exercises for form in self.forms_in_use)
 
     @property
     def open_rubrics(self) -> int:
         """Exercises whose rubric isn't ready for grading yet."""
-        return sum(not e.rubric_ready for form in self.forms for e in form.exercises)
+        return sum(not e.rubric_ready for form in self.forms_in_use for e in form.exercises)
 
     @property
     def totals_differ(self) -> bool:
         """Variants must have the same total before grading."""
-        return len({form.total for form in self.forms}) > 1
+        return len({form.total for form in self.forms_in_use}) > 1
 
     @override
     def audit_class_id(self) -> int | None:
@@ -142,8 +149,12 @@ class ExamForm(UpdatedAtMixin, Base):
     """"A", "B", … for variants; None for a class exam's form."""
     marker_code: Mapped[str] = mapped_column(unique=True)
     """What its page markers contain: the exam code, plus "-A" for variant A."""
+    added_late: Mapped[bool] = mapped_column(default=False, server_default=false())
+    """Added for a late exam, after the scans had started (services/late_exams.py)."""
 
     exam: Mapped[Exam] = relationship(back_populates="forms")
+    submissions: Mapped[list[Submission]] = relationship(viewonly=True)
+    uploads: Mapped[list[Upload]] = relationship(viewonly=True)
     exercises: Mapped[list[Exercise]] = relationship(
         back_populates="form",
         order_by="(Exercise.position, Exercise.id)",
@@ -155,6 +166,12 @@ class ExamForm(UpdatedAtMixin, Base):
     def total(self) -> Decimal:
         """The form's maximum: the sum of its exercises' (derived, never entered)."""
         return sum((e.max_points for e in self.exercises), start=Decimal(0))
+
+    @property
+    def in_preparation(self) -> bool:
+        """A late variant without any scan yet: it can still change like in setup, whatever the
+        others' state, since no answer refers to it."""
+        return self.added_late and not self.submissions and not self.uploads
 
     @override
     def audit_class_id(self) -> int | None:

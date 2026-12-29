@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { ExamForm } from "@/api/exams";
+
 import {
     contentChangeable,
     courseArchived,
+    formContentChangeable,
+    formsInUse,
+    formStructureChangeable,
+    preparationIssues,
     readinessIssues,
     readyForScans,
     rubricBadge,
@@ -117,5 +123,37 @@ describe("statusLook", () => {
             key: "review",
             color: "warning",
         });
+    });
+});
+
+describe("a variant for a late exam", () => {
+    const written = { in_preparation: false };
+    const prepared = { in_preparation: true };
+
+    it("can change until its first scan, while the others are graded and reviewed", () => {
+        for (const status of ["ingest", "grading", "review"] as const) {
+            const exam = { status, course: ACTIVE_COURSE };
+            expect(formStructureChangeable(exam, prepared)).toBe(true);
+            expect(formContentChangeable(exam, prepared)).toBe(true);
+            expect(formStructureChangeable(exam, written)).toBe(false);
+        }
+        expect(formContentChangeable({ status: "grading", course: ACTIVE_COURSE }, written)).toBe(
+            false,
+        );
+        expect(formContentChangeable({ status: "released", course: ACTIVE_COURSE }, prepared)).toBe(
+            false,
+        );
+    });
+
+    it("isn't in use yet, and says what it still needs", () => {
+        const a = { id: 1, in_preparation: false, total: 10, exercises: [] };
+        const exercises = [{ rubric_ready: false }, { rubric_ready: true }];
+        const b = { id: 2, in_preparation: true, total: 8, exercises };
+        const forms = [a, b] as unknown as [ExamForm, ExamForm];
+        expect(formsInUse({ forms }).map((f) => f.id)).toEqual([1]);
+        expect(preparationIssues({ forms }, forms[1]).map((i) => [i.key, i.n])).toEqual([
+            ["exams.issues.openRubrics", 1],
+            ["exams.issues.totalsDiffer", 0],
+        ]);
     });
 });

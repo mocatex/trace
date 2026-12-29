@@ -2,7 +2,7 @@
 /**
  * The Students step: every copy in the order of the page strip, with its name box cut from it,
  * its student and (with variants) its variant; below, the students of the class without a
- * copy, each with "Absent".
+ * copy, each with "Absent", and who of them writes the exam later (useLateExams).
  *
  * Keyboard first: type a few letters, Enter takes the student and goes on to the next copy
  * without one. Every change is saved at once; Cmd/Ctrl+Z undoes the changes made here, last
@@ -38,12 +38,15 @@ import {
 } from "@/api/matching";
 import { fetchScans, type Scans } from "@/api/scans";
 import EmptyState from "@/components/EmptyState.vue";
+import LateExamButton from "@/components/LateExamButton.vue";
+import LatePlans from "@/components/LatePlans.vue";
 import ScanPageViewer, { type ViewerPage } from "@/components/ScanPageViewer.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import StudentPicker from "@/components/StudentPicker.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useGradeLoss } from "@/composables/useGradeLoss";
 import { POLL_MS } from "@/composables/useJob";
+import { useLateExams } from "@/composables/useLateExams";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
@@ -69,6 +72,17 @@ const undo = useUndo();
 const gradeLoss = useGradeLoss();
 
 const matching = useResource<Matching>(() => fetchMatching(props.exam.id));
+const late = useLateExams(
+    () => props.exam,
+    () => {
+        emit("changed");
+        return matching.reload();
+    },
+);
+/** Who writes the exam later: that ends with "Late exam", not with the "Absent" switch. */
+const writesLater = computed<Set<number>>(
+    () => new Set(late.groups.value.flatMap((group) => group.students.map((s) => s.id))),
+);
 
 const changeable = computed<boolean>(
     () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
@@ -111,7 +125,7 @@ const variants = computed<SelectItem[]>(() =>
 );
 
 async function reload(): Promise<void> {
-    await matching.reload();
+    await Promise.all([matching.reload(), late.reloadStudents()]);
     emit("changed");
 }
 
@@ -665,11 +679,13 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                         <USwitch
                             :model-value="student.absent"
                             :label="t('matching.absent')"
-                            :disabled="!changeable"
+                            :disabled="!changeable || writesLater.has(student.id)"
                             @update:model-value="toggleAbsent(student, $event)"
                         />
                     </li>
                 </ul>
+                <LatePlans :exam="exam" :late="late" />
+                <LateExamButton :late="late" variant="outline" class="self-start" />
             </section>
         </template>
     </div>

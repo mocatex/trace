@@ -2,7 +2,7 @@ import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref, shallowRef } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
@@ -21,19 +21,23 @@ import {
     type Review,
     type ReviewItem,
 } from "@/api/review";
+import type { Resource } from "@/composables/useResource";
 import { i18n } from "@/i18n";
 import { showNames } from "@/results";
 
+import { EXAM_KEY } from "./examContext";
 import ReviewPanel from "./ReviewPanel.vue";
 
 vi.mock("@/api/grading");
 vi.mock("@/api/review");
 vi.mock("@/api/exercises");
+vi.mock("@/api/lateExams", () => ({ fetchLateStudents: () => Promise.resolve([]) }));
 vi.mock("@/api/jobs", { spy: true });
 
 const EXAM = {
     id: 3,
     status: "review",
+    course: { school_class: { archived_at: null }, module: { archived_at: null } },
     forms: [{ id: 1, kind: "class", label: null, exercises: [{ id: 5 }] }],
 } as unknown as Exam;
 
@@ -145,9 +149,18 @@ async function mountPanel(found: Review): Promise<void> {
         history: createMemoryHistory(),
         routes: [{ path: "/:all(.*)*", component: { render: () => null } }],
     });
+    const shared: Resource<Exam> = {
+        data: shallowRef(EXAM),
+        error: ref(null),
+        loading: ref(false),
+        reload: () => Promise.resolve(),
+    };
     wrapper = mount(
         defineComponent(() => () => h(UApp, () => h(ReviewPanel, { exam: EXAM }))),
-        { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
+        {
+            global: { plugins: [i18n, ui, router], provide: { [EXAM_KEY as symbol]: shared } },
+            attachTo: document.body,
+        },
     );
     await flushPromises();
 }

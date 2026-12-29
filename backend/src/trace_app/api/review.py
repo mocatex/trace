@@ -98,7 +98,7 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
         items=items,
         exercises=[
             exercise_answers_out(exercise, answers[exercise.id], cohorts[exercise.id])
-            for form in exam.forms
+            for form in exam.forms_in_use
             for exercise in form.exercises
         ],
         regrades=[

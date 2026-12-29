@@ -1885,6 +1885,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exams/{exam_id}/late-students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Late Students
+         * @description Every student without a copy, by name: those who write the exam later, and those who
+         *     could.
+         */
+        get: operations["list_late_students_api_exams__exam_id__late_students_get"];
+        /**
+         * Plan Late Exam
+         * @description All or none. 409 `late_exam_not_possible`, `student_not_in_class`, `student_has_copy`.
+         */
+        put: operations["plan_late_exam_api_exams__exam_id__late_students_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/late-variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Late Variant
+         * @description A new variant for these students, also while the others are graded or reviewed; its
+         *     exercises can change until its first scan arrives. Errors as above, and those of
+         *     `POST /exams/{id}/variants`.
+         */
+        post: operations["add_late_variant_api_exams__exam_id__late_variants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exams/{exam_id}/matching": {
         parameters: {
             query?: never;
@@ -4049,6 +4096,10 @@ export interface components {
             marker_code: string;
             /** Total */
             total: number;
+            /** Added Late */
+            added_late: boolean;
+            /** In Preparation */
+            in_preparation: boolean;
             /** Exercises */
             exercises: components["schemas"]["ExerciseSummaryOut"][];
         };
@@ -4338,6 +4389,36 @@ export interface components {
         LabelSuggestionOut: {
             /** Label */
             label: string;
+        };
+        /** LatePlanIn */
+        LatePlanIn: {
+            /** Student Ids */
+            student_ids: number[];
+            /** Form Id */
+            form_id: number | null;
+        };
+        /**
+         * LateStudentOut
+         * @description A student of the exam's class without a copy.
+         */
+        LateStudentOut: {
+            /** Id */
+            id: number;
+            /** Last Name */
+            last_name: string;
+            /** First Name */
+            first_name: string;
+            /** Absent */
+            absent: boolean;
+            /** Late Form Id */
+            late_form_id: number | null;
+        };
+        /** LateVariantIn */
+        LateVariantIn: {
+            /** Student Ids */
+            student_ids: number[];
+            /** Copy From */
+            copy_from?: number | null;
         };
         /** Level */
         "Level-Input": {
@@ -4933,7 +5014,7 @@ export interface components {
             absent: components["schemas"]["StudentNameOut"][];
         };
         /** @enum {string} */
-        ReviewReason: "flag" | "consistency" | "sample";
+        ReviewReason: "flag" | "consistency" | "few_answers" | "sample";
         /** @enum {string} */
         ReviewState: "open" | "approved" | "overridden";
         /** Rubric */
@@ -10542,6 +10623,159 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_late_students_api_exams__exam_id__late_students_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateStudentOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_late_exam_api_exams__exam_id__late_students_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LatePlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_late_variant_api_exams__exam_id__late_variants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateVariantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
                 };
             };
             /** @description Not Found */

@@ -15,10 +15,14 @@ import { FINISHED } from "@/api/jobs";
 import { fetchReview, type Review } from "@/api/review";
 import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
 import JobProgress from "@/components/JobProgress.vue";
+import LateExamButton from "@/components/LateExamButton.vue";
+import LatePlans from "@/components/LatePlans.vue";
 import ReviewGroupSection from "@/components/ReviewGroupSection.vue";
 import ReviewTable from "@/components/ReviewTable.vue";
 import { useExerciseRegrades } from "@/composables/useExerciseRegrades";
+import { useLateExams } from "@/composables/useLateExams";
 import { useResource } from "@/composables/useResource";
+import { formsInUse } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { showNames } from "@/results";
 import {
@@ -37,11 +41,14 @@ import {
 import { paths } from "@/router/paths";
 import { SWITCH_UI } from "@/switches";
 
+import { useExamOfPage } from "./examContext";
+
 const props = defineProps<{ exam: Exam }>();
 
 const { t } = useI18n();
 
 const review = useResource<Review>(() => fetchReview(props.exam.id));
+const late = useLateExams(() => props.exam, useExamOfPage().reload);
 
 type View = "exercise" | "table";
 const view = useLocalStorage<View>("trace-review-view", "exercise");
@@ -93,7 +100,11 @@ const reviewing = computed<Reviewing | undefined>(
     () => review.data.value && { examId: props.exam.id, review: review.data.value, goOn: true },
 );
 
+/** The variant's letter, once a second one is in use. */
 function variantOf(formExercise: number): string | undefined {
+    if (formsInUse(props.exam).length < 2) {
+        return undefined;
+    }
     const form = props.exam.forms.find((f) => f.exercises.some((e) => e.id === formExercise));
     return form?.kind === "variant" ? (form.label ?? undefined) : undefined;
 }
@@ -178,6 +189,8 @@ function titleOf({ exercise }: ReviewGroup): string {
                 </p>
             </section>
 
+            <LatePlans :exam="exam" :late="late" />
+
             <JobProgress
                 v-for="{ exercise_id: id, job } in review.data.value?.regrades"
                 :key="job.id"
@@ -200,12 +213,15 @@ function titleOf({ exercise }: ReviewGroup): string {
                     :aria-label="t('review.view')"
                     data-review-view
                 />
-                <USwitch v-model="showNames" :label="t('results.showNames')" size="sm" />
+                <div class="flex flex-wrap items-center gap-4">
+                    <LateExamButton :late="late" variant="ghost" />
+                    <USwitch v-model="showNames" :label="t('results.showNames')" size="sm" />
+                </div>
             </div>
 
             <ReviewTable
                 v-if="view === 'table' && review.data.value"
-                :forms="exam.forms"
+                :forms="formsInUse(exam)"
                 :review="review.data.value"
                 @open="open"
             />

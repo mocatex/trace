@@ -26,6 +26,7 @@ import {
     sameRegions,
     sameTarget,
     suggestedTarget,
+    takenOver,
     targetOf,
     toInput,
     withReplacement,
@@ -329,5 +330,31 @@ describe("the name box", () => {
     it("stays when every exercise gets its whole page", () => {
         const placed = onePagePerExercise([{ id: 10 }], 1, [answer, name]);
         expect(placed?.map((r) => r.kind)).toEqual(["name", "answer"]);
+    });
+});
+
+describe("takenOver", () => {
+    const FROM = [
+        { id: 10, label: "1" },
+        { id: 11, label: "2" },
+    ];
+
+    it("matches the exercises by number, with the masks and the name box, all as new regions", () => {
+        const source = [
+            region(),
+            region({ id: 2, exercise_id: 11 }),
+            region({ id: 3, kind: "name", exercise_id: null }),
+        ];
+        const taken = takenOver(source, FROM, [{ id: 20, label: "1" }], 4);
+        expect(taken?.map((r) => [r.id, r.kind, r.exercise_id])).toEqual([
+            [null, "answer", 20], // exercise 2 isn't in this variant
+            [null, "name", null],
+        ]);
+    });
+
+    it("leaves out pages the copies don't have, and says when nothing fits", () => {
+        const source = [region({ page: 3 })];
+        expect(takenOver(source, FROM, FROM, 3)).toHaveLength(1);
+        expect(takenOver(source, FROM, FROM, 2)).toBeNull();
     });
 });

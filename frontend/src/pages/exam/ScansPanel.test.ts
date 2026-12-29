@@ -3,6 +3,7 @@ import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import { ApiError } from "@/api/errors";
 import type { Exam } from "@/api/exams";
@@ -155,8 +156,11 @@ function dialog(): Element | null {
 
 let wrapper: VueWrapper | undefined;
 
-async function mountPanel(scans: Scans): Promise<VueWrapper> {
+let router: Router;
+
+async function mountPanel(scans: Scans, address: string = "/"): Promise<VueWrapper> {
     vi.mocked(fetchScans).mockResolvedValue(scans);
+    await router.push(address);
     wrapper = mount(
         defineComponent(
             () => () =>
@@ -171,7 +175,7 @@ async function mountPanel(scans: Scans): Promise<VueWrapper> {
                     ),
                 ),
         ),
-        { global: { plugins: [i18n, ui] }, attachTo: document.body },
+        { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
     );
     await flushPromises();
     return wrapper;
@@ -181,6 +185,10 @@ describe("ScansPanel", () => {
     beforeEach(() => {
         i18n.global.locale.value = "en";
         localStorage.clear();
+        router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
+        });
     });
     afterEach(() => {
         wrapper?.unmount();
@@ -301,6 +309,15 @@ describe("ScansPanel", () => {
             "[role='dialog'] input[inputmode='decimal']",
         );
         expect(field?.value).toBe("2"); // the exam's value so far
+    });
+
+    it("opens the upload of a late scan by itself, as one PDF per student, only once", async () => {
+        await mountPanel(MESSY, "/exams/5/scans?late=2");
+        const chosen = document.querySelector(
+            "[role='dialog'] [role='radio'][aria-checked='true']",
+        );
+        expect(chosen?.getAttribute("value")).toBe("per_student");
+        expect(router.currentRoute.value.fullPath).toBe("/exams/5/scans"); // not again on a reload
     });
 
     it("doesn't ask the pages per copy while the exam has uploads", async () => {
@@ -533,7 +550,7 @@ describe("ScansPanel", () => {
             vi.mocked(fetchScans).mockResolvedValue(MESSY);
             wrapper = mount(
                 defineComponent(() => () => h(UApp, () => h(ScansPanel, { exam: archived }))),
-                { global: { plugins: [i18n, ui] }, attachTo: document.body },
+                { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
             );
             await flushPromises();
 

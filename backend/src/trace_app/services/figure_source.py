@@ -26,7 +26,7 @@ from trace_app.ingestion.exam_material import (
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exam_import import material_files
-from trace_app.services.exams import check_content_changeable
+from trace_app.services.exams import check_form_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
@@ -67,7 +67,7 @@ def recut(session: Session, data_dir: DataDir, figure_id: int, page: int, box: B
     """The figure cut again from `page` as drawn (its white margins trimmed). Same name, so the
     texts show the new picture where they showed the old one."""
     figure, files = _source(session, data_dir, figure_id)
-    check_content_changeable(session, exam=figure.exercise.form.exam)
+    check_form_content_changeable(session, form=figure.exercise.form)
     if not box.valid() or box.right - box.left < MIN_SIZE or box.bottom - box.top < MIN_SIZE:
         raise ConflictError(code="figure_area_invalid", message="This area can't be cut")
     rendered: Image.Image = _render(files, page, dpi=FIGURE_DPI)

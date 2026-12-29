@@ -64,7 +64,8 @@ const tables = computed(() => {
             ? [
                   {
                       id: form.id,
-                      variant: form.kind === "variant" ? form.label : null,
+                      variant:
+                          form.kind === "variant" && props.forms.length > 1 ? form.label : null,
                       exercises,
                       rows: sorted(rows),
                   },

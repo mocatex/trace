@@ -26,6 +26,7 @@ from trace_app.api import (
     grading,
     health,
     jobs,
+    late_exams,
     markdown,
     marks,
     matching,
@@ -160,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(scans.router, prefix="/api")
     app.include_router(regions.router, prefix="/api")
     app.include_router(answer_sheets.router, prefix="/api")
+    app.include_router(late_exams.router, prefix="/api")
     app.include_router(matching.router, prefix="/api")
     app.include_router(pseudonymization.router, prefix="/api")
     app.include_router(grading.router, prefix="/api")

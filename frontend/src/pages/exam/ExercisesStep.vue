@@ -3,7 +3,7 @@ import type { DropdownMenuItem, TableColumn, TabsItem } from "@nuxt/ui";
 import { useOverlay, useToast } from "@nuxt/ui/composables";
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import {
     addVariant,
@@ -36,6 +36,8 @@ import { useUndo } from "@/composables/useUndo";
 import {
     contentChangeable,
     courseArchived,
+    formStructureChangeable,
+    preparationIssues,
     readinessIssues,
     rubricBadge,
     structureChangeable,
@@ -62,8 +64,8 @@ const exam = useExamOfPage();
 /** Forms waiting to be removed (Undo still possible) are hidden. */
 const forms = computed<ExamForm[]>(() => undo.withoutPending("form", exam.data.value?.forms ?? []));
 
-/** The variant shown; the first one until another tab is chosen. */
-const chosenId = ref<number>();
+/** The variant shown; the first one (or the one a link names) until another tab is chosen. */
+const chosenId = ref<number | undefined>(Number(useRoute().query.variant) || undefined);
 const shown = computed<ExamForm | undefined>(
     () => forms.value.find((f) => f.id === chosenId.value) ?? forms.value[0],
 );
@@ -77,9 +79,13 @@ const tabValue = computed<string | undefined>({
 const archived = computed<boolean>(() =>
     exam.data.value ? courseArchived(exam.data.value.course) : false,
 );
-/** Exercises and variants are added, removed and reordered only in setup, and not while the
- * class or module is archived; their texts, points and rubrics change until grading. */
+/** Exercises and variants are added, removed and reordered only in setup (a variant prepared for
+ * a late exam: until its first scan arrives), and not while the class or module is archived;
+ * their texts, points and rubrics change until grading. */
 const changeable = computed<boolean>(() =>
+    exam.data.value && shown.value ? formStructureChangeable(exam.data.value, shown.value) : false,
+);
+const canAddVariant = computed<boolean>(() =>
     exam.data.value ? structureChangeable(exam.data.value) : false,
 );
 const contentOpen = computed<boolean>(() =>
@@ -110,6 +116,18 @@ const status = computed<Status>(() => {
     const scans: string | undefined = current ? paths.exam(current.id, "scans") : undefined;
     const beforeGrading: string = t("exams.beforeGrading", { issues: listed(gradingIssues.value) });
     const gradingOpen: boolean = gradingIssues.value.length > 0;
+    if (current && shown.value?.in_preparation && changeable.value) {
+        const needed: Issue[] = preparationIssues(current, shown.value);
+        return {
+            tone: needed.length > 0 ? "warning" : "success",
+            icon: "i-lucide-calendar-clock",
+            title: t("lateExams.variantOpen", { label: shown.value.label ?? "" }),
+            text:
+                needed.length > 0
+                    ? t("exams.beforeGrading", { issues: listed(needed) })
+                    : t("lateExams.variantReady"),
+        };
+    }
     if (current?.status === "ingest") {
         return {
             tone: "neutral",
@@ -386,7 +404,7 @@ async function removeVariant(form: ExamForm): Promise<void> {
             ]"
         >
             <ReadOnlyLine
-                v-if="!contentOpen"
+                v-if="!contentOpen && !changeable"
                 :text="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
             />
             <StatusCard v-else v-bind="status" />
@@ -411,8 +429,13 @@ async function removeVariant(form: ExamForm): Promise<void> {
                     </span>
                 </div>
                 <div v-if="changeable" class="flex flex-wrap items-center gap-2">
-                    <InfoTip :text="t('exams.addVariantHelp')" data-variant-info />
+                    <InfoTip
+                        v-if="canAddVariant"
+                        :text="t('exams.addVariantHelp')"
+                        data-variant-info
+                    />
                     <UButton
+                        v-if="canAddVariant"
                         icon="i-lucide-copy-plus"
                         color="neutral"
                         variant="outline"

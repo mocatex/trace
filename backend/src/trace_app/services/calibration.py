@@ -123,7 +123,7 @@ def overview(
                 e for e in examples if e.exercise_id == exercise.id and not e.answer_sheet.is_blank
             ],
         )
-        for form in exam.forms
+        for form in exam.forms_in_use
         for exercise in form.exercises
     ]
 

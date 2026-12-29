@@ -16,12 +16,14 @@ import { EXAM_KEY } from "./examContext";
 import GateConfirmed from "./GateConfirmed.vue";
 
 vi.mock("@/api/grading", () => ({ fetchGrading: vi.fn() }));
+vi.mock("@/api/lateExams", () => ({ fetchLateStudents: () => Promise.resolve([]) }));
 vi.mock("@/api/pseudonymization", () => ({ backToScans: vi.fn() }));
 
 function exam(status: string): Exam {
     return {
         id: 5,
         status,
+        forms: [],
         course: {
             id: 1,
             term: "2026/27",

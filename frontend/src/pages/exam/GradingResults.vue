@@ -14,6 +14,7 @@ import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
 import ResultGrid from "@/components/ResultGrid.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
+import { formsInUse } from "@/examState";
 import { errorMessage } from "@/i18n";
 import type { Reviewing, Stop } from "@/review";
 
@@ -51,6 +52,9 @@ const reviewing = computed<Reviewing | undefined>(() =>
 /** "A", "B" for an exam with variants; nothing for a class exam. */
 const variantOf = computed<Map<number, string>>(() => {
     const labels = new Map<number, string>();
+    if (formsInUse(props.exam).length < 2) {
+        return labels;
+    }
     for (const form of props.exam.forms) {
         if (form.kind === "variant" && form.label) {
             labels.set(form.id, form.label);

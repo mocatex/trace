@@ -48,6 +48,8 @@ const exam: Exam = {
             kind: "class",
             label: null,
             marker_code: "M319-INF23A-03",
+            added_late: false,
+            in_preparation: false,
             total: 50,
             exercises: [],
         },

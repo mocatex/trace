@@ -80,12 +80,13 @@ class ExerciseResult:
 
 
 def exercise_results(session: Session, exam_id: int) -> list[ExerciseResult]:
-    """Every exercise of the exam, form by form, in their order."""
+    """Every exercise of the exam, form by form, in their order; not of a late variant still in
+    preparation."""
     exam: Exam = get_exam(session, exam_id)
     answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam)
     return [
         _summary(exercise, answers[exercise.id])
-        for form in exam.forms
+        for form in exam.forms_in_use
         for exercise in form.exercises
     ]
 

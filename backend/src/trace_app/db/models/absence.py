@@ -20,3 +20,8 @@ class Absence(Base):
         ForeignKey(column="student.id", ondelete="RESTRICT"), index=True
     )
     """A student marked absent is exam data: they can't be deleted (only marked as left)."""
+    late_form_id: Mapped[int | None] = mapped_column(
+        ForeignKey(column="exam_form.id", ondelete="SET NULL"), index=True, default=None
+    )
+    """They write the exam later, this version of it (services/late_exams.py); None: just
+    absent."""

@@ -9,7 +9,7 @@ from trace_app.domain.json import JSONObject, JSONValue, json_of
 from trace_app.domain.rubric import Rubric, new_rubric
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_content_changeable
+from trace_app.services.exams import check_form_content_changeable
 from trace_app.services.exercises import get_exercise, start_draft
 
 
@@ -19,7 +19,7 @@ def apply_note(session: Session, note_id: int) -> Exercise:
     kept, for `reopen`."""
     note: ExerciseNote = _open_note(session, note_id)
     exercise: Exercise = note.exercise
-    check_content_changeable(session, exam=exercise.form.exam)
+    check_form_content_changeable(session, form=exercise.form)
     fix: JSONObject | None = note.fix
     if fix is None:
         raise ConflictError(
@@ -35,7 +35,7 @@ def apply_note(session: Session, note_id: int) -> Exercise:
 
 def dismiss_note(session: Session, note_id: int) -> Exercise:
     note: ExerciseNote = _open_note(session, note_id)
-    check_content_changeable(session, exam=note.exercise.form.exam)
+    check_form_content_changeable(session, form=note.exercise.form)
     note.resolution = "dismissed"
     audit.record(session, entity=note, action="dismissed", payload={"about": note.about})
     session.commit()
@@ -47,7 +47,7 @@ def reopen_note(session: Session, note_id: int) -> Exercise:
     again)."""
     note: ExerciseNote = _get_note(session, note_id)
     exercise: Exercise = note.exercise
-    check_content_changeable(session, exam=exercise.form.exam)
+    check_form_content_changeable(session, form=exercise.form)
     if note.resolution is None:
         return get_exercise(session, exercise.id)
     if note.resolution == "applied" and note.previous is not None:

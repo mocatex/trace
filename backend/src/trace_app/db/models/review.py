@@ -69,7 +69,9 @@ class ReviewItem(Base):
 
     __tablename__ = "review_item"
     __table_args__: tuple[CheckConstraint, ...] = (
-        CheckConstraint("reason IN ('flag', 'consistency', 'sample')", name="reason"),
+        CheckConstraint(
+            "reason IN ('flag', 'consistency', 'few_answers', 'sample')", name="reason"
+        ),
         CheckConstraint("outcome IN ('approved', 'overridden')", name="outcome"),
         CheckConstraint("(outcome = 'overridden') = (human_grade_id IS NOT NULL)", name="own"),
     )

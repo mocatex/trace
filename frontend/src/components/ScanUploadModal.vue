@@ -26,6 +26,8 @@ const props = defineProps<{
     pagesPerCopy: number | null;
     /** Files dropped on the Scans step. */
     files?: File[];
+    /** A late scan: this version (a form's id) and "one PDF per student" are chosen already. */
+    lateForm?: number;
 }>();
 const emit = defineEmits<{ close: [scans?: Scans] }>();
 const { t } = useI18n();
@@ -43,9 +45,11 @@ function withoutDoubles(list: File[]): File[] {
 const files = ref<File[]>(withoutDoubles((props.files ?? []).filter(isPdf)));
 /** Shown when some of the files aren't PDFs (they are left out). */
 const notPdf = ref<boolean>((props.files ?? []).some((file) => !isPdf(file)));
-const kind = ref<UploadKind>(suggestedKind(files.value));
+const kind = ref<UploadKind>(props.lateForm ? "per_student" : suggestedKind(files.value));
 /** A variant's id as text, or "mixed"; unset until chosen, so no stack gets a wrong one. */
-const variant = ref<string>();
+const variant = ref<string | undefined>(
+    props.variants.some((v) => v.id === props.lateForm) ? String(props.lateForm) : undefined,
+);
 const pagesPerCopy = ref<number | null>(props.pagesPerCopy);
 const error = ref<string>();
 const saving = ref<boolean>(false);
@@ -54,7 +58,7 @@ function add(list: File[]): void {
     notPdf.value = list.some((file) => !isPdf(file));
     const before: number = files.value.length;
     files.value = withoutDoubles([...files.value, ...list.filter(isPdf)]);
-    if (before === 0) {
+    if (before === 0 && props.lateForm === undefined) {
         kind.value = suggestedKind(files.value);
     }
 }

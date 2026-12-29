@@ -48,7 +48,7 @@ from trace_app.llm.import_prompting import (
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exam_import import IMPORT_JOB, material_files
-from trace_app.services.exams import check_content_changeable
+from trace_app.services.exams import check_form_content_changeable
 from trace_app.services.exercises import get_exercise
 from trace_app.services.jobs import create_job
 from trace_app.services.llm_calls import CallAbout, Verdict, ask_twice
@@ -119,7 +119,7 @@ def redo_drafts(session: Session, import_id: int) -> ExerciseImport:
     record: ExerciseImport | None = session.get(entity=ExerciseImport, ident=import_id)
     if record is None:
         raise NotFoundError(what="import", id=import_id)
-    check_content_changeable(session, exam=record.form.exam)
+    check_form_content_changeable(session, form=record.form)
     job: Job | None = draft_job(session, record)
     if job is not None and job.status in CANCELLABLE:
         raise ConflictError(
@@ -190,7 +190,7 @@ def request_draft(session: Session, exercise_id: int, scheme: str = "") -> Exerc
     exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
     if exercise is None:
         raise NotFoundError(what="exercise", id=exercise_id)
-    check_content_changeable(session, exam=exercise.form.exam)
+    check_form_content_changeable(session, form=exercise.form)
     settle_drafts(session, exercise.form.exam_id)
     if exercise.ai_draft == "waiting":
         raise ConflictError(code="draft_running", message="The AI is already drafting this rubric")
@@ -207,7 +207,7 @@ def request_missing_drafts(session: Session, form_id: int) -> int:
     ).all()
     if not exercises:
         raise NotFoundError(what="form", id=form_id)
-    check_content_changeable(session, exam=exercises[0].form.exam)
+    check_form_content_changeable(session, form=exercises[0].form)
     settle_drafts(session, exercises[0].form.exam_id)
     empty: list[Exercise] = [
         exercise
@@ -319,7 +319,7 @@ def draft_exercise(
         exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
         if exercise is None or exercise.ai_draft != "waiting" or _cancelled(session, job_id):
             return
-        check_content_changeable(session, exam=exercise.form.exam)
+        check_form_content_changeable(session, form=exercise.form)
         if draft is None:
             logger.warning("No rubric draft for exercise %d", exercise_id)
             exercise.ai_draft = "failed"

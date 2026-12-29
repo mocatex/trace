@@ -114,10 +114,11 @@ def latest_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, AIGra
 
 
 def confirmed_rubrics(exam: Exam) -> dict[int, int | None]:
-    """Each exercise's confirmed rubric version: what grading uses."""
+    """Each exercise's confirmed rubric version: what grading uses. (Without a variant still
+    prepared for a late exam: it has no answers yet.)"""
     return {
         exercise.id: rubric.id if (rubric := exercise.confirmed_rubric) is not None else None
-        for form in exam.forms
+        for form in exam.forms_in_use
         for exercise in form.exercises
     }
 

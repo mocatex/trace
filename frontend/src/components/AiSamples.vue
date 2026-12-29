@@ -12,6 +12,7 @@ import type { Exam, ExamForm, ExerciseSummary } from "@/api/exams";
 import { fetchSamples, type Sample } from "@/api/pseudonymization";
 import BlankBadge from "@/components/BlankBadge.vue";
 import { useResource } from "@/composables/useResource";
+import { formsInUse } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { exerciseColor } from "@/regions";
 import { paths } from "@/router/paths";
@@ -76,7 +77,7 @@ const shown = computed<Shown[]>(() =>
     }),
 );
 
-const variants = computed<boolean>(() => props.exam.forms.length > 1);
+const variants = computed<boolean>(() => formsInUse(props.exam).length > 1);
 
 function checkLink(exerciseId: number): string {
     return `${paths.exam(props.exam.id, "regions")}?check=${String(exerciseId)}`;

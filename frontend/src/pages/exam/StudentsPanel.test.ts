@@ -9,6 +9,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ApiError } from "@/api/errors";
 import type { Exam } from "@/api/exams";
+import { fetchLateStudents } from "@/api/lateExams";
 import {
     fetchMatching,
     matchCopies,
@@ -36,6 +37,7 @@ vi.mock("@/api/matching", async (original) => ({
     setCopyAside: vi.fn(),
     setVariant: vi.fn(),
 }));
+vi.mock("@/api/lateExams");
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: vi.fn() }));
 const confirm = vi.fn<(options: { title: string; description: string }) => Promise<boolean>>();
 vi.mocked(useConfirm).mockReturnValue(confirm);
@@ -133,6 +135,7 @@ describe("StudentsPanel", () => {
         localStorage.clear();
         vi.mocked(fetchMatching).mockResolvedValue(MATCHING);
         vi.mocked(readNames).mockResolvedValue(IDLE);
+        vi.mocked(fetchLateStudents).mockResolvedValue([]);
     });
     afterEach(() => {
         wrapper?.unmount();
@@ -319,6 +322,22 @@ describe("StudentsPanel", () => {
         await flushPromises();
 
         expect(setAbsent).toHaveBeenCalledWith(5, 8, true);
+    });
+
+    it("offers a late exam below, and then shows who writes it later", async () => {
+        vi.mocked(fetchLateStudents).mockResolvedValue([
+            { id: 8, last_name: "Müller", first_name: "Kim", absent: true, late_form_id: 2 },
+        ]);
+        const panel = await mountPanel({
+            ...EXAM,
+            forms: [{ id: 2, kind: "class", label: null, in_preparation: false }],
+        } as unknown as Exam);
+
+        expect(panel.find("[data-late-exam]").exists()).toBe(true);
+        expect(panel.get("[data-late-form='2']").text()).toContain("Later: Müller Kim");
+        // "Absent" would lose the plan: that ends with its own ×.
+        const absent = panel.get("[data-student='8'] button[role='switch']");
+        expect(absent.attributes("disabled")).toBeDefined();
     });
 
     it("asks for the name box while there is none", async () => {

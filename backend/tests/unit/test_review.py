@@ -62,6 +62,16 @@ def test_flagged_and_warned_answers_are_all_in_it_and_the_sample_comes_from_the_
     assert list(found) == sorted(found)  # in the answers' order
 
 
+def test_a_late_exam_is_checked_as_a_whole_and_leaves_the_sample_as_it_was() -> None:
+    before = review_set(answers(), sample_percent=5, seed=1)
+    late = [
+        AnswerToReview(sheet_id=200 + n, exercise_id=20 + n, flagged=n == 0, warned=False, few=True)
+        for n in range(3)
+    ]
+    after = review_set([*answers(), *late], sample_percent=5, seed=1)
+    assert after == before | {200: "flag", 201: "few_answers", 202: "few_answers"}
+
+
 @pytest.mark.parametrize(argnames="seed", argvalues=range(20))
 def test_the_sample_is_spread_over_the_exercises(seed: int) -> None:
     exercise_of: dict[int, int] = {a.sheet_id: a.exercise_id for a in answers()}
