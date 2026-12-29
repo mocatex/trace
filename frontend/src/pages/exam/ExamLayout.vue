@@ -26,7 +26,7 @@ import {
     statusLook,
     structureChangeable,
 } from "@/examState";
-import { openingStep, stepsOf, stepState, type StepKey } from "@/examSteps";
+import { currentStep, stepsOf, stepState, type StepKey } from "@/examSteps";
 import { errorMessage } from "@/i18n";
 import { KINDS } from "@/kinds";
 import { paths } from "@/router/paths";
@@ -53,7 +53,7 @@ watch(
     ([current, step]) => {
         // The bare address, or a step this exam doesn't have (Evaluation of a normal exam).
         if (current && (step === undefined || !stepsOf(current).some((s) => s.key === step))) {
-            void router.replace(paths.exam(current.id, openingStep(current)));
+            void router.replace(paths.exam(current.id, currentStep(current)));
         }
     },
     { immediate: true },

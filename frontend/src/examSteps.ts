@@ -14,19 +14,17 @@ export type StepKey =
 export interface Step {
     key: StepKey;
     icon: string;
-    /** False until the milestone that builds it: its page says it comes later. */
-    built: boolean;
 }
 
 export const STEPS: readonly Step[] = [
-    { key: "exercises", icon: "i-lucide-list-checks", built: true },
-    { key: "scans", icon: "i-lucide-scan-line", built: true },
-    { key: "regions", icon: "i-lucide-crop", built: true },
-    { key: "students", icon: "i-lucide-user-check", built: true },
-    { key: "grading", icon: "i-lucide-sparkles", built: true }, // its confirmation; the run M7
-    { key: "review", icon: "i-lucide-eye", built: true },
-    { key: "reports", icon: "i-lucide-file-text", built: false }, // M12
-    { key: "evaluation", icon: "i-lucide-chart-column", built: true }, // M9
+    { key: "exercises", icon: "i-lucide-list-checks" },
+    { key: "scans", icon: "i-lucide-scan-line" },
+    { key: "regions", icon: "i-lucide-crop" },
+    { key: "students", icon: "i-lucide-user-check" },
+    { key: "grading", icon: "i-lucide-sparkles" },
+    { key: "review", icon: "i-lucide-eye" },
+    { key: "reports", icon: "i-lucide-file-text" },
+    { key: "evaluation", icon: "i-lucide-chart-column" },
 ];
 
 /** What the steps need to know about an exam. */
@@ -66,7 +64,7 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
     }
 }
 
-/** Where the work on an exam continues. While the scans come in, that's the first of Scans,
+/** Where the work on an exam continues, and where it opens. While the scans come in, that's the first of Scans,
  * Regions and Students not done yet; once all three are, Grading (its confirmation comes
  * first), so Students gets its tick. */
 export function currentStep(exam: StepsOf): StepKey {
@@ -83,14 +81,6 @@ export function currentStep(exam: StepsOf): StepKey {
         case "final":
             return exam.is_evaluation ? "evaluation" : "reports";
     }
-}
-
-/** Where an exam opens: its current step, or, while that isn't built yet, the last built step
- * before it. */
-export function openingStep(exam: StepsOf): StepKey {
-    const steps: readonly Step[] = stepsOf(exam);
-    const at: number = steps.findIndex((s) => s.key === currentStep(exam));
-    return steps.slice(0, at + 1).findLast((s) => s.built)?.key ?? "exercises";
 }
 
 export type StepState = "done" | "current" | "later";

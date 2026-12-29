@@ -11,7 +11,6 @@ import { i18n } from "@/i18n";
 
 import ExamLayout from "./ExamLayout.vue";
 import ExercisesStep from "./ExercisesStep.vue";
-import LaterStep from "./LaterStep.vue";
 import ScansStep from "./ScansStep.vue";
 
 vi.mock("@/api/exams"); // no real requests: the test decides what the backend "answers"
@@ -89,7 +88,7 @@ async function open(path: string): Promise<VueWrapper> {
                 children: [
                     { path: "exercises", component: ExercisesStep, meta: { step: "exercises" } },
                     { path: "scans", component: ScansStep, meta: { step: "scans" } },
-                    { path: "grading", component: LaterStep, meta: { step: "grading" } },
+                    { path: "grading", component: { template: "<p/>" }, meta: { step: "grading" } },
                 ],
             },
         ],
@@ -214,14 +213,5 @@ describe("ExamLayout", () => {
         vi.mocked(fetchExam).mockResolvedValue(exam({ status: "review" }));
         const page = await open("/exams/5/exercises");
         expect(page.get("[data-read-only]").text()).toBe("Read-only: grading has started.");
-    });
-
-    it("says what a step not built yet will do", async () => {
-        vi.mocked(fetchExam).mockResolvedValue(exam());
-        const page = await open("/exams/5/grading");
-
-        expect(page.get("[aria-current=step]").text()).toBe("Grading");
-        expect(page.text()).toContain("The AI grades each answer with its rubric");
-        expect(page.text()).toContain("Comes in a later version of TRACE");
     });
 });

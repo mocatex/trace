@@ -81,6 +81,8 @@ class Exam(UpdatedAtMixin, Base):
         default=lambda: secrets.randbelow(SEEDS), server_default="0"
     )
     """Draws the random sample of the review set (domain/review.py); never changes."""
+    report_message: Mapped[str] = mapped_column(default="", server_default="")
+    """From the teacher to the class, on top of every student report; empty: none."""
 
     course: Mapped[Course] = relationship()
     copied_from: Mapped[Exam | None] = relationship(remote_side="Exam.id")

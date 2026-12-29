@@ -204,15 +204,6 @@
         "review": "Review",
         "reports": "Reports",
         "continueHere": "Continue here",
-        "later": "Comes in a later version of TRACE",
-        "about": {
-            "regions": "Draw once where each answer is on the page and where the names are; TRACE cuts every copy's answers from that and masks the names.",
-            "students": "Match each copy to a student, then check what the AI will see: no names anywhere.",
-            "grading": "The AI grades each answer with its rubric. Start it now or at night; pause and resume it whenever you like.",
-            "review": "Check the flagged answers and a random sample, and change points where needed.",
-            "reports": "Create one report per student, send them out, and handle vetoes before the marks are final.",
-            "evaluation": "Compares the AI's grades with your own points per exercise: mean difference, share within one point step, whether the AI grades higher or lower, and the mark difference per student."
-        },
         "evaluation": "Evaluation"
     },
     "scans": {
@@ -1791,5 +1782,20 @@
         "cancel": "Doesn't write it later any more",
         "variantOpen": "Variant {label}: for a late exam",
         "variantReady": "Ready. It can change until its first scan is uploaded."
+    },
+    "reports": {
+        "notYet": "The reports are made once every answer is graded and the exam is in the review.",
+        "message": "Message to the class",
+        "messageInfo": "Optional, at the top of every report. It's saved while you type.",
+        "messagePlaceholder": "e.g. Well done! We'll discuss exercise 3 on Monday.",
+        "list": "Student reports",
+        "listInfo": "Each report shows the results as they are now, and changes with your review. Nothing is sent to anyone.",
+        "variant": "Variant",
+        "preview": "Preview",
+        "previewOf": "Preview of the report for {name}",
+        "previewHint": "Preview: not released yet",
+        "newTab": "Open in a new tab",
+        "previous": "Previous student",
+        "next": "Next student"
     }
 }

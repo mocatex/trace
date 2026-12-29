@@ -1,0 +1,342 @@
+/* Always light, like the paper it's about; one column that also fits a phone. */
+:root {
+    color-scheme: light;
+    --text: #27272a;
+    --strong: #18181b;
+    --quiet: #5f5f68;
+    --line: #e4e4e7;
+    --soft: #f4f4f5;
+    --accent: #047857;
+    --accent-soft: #ecfdf5;
+    --warn: #92400e;
+}
+* {
+    box-sizing: border-box;
+}
+html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+body {
+    margin: 0;
+    background: #fafafa;
+    color: var(--text);
+    font:
+        16px/1.55 system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
+    overflow-wrap: break-word;
+}
+main {
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 2rem 1rem 3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+    margin: 0;
+}
+h1,
+h2,
+h3,
+strong {
+    color: var(--strong);
+}
+h1 {
+    font-size: 1.75rem;
+    line-height: 1.25;
+}
+h2 {
+    font-size: 1.2rem;
+}
+h3 {
+    font-size: 1rem;
+    margin-top: 0.5rem;
+}
+a {
+    color: var(--accent);
+}
+code,
+pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+code {
+    font-size: 0.88em;
+    background: var(--soft);
+    border-radius: 0.3em;
+    padding: 0.1em 0.35em;
+}
+.quiet {
+    color: var(--quiet);
+    font-size: 0.9rem;
+}
+.lines {
+    white-space: pre-line;
+}
+.preview {
+    background: #fef3c7;
+    color: var(--warn);
+    text-align: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+}
+.student {
+    font-size: 1.15rem;
+    margin-top: 0.25rem;
+}
+.summary,
+.message,
+.rules,
+.overview,
+article {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+}
+.summary,
+.message,
+.rules,
+article {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.message {
+    background: var(--accent-soft);
+    border-color: #a7f3d0;
+}
+.result {
+    display: flex;
+    gap: 3rem;
+}
+.big {
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--strong);
+    font-variant-numeric: tabular-nums;
+}
+.max {
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--quiet);
+}
+.tag {
+    display: inline-block;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--quiet);
+    border-radius: 0.4rem;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+.overview {
+    width: 100%;
+    border-spacing: 0;
+    overflow: hidden;
+}
+.overview :is(th, td) {
+    padding: 0.6rem 1.25rem;
+    text-align: start;
+}
+.overview thead th {
+    background: var(--soft);
+    font-weight: 500;
+    color: var(--quiet);
+}
+.overview :is(tbody td, tfoot th) {
+    border-top: 1px solid var(--line);
+}
+.overview a {
+    text-decoration: none;
+    color: var(--text);
+}
+.overview a:hover {
+    text-decoration: underline;
+}
+.overview .number,
+.criteria .number {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+article {
+    scroll-margin-top: 1rem;
+}
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+.head .title {
+    font-weight: 400;
+    color: var(--quiet);
+}
+.score {
+    font-weight: 600;
+    color: var(--strong);
+}
+.answer {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+}
+.note {
+    background: var(--soft);
+    border-radius: 0.5rem;
+    padding: 0.6rem 0.9rem;
+}
+details {
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    padding: 0.6rem 0.9rem;
+}
+summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 500;
+}
+details[open] > summary {
+    margin-bottom: 0.6rem;
+}
+.read {
+    margin: 0.6rem 0 0;
+    white-space: pre-wrap;
+    font-size: 0.88rem;
+    background: var(--soft);
+    border-radius: 0.4rem;
+    padding: 0.75rem;
+}
+.criteria {
+    list-style: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+}
+.criteria li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0.9rem;
+}
+.criteria li + li {
+    border-top: 1px solid var(--line);
+}
+.criteria .number {
+    font-weight: 600;
+}
+.criteria .less {
+    color: var(--warn);
+}
+.criterion {
+    font-weight: 500;
+    color: var(--strong);
+    white-space: pre-line;
+}
+.comment {
+    color: var(--quiet);
+    margin-top: 0.2rem;
+}
+.rules ul {
+    padding-inline-start: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+footer {
+    text-align: center;
+}
+
+/* Tasks and sample solutions: as in the app (frontend/src/assets/main.css). */
+.markdown {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.markdown > * {
+    margin: 0;
+}
+.markdown > * + * {
+    margin-top: 0.8em;
+}
+.markdown :is(h1, h2, h3, h4) {
+    font-size: 1.1em;
+}
+.markdown :is(ul, ol) {
+    padding-inline-start: 1.5em;
+}
+.markdown .contains-task-list {
+    list-style: none;
+    padding-inline-start: 0.25em;
+}
+.markdown pre {
+    font-size: 0.88em;
+    background: var(--soft);
+    border-radius: 0.5rem;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+}
+.markdown pre code {
+    font-size: inherit;
+    background: none;
+    padding: 0;
+}
+.markdown table {
+    border-collapse: collapse;
+}
+.markdown :is(th, td) {
+    border: 1px solid var(--line);
+    padding: 0.35em 0.8em;
+    text-align: start;
+}
+.markdown blockquote {
+    border-inline-start: 3px solid var(--line);
+    padding-inline-start: 1em;
+    color: var(--quiet);
+}
+.markdown img.figure {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+.markdown .katex-display {
+    margin: 0.6em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+@media print {
+    body {
+        background: white;
+    }
+    main {
+        max-width: none;
+        padding: 0;
+    }
+    .summary,
+    .criteria li,
+    .answer {
+        break-inside: avoid;
+    }
+    .head,
+    h2,
+    h3 {
+        break-after: avoid;
+    }
+    details:not([open]) {
+        display: none;
+    }
+}

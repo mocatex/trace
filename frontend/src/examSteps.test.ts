@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExamStatus } from "@/api/exams";
 
-import {
-    currentStep,
-    openingStep,
-    stepsOf,
-    stepState,
-    type StepsOf,
-    type StepState,
-} from "./examSteps";
+import { currentStep, stepsOf, stepState, type StepsOf, type StepState } from "./examSteps";
 
 const NOTHING = {
     copies: 0,
@@ -58,7 +51,6 @@ describe("evaluation exams", () => {
             "evaluation",
         ]);
         expect(currentStep(evaluation)).toBe("evaluation");
-        expect(openingStep(evaluation)).toBe("evaluation");
         expect(states(evaluation)).toEqual(["done", "done", "done", "done", "done", "current"]);
         expect(stepState("evaluation", exam("grading", MATCHED, true))).toBe("later");
     });
@@ -78,17 +70,6 @@ describe("currentStep", () => {
         expect(currentStep(exam("ingest", SCANNED))).toBe("regions");
         expect(currentStep(exam("ingest", DRAWN))).toBe("students");
         expect(currentStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
-    });
-});
-
-describe("openingStep", () => {
-    it("opens at the current step, or the last built step before it", () => {
-        expect(openingStep(exam("setup"))).toBe("exercises");
-        expect(openingStep(exam("ingest", SCANNED))).toBe("regions");
-        expect(openingStep(exam("ingest", DRAWN))).toBe("students");
-        expect(openingStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
-        expect(openingStep(exam("grading"))).toBe("grading");
-        expect(openingStep(exam("review"))).toBe("review");
     });
 });
 

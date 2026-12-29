@@ -204,15 +204,6 @@
         "review": "Durchsicht",
         "reports": "Berichte",
         "continueHere": "Hier geht's weiter",
-        "later": "Kommt in einer späteren Version von TRACE",
-        "about": {
-            "regions": "Zeichne einmal ein, wo auf der Seite jede Antwort steht und wo die Namen sind; TRACE schneidet daraus die Antworten jeder Kopie aus und deckt die Namen ab.",
-            "students": "Ordne jede Kopie einer Person zu und prüfe dann, was die KI sieht: nirgends ein Name.",
-            "grading": "Die KI bewertet jede Antwort mit ihrem Bewertungsraster. Starte sie sofort oder in der Nacht; pausiere und setze sie fort, wann du willst.",
-            "review": "Prüfe die markierten Antworten und eine zufällige Stichprobe, und ändere Punkte, wo nötig.",
-            "reports": "Erstelle einen Bericht pro Person, verschicke sie und bearbeite Einsprachen, bevor die Noten gelten.",
-            "evaluation": "Vergleicht die Bewertungen der KI mit deinen eigenen Punkten pro Aufgabe: mittlere Abweichung, Anteil innerhalb eines Punkteschritts, ob die KI höher oder tiefer bewertet, und die Notendifferenz pro Person."
-        },
         "evaluation": "Auswertung"
     },
     "scans": {
@@ -1791,5 +1782,20 @@
         "cancel": "Schreibt doch nicht nach",
         "variantOpen": "Variante {label}: für eine Nachprüfung",
         "variantReady": "Bereit. Sie lässt sich ändern, bis ihr erster Scan hochgeladen ist."
+    },
+    "reports": {
+        "notYet": "Die Berichte entstehen, sobald jede Antwort bewertet und die Prüfung in der Durchsicht ist.",
+        "message": "Nachricht an die Klasse",
+        "messageInfo": "Freiwillig, zuoberst in jedem Bericht. Wird beim Tippen gespeichert.",
+        "messagePlaceholder": "z. B. Gut gemacht! Aufgabe 3 besprechen wir am Montag.",
+        "list": "Berichte der Lernenden",
+        "listInfo": "Jeder Bericht zeigt die Ergebnisse, wie sie jetzt sind, und ändert sich mit deiner Durchsicht. Verschickt wird nichts.",
+        "variant": "Variante",
+        "preview": "Vorschau",
+        "previewOf": "Vorschau des Berichts für {name}",
+        "previewHint": "Vorschau: noch nicht freigegeben",
+        "newTab": "In neuem Tab öffnen",
+        "previous": "Vorherige Person",
+        "next": "Nächste Person"
     }
 }

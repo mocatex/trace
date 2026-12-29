@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="{{ report.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="robots" content="noindex">
+<title>{{ report.exam_title }} · {{ report.student }}</title>
+<style>
+{% include "report.css" %}
+{{ code_styles }}
+{% if katex_css is not none %}
+{{ katex_css }}
+{% endif %}
+</style>
+</head>
+<body>
+{% if report.preview %}
+<p class="preview">{{ t.preview }}</p>
+{% endif %}
+<main>
+<header>
+  <p class="quiet">{{ report.course }} · {{ exam_date }}{% if report.variant %} · {{ t.variant.format(label=report.variant) }}{% endif %}</p>
+  <h1>{{ report.exam_title }}</h1>
+  <p class="student">{{ report.student }}</p>
+</header>
+
+<section class="summary">
+  <div class="result">
+    <div>
+      <p class="quiet">{{ t.mark }}</p>
+      <p class="big">{{ report.mark if report.mark is not none else "–" }}</p>
+    </div>
+    <div>
+      <p class="quiet">{{ t.points }}</p>
+      <p class="big">{{ report.points | points }}<span class="max"> / {{ report.max_points | points }}</span></p>
+    </div>
+  </div>
+  <p><span class="tag">{{ t.provisional_long }}</span></p>
+  {% if report.mark is none %}
+  <p class="quiet">{{ t.missing }}</p>
+  {% elif report.top_points < report.max_points %}
+  <p class="quiet">{{ t.top_mark.format(top=report.top_points | points) }}</p>
+  {% endif %}
+</section>
+
+{% if report.message %}
+<section class="message">
+  <h2>{{ t.message }}</h2>
+  <p class="lines">{{ report.message }}</p>
+</section>
+{% endif %}
+
+<table class="overview">
+  <thead><tr><th>{{ t.exercise }}</th><th class="number">{{ t.points }}</th></tr></thead>
+  <tbody>
+  {% for exercise in report.exercises %}
+  <tr>
+    <td><a href="#exercise-{{ loop.index }}" aria-label="{{ t.jump.format(label=exercise.label) }}"><strong>{{ exercise.label }}</strong>{% if exercise.title %} {{ exercise.title }}{% endif %}</a></td>
+    <td class="number">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ exercise.points | points }} / {{ exercise.max_points | points }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th>{{ t.total }}</th><th class="number">{{ report.points | points }} / {{ report.max_points | points }}</th></tr></tfoot>
+</table>
+
+{% for exercise in report.exercises %}
+{% set exercise_number = loop.index %}
+<article id="exercise-{{ exercise_number }}">
+  <div class="head">
+    <h2>{{ t.exercise }} {{ exercise.label }}{% if exercise.title %} <span class="title">{{ exercise.title }}</span>{% endif %}</h2>
+    <p class="score">{% if exercise.points is none %}{{ t.no_result }}{% else %}{{ t.of.format(points=exercise.points | points, max=exercise.max_points | points) }}{% endif %} <span class="tag">{{ t.provisional }}</span></p>
+  </div>
+
+  {% if exercise.task %}
+  <details>
+    <summary>{{ t.task }}</summary>
+    <div class="markdown">{{ exercise.task | html }}</div>
+  </details>
+  {% endif %}
+
+  <h3>{{ t.answer }}</h3>
+  {% for picture in exercise.pictures %}
+  {% if picture is none %}
+  <p class="note">{{ t.no_picture }}</p>
+  {% else %}
+  <img class="answer" src="{{ picture }}" alt="{{ t.answer_alt.format(label=exercise.label, n=loop.index) }}">
+  {% endif %}
+  {% endfor %}
+  {% if exercise.blank %}
+  <p class="note">{{ t.blank }}</p>
+  {% endif %}
+  {% if exercise.transcription %}
+  <details>
+    <summary>{{ t.read }}</summary>
+    <p class="quiet">{{ t.read_hint }}</p>
+    <pre class="read">{{ exercise.transcription }}</pre>
+  </details>
+  {% endif %}
+
+  {% if exercise.criteria %}
+  <h3>{{ t.grading }}</h3>
+  <ul class="criteria">
+    {% for criterion in exercise.criteria %}
+    <li>
+      <div>
+        <p class="criterion">{{ criterion.text | code }}</p>
+        {% if criterion.comment %}
+        <p class="comment">{{ criterion.comment | code }}</p>
+        {% endif %}
+      </div>
+      <p class="number{% if criterion.max_points is not none and criterion.points < criterion.max_points %} less{% endif %}">{{ criterion.points | points }}{% if criterion.max_points is not none %} / {{ criterion.max_points | points }}{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if exercise.feedback %}
+  <h3>{{ t.feedback }}</h3>
+  <p class="feedback lines">{{ exercise.feedback | code }}</p>
+  {% endif %}
+
+  {% if exercise.solution %}
+  <details>
+    <summary>{{ t.solution }}</summary>
+    <div class="markdown">{{ exercise.solution | html }}</div>
+  </details>
+  {% endif %}
+</article>
+{% endfor %}
+
+<section class="rules">
+  <h2>{{ t.rules_title }}</h2>
+  <ul>
+    {% for rule in t.rules %}
+    <li>{{ rule }}</li>
+    {% endfor %}
+    {% if deadline is not none %}
+    <li><strong>{{ t.deadline.format(date=deadline) }}</strong></li>
+    {% endif %}
+  </ul>
+</section>
+<footer class="quiet">{{ report.exam_code }} · TRACE</footer>
+</main>
+{% if katex_js is not none %}
+<script>{{ katex_js }}</script>
+{% endif %}
+<script>
+{% include "report.js" %}
+</script>
+</body>
+</html>

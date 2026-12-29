@@ -663,9 +663,12 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                 ref="missingSection"
                 class="flex scroll-mt-4 flex-col gap-3"
             >
-                <SectionTitle :count="missing.length" :info="t('matching.missingHelp')">
-                    {{ t("matching.missing") }}
-                </SectionTitle>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <SectionTitle :count="missing.length" :info="t('matching.missingHelp')">
+                        {{ t("matching.missing") }}
+                    </SectionTitle>
+                    <LateExamButton :late="late" variant="outline" />
+                </div>
                 <ul class="flex flex-col divide-y divide-default rounded-lg ring-1 ring-default">
                     <li
                         v-for="student in missing"
@@ -685,7 +688,6 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                     </li>
                 </ul>
                 <LatePlans :exam="exam" :late="late" />
-                <LateExamButton :late="late" variant="outline" class="self-start" />
             </section>
         </template>
     </div>

@@ -1,3 +1,4 @@
+import type { Component } from "vue";
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 
 import { STEPS, type StepKey } from "@/examSteps";
@@ -9,8 +10,8 @@ import EvaluationStep from "@/pages/exam/EvaluationStep.vue";
 import ExamLayout from "@/pages/exam/ExamLayout.vue";
 import ExercisesStep from "@/pages/exam/ExercisesStep.vue";
 import GradingStep from "@/pages/exam/GradingStep.vue";
-import LaterStep from "@/pages/exam/LaterStep.vue";
 import RegionsStep from "@/pages/exam/RegionsStep.vue";
+import ReportsStep from "@/pages/exam/ReportsStep.vue";
 import ReviewStep from "@/pages/exam/ReviewStep.vue";
 import ScansStep from "@/pages/exam/ScansStep.vue";
 import StudentsStep from "@/pages/exam/StudentsStep.vue";
@@ -32,20 +33,21 @@ declare module "vue-router" {
     }
 }
 
-const STEP_PAGES: Partial<Record<StepKey, RouteRecordRaw["component"]>> = {
+const STEP_PAGES: Record<StepKey, Component> = {
     exercises: ExercisesStep,
     scans: ScansStep,
     regions: RegionsStep,
     students: StudentsStep,
     grading: GradingStep,
     review: ReviewStep,
+    reports: ReportsStep,
     evaluation: EvaluationStep,
 };
 
-/** One page per step; steps not built yet share a page that says so. */
+/** One page per step. */
 const examSteps: RouteRecordRaw[] = STEPS.map((step) => ({
     path: step.key,
-    component: STEP_PAGES[step.key] ?? LaterStep,
+    component: STEP_PAGES[step.key],
     meta: { step: step.key },
 }));
 
