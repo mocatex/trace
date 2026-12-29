@@ -28,7 +28,7 @@ export const STEPS: readonly Step[] = [
 ];
 
 /** What the steps need to know about an exam. */
-export type StepsOf = Pick<Exam, "status" | "progress" | "is_evaluation">;
+export type StepsOf = Pick<Exam, "status" | "progress" | "is_evaluation" | "review_done">;
 
 /** An exam's own steps: an evaluation exam (a past exam, to measure the AI) has Evaluation
  * instead of Review and Reports; every other exam has no Evaluation. */
@@ -64,9 +64,10 @@ function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
     }
 }
 
-/** Where the work on an exam continues, and where it opens. While the scans come in, that's the first of Scans,
- * Regions and Students not done yet; once all three are, Grading (its confirmation comes
- * first), so Students gets its tick. */
+/** Where the work on an exam continues, and where it opens. While the scans come in, that's the
+ * first of Scans, Regions and Students not done yet; once all three are, Grading (its
+ * confirmation comes first), so Students gets its tick. The review is done once everything in it
+ * is checked: then it's the reports' turn. */
 export function currentStep(exam: StepsOf): StepKey {
     switch (exam.status) {
         case "setup":
@@ -76,7 +77,10 @@ export function currentStep(exam: StepsOf): StepKey {
         case "grading":
             return "grading";
         case "review":
-            return exam.is_evaluation ? "evaluation" : "review";
+            if (exam.is_evaluation) {
+                return "evaluation";
+            }
+            return exam.review_done ? "reports" : "review";
         case "released":
         case "final":
             return exam.is_evaluation ? "evaluation" : "reports";

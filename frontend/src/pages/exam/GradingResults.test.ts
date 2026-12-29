@@ -117,6 +117,7 @@ describe("GradingResults", () => {
             items: [],
             exercises: [],
             regrades: [],
+            grading: [],
             copies: [],
             absent: [],
         });

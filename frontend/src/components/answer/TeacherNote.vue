@@ -11,7 +11,7 @@ import InfoTip from "@/components/InfoTip.vue";
 import { useJobState } from "@/composables/useJobState";
 import { isRegrading } from "@/composables/useRegrades";
 
-const props = defineProps<{ detail: AnswerDetail; sending: boolean }>();
+const props = defineProps<{ detail: AnswerDetail; sending: boolean; locked?: boolean }>();
 /** The form is open. */
 const editing = defineModel<boolean>("editing", { required: true });
 const emit = defineEmits<{ send: [note: string]; remove: [] }>();
@@ -102,6 +102,7 @@ const stateLine = computed<string>(() => {
             <span class="font-medium text-highlighted">{{ t("notes.yours") }}</span>
             <InfoTip :text="t('notes.info')" />
             <UButton
+                v-if="!locked"
                 class="ms-auto"
                 size="xs"
                 color="neutral"
@@ -112,6 +113,7 @@ const stateLine = computed<string>(() => {
                 @click="editing = true"
             />
             <UButton
+                v-if="!locked"
                 size="xs"
                 color="neutral"
                 variant="ghost"

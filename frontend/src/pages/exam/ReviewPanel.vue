@@ -7,7 +7,7 @@
  */
 import type { TabsItem } from "@nuxt/ui";
 import { useLocalStorage } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
@@ -48,7 +48,8 @@ const props = defineProps<{ exam: Exam }>();
 const { t } = useI18n();
 
 const review = useResource<Review>(() => fetchReview(props.exam.id));
-const late = useLateExams(() => props.exam, useExamOfPage().reload);
+const { reload: reloadExam } = useExamOfPage();
+const late = useLateExams(() => props.exam, reloadExam);
 
 type View = "exercise" | "table";
 const view = useLocalStorage<View>("trace-review-view", "exercise");
@@ -64,6 +65,16 @@ const progress = computed<ReviewProgress | undefined>(
     () => review.data.value && reviewProgress(review.data.value),
 );
 const done = computed<boolean>(() => progress.value !== undefined && reviewDone(progress.value));
+
+/** The step bar ticks the review, or takes the tick back. */
+watch(
+    () => review.data.value && done.value,
+    (isDone) => {
+        if (isDone !== undefined && isDone !== props.exam.review_done) {
+            void reloadExam();
+        }
+    },
+);
 
 /** What the guided review leads through, and the first of it still open. */
 const steps = computed<Stop[]>(() => (review.data.value ? reviewStops(review.data.value) : []));
@@ -171,6 +182,14 @@ function titleOf({ exercise }: ReviewGroup): string {
                         data-continue
                         @click="open(next)"
                     />
+                    <UButton
+                        v-else-if="done"
+                        size="lg"
+                        icon="i-lucide-file-text"
+                        :label="t('review.toReports')"
+                        :to="paths.exam(exam.id, 'reports')"
+                        data-to-reports
+                    />
                 </div>
                 <p
                     v-if="progress.outOfDate > 0"
@@ -199,6 +218,15 @@ function titleOf({ exercise }: ReviewGroup): string {
                 :unfinished="!FINISHED.includes(job.status)"
                 data-regrade-progress
                 @finished="(ended) => void regraded(id, ended)"
+            />
+            <JobProgress
+                v-for="job in review.data.value?.grading"
+                :key="job.id"
+                :job-id="job.id"
+                :title="t('review.stillGrading')"
+                unfinished
+                data-grading-progress
+                @finished="void review.reload()"
             />
 
             <div class="flex flex-wrap items-center justify-between gap-4">

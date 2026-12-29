@@ -19,7 +19,7 @@ from trace_app.domain.exam_file import MAX_FILE_BYTES
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Language
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.points import Points
-from trace_app.services import exam_files, exams, import_drafts
+from trace_app.services import exam_files, exams, import_drafts, release
 
 router = APIRouter(tags=["exams"], responses=ERROR_RESPONSES)
 
@@ -145,13 +145,17 @@ class IngestProgressOut(BaseModel):
 
 class ExamOut(_ExamDetails):
     progress: IngestProgressOut
+    review_done: bool
+    """Everything in the review is checked: the reports can go out (or are out)."""
 
 
 def exam_out(session: Session, exam: Exam) -> ExamOut:
     """The exam with its progress, which needs a few counts the exam row doesn't hold."""
     details: _ExamDetails = _ExamDetails.model_validate(obj=exam)
     progress = IngestProgressOut.model_validate(obj=exams.ingest_progress(session, exam))
-    return ExamOut(**dict(details), progress=progress)
+    return ExamOut(
+        **dict(details), progress=progress, review_done=release.review_done(session, exam)
+    )
 
 
 class ExamCodeSuggestionOut(BaseModel):

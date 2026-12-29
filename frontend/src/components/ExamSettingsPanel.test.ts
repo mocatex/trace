@@ -58,6 +58,7 @@ const exam: Exam = {
     empty_forms: 1,
     open_rubrics: 0,
     totals_differ: false,
+    review_done: false,
     progress: {
         copies: 0,
         uploads_not_ready: 0,

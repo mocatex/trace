@@ -53,6 +53,11 @@ export function contentChangeable(exam: ExamState): boolean {
     return (exam.status === "setup" || exam.status === "ingest") && !courseArchived(exam.course);
 }
 
+/** Whether the results are fixed: the reports are out. */
+export function resultsFixed(exam: { status: ExamStatus }): boolean {
+    return exam.status === "released" || exam.status === "final";
+}
+
 type FormState = Pick<ExamForm, "in_preparation">;
 
 /** Whether an absent student can still write the exam later: the scans have started, and no

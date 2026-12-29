@@ -37,6 +37,7 @@ class Texts:
     rules_title: str
     rules: tuple[str, ...]
     deadline: str
+    no_deadline: str
     too_late: str
     contest: str
     contest_this: str
@@ -97,6 +98,7 @@ _EN: Final = Texts(
         "You can contest once per exam, with as many exercises as you need.",
     ),
     deadline="You can contest until {date}.",
+    no_deadline="Your teacher will tell you until when you can contest.",
     too_late="The deadline was on {date}. You can still create the file, but your teacher "
     "decides whether it counts.",
     contest="Contest",
@@ -161,6 +163,7 @@ _DE_DU: Final = Texts(
         "Du kannst pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
     ),
     deadline="Du kannst bis {date} anfechten.",
+    no_deadline="Deine Lehrperson sagt dir, bis wann du anfechten kannst.",
     too_late="Die Frist war am {date}. Du kannst die Datei noch erstellen, aber deine "
     "Lehrperson entscheidet, ob sie zählt.",
     contest="Anfechten",
@@ -228,6 +231,7 @@ _DE_SIE: Final = Texts(
         "Sie können pro Prüfung einmal anfechten, dafür so viele Aufgaben wie nötig.",
     ),
     deadline="Sie können bis {date} anfechten.",
+    no_deadline="Ihre Lehrperson sagt Ihnen, bis wann Sie anfechten können.",
     too_late="Die Frist war am {date}. Sie können die Datei noch erstellen, aber Ihre "
     "Lehrperson entscheidet, ob sie zählt.",
     contest="Anfechten",

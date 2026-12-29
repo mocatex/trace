@@ -14,6 +14,8 @@ import { formatDate, parseDateText } from "@/format";
 
 defineProps<{ disabled?: boolean }>();
 const model = defineModel<string>({ required: true });
+/** The text is no date (yet); for forms where the date is optional. */
+const unreadable = defineModel<boolean>("unreadable", { default: false });
 
 const { t, locale } = useI18n();
 
@@ -36,7 +38,9 @@ watch(model, (isoDate) => {
 
 // While typing: the date as soon as the text is one; "" otherwise.
 watch(text, (typed) => {
-    model.value = parseDateText(typed) ?? "";
+    const isoDate: string | undefined = parseDateText(typed);
+    model.value = isoDate ?? "";
+    unreadable.value = typed.trim() !== "" && isoDate === undefined;
 });
 
 /** On leaving the field: tidy up a date ("22.12.26" → "22.12.2026"), mark anything else. */

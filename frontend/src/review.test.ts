@@ -69,6 +69,7 @@ function review(states: Record<number, ReviewItem["state"]> = {}): Review {
             exercise(2, [answer(21, 1), answer(22, 2)]),
         ],
         regrades: [],
+        grading: [],
         copies: [],
         absent: [],
     };
@@ -165,10 +166,11 @@ describe("reviewProgress", () => {
                 e.exercise_id === 1 ? { ...e, cohort: "to_do" } : e,
             ),
             regrades: [{ exercise_id: 1, job: { id: 9, status: "running" } as Job }],
+            grading: [],
         };
 
         const progress = reviewProgress(regraded);
-        expect(progress).toMatchObject({ regrading: 1, outOfDate: 0 }); // it's on its way
+        expect(progress).toMatchObject({ grading: 1, outOfDate: 0 }); // it's on its way
         expect(reviewDone({ ...progress, checked: progress.answers })).toBe(false);
         expect(nextOpen(reviewStops(regraded), regraded)).toBe(22);
     });
@@ -181,6 +183,7 @@ describe("reviewProgress", () => {
                 exercise(2, [answer(21, 1, { state: "stale", own: true })], { cohort: "to_do" }),
             ],
             regrades: [],
+            grading: [],
             copies: [],
             absent: [],
         });
@@ -193,6 +196,28 @@ describe("reviewProgress", () => {
 function cellOf(changes: Partial<AnswerResult>, state?: ReviewItem["state"]): string {
     return cellState(answer(11, 1, changes), state && item(11, state));
 }
+
+const withOwnPoints = (changes: Partial<Review>): Review => ({
+    ...review({}),
+    items: [item(11, "overridden")],
+    ...changes,
+});
+
+describe("reviewDone", () => {
+    const own = [answer(11, 1, { state: "stale", own: true })];
+    it("waits for a comparison held up by an answer with own points", () => {
+        const waiting = withOwnPoints({ exercises: [exercise(1, own, { cohort: "waiting" })] });
+        expect(reviewProgress(waiting).outOfDate).toBe(1);
+        expect(reviewDone(reviewProgress(waiting))).toBe(false);
+    });
+
+    it("waits for an answer still being graded again", () => {
+        const settled = { exercises: [exercise(1, own, { cohort: "off" })] };
+        expect(reviewDone(reviewProgress(withOwnPoints(settled)))).toBe(true);
+        const grading = [{ id: 9, status: "running" } as Job];
+        expect(reviewDone(reviewProgress(withOwnPoints({ ...settled, grading })))).toBe(false);
+    });
+});
 
 describe("cellState", () => {
     it("tells how the points came about", () => {

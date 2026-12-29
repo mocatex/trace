@@ -3,6 +3,8 @@
 {% if deadline is not none %}
 <p data-in-time><strong>{{ t.deadline.format(date=deadline) }}</strong></p>
 <p class="late" data-late hidden>{{ t.too_late.format(date=deadline) }}</p>
+{% else %}
+<p>{{ t.no_deadline }}</p>
 {% endif %}
 {% endmacro %}
 {# An exercise's checkbox and reason: at the exercise and in the panel, kept alike by the script. #}
@@ -23,7 +25,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <meta name="robots" content="noindex">
-<title>{{ report.exam_title }} · {{ report.student }}</title>
+<title>{{ report.student }} · {{ report.exam_title }}</title>
 <style>
 {% include "report.css" %}
 {{ code_styles }}

@@ -101,6 +101,7 @@ function review(
             },
         ],
         regrades: [],
+        grading: [],
         copies: [],
         absent: [],
     };
@@ -314,6 +315,7 @@ describe("ReviewPanel", () => {
             const running: Review = {
                 ...review({}, { cohort: "to_do" }),
                 regrades: [{ exercise_id: 5, job: job({}) }],
+                grading: [],
             };
             vi.mocked(regradeExercise).mockResolvedValue(running);
             const answers: ((found: Job) => void)[] = [];

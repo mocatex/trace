@@ -19,7 +19,7 @@ const DRAWN = { ...SCANNED, exercises_without_region: 0, forms_without_name_box:
 const MATCHED = { ...DRAWN, copies_without_student: 0, students_missing: 0 };
 
 function exam(status: ExamStatus, progress = NOTHING, isEvaluation = false): StepsOf {
-    return { status, progress, is_evaluation: isEvaluation };
+    return { status, progress, is_evaluation: isEvaluation, review_done: false };
 }
 
 function states(of: StepsOf): StepState[] {
@@ -74,6 +74,13 @@ describe("currentStep", () => {
 });
 
 describe("stepState", () => {
+    it("ticks the review once everything in it is checked, before the release", () => {
+        const checked: StepsOf = { ...exam("review", MATCHED), review_done: true };
+        expect(currentStep(checked)).toBe("reports");
+        expect(states(checked)).toEqual([...Array<string>(6).fill("done"), "current"]);
+        expect(states(exam("review", MATCHED)).slice(-2)).toEqual(["current", "later"]);
+    });
+
     it("marks the steps before the current one as done", () => {
         expect(states(exam("setup"))).toEqual(["current", ...Array<string>(6).fill("later")]);
         expect(states(exam("released"))).toEqual([...Array<string>(6).fill("done"), "current"]);

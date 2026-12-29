@@ -23,7 +23,8 @@ ALLOWED: dict[ExamStatus, frozenset[ExamStatus]] = {
     ExamStatus.GRADING: frozenset({ExamStatus.INGEST, ExamStatus.REVIEW}),  # back: late scans
     # Back to grading after a rubric change, or to ingest for a late submission.
     ExamStatus.REVIEW: frozenset({ExamStatus.INGEST, ExamStatus.GRADING, ExamStatus.RELEASED}),
-    ExamStatus.RELEASED: frozenset({ExamStatus.FINAL}),  # reports are out: no way back
+    # Back to the review only while no report was sent (services/release.py).
+    ExamStatus.RELEASED: frozenset({ExamStatus.REVIEW, ExamStatus.FINAL}),
     ExamStatus.FINAL: frozenset(),
 }
 

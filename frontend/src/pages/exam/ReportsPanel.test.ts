@@ -2,19 +2,30 @@ import UApp from "@nuxt/ui/components/App.vue";
 import ui from "@nuxt/ui/vue-plugin";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref, shallowRef } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
-import { fetchReports, setReportTexts, type ReportCopy } from "@/api/reports";
+import {
+    fetchReports,
+    releaseExam,
+    setReportSent,
+    setReportTexts,
+    type ReportCopy,
+    type Reports,
+} from "@/api/reports";
+import type { Resource } from "@/composables/useResource";
 import { i18n } from "@/i18n";
 
+import { EXAM_KEY } from "./examContext";
 import ReportsPanel from "./ReportsPanel.vue";
 
 vi.mock("@/api/reports", async (original) => ({
     ...(await original()),
     fetchReports: vi.fn(),
     setReportTexts: vi.fn(),
+    releaseExam: vi.fn(),
+    setReportSent: vi.fn(),
 }));
 
 function copy(id: number, lastName: string, changes: Partial<ReportCopy> = {}): ReportCopy {
@@ -27,6 +38,7 @@ function copy(id: number, lastName: string, changes: Partial<ReportCopy> = {}): 
         max_points: 10,
         missing: 0,
         mark: 4.75,
+        report: null,
         ...changes,
     };
 }
@@ -35,16 +47,39 @@ let wrapper: VueWrapper;
 
 const DEFAULT = "Upload it in Teams.";
 
-async function show(copies: ReportCopy[], message = ""): Promise<void> {
-    vi.mocked(fetchReports).mockResolvedValue({ message, hand_in: DEFAULT, copies });
+function found(copies: ReportCopy[], changes: Partial<Reports> = {}): Reports {
+    return { released_at: null, deadline: null, message: "", hand_in: DEFAULT, copies, ...changes };
+}
+
+const reload = vi.fn(() => Promise.resolve());
+
+async function show(
+    copies: ReportCopy[],
+    { reviewDone = false, ...changes }: Partial<Reports> & { reviewDone?: boolean } = {},
+): Promise<void> {
+    vi.mocked(fetchReports).mockResolvedValue(found(copies, changes));
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: "/", component: { render: () => null } }],
+        routes: [{ path: "/:any(.*)*", component: { render: () => null } }],
     });
-    const exam = { id: 3 } as unknown as Exam;
+    const exam = {
+        id: 3,
+        status: changes.released_at ? "released" : "review",
+        review_done: reviewDone,
+        course: { school_class: { archived_at: null }, module: { archived_at: null } },
+    } as unknown as Exam;
+    const resource: Resource<Exam> = {
+        data: shallowRef(exam),
+        error: ref(null),
+        loading: ref(false),
+        reload,
+    };
     wrapper = mount(
         defineComponent(() => () => h(UApp, () => h(ReportsPanel, { exam }))),
-        { global: { plugins: [i18n, ui, router] }, attachTo: document.body },
+        {
+            global: { plugins: [i18n, ui, router], provide: { [EXAM_KEY as symbol]: resource } },
+            attachTo: document.body,
+        },
     );
     await flushPromises();
 }
@@ -60,11 +95,7 @@ const frame = (): HTMLIFrameElement | null => document.querySelector("iframe");
 
 beforeEach(() => {
     vi.mocked(setReportTexts).mockImplementation((_, texts) =>
-        Promise.resolve({
-            message: texts.message,
-            hand_in: texts.hand_in || DEFAULT,
-            copies: [],
-        }),
+        Promise.resolve(found([], { message: texts.message, hand_in: texts.hand_in || DEFAULT })),
     );
 });
 
@@ -89,7 +120,7 @@ describe("ReportsPanel", () => {
     });
 
     it("saves the message before it shows a report with it", async () => {
-        await show([copy(1, "Muster")], "Old");
+        await show([copy(1, "Muster")], { message: "Old" });
         const field = wrapper.get<HTMLTextAreaElement>("textarea");
         expect(field.element.value).toBe("Old");
         await field.setValue(" Well done! ");
@@ -126,5 +157,99 @@ describe("ReportsPanel", () => {
         expect(frame()?.getAttribute("src")).toBe("/api/copies/1/report");
         expect(document.querySelector("[data-next]")?.hasAttribute("disabled")).toBe(true);
         expect(setReportTexts).not.toHaveBeenCalled();
+    });
+});
+
+function sentCopy(id: number, lastName: string, sentAt: string | null): ReportCopy {
+    const report = { file_name: `${lastName}_Kim.html`, file_deadline: null, sent_at: sentAt };
+    return copy(id, lastName, { report });
+}
+
+const RELEASED = "2026-12-29T10:00:00Z";
+const has = (selector: string): boolean => wrapper.find(selector).exists();
+
+const typeDate = async (text: string): Promise<void> => {
+    const field = document.querySelector<HTMLInputElement>("[role='dialog'] input");
+    if (!field) {
+        throw new Error("no date field");
+    }
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+};
+
+describe("the release", () => {
+    it("waits for the review", async () => {
+        await show([copy(1, "Muster")]);
+        expect(has("[data-release-button]")).toBe(false);
+        expect(has("[data-to-review]")).toBe(true);
+        expect(has("[data-download], [data-sent]")).toBe(false);
+    });
+
+    it("goes ahead without a deadline, and loads the exam again", async () => {
+        const after: Reports = found([sentCopy(1, "Muster", null)], { released_at: RELEASED });
+        vi.mocked(releaseExam).mockResolvedValue(after);
+        await show([copy(1, "Muster")], { reviewDone: true });
+        reload.mockClear();
+        await wrapper.get("[data-release-button]").trigger("click");
+        await flushPromises();
+        document.querySelector<HTMLElement>("[data-confirm-deadline]")?.click();
+        await vi.waitFor(() => {
+            expect(releaseExam).toHaveBeenCalledExactlyOnceWith(3, null);
+        });
+        await flushPromises();
+        expect(reload).toHaveBeenCalledOnce();
+        expect(has("[data-text]")).toBe(false);
+        expect(wrapper.get("[data-download='1']").attributes("href")).toBe(
+            "/api/copies/1/report?download=true",
+        );
+    });
+
+    it("takes a typed date as the deadline, but nothing that isn't one", async () => {
+        const after: Reports = found([sentCopy(1, "Muster", null)], { released_at: RELEASED });
+        vi.mocked(releaseExam).mockResolvedValue(after);
+        await show([copy(1, "Muster")], { reviewDone: true });
+        await wrapper.get("[data-release-button]").trigger("click");
+        await flushPromises();
+        const confirm = document.querySelector<HTMLButtonElement>("[data-confirm-deadline]");
+        for (const wrong of ["soon", "15.01.2020"]) {
+            await typeDate(wrong);
+            expect(confirm?.disabled).toBe(true);
+        }
+        await typeDate("15.01.2099");
+        expect(confirm?.disabled).toBe(false);
+        confirm?.click();
+        await vi.waitFor(() => {
+            expect(releaseExam).toHaveBeenCalledExactlyOnceWith(3, "2099-01-15");
+        });
+    });
+
+    it("doesn't go ahead if the teacher's text couldn't be saved", async () => {
+        vi.mocked(setReportTexts).mockRejectedValue(new Error("offline"));
+        await show([copy(1, "Muster")], { reviewDone: true });
+        await wrapper.get("[data-text='message']").setValue("Well done!");
+        await wrapper.get("[data-release-button]").trigger("click");
+        await flushPromises();
+        expect(document.querySelector("[data-confirm-deadline]")).toBeNull();
+    });
+
+    it("ticks off what was sent; then it can't be taken back", async () => {
+        const other: ReportCopy = sentCopy(2, "Ammann", null);
+        await show([sentCopy(1, "Muster", null), other], { released_at: RELEASED });
+        expect(has("[data-take-back]")).toBe(true);
+        vi.mocked(setReportSent).mockResolvedValue(
+            found([sentCopy(1, "Muster", RELEASED), other], { released_at: RELEASED }),
+        );
+        await wrapper.get("[data-sent='1']").trigger("click");
+        await flushPromises();
+        expect(setReportSent).toHaveBeenCalledExactlyOnceWith(1, true);
+        expect(wrapper.get("[data-sent-progress]").text()).toBe("1 of 2 sent");
+        expect(has("[data-take-back]")).toBe(false);
+    });
+
+    it("names those whose report doesn't have the deadline", async () => {
+        const copies = [sentCopy(1, "Muster", RELEASED), sentCopy(2, "Ammann", null)];
+        await show(copies, { released_at: RELEASED, deadline: "2027-01-15" });
+        expect(wrapper.get("[data-outdated]").text()).toContain("Muster Kim already has");
     });
 });

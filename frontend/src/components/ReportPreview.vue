@@ -8,7 +8,11 @@ import { useI18n } from "vue-i18n";
 
 import { reportUrl } from "@/api/reports";
 
-const props = defineProps<{ reports: readonly { copyId: number; name: string }[] }>();
+const props = defineProps<{
+    reports: readonly { copyId: number; name: string }[];
+    /** The reports are out: shown as the students get them. */
+    released: boolean;
+}>();
 /** The copy whose report is shown; undefined: closed. */
 const shown = defineModel<number | undefined>({ required: true });
 
@@ -36,7 +40,7 @@ function go(step: number): void {
     <USlideover
         v-model:open="open"
         :title="reports[index]?.name ?? ''"
-        :description="t('reports.previewHint')"
+        :description="t(released ? 'reports.releasedHint' : 'reports.previewHint')"
         :ui="{
             content: 'sm:max-w-4xl',
             body: 'p-0 sm:p-0 flex',

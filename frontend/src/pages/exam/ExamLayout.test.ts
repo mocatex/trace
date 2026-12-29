@@ -59,6 +59,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
         empty_forms: 0,
         open_rubrics: 1,
         totals_differ: false,
+        review_done: false,
         progress: {
             copies: 0,
             uploads_not_ready: 0,

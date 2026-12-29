@@ -2,12 +2,13 @@
 it. The HTML itself is made by reports/render.py.
 
 While the exam is in the review a report is a preview, always made from the results as they are
-now.
+now; the release makes the files (services/release.py).
 """
 
 import io
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
@@ -16,7 +17,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from trace_app.db.engine import end_transaction
-from trace_app.db.models.exam import Exam, ExamForm, Exercise, RubricVersion
+from trace_app.db.models.exam import Exam, Exercise, RubricVersion
 from trace_app.db.models.scan import Submission
 from trace_app.domain import markdown
 from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, as_language
@@ -75,6 +76,10 @@ def report_copies(session: Session, exam: Exam) -> list[ReportCopy]:
     ]
 
 
+def hand_in_of(exam: Exam) -> str:
+    return exam.hand_in_hint or default_hand_in(exam)
+
+
 def default_hand_in(exam: Exam) -> str:
     """Where the veto file goes, unless the teacher words it differently."""
     settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
@@ -101,61 +106,103 @@ def set_texts(session: Session, exam_id: int, message: str, hand_in: str) -> Exa
     return exam
 
 
-def preview(session: Session, data_dir: DataDir, copy_id: int) -> str:
-    """The copy's report as HTML, as it would be now. 409 `exam_not_in_review`."""
+def exam_of_copy(session: Session, copy_id: int) -> Exam:
+    """404 also for a copy whose variant isn't chosen yet: it has no answers."""
     copy: Submission | None = session.get(entity=Submission, ident=copy_id)
     if copy is None or copy.form_id is None:
         raise NotFoundError(what="copy", id=copy_id)
-    exam: Exam = get_exam(session, copy.exam_id)
+    return get_exam(session, copy.exam_id)
+
+
+def preview(session: Session, data_dir: DataDir, copy_id: int) -> str:
+    """The copy's report as HTML, as it would be now. 409 `exam_not_in_review`."""
+    exam: Exam = exam_of_copy(session, copy_id)
     if exam.is_evaluation or ExamStatus(exam.status) != ExamStatus.REVIEW:
         raise ConflictError(
             code="exam_not_in_review",
             message=f"Exam {exam.exam_code} isn't in the review",
             ids=[exam.id],
         )
-    return render(_report(session, data_dir, exam, copy.id, copy.form_id))
+    [(_, html)] = make_reports(session, data_dir, exam, {copy_id: None})
+    return html
 
 
-def _report(session: Session, data_dir: DataDir, exam: Exam, copy_id: int, form_id: int) -> Report:
-    answers: dict[int, list[AnswerResult]] = {
-        exercise_id: [r for r in results if r.answer.sheet.submission_id == copy_id]
-        for exercise_id, results in answers_by_exercise(session, exam).items()
-    }
+@dataclass(frozen=True)
+class _Draft:
+    """A report whose answer pictures aren't cut yet: that takes a moment and needs no
+    database."""
+
+    copy_id: int
+    report: Report
+    parts: list[Sequence[Part]]
+    """By exercise, as in the report."""
+
+
+def make_reports(
+    session: Session, data_dir: DataDir, exam: Exam, contests: Mapping[int, Contest | None]
+) -> Iterator[tuple[int, str]]:
+    """The HTML of these copies' reports, with their copy ids; None instead of a contest form:
+    a preview. Reads everything first and ends the session's transaction."""
+    drafts: list[_Draft] = _drafts(session, data_dir, exam, contests)
+    end_transaction(session)
+
+    def finish(draft: _Draft) -> tuple[int, str]:
+        exercises: list[ReportExercise] = [
+            replace(exercise, pictures=[_picture(data_dir, part) for part in parts])
+            for exercise, parts in zip(draft.report.exercises, draft.parts, strict=True)
+        ]
+        return draft.copy_id, render(replace(draft.report, exercises=exercises))
+
+    with ThreadPoolExecutor(max_workers=min(4, len(drafts) or 1)) as pool:
+        yield from pool.map(finish, drafts)
+
+
+def _drafts(
+    session: Session, data_dir: DataDir, exam: Exam, contests: Mapping[int, Contest | None]
+) -> list[_Draft]:
+    answers: dict[int, list[AnswerResult]] = answers_by_exercise(session, exam)
     settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
     scale: GradeScaleSettings = GradeScaleSettings.model_validate(obj=exam.grade_scale)
-    form: ExamForm = session.get_one(entity=ExamForm, ident=form_id)
-    [total] = copy_totals(exam, answers)
-    results: list[tuple[Exercise, AnswerResult]] = [
-        (exercise, result) for exercise in form.exercises for result in answers[exercise.id]
-    ]
-    rubrics: dict[int, Rubric] = _rubrics(session, [r for _, r in results])
-    student = results[0][1].student
+    variants: dict[int, str | None] = _variants(exam)
     course = exam.course
-    report = Report(
-        language=as_language(exam.language),
-        address=settings.address,
-        student=f"{student.first_name} {student.last_name}" if student is not None else "",
-        exam_title=exam.title,
-        exam_date=exam.exam_date,
-        exam_code=exam.exam_code,
-        course=f"{course.module.code} · {course.school_class.name}",
-        variant=_variants(exam)[form.exercises[0].id],
-        message=exam.report_message,
-        points=total.points,
-        max_points=total.max_points,
-        top_points=scale.points_for_top_mark or total.max_points,
-        mark=total.mark,
-        exercises=[
-            _exercise(data_dir, exercise, result, rubrics, settings.show_sample_solution)
-            for exercise, result in results
-        ],
-        contest=Contest(
-            token=PREVIEW_TOKEN, hand_in=exam.hand_in_hint or default_hand_in(exam), deadline=None
-        ),
-        preview=True,
-    )
-    end_transaction(session)  # nothing more to read; making the HTML takes a moment
-    return report
+    exercises: list[Exercise] = [e for form in exam.forms for e in form.exercises]
+    by_copy: dict[int, list[tuple[Exercise, AnswerResult]]] = {}
+    for exercise in exercises:
+        for result in answers.get(exercise.id, []):
+            by_copy.setdefault(result.answer.sheet.submission_id, []).append((exercise, result))
+    rubrics: dict[int, Rubric] = _rubrics(session, [r for c in contests for _, r in by_copy[c]])
+    texts: dict[int, _Texts] = {
+        exercise.id: _texts(data_dir, exercise, settings.show_sample_solution)
+        for exercise in {e.id: e for c in contests for e, _ in by_copy[c]}.values()
+    }
+    drafts: list[_Draft] = []
+    for total in copy_totals(exam, answers):
+        if total.copy_id not in contests:
+            continue
+        contest: Contest | None = contests[total.copy_id]
+        results: list[tuple[Exercise, AnswerResult]] = by_copy[total.copy_id]
+        student = results[0][1].student
+        report = Report(
+            language=as_language(exam.language),
+            address=settings.address,
+            student=f"{student.first_name} {student.last_name}" if student is not None else "",
+            exam_title=exam.title,
+            exam_date=exam.exam_date,
+            exam_code=exam.exam_code,
+            course=f"{course.module.code} · {course.school_class.name}",
+            variant=variants[results[0][0].id],
+            message=exam.report_message,
+            points=total.points,
+            max_points=total.max_points,
+            top_points=scale.points_for_top_mark or total.max_points,
+            mark=total.mark,
+            exercises=[_exercise(e, r, rubrics, texts[e.id]) for e, r in results],
+            contest=contest or Contest(PREVIEW_TOKEN, hand_in_of(exam), deadline=None),
+            preview=contest is None,
+        )
+        parts: list[Sequence[Part]] = [result.answer.parts for _, result in results]
+        drafts.append(_Draft(total.copy_id, report, parts))
+    return drafts
 
 
 def _variants(exam: Exam) -> dict[int, str | None]:
@@ -175,30 +222,41 @@ def _rubrics(session: Session, results: list[AnswerResult]) -> dict[int, Rubric]
     }
 
 
-def _exercise(
-    data_dir: DataDir,
-    exercise: Exercise,
-    result: AnswerResult,
-    rubrics: Mapping[int, Rubric],
-    with_solution: bool,
-) -> ReportExercise:
-    """The teacher's own points, else the AI's; nothing of a result that doesn't count (out of
-    date, or to grade by hand)."""
-    points: Decimal | None = result.counting_points
-    given = (result.own or result.grade) if points is not None else None
+@dataclass(frozen=True)
+class _Texts:
+    """An exercise's texts as HTML, the same in every report."""
+
+    task: str
+    solution: str | None
+
+
+def _texts(data_dir: DataDir, exercise: Exercise, with_solution: bool) -> _Texts:
     figures: dict[str, FigureImage] = _figures(data_dir, exercise)
     task: str = "\n\n".join(
         [exercise.task, *(f"![](figure:{name})" for name in exercise.unplaced_figure_names)]
     )
-    return ReportExercise(
-        id=exercise.id,
-        label=exercise.label,
-        title=exercise.title,
+    return _Texts(
         task=markdown.to_html(text=task, figures=figures) if task.strip() else "",
         solution=markdown.to_html(text=exercise.sample_solution, figures=figures)
         if with_solution and exercise.sample_solution.strip()
         else None,
-        pictures=[_picture(data_dir, part) for part in result.answer.parts],
+    )
+
+
+def _exercise(
+    exercise: Exercise, result: AnswerResult, rubrics: Mapping[int, Rubric], texts: _Texts
+) -> ReportExercise:
+    """The teacher's own points, else the AI's; nothing of a result that doesn't count (out of
+    date, or to grade by hand). Its pictures come later (`make_reports`)."""
+    points: Decimal | None = result.counting_points
+    given = (result.own or result.grade) if points is not None else None
+    return ReportExercise(
+        id=exercise.id,
+        label=exercise.label,
+        title=exercise.title,
+        task=texts.task,
+        solution=texts.solution,
+        pictures=[],
         blank=result.own is None and result.state == "blank",
         transcription=result.grade.transcription
         if result.own is None and result.state == "graded" and result.grade is not None

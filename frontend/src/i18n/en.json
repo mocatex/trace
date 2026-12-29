@@ -1056,7 +1056,10 @@
         "criterion_unknown": "The rubric doesn't have this criterion any more. Load the page again.",
         "nobody_gains": "All of these answers already have full points there.",
         "points_replaced": "An answer has other points since, so this can't be taken back.",
-        "late_exam_not_possible": "A late exam is possible from the start of the scans until the reports are out."
+        "late_exam_not_possible": "A late exam is possible from the start of the scans until the reports are out.",
+        "review_not_done": "The review isn't done yet: something in it still has to be checked.",
+        "exam_not_released": "This only works once the reports are released.",
+        "reports_sent": "Some reports are already ticked off as sent, so the release can't be taken back."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1668,7 +1671,10 @@
         "seen": "Seen",
         "approveOwn": "Points are right",
         "table": "Table",
-        "view": "How the review is shown"
+        "view": "How the review is shown",
+        "released": "Read-only: the reports are out.",
+        "toReports": "To the reports",
+        "stillGrading": "Still being graded"
     },
     "notes": {
         "gradeAgain": "Grade again",
@@ -1799,6 +1805,43 @@
         "previewHint": "Preview: not released yet",
         "newTab": "Open in a new tab",
         "previous": "Previous student",
-        "next": "Next student"
+        "next": "Next student",
+        "ready": "Ready to release",
+        "readyHelp": "The review is done. After the release the results are fixed, and every student has a file to send.",
+        "reviewOpen": "The review isn't done yet",
+        "reviewOpenHelp": "The reports can go out once everything in the review is checked. Until then you can look at previews here.",
+        "toReview": "To the review",
+        "release": "Release reports",
+        "releaseTitle": "Release {n} report? | Release {n} reports?",
+        "releaseHelp": "Points and texts can't change after this. TRACE makes a file per student and sends nothing: you do that. You can take the release back until you tick off the first report as sent.",
+        "releaseConfirm": "Release",
+        "releaseDone": "Reports released",
+        "deadline": "Last day to contest",
+        "deadlineHelp": "Leave it empty if you don't know it yet. You can set it later.",
+        "deadlineUnreadable": "This isn't a date. Example: 15.01.2027",
+        "deadlinePast": "This day has passed.",
+        "deadlineTitle": "Deadline for contesting",
+        "deadlineLater": "The date goes into all reports not ticked off as sent. Reports you have sent don't change.",
+        "deadlineDone": "Deadline saved",
+        "deadlineIs": "Students can contest until {date}",
+        "noDeadline": "No deadline for contesting yet",
+        "setDeadline": "Set a deadline",
+        "otherDeadline": "{names} already has a report that doesn't say this yet. Please tell them yourself. | {n} students already have a report that doesn't say this yet: {names}. Please tell them yourself.",
+        "takeBack": "Take the release back",
+        "takeBackTitle": "Take the release back?",
+        "takeBackHelp": "The exam goes back to the review and the report files are deleted. The next release makes new ones. Don't use files you have downloaded already.",
+        "takeBackDone": "The exam is in the review again",
+        "sentProgress": "{n} of {of} sent",
+        "allSent": "All reports sent",
+        "releasedAt": "released on {when}",
+        "sent": "Sent",
+        "sentTo": "Report sent to {name}",
+        "sendInfo": "Send each student their own file, e.g. as a Teams message, and tick it off here. The file names start with the student's name.",
+        "open": "Open",
+        "openOf": "Open the report for {name}",
+        "download": "File",
+        "downloadOf": "Download the report for {name}",
+        "downloadAll": "Download all (ZIP)",
+        "releasedHint": "As the student gets it"
     }
 }

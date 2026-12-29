@@ -159,16 +159,19 @@ export interface ReviewProgress {
     seen: number;
     /** Answers to grade (again) and exercises to compare (again), on the Grading step. */
     outOfDate: number;
-    /** Exercises being graded again from here. */
-    regrading: number;
+    /** What is still bringing new grades: an exercise or an answer graded again, a run. */
+    grading: number;
 }
 
-/** Answers of the exercise to grade (again), and its comparison if it has to be made again. */
+/** Answers of the exercise to grade (again), and its comparison if it has to be made again: also
+ * when it only waits for the new grade of an answer that has own points. */
 function outOfDateIn(exercise: ExerciseAnswers): number {
     const answers = exercise.answers.filter(
         (a) => !a.own && (a.state === "stale" || a.state === "open"),
     );
-    return answers.length + (exercise.cohort === "to_do" ? 1 : 0);
+    const compare: boolean =
+        exercise.cohort === "to_do" || (exercise.cohort === "waiting" && answers.length === 0);
+    return answers.length + (compare ? 1 : 0);
 }
 
 /** Everything there was to check for the exercise is checked; false if there was nothing. */
@@ -192,7 +195,7 @@ export function reviewProgress(review: Review): ReviewProgress {
         observations: observations.length,
         seen: observations.filter((o) => o.acknowledged_at !== null).length,
         outOfDate: settled.reduce((sum, exercise) => sum + outOfDateIn(exercise), 0),
-        regrading: review.exercises.length - settled.length,
+        grading: review.exercises.length - settled.length + review.grading.length,
     };
 }
 
@@ -201,7 +204,7 @@ export function reviewDone(progress: ReviewProgress): boolean {
         progress.checked === progress.answers &&
         progress.seen === progress.observations &&
         progress.outOfDate === 0 &&
-        progress.regrading === 0
+        progress.grading === 0
     );
 }
 

@@ -60,6 +60,10 @@ class DataDir:
     def import_file(self, import_id: int, number: int, extension: str) -> Path:
         return self.import_folder(import_id) / f"{number}.{extension}"
 
+    def provisional_reports(self, exam_code: str) -> Path:
+        """An exam's student reports after the release, one HTML file per student."""
+        return self.root / "reports" / exam_code / "provisional"
+
     @property
     def models(self) -> Path:
         """Downloaded models: the name reader's, downloaded on first use."""

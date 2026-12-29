@@ -14,7 +14,7 @@ import AnswerResultPanel from "@/components/AnswerResultPanel.vue";
 import ResultGrid from "@/components/ResultGrid.vue";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { formsInUse } from "@/examState";
+import { formsInUse, resultsFixed } from "@/examState";
 import { errorMessage } from "@/i18n";
 import type { Reviewing, Stop } from "@/review";
 
@@ -245,6 +245,7 @@ function share(result: ExerciseResult): number {
             v-model:stop="openSheet"
             :order="order"
             :reviewing="reviewing"
+            :locked="resultsFixed(exam)"
             @changed="panelChanged"
             @reviewed="(found) => (review.data.value = found)"
         />

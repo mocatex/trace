@@ -23,7 +23,52 @@ export function setReportTexts(examId: number, texts: ReportTexts): Promise<Repo
     );
 }
 
-/** A copy's report as a page of its own, as it would be now. */
+/** Fixes the results and makes everyone's report. `deadline`: the last day to contest, as
+ * "2027-01-15"; null: not known yet. */
+export function releaseExam(examId: number, deadline: string | null): Promise<Reports> {
+    return send(
+        api.POST("/api/exams/{exam_id}/release", {
+            params: { path: { exam_id: examId } },
+            body: { deadline },
+        }),
+    );
+}
+
+/** Back to the review; only while no report is ticked as sent. */
+export function takeReleaseBack(examId: number): Promise<Reports> {
+    return send(
+        api.DELETE("/api/exams/{exam_id}/release", { params: { path: { exam_id: examId } } }),
+    );
+}
+
+export function setDeadline(examId: number, deadline: string | null): Promise<Reports> {
+    return send(
+        api.PUT("/api/exams/{exam_id}/deadline", {
+            params: { path: { exam_id: examId } },
+            body: { deadline },
+        }),
+    );
+}
+
+export function setReportSent(copyId: number, sent: boolean): Promise<Reports> {
+    return send(
+        api.PUT("/api/copies/{copy_id}/report/sent", {
+            params: { path: { copy_id: copyId } },
+            body: { sent },
+        }),
+    );
+}
+
+/** A copy's report as a page of its own: as the student gets it, or a preview before that. */
 export function reportUrl(copyId: number): string {
     return `/api/copies/${String(copyId)}/report`;
+}
+
+/** The file to send. */
+export function reportFileUrl(copyId: number): string {
+    return `${reportUrl(copyId)}?download=true`;
+}
+
+export function reportsZipUrl(examId: number): string {
+    return `/api/exams/${String(examId)}/reports.zip`;
 }

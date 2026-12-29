@@ -20,6 +20,7 @@ from trace_app.db.models.grading import AIGrade, LLMCall
 from trace_app.db.models.job import Job
 from trace_app.db.models.name_reading import NameReading
 from trace_app.db.models.region import Region
+from trace_app.db.models.report import Report
 from trace_app.db.models.review import HumanGrade, ReviewItem
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import SchoolClass, Student
@@ -48,6 +49,7 @@ __all__: list[str] = [
     "Page",
     "ReferencePoints",
     "Region",
+    "Report",
     "ReviewItem",
     "RubricVersion",
     "SchoolClass",

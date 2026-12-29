@@ -41,6 +41,8 @@ const props = defineProps<{
     order: Stop[];
     /** The exam is being reviewed: what is shown can be decided on. */
     reviewing?: Reviewing;
+    /** The reports are out: nothing can change any more. */
+    locked?: boolean;
 }>();
 /** What is shown; undefined: the panel is closed. */
 const stop = defineModel<Stop | undefined>("stop");
@@ -88,6 +90,7 @@ watch(detail.data, (found) => {
 /** Blank answers aren't sent to the AI. */
 const canRegrade = computed<boolean>(
     () =>
+        !props.locked &&
         detail.data.value != null &&
         detail.data.value.answer.state !== "blank" &&
         !isRegrading(detail.data.value),
@@ -438,6 +441,7 @@ const whoseLine = computed<string>(() => {
                                 v-model:editing="editingNote"
                                 :detail="detail.data.value"
                                 :sending="sending"
+                                :locked="locked"
                                 @send="(note) => detail.data.value && send(detail.data.value, note)"
                                 @remove="detail.data.value && removeNote(detail.data.value)"
                             />

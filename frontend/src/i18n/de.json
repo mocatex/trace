@@ -1056,7 +1056,10 @@
         "criterion_unknown": "Dieses Kriterium gibt es im Raster nicht mehr. Lade die Seite neu.",
         "nobody_gains": "Alle diese Antworten haben dort schon die volle Punktzahl.",
         "points_replaced": "Eine Antwort hat inzwischen andere Punkte, deshalb lässt sich das nicht zurücknehmen.",
-        "late_exam_not_possible": "Eine Nachprüfung ist möglich vom Start der Scans, bis die Berichte draussen sind."
+        "late_exam_not_possible": "Eine Nachprüfung ist möglich vom Start der Scans, bis die Berichte draussen sind.",
+        "review_not_done": "Die Durchsicht ist noch nicht fertig: Etwas muss noch geprüft werden.",
+        "exam_not_released": "Das geht erst, wenn die Berichte freigegeben sind.",
+        "reports_sent": "Einige Berichte sind schon als verschickt abgehakt, darum lässt sich die Freigabe nicht zurücknehmen."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1668,7 +1671,10 @@
         "seen": "Gesehen",
         "approveOwn": "Punkte stimmen",
         "table": "Tabelle",
-        "view": "Darstellung der Durchsicht"
+        "view": "Darstellung der Durchsicht",
+        "released": "Nur lesen: Die Berichte sind freigegeben.",
+        "toReports": "Zu den Berichten",
+        "stillGrading": "Wird noch bewertet"
     },
     "notes": {
         "gradeAgain": "Neu bewerten",
@@ -1799,6 +1805,43 @@
         "previewHint": "Vorschau: noch nicht freigegeben",
         "newTab": "In neuem Tab öffnen",
         "previous": "Vorherige Person",
-        "next": "Nächste Person"
+        "next": "Nächste Person",
+        "ready": "Bereit zur Freigabe",
+        "readyHelp": "Die Durchsicht ist fertig. Nach der Freigabe stehen die Ergebnisse fest, und für jede Person gibt es eine Datei zum Verschicken.",
+        "reviewOpen": "Die Durchsicht ist noch nicht fertig",
+        "reviewOpenHelp": "Die Berichte können raus, sobald in der Durchsicht alles geprüft ist. Bis dahin kannst du hier Vorschauen ansehen.",
+        "toReview": "Zur Durchsicht",
+        "release": "Berichte freigeben",
+        "releaseTitle": "{n} Bericht freigeben? | {n} Berichte freigeben?",
+        "releaseHelp": "Punkte und Texte lassen sich danach nicht mehr ändern. TRACE erstellt eine Datei pro Person und verschickt nichts: Das machst du. Du kannst die Freigabe zurücknehmen, bis du den ersten Bericht als verschickt abhakst.",
+        "releaseConfirm": "Freigeben",
+        "releaseDone": "Berichte freigegeben",
+        "deadline": "Letzter Tag zum Anfechten",
+        "deadlineHelp": "Lass das Feld leer, wenn du ihn noch nicht weisst. Du kannst ihn später setzen.",
+        "deadlineUnreadable": "Das ist kein Datum. Beispiel: 15.01.2027",
+        "deadlinePast": "Dieser Tag ist schon vorbei.",
+        "deadlineTitle": "Frist zum Anfechten",
+        "deadlineLater": "Das Datum kommt in alle Berichte, die nicht als verschickt abgehakt sind. Verschickte Berichte ändern sich nicht.",
+        "deadlineDone": "Frist gespeichert",
+        "deadlineIs": "Lernende können bis {date} anfechten",
+        "noDeadline": "Noch keine Frist zum Anfechten",
+        "setDeadline": "Frist setzen",
+        "otherDeadline": "{names} hat schon einen Bericht, in dem das noch nicht steht. Bitte teile es selbst mit. | {n} Lernende haben schon einen Bericht, in dem das noch nicht steht: {names}. Bitte teile es ihnen selbst mit.",
+        "takeBack": "Freigabe zurücknehmen",
+        "takeBackTitle": "Freigabe zurücknehmen?",
+        "takeBackHelp": "Die Prüfung geht zurück in die Durchsicht, und die Dateien der Berichte werden gelöscht. Die nächste Freigabe erstellt neue. Verwende schon heruntergeladene Dateien nicht mehr.",
+        "takeBackDone": "Die Prüfung ist wieder in der Durchsicht",
+        "sentProgress": "{n} von {of} verschickt",
+        "allSent": "Alle Berichte verschickt",
+        "releasedAt": "freigegeben am {when}",
+        "sent": "Verschickt",
+        "sentTo": "Bericht an {name} verschickt",
+        "sendInfo": "Schick jeder Person ihre eigene Datei, z. B. als Nachricht in Teams, und hake sie hier ab. Die Dateinamen beginnen mit dem Namen der Person.",
+        "open": "Öffnen",
+        "openOf": "Bericht von {name} öffnen",
+        "download": "Datei",
+        "downloadOf": "Bericht von {name} herunterladen",
+        "downloadAll": "Alle herunterladen (ZIP)",
+        "releasedHint": "So bekommt ihn die Person"
     }
 }

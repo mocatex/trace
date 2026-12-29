@@ -91,6 +91,12 @@ def unfinished_jobs(session: Session, exam_id: int, type: str) -> Sequence[Job]:
     return [job for job in list_jobs(session, exam_id, active=True) if job.type == type]
 
 
+def grading_jobs(session: Session, exam_id: int) -> Sequence[Job]:
+    """The exam's jobs still on their way that can bring new grades, newest first."""
+    kinds: set[str] = {GRADE_JOB, REGRADE_JOB, REGRADE_EXERCISE_JOB}
+    return [job for job in list_jobs(session, exam_id, active=True) if job.type in kinds]
+
+
 def pause_job(session: Session, job_id: int) -> Job:
     """A running job finishes the items it has started, then pauses; a queued one pauses at
     once. 409 `job_not_pausable` otherwise."""

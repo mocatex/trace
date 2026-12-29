@@ -23,6 +23,7 @@ from trace_app.domain.points import Points
 from trace_app.domain.review import OverrideReason, ReviewReason, ReviewState
 from trace_app.services import cohort, exercise_regrades, grading_results, matching, review
 from trace_app.services.exams import get_exam
+from trace_app.services.jobs import REGRADE_EXERCISE_JOB, grading_jobs
 from trace_app.services.review import OwnPoints
 from trace_app.services.totals import copy_totals
 
@@ -51,6 +52,8 @@ class ReviewOut(BaseModel):
     """Form by form, in their order, with every answer and the AI's observations."""
     regrades: list[ExerciseRegradeOut]
     """Exercises being graded again from here."""
+    grading: list[JobOut]
+    """What else still brings grades (a single answer, a run): the review isn't done before."""
     copies: list[CopyTotalOut]
     """By copy number."""
     absent: list[StudentNameOut]
@@ -112,6 +115,11 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
                     or any(r.state == "stale" for r in answers[exercise_id])
                 )
             )
+        ],
+        grading=[
+            JobOut.model_validate(obj=job)
+            for job in grading_jobs(session, exam_id)
+            if job.type != REGRADE_EXERCISE_JOB
         ],
         copies=[CopyTotalOut.model_validate(obj=t) for t in copy_totals(exam, answers)],
         absent=[
