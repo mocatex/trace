@@ -64,8 +64,7 @@ def get_final(exam_id: int, session: SessionDep) -> FinalOut:
     return FinalOut(
         copies=[_copy_out(copy) for copy in copies],
         absent=[
-            StudentNameOut(id=s.id, last_name=s.last_name, first_name=s.first_name)
-            for s in matching.absent_students(session, exam_id)
+            StudentNameOut.model_validate(obj=s) for s in matching.absent_students(session, exam_id)
         ]
         if copies
         else [],
@@ -121,9 +120,7 @@ def _copy_out(found: FinalCopy) -> FinalCopyOut:
     total = found.copy.total
     return FinalCopyOut(
         copy_id=total.copy_id,
-        student=StudentNameOut(
-            id=student.id, last_name=student.last_name, first_name=student.first_name
-        ),
+        student=StudentNameOut.model_validate(obj=student),
         variant=found.copy.variant,
         answers=[
             FinalAnswerOut(

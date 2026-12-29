@@ -41,7 +41,13 @@ function open(stop: Stop, among: Stop[]): void {
             :title="errorMessage(review.error.value)"
         />
         <USkeleton v-else-if="!review.data.value" class="h-64 w-full" />
-        <ReviewTable v-else :forms="formsInUse(exam)" :review="review.data.value" @open="open" />
+        <ReviewTable
+            v-else
+            :forms="formsInUse(exam)"
+            :review="review.data.value"
+            @open="open"
+            @renamed="review.reload"
+        />
         <AnswerResultPanel v-model:stop="shown" :order="order" locked />
     </div>
 </template>

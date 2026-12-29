@@ -117,11 +117,7 @@ def get_gradebook(course_id: int, session: SessionDep) -> GradebookOut:
         exams=[_exam_out(exam) for exam in found.exams],
         rows=[
             GradebookRowOut(
-                student=StudentNameOut(
-                    id=row.student.id,
-                    last_name=row.student.last_name,
-                    first_name=row.student.first_name,
-                ),
+                student=StudentNameOut.model_validate(obj=row.student),
                 left=row.student.left_at is not None,
                 marks=row.marks,
                 module=ModuleMarkOut.model_validate(obj=row.module)
@@ -146,11 +142,7 @@ def get_student_marks(student_id: int, session: SessionDep) -> StudentPanelOut:
     """Their marks in every course of the class, with the reports and what they contested."""
     found = student_marks(session, student_id)
     return StudentPanelOut(
-        student=StudentNameOut(
-            id=found.student.id,
-            last_name=found.student.last_name,
-            first_name=found.student.first_name,
-        ),
+        student=StudentNameOut.model_validate(obj=found.student),
         left=found.student.left_at is not None,
         school_class=ClassRefOut.model_validate(obj=found.student.school_class),
         courses=[_course_out(c) for c in found.courses],

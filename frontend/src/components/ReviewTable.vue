@@ -11,10 +11,11 @@ import { useI18n } from "vue-i18n";
 import type { Exam } from "@/api/exams";
 import type { AnswerResult, ExerciseAnswers } from "@/api/grading";
 import type { Review } from "@/api/review";
+import MarkBadge from "@/components/MarkBadge.vue";
 import NameButton from "@/components/NameButton.vue";
 import StudentPanel from "@/components/StudentPanel.vue";
 import { useFormat } from "@/composables/useFormat";
-import { MARK_TEXT, markColor } from "@/markColors";
+import { studentName } from "@/matching";
 import { showNames, whose } from "@/results";
 import { CELL_STATES, cellState, type CellState } from "@/review";
 
@@ -105,7 +106,7 @@ const states = computed<CellState[]>(() => {
 const absent = computed<string>(() =>
     showNames.value
         ? t("reviewTable.absentNames", {
-              names: props.review.absent.map((s) => `${s.last_name} ${s.first_name}`).join(", "),
+              names: props.review.absent.map(studentName).join(", "),
           })
         : t("reviewTable.absent", { n: props.review.absent.length }, props.review.absent.length),
 );
@@ -231,15 +232,10 @@ function pointsOf({ answer, state }: Cell): string {
                                 class="px-3 py-1.5 text-end font-semibold text-highlighted"
                                 data-mark
                             >
-                                <span
+                                <MarkBadge
                                     v-if="row.result.mark !== null"
-                                    class="inline-block min-w-13 rounded-md px-2 py-0.5 text-center"
-                                    :style="{
-                                        backgroundColor: markColor(row.result.mark),
-                                        color: MARK_TEXT,
-                                    }"
-                                    >{{ row.result.mark.toFixed(2) }}</span
-                                >
+                                    :mark="row.result.mark"
+                                />
                                 <template v-else>–</template>
                             </td>
                         </tr>

@@ -41,7 +41,8 @@
         "decrease": "Weniger",
         "increase": "Mehr",
         "optional": "optional",
-        "dragToMove": "Ziehen zum Verschieben"
+        "dragToMove": "Ziehen zum Verschieben",
+        "copyFailed": "Kopieren hat nicht geklappt"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -1867,7 +1868,6 @@
         "sendInfo": "Schick jeder Person ihre eigene Datei, z. B. als Nachricht in Teams, und hake sie hier ab. Die Dateinamen beginnen mit dem Namen der Person.",
         "open": "Öffnen",
         "openOf": "Bericht von {name} öffnen",
-        "download": "Datei",
         "downloadOf": "Bericht von {name} herunterladen",
         "downloadAll": "Alle herunterladen (ZIP)",
         "releasedHint": "So bekommt ihn die Person",
@@ -1920,7 +1920,8 @@
         "compareTitle": "Bisherige Punkte zeigen?",
         "compareText": "Du siehst dann für jede Antwort die bisherigen und die neuen Punkte. Die neuen Punkte gelten ab dann und lassen sich nicht mehr korrigieren.",
         "marks": "Noten nach der Anfechtung",
-        "marksInfo": "Links die Note im ersten Bericht, rechts die neue. Die ersten Berichte ändern sich nicht."
+        "marksInfo": "Links die Note im ersten Bericht, rechts die neue. Die ersten Berichte ändern sich nicht.",
+        "folded": "{n} angefochtene Aufgabe | {n} angefochtene Aufgaben"
     },
     "final": {
         "title": "Prüfung abschliessen",
@@ -1953,8 +1954,7 @@
         "copied": {
             "points": "Punkte kopiert, nach Nachnamen sortiert",
             "mark": "Noten kopiert, nach Nachnamen sortiert"
-        },
-        "copyFailed": "Kopieren hat nicht geklappt"
+        }
     },
     "gradebook": {
         "title": "Noten",

@@ -12,6 +12,7 @@ import type { Exam } from "@/api/exams";
 import { fetchReports, reportFileUrl, type ReportCopy, type Reports } from "@/api/reports";
 import LateExamButton from "@/components/LateExamButton.vue";
 import LatePlans from "@/components/LatePlans.vue";
+import MarkBadge from "@/components/MarkBadge.vue";
 import NameButton from "@/components/NameButton.vue";
 import ReleaseCard from "@/components/ReleaseCard.vue";
 import ReportPreview from "@/components/ReportPreview.vue";
@@ -24,7 +25,7 @@ import { useRelease } from "@/composables/useRelease";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
-import { MARK_TEXT, markColor } from "@/markColors";
+import { studentName } from "@/matching";
 
 import { useExamOfPage } from "./examContext";
 
@@ -39,9 +40,7 @@ const several = computed<boolean>(
 );
 
 function nameOf(copy: ReportCopy): string {
-    return copy.student
-        ? `${copy.student.last_name} ${copy.student.first_name}`
-        : t("regions.copy", { n: copy.copy_number });
+    return copy.student ? studentName(copy.student) : t("regions.copy", { n: copy.copy_number });
 }
 
 const copies = computed<ReportCopy[]>(() =>
@@ -127,6 +126,7 @@ async function open(copyId: number): Promise<void> {
                 :can-release="inReview && out.length < copies.length"
                 :review-done="exam.review_done"
                 :released="exam.status === 'released'"
+                :final="exam.status === 'final'"
                 :busy="busy"
                 :read-only="readOnly"
                 :name-of="nameOf"
@@ -217,15 +217,7 @@ async function open(copyId: number): Promise<void> {
                                     >
                                 </td>
                                 <td class="text-end font-semibold text-highlighted">
-                                    <span
-                                        v-if="copy.mark !== null"
-                                        class="inline-block min-w-13 rounded-md px-2 py-0.5 text-center"
-                                        :style="{
-                                            backgroundColor: markColor(copy.mark),
-                                            color: MARK_TEXT,
-                                        }"
-                                        >{{ copy.mark.toFixed(2) }}</span
-                                    >
+                                    <MarkBadge v-if="copy.mark !== null" :mark="copy.mark" />
                                     <template v-else>–</template>
                                 </td>
                                 <td class="text-end whitespace-nowrap">
@@ -235,7 +227,7 @@ async function open(copyId: number): Promise<void> {
                                         color="neutral"
                                         variant="ghost"
                                         size="sm"
-                                        :label="t(copy.report ? 'reports.open' : 'reports.preview')"
+                                        :title="t(copy.report ? 'reports.open' : 'reports.preview')"
                                         :aria-label="
                                             t(
                                                 copy.report
@@ -255,7 +247,6 @@ async function open(copyId: number): Promise<void> {
                                         color="neutral"
                                         variant="ghost"
                                         size="sm"
-                                        :label="t('reports.download')"
                                         :aria-label="
                                             t('reports.downloadOf', { name: nameOf(copy) })
                                         "

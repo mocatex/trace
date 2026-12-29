@@ -41,7 +41,8 @@
         "decrease": "Less",
         "increase": "More",
         "optional": "optional",
-        "dragToMove": "Drag to move"
+        "dragToMove": "Drag to move",
+        "copyFailed": "Copying didn't work"
     },
     "classes": {
         "new": "New class",
@@ -1867,7 +1868,6 @@
         "sendInfo": "Send each student their own file, e.g. as a Teams message, and tick it off here. The file names start with the student's name.",
         "open": "Open",
         "openOf": "Open the report for {name}",
-        "download": "File",
         "downloadOf": "Download the report for {name}",
         "downloadAll": "Download all (ZIP)",
         "releasedHint": "As the student gets it",
@@ -1920,7 +1920,8 @@
         "compareTitle": "Show the points before?",
         "compareText": "You then see the old and new points of every answer. From then on the new points count and can't be corrected any more.",
         "marks": "Marks after contesting",
-        "marksInfo": "On the left the mark in the first report, on the right the new one. The first reports don't change."
+        "marksInfo": "On the left the mark in the first report, on the right the new one. The first reports don't change.",
+        "folded": "{n} contested exercise | {n} contested exercises"
     },
     "final": {
         "title": "Finish the exam",
@@ -1953,8 +1954,7 @@
         "copied": {
             "points": "Points copied, sorted by last name",
             "mark": "Marks copied, sorted by last name"
-        },
-        "copyFailed": "Copying didn't work"
+        }
     },
     "gradebook": {
         "title": "Marks",

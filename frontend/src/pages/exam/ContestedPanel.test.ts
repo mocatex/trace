@@ -280,6 +280,16 @@ describe("ContestedPanel", () => {
         expect(wrapper.find("textarea").exists()).toBe(false);
     });
 
+    it("makes room for the list once something is contested", async () => {
+        const compact = (): string | undefined =>
+            wrapper.get("[data-drop-area]").attributes("data-compact");
+        await show([]);
+        expect(compact()).toBe("false");
+        wrapper.unmount();
+        await show([item(1, 1)]);
+        expect(compact()).toBe("true");
+    });
+
     it("takes an exercise off the list after asking, but none graded again", async () => {
         await show([item(1, 1), item(2, 1, { state: "regraded" })]);
         expect(wrapper.find("[data-remove='2']").exists()).toBe(false);
@@ -294,10 +304,14 @@ describe("ContestedPanel", () => {
         expect(wrapper.findAll("[data-contested]")).toHaveLength(0);
     });
 
-    it("only shows the list once the exam is final", async () => {
+    it("folds the list once the exam is final", async () => {
         vi.mocked(fetchFinal).mockResolvedValue(FINAL);
         await show([item(1, 1)], "final");
         expect(wrapper.find("[data-drop-area]").exists()).toBe(false);
+        expect(wrapper.find("[data-contested]").exists()).toBe(false);
+        expect(text(wrapper.get("[data-fold]"))).toBe("1 contested exercise");
+        await wrapper.get("[data-fold]").trigger("click");
+        expect(wrapper.findAll("[data-contested]")).toHaveLength(1);
         expect(wrapper.find("[data-remove]").exists()).toBe(false);
     });
 
@@ -391,7 +405,7 @@ describe("ContestedPanel", () => {
         expect(wrapper.findAll("[data-final-row] th").map(text)).toEqual([
             "Berg Kim",
             "Muster Anna",
-            "Zeller KimContested",
+            "Zeller Kim",
         ]);
         expect(wrapper.findAll("[data-sent]")).toHaveLength(1);
         expect(wrapper.find("[data-finish]").exists()).toBe(false);

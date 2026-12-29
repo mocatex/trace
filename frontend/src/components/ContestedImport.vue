@@ -12,7 +12,11 @@ import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useFormat } from "@/composables/useFormat";
 import { errorMessage } from "@/i18n";
 
-const props = defineProps<{ examId: number }>();
+const props = defineProps<{
+    examId: number;
+    /** One line, once there is something to work with below. */
+    compact: boolean;
+}>();
 const emit = defineEmits<{ imported: [vetoes: Vetoes] }>();
 const { t } = useI18n();
 const format = useFormat();
@@ -181,10 +185,14 @@ const shown = computed(() =>
 <template>
     <section class="flex flex-col gap-3">
         <div
-            class="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-6 text-center transition-colors"
-            :class="
-                dropping ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-accented'
-            "
+            class="flex items-center gap-3 rounded-xl border border-dashed transition-colors"
+            :class="[
+                compact
+                    ? 'flex-wrap justify-between px-4 py-2.5 text-sm'
+                    : 'flex-col px-6 py-6 text-center',
+                dropping ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-accented',
+            ]"
+            :data-compact="compact"
             data-drop-area
             @dragover="dragOver"
             @dragleave="dropping = false"
@@ -194,6 +202,9 @@ const shown = computed(() =>
             <div class="flex flex-wrap justify-center gap-2">
                 <UButton
                     icon="i-lucide-file-input"
+                    :color="compact ? 'neutral' : 'primary'"
+                    :variant="compact ? 'outline' : 'solid'"
+                    :size="compact ? 'sm' : 'md'"
                     :label="t('contested.choose')"
                     :loading="busy"
                     @click="chooser?.click()"
@@ -201,7 +212,8 @@ const shown = computed(() =>
                 <UButton
                     icon="i-lucide-clipboard-paste"
                     color="neutral"
-                    variant="outline"
+                    :variant="compact ? 'ghost' : 'outline'"
+                    :size="compact ? 'sm' : 'md'"
                     :label="t('contested.paste')"
                     :aria-expanded="pasting"
                     data-paste
@@ -217,7 +229,11 @@ const shown = computed(() =>
                 data-chooser
                 @change="picked"
             />
-            <div v-if="pasting" class="flex w-full max-w-2xl flex-col items-end gap-2">
+            <div
+                v-if="pasting"
+                class="flex w-full flex-col items-end gap-2"
+                :class="{ 'max-w-2xl': !compact }"
+            >
                 <UTextarea
                     v-model="pasted"
                     :rows="5"

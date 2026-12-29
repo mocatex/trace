@@ -33,6 +33,7 @@ import { isRegrading, useRegrades } from "@/composables/useRegrades";
 import { useResource } from "@/composables/useResource";
 import { useReviewing, type OpenForm } from "@/composables/useReviewing";
 import { errorMessage } from "@/i18n";
+import { studentName } from "@/matching";
 import { showNames } from "@/results";
 import type { Reviewing, Stop } from "@/review";
 
@@ -306,7 +307,7 @@ const whoseLine = computed<string>(() => {
         return exerciseShown.value?.exercise.title ?? "";
     }
     return showNames.value && shown.student
-        ? `${shown.student.last_name} ${shown.student.first_name} · ${shown.pseudonym}`
+        ? `${studentName(shown.student)} · ${shown.pseudonym}`
         : shown.pseudonym;
 });
 </script>

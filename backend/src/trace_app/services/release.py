@@ -2,15 +2,8 @@
 token and, if the teacher knows it already, a deadline for contesting. The teacher sends the
 files by hand and ticks them off. A late exam after that is a release of its own: only the new
 reports are made, everything else stays (services/released.py).
-
-The database says what is in a report; its file is made from that. Results can't change any
-more after the release, so a missing file (deleted by hand, or the computer stopped meanwhile)
-is simply made again when it's needed.
 """
 
-import io
-import secrets
-import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -20,14 +13,11 @@ from typing import Final
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from trace_app.db.base import utc_now
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.report import Report
-from trace_app.db.models.scan import Submission
 from trace_app.db.models.veto import VetoItem
-from trace_app.domain.exam_settings import as_language
 from trace_app.domain.exam_status import ExamStatus
-from trace_app.domain.report_files import report_file_name
+from trace_app.domain.report_files import ReportKind
 from trace_app.reports.render import Contest
 from trace_app.services import audit, cohort
 from trace_app.services.errors import ConflictError, NotFoundError
@@ -40,12 +30,24 @@ from trace_app.services.exams import (
 )
 from trace_app.services.grading_results import answers_by_exercise
 from trace_app.services.jobs import grading_jobs
+from trace_app.services.report_store import (
+    ReportFile,
+    find_report,
+    missing_files,
+    new_reports,
+    read_files,
+    report_of_copy,
+    reports_of_kind,
+    tick,
+    write_files,
+    zipped,
+)
 from trace_app.services.reports import hand_in_of, make_reports, report_copies
 from trace_app.services.review import check_in_review, review_entries
 from trace_app.storage.data_dir import DataDir
-from trace_app.storage.files import remove_folder, write_atomic
+from trace_app.storage.files import remove_folder
 
-KIND: Final = "provisional"
+KIND: Final[ReportKind] = "provisional"
 
 
 # ---- Whether the review is done ----------------------------------------------------------------
@@ -105,14 +107,7 @@ def review_done(session: Session, exam: Exam) -> bool:
 
 def reports_of(session: Session, exam_id: int) -> list[Report]:
     """The exam's reports; none before the release."""
-    return list(
-        session.scalars(
-            select(Report)
-            .join(Submission)
-            .where(Submission.exam_id == exam_id, Report.kind == KIND)
-            .order_by(Report.file_name)
-        )
-    )
+    return reports_of_kind(session, exam_id, KIND)
 
 
 def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | None) -> None:
@@ -130,39 +125,23 @@ def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | 
     before: list[Report] = reports_of(session, exam_id)
     number: int = max((report.release for report in before), default=0) + 1
     done: set[int] = {report.submission_id for report in before}
-    names: list[str] = [report.file_name for report in before]
-    for copy in report_copies(session, exam):
-        if copy.total.copy_id in done:
-            continue
-        student = copy.result.student
-        assert student is not None  # the check before grading wants every copy matched
-        names.append(
-            report_file_name(
-                last_name=student.last_name,
-                first_name=student.first_name,
-                exam_code=exam.exam_code,
-                language=as_language(exam.language),
-                taken=names,
-            )
-        )
-        session.add(
-            instance=Report(
-                submission_id=copy.total.copy_id,
-                kind=KIND,
-                token=secrets.token_hex(nbytes=12),
-                file_name=names[-1],
-                deadline=deadline,
-                file_deadline=deadline,
-                release=number,
-            )
-        )
+    new: list[Report] = new_reports(
+        exam,
+        copies=[c for c in report_copies(session, exam) if c.total.copy_id not in done],
+        kind=KIND,
+        taken=[report.file_name for report in before],
+    )
+    for report in new:
+        report.release = number
+        report.deadline = report.file_deadline = deadline
+    session.add_all(new)
     audit.record(
         session,
         entity=exam,
         action="released",
         payload={
             "release": number,
-            "reports": len(names) - len(before),
+            "reports": len(new),
             "deadline": _iso(deadline),
         },
     )
@@ -250,7 +229,7 @@ def set_deadline(
 def set_sent(session: Session, data_dir: DataDir, copy_id: int, sent: bool) -> Exam:
     """The teacher ticks a report off as sent, or takes the tick back (then it gets the deadline
     as it is now). 404 without a report; 409 `exam_not_released`. Commits."""
-    report: Report = _report_of(session, copy_id)
+    report: Report = report_of_copy(session, copy_id, KIND)
     exam: Exam = exam_with_reports(session, report.submission.exam_id)
     _tick(session, data_dir, exam, [report], sent)
     return exam
@@ -265,29 +244,18 @@ def set_all_sent(session: Session, data_dir: DataDir, exam_id: int, sent: bool) 
 def _tick(
     session: Session, data_dir: DataDir, exam: Exam, reports: Sequence[Report], sent: bool
 ) -> None:
-    """Those ticked already keep the time they were sent."""
     for report in reports:
-        if sent == (report.sent_at is not None):
-            continue
-        report.sent_at = utc_now() if sent else None
-        if not sent and report.file_deadline != report.deadline:
+        if tick(session, report, sent) and not sent and report.file_deadline != report.deadline:
             _set_file_deadline(data_dir, exam, report)
-        audit.record(session, entity=report, action="sent" if sent else "sent_taken_back")
     session.commit()
 
 
 # ---- The files ---------------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class ReportFile:
-    name: str
-    content: bytes
-
-
 def report_file(session: Session, data_dir: DataDir, copy_id: int) -> ReportFile | None:
     """A copy's report as the student gets it; None before its release."""
-    report: Report | None = _find_report(session, copy_id)
+    report: Report | None = find_report(session, copy_id, KIND)
     if report is None:
         return None
     exam: Exam = get_exam(session, report.submission.exam_id)
@@ -303,39 +271,26 @@ def all_files(session: Session, data_dir: DataDir, exam_id: int) -> ReportFile:
     return zipped(exam, _files(session, data_dir, exam, reports))
 
 
-def zipped(exam: Exam, files: Sequence[ReportFile]) -> ReportFile:
-    """Named after the exam, with the suffix the files have."""
-    out = io.BytesIO()
-    with zipfile.ZipFile(file=out, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for file in files:
-            archive.writestr(file.name, data=file.content)
-    suffix: str = Path(files[0].name).stem.rsplit("_", maxsplit=1)[-1]
-    return ReportFile(name=f"{exam.exam_code}_{suffix}.zip", content=out.getvalue())
-
-
 def _files(
     session: Session, data_dir: DataDir, exam: Exam, reports: Sequence[Report]
 ) -> list[ReportFile]:
     _make_missing(session, data_dir, exam, reports)
     folder: Path = data_dir.provisional_reports(exam.exam_code)
-    return [ReportFile(r.file_name, content=(folder / r.file_name).read_bytes()) for r in reports]
+    return read_files(folder, reports)
 
 
 def _make_missing(
     session: Session, data_dir: DataDir, exam: Exam, reports: Sequence[Report]
 ) -> None:
     folder: Path = data_dir.provisional_reports(exam.exam_code)
-    missing: dict[int, Report] = {
-        r.submission_id: r for r in reports if not (folder / r.file_name).is_file()
-    }
+    missing: dict[int, Report] = missing_files(folder, reports)
     if not missing:
         return
     contests: dict[int, Contest] = {
         copy_id: Contest(token=r.token, hand_in=hand_in_of(exam), deadline=r.file_deadline)
         for copy_id, r in missing.items()
     }
-    for copy_id, html in make_reports(session, data_dir, exam, contests):
-        write_atomic(folder / missing[copy_id].file_name, data=html.encode())
+    write_files(folder, missing, make_reports(session, data_dir, exam, contests))
 
 
 def _set_file_deadline(data_dir: DataDir, exam: Exam, report: Report) -> None:
@@ -343,19 +298,6 @@ def _set_file_deadline(data_dir: DataDir, exam: Exam, report: Report) -> None:
     folder: Path = data_dir.provisional_reports(exam.exam_code)
     (folder / report.file_name).unlink(missing_ok=True)
     report.file_deadline = report.deadline
-
-
-def _find_report(session: Session, copy_id: int) -> Report | None:
-    return session.scalar(
-        select(Report).where(Report.submission_id == copy_id, Report.kind == KIND)
-    )
-
-
-def _report_of(session: Session, copy_id: int) -> Report:
-    report: Report | None = _find_report(session, copy_id)
-    if report is None:
-        raise NotFoundError(what="report", id=copy_id)
-    return report
 
 
 def exam_with_reports(session: Session, exam_id: int) -> Exam:

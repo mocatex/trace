@@ -6,6 +6,7 @@ import type { BadgeProps } from "@nuxt/ui";
 import { useLocalStorage } from "@vueuse/core";
 
 import type { AnswerResult, AnswerState } from "@/api/grading";
+import { studentName } from "@/matching";
 
 /** Whether the results show whose answer it is; hidden at first, so the AI's grades are judged
  * without thinking of the student. Remembered in this browser. */
@@ -53,9 +54,7 @@ export function resultLook(answer: Pick<AnswerResult, "state" | "flags" | "own">
 
 /** "Keller Ben" when names are shown, else the pseudonym ("K7M2-Q9XD"). */
 export function whose(answer: AnswerResult, names: boolean): string {
-    return names && answer.student
-        ? `${answer.student.last_name} ${answer.student.first_name}`
-        : answer.pseudonym;
+    return names && answer.student ? studentName(answer.student) : answer.pseudonym;
 }
 
 /** What the cohort pass found, by its type. */

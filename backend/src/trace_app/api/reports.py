@@ -16,7 +16,7 @@ from trace_app.db.models.report import Report
 from trace_app.domain.points import Points
 from trace_app.services import release, reports
 from trace_app.services.exams import get_exam
-from trace_app.services.release import ReportFile
+from trace_app.services.report_store import ReportFile
 from trace_app.services.reports import ReportCopy
 
 router = APIRouter(tags=["reports"], responses=ERROR_RESPONSES)
@@ -199,11 +199,7 @@ def _copy_out(copy: ReportCopy, report: Report | None) -> ReportCopyOut:
     return ReportCopyOut(
         copy_id=copy.total.copy_id,
         copy_number=copy.result.copy_number,
-        student=StudentNameOut(
-            id=student.id, last_name=student.last_name, first_name=student.first_name
-        )
-        if student is not None
-        else None,
+        student=StudentNameOut.model_validate(obj=student) if student is not None else None,
         variant=copy.variant,
         points=copy.total.points,
         max_points=copy.total.max_points,

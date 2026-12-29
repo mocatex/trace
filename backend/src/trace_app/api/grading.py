@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import cast
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from trace_app.api.answer_sheets import AnswerPartOut, parts_out
@@ -238,6 +238,8 @@ class FlagOut(BaseModel):
 
 
 class StudentNameOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     last_name: str
     first_name: str
@@ -507,11 +509,7 @@ def answer_out(
         copy_id=result.answer.sheet.submission_id,
         copy_number=result.copy_number,
         pseudonym=result.answer.sheet.pseudonym,
-        student=None
-        if student is None
-        else StudentNameOut(
-            id=student.id, last_name=student.last_name, first_name=student.first_name
-        ),
+        student=None if student is None else StudentNameOut.model_validate(obj=student),
         state=result.state,
         points=result.points,
         own=result.own is not None,

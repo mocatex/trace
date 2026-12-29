@@ -12,6 +12,7 @@ import { fetchStudentMarks, type StudentMarks } from "@/api/gradebook";
 import StudentCourseMarks from "@/components/StudentCourseMarks.vue";
 import StudentNameForm from "@/components/StudentNameForm.vue";
 import { errorMessage } from "@/i18n";
+import { studentName } from "@/matching";
 import { paths } from "@/router/paths";
 
 const props = defineProps<{ order: readonly number[] }>();
@@ -70,7 +71,7 @@ const open = computed<boolean>({
 });
 const title = computed<string>(() => {
     const student = found.value?.student;
-    return student ? `${student.last_name} ${student.first_name}` : "…";
+    return student ? studentName(student) : "…";
 });
 const readOnly = computed<boolean>(() => Boolean(found.value?.school_class.archived_at));
 

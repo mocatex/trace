@@ -123,8 +123,7 @@ def get_review(exam_id: int, session: SessionDep) -> ReviewOut:
         ],
         copies=[CopyTotalOut.model_validate(obj=t) for t in copy_totals(exam, answers)],
         absent=[
-            StudentNameOut(id=s.id, last_name=s.last_name, first_name=s.first_name)
-            for s in matching.absent_students(session, exam_id)
+            StudentNameOut.model_validate(obj=s) for s in matching.absent_students(session, exam_id)
         ],
     )
 

@@ -20,6 +20,8 @@ const props = defineProps<{
     reviewDone: boolean;
     /** The exam is released: its last release can be taken back while none of it is sent. */
     released: boolean;
+    /** The exam is finished: nobody can contest any more, so no deadlines. */
+    final: boolean;
     busy: boolean;
     /** The exam's class or module is archived, or it's final. */
     readOnly: boolean;
@@ -125,8 +127,8 @@ const canTakeBack = computed<boolean>(
                         @click="emit('takeBack')"
                     />
                     <UButton
-                        :color="canRelease ? 'neutral' : 'primary'"
-                        :variant="canRelease ? 'outline' : 'solid'"
+                        :color="canRelease || final ? 'neutral' : 'primary'"
+                        :variant="canRelease || final ? 'outline' : 'solid'"
                         icon="i-lucide-download"
                         :label="t('reports.downloadAll')"
                         :to="reportsZipUrl(examId)"
@@ -136,7 +138,7 @@ const canTakeBack = computed<boolean>(
                 </div>
             </div>
             <div
-                v-for="{ release, whose, outdated } in lines"
+                v-for="{ release, whose, outdated } in final ? [] : lines"
                 :key="release.number"
                 class="flex flex-col gap-1 text-sm"
                 :data-deadline-of="release.number"

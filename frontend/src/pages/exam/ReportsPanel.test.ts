@@ -122,8 +122,8 @@ describe("ReportsPanel", () => {
     it("lists every student by name, with total and mark", async () => {
         await show([copy(1, "Muster"), copy(2, "Ammann", { missing: 1, mark: null })]);
         expect(rows()).toEqual([
-            "Ammann Kim | 1 missing7.5 / 10 | – | Preview",
-            "Muster Kim | 7.5 / 10 | 4.75 | Preview",
+            "Ammann Kim | 1 missing7.5 / 10 | – | ",
+            "Muster Kim | 7.5 / 10 | 4.75 | ",
         ]);
     });
 
@@ -329,6 +329,15 @@ describe("a late exam after the release", () => {
         await vi.waitFor(() => {
             expect(releaseExam).toHaveBeenCalledOnce();
         });
+    });
+
+    it("says nothing about deadlines any more once the exam is finished", async () => {
+        const releases = [{ ...CLASS, deadline: "2027-01-15" }];
+        await show([sentCopy(1, "Muster", RELEASED)], { releases, status: "final" });
+        expect(has("[data-sent-progress]")).toBe(true);
+        expect(has("[data-download-all]")).toBe(true);
+        expect(has("[data-deadline-of]")).toBe(false);
+        expect(has("[data-outdated]")).toBe(false);
     });
 
     it("has a deadline of its own, and can be taken back by itself", async () => {

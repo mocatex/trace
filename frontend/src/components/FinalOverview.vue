@@ -19,11 +19,13 @@ import {
     type Final,
     type FinalCopy,
 } from "@/api/final";
+import MarkBadge from "@/components/MarkBadge.vue";
 import NameButton from "@/components/NameButton.vue";
 import ReportPreview from "@/components/ReportPreview.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import StudentPanel from "@/components/StudentPanel.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useCopy } from "@/composables/useCopy";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
@@ -36,7 +38,7 @@ import {
     type FinalRow,
 } from "@/finalTable";
 import { errorMessage } from "@/i18n";
-import { MARK_TEXT, markColor } from "@/markColors";
+import { studentName } from "@/matching";
 
 const props = defineProps<{ exam: Exam }>();
 const emit = defineEmits<{ reopened: [] }>();
@@ -64,26 +66,13 @@ function maxOf(label: string): string {
     const found = new Set(copies.value.flatMap((c) => answerTo(label, c)?.max_points ?? []));
     return found.size === 1 ? `/ ${format.points([...found][0] ?? 0)}` : "";
 }
-const nameOf = ({ student }: FinalRow): string => `${student.last_name} ${student.first_name}`;
+const nameOf = (row: FinalRow): string => studentName(row.student);
 
 // ---- Copying ----------------------------------------------------------------------------------
 
-async function copyColumn(column: Column): Promise<void> {
-    try {
-        await navigator.clipboard.writeText(columnText(rows.value, column));
-        toast.add({
-            title: t(`final.copied.${column}`),
-            color: "success",
-            icon: "i-lucide-copy",
-        });
-    } catch {
-        toast.add({
-            title: t("final.copyFailed"),
-            color: "error",
-            icon: "i-lucide-circle-alert",
-        });
-    }
-}
+const copyText = useCopy();
+const copyColumn = (column: Column): Promise<void> =>
+    copyText(columnText(rows.value, column), t(`final.copied.${column}`));
 
 // ---- The reports, and opening the exam again --------------------------------------------------
 
@@ -199,30 +188,32 @@ const previews = computed(() =>
                             <span class="font-normal text-muted">{{ maxOf(label) }}</span>
                         </th>
                         <th class="text-end whitespace-nowrap text-highlighted">
-                            {{ t("reviewTable.total") }}
-                            <UButton
-                                icon="i-lucide-copy"
-                                color="neutral"
-                                variant="ghost"
-                                size="xs"
-                                :aria-label="t('final.copy.points')"
-                                :title="t('final.copy.points')"
-                                data-copy="points"
-                                @click="copyColumn('points')"
-                            />
+                            <span class="inline-flex items-center gap-1"
+                                >{{ t("reviewTable.total")
+                                }}<UButton
+                                    icon="i-lucide-copy"
+                                    color="neutral"
+                                    variant="ghost"
+                                    size="xs"
+                                    :aria-label="t('final.copy.points')"
+                                    :title="t('final.copy.points')"
+                                    data-copy="points"
+                                    @click="copyColumn('points')"
+                            /></span>
                         </th>
                         <th class="text-end whitespace-nowrap text-highlighted">
-                            {{ t("reviewTable.mark") }}
-                            <UButton
-                                icon="i-lucide-copy"
-                                color="neutral"
-                                variant="ghost"
-                                size="xs"
-                                :aria-label="t('final.copy.mark')"
-                                :title="t('final.copy.mark')"
-                                data-copy="mark"
-                                @click="copyColumn('mark')"
-                            />
+                            <span class="inline-flex items-center gap-1"
+                                >{{ t("reviewTable.mark")
+                                }}<UButton
+                                    icon="i-lucide-copy"
+                                    color="neutral"
+                                    variant="ghost"
+                                    size="xs"
+                                    :aria-label="t('final.copy.mark')"
+                                    :title="t('final.copy.mark')"
+                                    data-copy="mark"
+                                    @click="copyColumn('mark')"
+                            /></span>
                         </th>
                         <th>
                             <span class="sr-only">{{ t("final.report") }}</span>
@@ -257,14 +248,6 @@ const previews = computed(() =>
                             :class="row.copy ? 'text-highlighted' : 'text-muted'"
                         >
                             <NameButton :name="nameOf(row)" @click="inPanel = row.student.id" />
-                            <UBadge
-                                v-if="row.copy?.contested"
-                                :label="t('final.contested')"
-                                color="neutral"
-                                variant="subtle"
-                                size="sm"
-                                class="ms-1"
-                            />
                         </th>
                         <td v-if="variants" class="text-muted">{{ row.copy?.variant }}</td>
                         <template v-if="row.copy">
@@ -292,15 +275,7 @@ const previews = computed(() =>
                                 >
                             </td>
                             <td class="text-end font-semibold">
-                                <span
-                                    v-if="row.copy.mark !== null"
-                                    class="inline-block min-w-13 rounded-md px-2 py-0.5 text-center"
-                                    :style="{
-                                        backgroundColor: markColor(row.copy.mark),
-                                        color: MARK_TEXT,
-                                    }"
-                                    >{{ row.copy.mark.toFixed(2) }}</span
-                                >
+                                <MarkBadge v-if="row.copy.mark !== null" :mark="row.copy.mark" />
                                 <template v-else>–</template>
                             </td>
                             <td class="text-end whitespace-nowrap">

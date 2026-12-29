@@ -20,10 +20,12 @@ import NameButton from "@/components/NameButton.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import StudentPanel from "@/components/StudentPanel.vue";
 import WeightButton from "@/components/WeightButton.vue";
+import { useCopy } from "@/composables/useCopy";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
+import { studentName } from "@/matching";
 import { paths } from "@/router/paths";
 
 const props = defineProps<{ courseId: number; readOnly: boolean }>();
@@ -64,19 +66,12 @@ async function changeWeight(exam: GradebookExam, weight: number): Promise<void> 
 }
 
 /** The module marks in the table's order, to paste beside a list of names. */
-async function copyMarks(): Promise<void> {
-    const text: string = rows.value.map((row) => row.module?.mark.toFixed(1) ?? "").join("\n");
-    try {
-        await navigator.clipboard.writeText(text);
-        toast.add({ title: t("gradebook.copied"), color: "success", icon: "i-lucide-copy" });
-    } catch {
-        toast.add({
-            title: t("final.copyFailed"),
-            color: "error",
-            icon: "i-lucide-circle-alert",
-        });
-    }
-}
+const copyText = useCopy();
+const copyMarks = (): Promise<void> =>
+    copyText(
+        rows.value.map((row) => row.module?.mark.toFixed(1) ?? "").join("\n"),
+        t("gradebook.copied"),
+    );
 </script>
 
 <template>
@@ -155,7 +150,7 @@ async function copyMarks(): Promise<void> {
                             :class="row.left ? 'text-muted' : 'text-highlighted'"
                         >
                             <NameButton
-                                :name="`${row.student.last_name} ${row.student.first_name}`"
+                                :name="studentName(row.student)"
                                 @click="shown = row.student.id"
                             />
                             <UBadge
