@@ -38,7 +38,7 @@ import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useGradeLoss } from "@/composables/useGradeLoss";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
-import { courseArchived } from "@/examState";
+import { courseArchived, reportsOut } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { MAX_PAGES_PER_COPY, stripGroups, validPagesPerCopy, type StripGroup } from "@/scans";
 import { SWITCH_UI } from "@/switches";
@@ -124,6 +124,17 @@ const gradedCounts = computed<Map<number, number>>(() => {
         }
     }
     return new Map([...byUpload].map(([id, set]) => [id, set.size]));
+});
+/** Uploads with a copy whose report is out. */
+const releasedUploads = computed<Set<number>>(() => {
+    const released = new Set<number>(
+        (scans.data.value?.copies ?? []).filter((c) => c.released).map((c) => c.id),
+    );
+    return new Set(
+        pages.value
+            .filter((page) => page.copy_id !== null && released.has(page.copy_id))
+            .map((page) => page.upload_id),
+    );
 });
 /** A copy's number in the strip ("Copy 3"), from its id. */
 function copyNumber(copyId: number): number | undefined {
@@ -382,7 +393,11 @@ function openPage(pageId: number, actions?: ViewerActions): void {
             <span data-pages-per-copy>{{
                 t("scans.summary.pagesPerCopy", { n: pagesPerCopy }, pagesPerCopy)
             }}</span>
-            <UPopover v-if="changeable" :open="changingPages" @update:open="startChangingPages">
+            <UPopover
+                v-if="changeable && !reportsOut(exam)"
+                :open="changingPages"
+                @update:open="startChangingPages"
+            >
                 <UButton
                     :label="t('scans.summary.change')"
                     color="neutral"
@@ -525,6 +540,7 @@ function openPage(pageId: number, actions?: ViewerActions): void {
                 :variants="variants"
                 :copy-counts="copyCounts"
                 :graded-counts="gradedCounts"
+                :released="releasedUploads"
                 :changeable="changeable"
                 :reload="scans.reload"
             />

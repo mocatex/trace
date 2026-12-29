@@ -132,9 +132,11 @@ def own_grades(session: Session, sheet_ids: Sequence[int]) -> dict[int, HumanGra
 
 
 def is_current(grade: AIGrade | None, answer: Answer, rubric_ids: dict[int, int | None]) -> bool:
-    return (
-        grade is not None
-        and grade.rubric_version_id == rubric_ids.get(answer.sheet.exercise_id)
+    """A released copy's grade always is: the student has it."""
+    if grade is None:
+        return False
+    return answer.released or (
+        grade.rubric_version_id == rubric_ids.get(answer.sheet.exercise_id)
         and grade.input_version == input_version(answer)
     )
 

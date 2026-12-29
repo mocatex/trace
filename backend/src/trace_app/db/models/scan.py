@@ -1,6 +1,6 @@
 """Scans: the uploaded PDFs, their pages, and the copies (one per student) made from them."""
 
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -10,6 +10,9 @@ from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.job import Job
 from trace_app.domain.jobs import FINISHED, JobStatus
 from trace_app.domain.scans import UploadStatus
+
+if TYPE_CHECKING:
+    from trace_app.db.models.report import Report
 
 
 class Upload(Base):
@@ -113,6 +116,17 @@ class Submission(Base):
     pages: Mapped[list[Page]] = relationship(
         back_populates="submission", order_by="[Page.position, Page.id]"
     )
+    reports: Mapped[list[Report]] = relationship(
+        back_populates="submission",
+        lazy="selectin",  # all copies' at once: `released` is asked for everywhere
+        passive_deletes=True,  # the database deletes them (ON DELETE CASCADE)
+    )
+
+    @property
+    def released(self) -> bool:
+        """The student has their result: nothing of the copy changes any more
+        (services/released.py)."""
+        return bool(self.reports)
 
 
 class Page(Base):

@@ -25,7 +25,9 @@ export function gateChecks(exam: GateOf): GateCheck[] {
             ? { key: "noCopies", n: 0, ok: false, step: "scans" }
             : p.uploads_not_ready > 0
               ? { key: "uploadsNotReady", n: p.uploads_not_ready, ok: false, step: "scans" }
-              : { key: "copies", n: p.copies, ok: true, step: "scans" },
+              : p.copies === p.copies_released
+                ? { key: "noNewCopies", n: 0, ok: false, step: "scans" }
+                : { key: "copies", n: p.copies, ok: true, step: "scans" },
         p.forms_without_name_box > 0
             ? { key: "nameBoxMissing", n: p.forms_without_name_box, ok: false, step: "regions" }
             : { key: "nameBox", n: 0, ok: true, step: "regions" },

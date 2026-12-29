@@ -4,9 +4,11 @@ import { useI18n } from "vue-i18n";
 
 import {
     releaseExam,
+    setAllReportsSent,
     setDeadline,
     setReportSent,
     takeReleaseBack,
+    type Release,
     type Reports,
 } from "@/api/reports";
 import DeadlineModal from "@/components/DeadlineModal.vue";
@@ -26,8 +28,9 @@ export function useRelease(
     busy: Ref<boolean>;
     release: (n: number) => Promise<void>;
     takeBack: () => Promise<void>;
-    changeDeadline: (now: string | null) => Promise<void>;
+    changeDeadline: (release: Release) => Promise<void>;
     markSent: (copyId: number, sent: boolean) => Promise<void>;
+    markAllSent: (sent: boolean) => Promise<void>;
 } {
     const { t } = useI18n();
     const toast = useToast();
@@ -93,7 +96,7 @@ export function useRelease(
         }
     }
 
-    async function changeDeadline(now: string | null): Promise<void> {
+    async function changeDeadline({ number, deadline: now }: Release): Promise<void> {
         const chosen = await askDeadline({
             title: t("reports.deadlineTitle"),
             description: t("reports.deadlineLater"),
@@ -101,7 +104,10 @@ export function useRelease(
             deadline: now,
         });
         if (chosen && chosen.deadline !== now) {
-            await run(() => setDeadline(examId(), chosen.deadline), t("reports.deadlineDone"));
+            await run(
+                () => setDeadline(examId(), number, chosen.deadline),
+                t("reports.deadlineDone"),
+            );
         }
     }
 
@@ -109,5 +115,9 @@ export function useRelease(
         await run(() => setReportSent(copyId, sent));
     }
 
-    return { busy, release, takeBack, changeDeadline, markSent };
+    async function markAllSent(sent: boolean): Promise<void> {
+        await run(() => setAllReportsSent(examId(), sent));
+    }
+
+    return { busy, release, takeBack, changeDeadline, markSent, markAllSent };
 }

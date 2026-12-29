@@ -281,6 +281,8 @@ class AnswerResultOut(BaseModel):
     parts: list[AnswerPartOut]
     example: bool
     """A calibration example: the teacher graded it too (the AI's points count)."""
+    released: bool
+    """The student has their report: nothing of the answer changes any more."""
 
 
 class ExerciseAnswersOut(BaseModel):
@@ -513,6 +515,7 @@ def answer_out(
         own=result.own is not None,
         flags=_flags(grade.flags) if grade is not None else [],
         example=result.example is not None,
+        released=result.answer.released,
         warnings=[o.id for o in (warnings or {}).get(result.answer.sheet.pseudonym, [])],
         parts=parts_out(result.answer),
     )

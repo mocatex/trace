@@ -1,11 +1,12 @@
-"""Late exams (spec §4.4): a student who was absent writes the exam later, before the reports are
-out: the same version as the others, or a new variant of their own.
+"""Late exams (spec §4.4): a student who was absent writes the exam later, the same version as the
+others or a new variant of their own.
 
 TRACE remembers with the absence who writes later and which version. A new variant can change
 like in setup until its first scan arrives (`exams.check_form_content_changeable`), while the
 others are being graded or reviewed: nothing refers to it yet, so nothing of theirs changes. For
 the scan itself, the exam goes back to the scans (`pseudonymization.back_to_scans`); matching the
-copy to the student ends the absence.
+copy to the student ends the absence. After the release this works the same way, but what the
+others have stays fixed (services/released.py) and the late report comes with its own release.
 """
 
 from collections.abc import Sequence
@@ -65,7 +66,7 @@ def students_without_copy(session: Session, exam_id: int) -> list[WithoutCopy]:
 def plan(session: Session, exam_id: int, student_ids: Sequence[int], form_id: int | None) -> None:
     """These students write the version `form_id` later (they're marked absent until then);
     None: they don't any more, and are just absent. All or none: 409 `late_exam_not_possible`
-    (before the scans, or once the reports are out), `student_not_in_class`,
+    (before the scans, or once the exam is final), `student_not_in_class`,
     `student_has_copy`."""
     exam: Exam = _open_exam(session, exam_id)
     if form_id is not None and form_id not in {form.id for form in exam.forms}:

@@ -13,7 +13,6 @@ from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.grading import StudentNameOut
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.report import Report
-from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.points import Points
 from trace_app.services import release, reports
 from trace_app.services.exams import get_exam
@@ -30,6 +29,14 @@ HEADERS: Final[dict[str, str]] = {
 }
 
 
+class ReleaseOut(BaseModel):
+    number: int
+    """1: the class; later ones are late exams."""
+    released_at: datetime
+    deadline: date | None
+    """The last day to contest; None: not set (yet)."""
+
+
 class ReportOut(BaseModel):
     """A released report's file."""
 
@@ -37,8 +44,9 @@ class ReportOut(BaseModel):
 
     file_name: str
     file_deadline: date | None
-    """What the file says; differs from the exam's deadline if it was sent before a change."""
+    """What the file says; differs from its release's deadline if it was sent before a change."""
     sent_at: datetime | None
+    release: int
 
 
 class ReportCopyOut(BaseModel):
@@ -54,13 +62,12 @@ class ReportCopyOut(BaseModel):
     mark: Points | None
     """None while something is missing."""
     report: ReportOut | None
-    """None before the release."""
+    """None before its release."""
 
 
 class ReportsOut(BaseModel):
-    released_at: datetime | None
-    deadline: date | None
-    """The last day to contest; None: not set (yet)."""
+    releases: list[ReleaseOut]
+    """The class's, then those of late exams; none before the first."""
     message: str
     """From the teacher to the class, in every report; empty: none."""
     hand_in: str
@@ -88,10 +95,14 @@ class SentIn(BaseModel):
 def get_reports(exam_id: int, session: SessionDep) -> ReportsOut:
     exam: Exam = get_exam(session, exam_id)
     released: dict[int, Report] = {r.submission_id: r for r in release.reports_of(session, exam_id)}
-    first: Report | None = next(iter(released.values()), None)
+    first: dict[int, Report] = {}  # all reports of a release share its moment and deadline
+    for report in released.values():
+        first.setdefault(report.release, report)
     return ReportsOut(
-        released_at=first.created_at if first is not None else None,
-        deadline=first.deadline if first is not None else None,
+        releases=[
+            ReleaseOut(number=number, released_at=r.created_at, deadline=r.deadline)
+            for number, r in sorted(first.items())
+        ],
         message=exam.report_message,
         hand_in=reports.hand_in_of(exam),
         copies=[
@@ -112,25 +123,26 @@ def set_texts(exam_id: int, body: ReportTextsIn, session: SessionDep) -> Reports
 def release_exam(
     exam_id: int, body: ReleaseIn, session: SessionDep, data_dir: DataDirDep
 ) -> ReportsOut:
-    """Fixes the results and makes every student's report. 409 `review_not_done`,
-    `exam_not_in_review`."""
+    """Fixes the results and makes every student's report (of a late exam: the new ones). 409
+    `review_not_done`, `exam_not_in_review`."""
     release.release(session, data_dir, exam_id, body.deadline)
     return get_reports(exam_id, session)
 
 
 @router.delete(path="/exams/{exam_id}/release")
 def take_release_back(exam_id: int, session: SessionDep, data_dir: DataDirDep) -> ReportsOut:
-    """Back to the review; the reports are deleted. 409 `reports_sent`, `exam_not_released`."""
+    """Back to the review; the last release's reports are deleted. 409 `reports_sent`,
+    `exam_not_released`."""
     release.take_back(session, data_dir, exam_id)
     return get_reports(exam_id, session)
 
 
-@router.put(path="/exams/{exam_id}/deadline")
+@router.put(path="/exams/{exam_id}/releases/{number}/deadline")
 def set_deadline(
-    exam_id: int, body: ReleaseIn, session: SessionDep, data_dir: DataDirDep
+    exam_id: int, number: int, body: ReleaseIn, session: SessionDep, data_dir: DataDirDep
 ) -> ReportsOut:
     """Also in the reports not sent yet. 409 `exam_not_released`."""
-    release.set_deadline(session, data_dir, exam_id, body.deadline)
+    release.set_deadline(session, data_dir, exam_id, number, body.deadline)
     return get_reports(exam_id, session)
 
 
@@ -145,6 +157,15 @@ def download_reports(exam_id: int, session: SessionDep, data_dir: DataDirDep) ->
     )
 
 
+@router.put(path="/exams/{exam_id}/reports/sent")
+def set_all_sent(
+    exam_id: int, body: SentIn, session: SessionDep, data_dir: DataDirDep
+) -> ReportsOut:
+    """The teacher sent all reports, or takes all ticks back. 409 `exam_not_released`."""
+    release.set_all_sent(session, data_dir, exam_id, body.sent)
+    return get_reports(exam_id, session)
+
+
 @router.put(path="/copies/{copy_id}/report/sent")
 def set_sent(copy_id: int, body: SentIn, session: SessionDep, data_dir: DataDirDep) -> ReportsOut:
     """The teacher sent this report, or takes the tick back. 409 `exam_not_released`."""
@@ -156,11 +177,10 @@ def set_sent(copy_id: int, body: SentIn, session: SessionDep, data_dir: DataDirD
 def get_report(
     copy_id: int, session: SessionDep, data_dir: DataDirDep, download: bool = False
 ) -> HTMLResponse:
-    """The copy's report as the student gets it; in the review a preview of it, as it would be
-    now. 409 `exam_not_in_review` before that."""
-    exam: Exam = reports.exam_of_copy(session, copy_id)
-    if ExamStatus(exam.status) in {ExamStatus.RELEASED, ExamStatus.FINAL}:
-        file: ReportFile = release.report_file(session, data_dir, copy_id)
+    """The copy's report as the student gets it; before its release, in the review, a preview of
+    it, as it would be now. 409 `exam_not_in_review` before that."""
+    file: ReportFile | None = release.report_file(session, data_dir, copy_id)
+    if file is not None:
         shown: str = "attachment" if download else "inline"
         named: dict[str, str] = {"Content-Disposition": f'{shown}; filename="{file.name}"'}
         return HTMLResponse(content=file.content, headers=HEADERS | named)

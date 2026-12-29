@@ -158,6 +158,7 @@
         "removed": "Variante {label} entfernt",
         "readOnly": "Nur lesen: Die Bewertung hat begonnen.",
         "archivedReadOnly": "Nur lesen: Klasse oder Modul ist archiviert.",
+        "releasedReadOnly": "Nur lesen: Die Berichte zu dieser Version sind freigegeben.",
         "ready": "Bereit für die Scans",
         "readyHint": "Jede Aufgabe hat ein bestätigtes Bewertungsraster, das zu ihren Punkten passt.",
         "notReady": "Noch nicht bereit für die Scans",
@@ -294,6 +295,7 @@
                 "file": "Eine Arbeit"
             },
             "job": "Seiten von {names} vorbereiten",
+            "released": "Berichte dazu sind freigegeben",
             "deleteBlocked": "Wird vorbereitet: Brich das zuerst ab",
             "confirmTitle": "Diesen Upload löschen? | Diese Uploads löschen?",
             "confirmText": "{names}: Die Seiten und die daraus gemachten Arbeiten werden gelöscht. | {names}: Die Seiten und die daraus gemachten Arbeiten werden gelöscht.",
@@ -431,6 +433,8 @@
             "draw": "Bereiche zeichnen",
             "check": "Alle Kopien prüfen"
         },
+        "fixedForm": "Diese Bereiche stehen fest: Berichte dazu sind freigegeben. Für die Nachprüfung kannst du sie bei «Nur Kopie» anpassen.",
+        "fixedCopy": "Der Bericht zu dieser Kopie ist freigegeben: Ihre Bereiche lassen sich nicht mehr ändern.",
         "scope": {
             "label": "Änderungen gelten für",
             "all": "Alle Kopien",
@@ -1056,10 +1060,14 @@
         "criterion_unknown": "Dieses Kriterium gibt es im Raster nicht mehr. Lade die Seite neu.",
         "nobody_gains": "Alle diese Antworten haben dort schon die volle Punktzahl.",
         "points_replaced": "Eine Antwort hat inzwischen andere Punkte, deshalb lässt sich das nicht zurücknehmen.",
-        "late_exam_not_possible": "Eine Nachprüfung ist möglich vom Start der Scans, bis die Berichte draussen sind.",
+        "late_exam_not_possible": "Eine Nachprüfung ist möglich vom Start der Scans, bis die Prüfung abgeschlossen ist.",
         "review_not_done": "Die Durchsicht ist noch nicht fertig: Etwas muss noch geprüft werden.",
         "exam_not_released": "Das geht erst, wenn die Berichte freigegeben sind.",
-        "reports_sent": "Einige Berichte sind schon als verschickt abgehakt, darum lässt sich die Freigabe nicht zurücknehmen."
+        "reports_sent": "Einige Berichte sind schon als verschickt abgehakt, darum lässt sich die Freigabe nicht zurücknehmen.",
+        "copies_released": "Der Bericht zu dieser Kopie ist freigegeben: Die Kopie lässt sich nicht mehr ändern.",
+        "form_released": "Berichte zu dieser Version sind freigegeben: Sie lässt sich nicht mehr ändern.",
+        "exam_released": "Berichte dieser Prüfung sind freigegeben: Das lässt sich nicht mehr ändern.",
+        "late_scans_there": "Lösche zuerst die Scans der Nachprüfung."
     },
     "placeholder": {
         "comingSoon": "Diese Seite folgt in einem späteren Meilenstein."
@@ -1248,6 +1256,7 @@
             "noCopies": "Noch keine Kopien",
             "uploadsNotReady": "{n} Upload wird noch vorbereitet | {n} Uploads werden noch vorbereitet",
             "copies": "{n} Kopie, jeder Upload bereit | {n} Kopien, jeder Upload bereit",
+            "noNewCopies": "Noch kein Scan der Nachprüfung",
             "nameBoxMissing": "Das Namensfeld ist noch nicht gezeichnet | {n} Varianten haben noch kein Namensfeld",
             "nameBox": "Namensfeld gezeichnet: Die KI sieht es nie",
             "regionsMissing": "{n} Aufgabe hat noch keinen Bereich | {n} Aufgaben haben noch keinen Bereich",
@@ -1296,6 +1305,7 @@
             "back": "Zurück zu den Scans",
             "backTitle": "Zurück zu den Scans?",
             "backHelp": "Für einen späten Scan: Scans, Bereiche, Lernende und Aufgaben sind wieder offen, und die Bewertung braucht eine neue Bestätigung. Bisherige Bewertungen bleiben.",
+            "backReleased": "Für die Nachprüfung: Du kannst ihren Scan hochladen, sie bewerten lassen und durchsehen. Die schon freigegebenen Berichte bleiben, wie sie sind, und du kannst sie weiter verschicken.",
             "backRunning": "Der laufende Bewertungsdurchgang wird abgebrochen; ein neuer Durchgang bewertet die noch offenen Antworten.",
             "backDone": "Zurück bei den Scans: Sie sind wieder offen"
         },
@@ -1787,7 +1797,9 @@
         "editVariant": "Aufgaben bearbeiten",
         "cancel": "Schreibt doch nicht nach",
         "variantOpen": "Variante {label}: für eine Nachprüfung",
-        "variantReady": "Bereit. Sie lässt sich ändern, bis ihr erster Scan hochgeladen ist."
+        "variantReady": "Bereit. Sie lässt sich ändern, bis ihr erster Scan hochgeladen ist.",
+        "afterRelease": "Die Berichte sind freigegeben und bleiben, wie sie sind. Nur die Nachprüfung lässt sich noch ändern.",
+        "callOff": "Doch keine Nachprüfung"
     },
     "reports": {
         "notYet": "Die Berichte entstehen, sobald jede Antwort bewertet und die Prüfung in der Durchsicht ist.",
@@ -1808,6 +1820,11 @@
         "next": "Nächste Person",
         "ready": "Bereit zur Freigabe",
         "readyHelp": "Die Durchsicht ist fertig. Nach der Freigabe stehen die Ergebnisse fest, und für jede Person gibt es eine Datei zum Verschicken.",
+        "readyLate": "Bereit zur Freigabe",
+        "readyLateHelp": "Die Durchsicht der Nachprüfung ist fertig. Neu ist nur ihr Bericht: Die schon freigegebenen ändern sich nicht.",
+        "reviewOpenLate": "Die Durchsicht der Nachprüfung ist noch nicht fertig",
+        "reviewOpenLateHelp": "Ihr Bericht kommt dazu, sobald alles geprüft ist. Eine Vorschau gibt es unten schon.",
+        "releaseLate": "Nachprüfung freigeben",
         "reviewOpen": "Die Durchsicht ist noch nicht fertig",
         "reviewOpenHelp": "Die Berichte können raus, sobald in der Durchsicht alles geprüft ist. Bis dahin kannst du hier Vorschauen ansehen.",
         "toReview": "Zur Durchsicht",
@@ -1829,13 +1846,15 @@
         "otherDeadline": "{names} hat schon einen Bericht, in dem das noch nicht steht. Bitte teile es selbst mit. | {n} Lernende haben schon einen Bericht, in dem das noch nicht steht: {names}. Bitte teile es ihnen selbst mit.",
         "takeBack": "Freigabe zurücknehmen",
         "takeBackTitle": "Freigabe zurücknehmen?",
-        "takeBackHelp": "Die Prüfung geht zurück in die Durchsicht, und die Dateien der Berichte werden gelöscht. Die nächste Freigabe erstellt neue. Verwende schon heruntergeladene Dateien nicht mehr.",
+        "takeBackHelp": "Die Prüfung geht zurück in die Durchsicht, und die Dateien dieser Freigabe werden gelöscht. Die nächste Freigabe erstellt neue. Verwende schon heruntergeladene Dateien nicht mehr.",
         "takeBackDone": "Die Prüfung ist wieder in der Durchsicht",
         "sentProgress": "{n} von {of} verschickt",
         "allSent": "Alle Berichte verschickt",
         "releasedAt": "freigegeben am {when}",
         "sent": "Verschickt",
         "sentTo": "Bericht an {name} verschickt",
+        "sentToAll": "Alle Berichte verschickt",
+        "class": "Klasse",
         "sendInfo": "Schick jeder Person ihre eigene Datei, z. B. als Nachricht in Teams, und hake sie hier ab. Die Dateinamen beginnen mit dem Namen der Person.",
         "open": "Öffnen",
         "openOf": "Bericht von {name} öffnen",

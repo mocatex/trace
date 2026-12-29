@@ -37,9 +37,10 @@ from trace_app.ingestion.arrange import Signature
 from trace_app.services import answer_sheets, audit
 from trace_app.services.batch import get_all
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_content_changeable, get_exam
+from trace_app.services.exams import check_before_grading, get_exam
 from trace_app.services.graded_copies import check_graded_copies, graded_copies
 from trace_app.services.jobs import create_job
+from trace_app.services.released import check_copies_open, check_exam_open
 from trace_app.storage import scan_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.files import FileTooLargeError, copy_atomic, write_atomic
@@ -435,6 +436,7 @@ def _set_pages_per_copy(
         )
     if exam.pages_per_copy == pages_per_copy:
         return
+    check_exam_open(exam)  # 409 exam_released: it decides what the released copies' pages are
     beyond: list[Region] = list(
         session.scalars(
             statement=select(Region)
@@ -541,6 +543,7 @@ def arrange_strip(
     ]
     if not moved and not turned and _same_order(strip, pages):
         return
+    check_copies_open(page.submission for page in turned if page.submission is not None)
     after: dict[int | None, tuple[int, ...]] = {
         copy_id: tuple(page_ids)
         for copy_id, page_ids in zip(strip.copies, copies_of(strip), strict=True)
@@ -724,7 +727,7 @@ def check_scans_open(session: Session, exam: Exam) -> None:
             message=f"Start the scans of exam {exam.exam_code} first",
             ids=[exam.id],
         )
-    check_content_changeable(session, exam)  # 409 exam_locked, class_archived, module_archived
+    check_before_grading(session, exam)  # 409 exam_locked, class_archived, module_archived
 
 
 def _active_students(session: Session, exam: Exam) -> int:

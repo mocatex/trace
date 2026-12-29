@@ -158,6 +158,7 @@
         "removed": "Variant {label} removed",
         "readOnly": "Read-only: grading has started.",
         "archivedReadOnly": "Read-only: its class or module is archived.",
+        "releasedReadOnly": "Read-only: the reports on this version are out.",
         "ready": "Ready for the scans",
         "readyHint": "Every exercise has a confirmed rubric that fits its points.",
         "notReady": "Not ready for the scans yet",
@@ -294,6 +295,7 @@
                 "file": "One copy"
             },
             "job": "Preparing the pages of {names}",
+            "released": "Reports on it are out",
             "deleteBlocked": "Being prepared: cancel that first",
             "confirmTitle": "Delete this upload? | Delete these uploads?",
             "confirmText": "{names}: its pages and the copies made from them are deleted. | {names}: their pages and the copies made from them are deleted.",
@@ -431,6 +433,8 @@
             "draw": "Draw regions",
             "check": "Check all copies"
         },
+        "fixedForm": "These regions are fixed: reports on them are out. For the late exam, adjust them under \"Only copy\".",
+        "fixedCopy": "The report of this copy is out: its regions can't change any more.",
         "scope": {
             "label": "Changes apply to",
             "all": "All copies",
@@ -1056,10 +1060,14 @@
         "criterion_unknown": "The rubric doesn't have this criterion any more. Load the page again.",
         "nobody_gains": "All of these answers already have full points there.",
         "points_replaced": "An answer has other points since, so this can't be taken back.",
-        "late_exam_not_possible": "A late exam is possible from the start of the scans until the reports are out.",
+        "late_exam_not_possible": "A late exam is possible from the start of the scans until the exam is final.",
         "review_not_done": "The review isn't done yet: something in it still has to be checked.",
         "exam_not_released": "This only works once the reports are released.",
-        "reports_sent": "Some reports are already ticked off as sent, so the release can't be taken back."
+        "reports_sent": "Some reports are already ticked off as sent, so the release can't be taken back.",
+        "copies_released": "The report of this copy is out: the copy can't change any more.",
+        "form_released": "Reports on this version are out: it can't change any more.",
+        "exam_released": "Reports of this exam are out: this can't change any more.",
+        "late_scans_there": "Delete the late exam's scans first."
     },
     "placeholder": {
         "comingSoon": "This page is built in a later milestone."
@@ -1248,6 +1256,7 @@
             "noCopies": "No copies yet",
             "uploadsNotReady": "{n} upload is still being prepared | {n} uploads are still being prepared",
             "copies": "{n} copy, every upload ready | {n} copies, every upload ready",
+            "noNewCopies": "No scan of the late exam yet",
             "nameBoxMissing": "The name box isn't drawn yet | {n} variants have no name box yet",
             "nameBox": "Name box drawn: the AI never sees it",
             "regionsMissing": "{n} exercise has no region yet | {n} exercises have no region yet",
@@ -1296,6 +1305,7 @@
             "back": "Back to the scans",
             "backTitle": "Back to the scans?",
             "backHelp": "For a late scan: scans, regions, students and exercises open again, and grading needs a new confirmation. Grades made so far stay.",
+            "backReleased": "For the late exam: you can upload its scan, then have it graded and check it. The reports already released stay as they are, and you can go on sending them.",
             "backRunning": "The grading run on its way is cancelled; a new run grades the answers still open.",
             "backDone": "Back to the scans: they're open again"
         },
@@ -1787,7 +1797,9 @@
         "editVariant": "Edit the exercises",
         "cancel": "Doesn't write it later any more",
         "variantOpen": "Variant {label}: for a late exam",
-        "variantReady": "Ready. It can change until its first scan is uploaded."
+        "variantReady": "Ready. It can change until its first scan is uploaded.",
+        "afterRelease": "The reports are out and stay as they are. Only the late exam can still change.",
+        "callOff": "No late exam after all"
     },
     "reports": {
         "notYet": "The reports are made once every answer is graded and the exam is in the review.",
@@ -1808,6 +1820,11 @@
         "next": "Next student",
         "ready": "Ready to release",
         "readyHelp": "The review is done. After the release the results are fixed, and every student has a file to send.",
+        "readyLate": "Ready to release",
+        "readyLateHelp": "The review of the late exam is done. Only its report is new: the ones already released don't change.",
+        "reviewOpenLate": "The review of the late exam isn't done yet",
+        "reviewOpenLateHelp": "Its report joins the others once everything is checked. There's a preview below already.",
+        "releaseLate": "Release the late exam",
         "reviewOpen": "The review isn't done yet",
         "reviewOpenHelp": "The reports can go out once everything in the review is checked. Until then you can look at previews here.",
         "toReview": "To the review",
@@ -1829,13 +1846,15 @@
         "otherDeadline": "{names} already has a report that doesn't say this yet. Please tell them yourself. | {n} students already have a report that doesn't say this yet: {names}. Please tell them yourself.",
         "takeBack": "Take the release back",
         "takeBackTitle": "Take the release back?",
-        "takeBackHelp": "The exam goes back to the review and the report files are deleted. The next release makes new ones. Don't use files you have downloaded already.",
+        "takeBackHelp": "The exam goes back to the review and this release's files are deleted. The next release makes new ones. Don't use files you have downloaded already.",
         "takeBackDone": "The exam is in the review again",
         "sentProgress": "{n} of {of} sent",
         "allSent": "All reports sent",
         "releasedAt": "released on {when}",
         "sent": "Sent",
         "sentTo": "Report sent to {name}",
+        "sentToAll": "All reports sent",
+        "class": "Class",
         "sendInfo": "Send each student their own file, e.g. as a Teams message, and tick it off here. The file names start with the student's name.",
         "open": "Open",
         "openOf": "Open the report for {name}",

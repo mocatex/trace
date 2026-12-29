@@ -34,7 +34,7 @@ import { useFormat } from "@/composables/useFormat";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import {
-    contentChangeable,
+    formContentChangeable,
     courseArchived,
     formStructureChangeable,
     preparationIssues,
@@ -89,8 +89,14 @@ const canAddVariant = computed<boolean>(() =>
     exam.data.value ? structureChangeable(exam.data.value) : false,
 );
 const contentOpen = computed<boolean>(() =>
-    exam.data.value ? contentChangeable(exam.data.value) : false,
+    exam.data.value && shown.value ? formContentChangeable(exam.data.value, shown.value) : false,
 );
+const readOnlyText = computed<string>(() => {
+    if (archived.value) {
+        return t("exams.archivedReadOnly");
+    }
+    return t(shown.value?.released ? "exams.releasedReadOnly" : "exams.readOnly");
+});
 const issues = computed<Issue[]>(() => (exam.data.value ? readinessIssues(exam.data.value) : []));
 const scanIssues = computed<Issue[]>(() => issues.value.filter((i) => i.before === "scans"));
 const gradingIssues = computed<Issue[]>(() => issues.value.filter((i) => i.before === "grading"));
@@ -403,10 +409,7 @@ async function removeVariant(form: ExamForm): Promise<void> {
                 exam.data.value.copied_from ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : '',
             ]"
         >
-            <ReadOnlyLine
-                v-if="!contentOpen && !changeable"
-                :text="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
-            />
+            <ReadOnlyLine v-if="!contentOpen && !changeable" :text="readOnlyText" />
             <StatusCard v-else v-bind="status" />
             <LinkCard
                 v-if="exam.data.value.copied_from"

@@ -50,6 +50,7 @@ function example(id: number, points: number | null = null): CalibrationExample {
             parts: [{ page: 1, on_copy: true, picture_url: "/p", grid_url: "/g", frame: null }],
             own: false,
             example: true,
+            released: false,
         },
         graded: points !== null,
         total: points,

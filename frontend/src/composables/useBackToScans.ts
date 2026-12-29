@@ -8,6 +8,7 @@ import { fetchGrading } from "@/api/grading";
 import { FINISHED } from "@/api/jobs";
 import { backToScans } from "@/api/pseudonymization";
 import { useConfirm } from "@/composables/useConfirm";
+import { reportsOut } from "@/examState";
 import { errorMessage } from "@/i18n";
 
 /** Whether the exam has a run on its way (also waiting for its start), as of now. */
@@ -21,7 +22,7 @@ async function onItsWay(id: number): Promise<boolean> {
 }
 
 /**
- * grading or review → ingest, for a late scan, then on to `to`. It asks first: scans, regions,
+ * grading, review or released → ingest, for a late scan, then on to `to`. It asks first: scans, regions,
  * students and exercises open again, the exam needs a new confirmation, and a run on its way
  * is cancelled. `changed` loads the exam again.
  */
@@ -44,9 +45,10 @@ export function useBackToScans(changed: () => Promise<void>): {
         busy.value = false;
         const sure: boolean = await confirm({
             title: t("gate.done.backTitle"),
-            description: running
-                ? `${t("gate.done.backHelp")} ${t("gate.done.backRunning")}`
-                : t("gate.done.backHelp"),
+            description: [
+                t(reportsOut(exam) ? "gate.done.backReleased" : "gate.done.backHelp"),
+                ...(running ? [t("gate.done.backRunning")] : []),
+            ].join(" "),
             confirmLabel: t("gate.done.back"),
         });
         if (!sure) {

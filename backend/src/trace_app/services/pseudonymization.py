@@ -43,6 +43,7 @@ def unmet(session: Session, exam: Exam) -> list[str]:
     progress: IngestProgress = ingest_progress(session, exam)
     checks: list[tuple[str, bool]] = [
         ("no_copies", progress.copies == 0),
+        ("no_new_copies", 0 < progress.copies == progress.copies_released),
         ("uploads_not_ready", progress.uploads_not_ready > 0),
         ("copies_without_variant", progress.copies_without_variant > 0),
         ("copies_without_student", progress.copies_without_student > 0),
@@ -53,6 +54,14 @@ def unmet(session: Session, exam: Exam) -> list[str]:
         ("totals_differ", exam.totals_differ),
     ]
     return [code for code, failed in checks if failed]
+
+
+def _new_copies(session: Session, exam: Exam) -> list[Submission]:
+    """The copies without a report; once reports are out, those of a late exam."""
+    copies = session.scalars(
+        select(Submission).where(Submission.exam_id == exam.id).order_by(Submission.id)
+    )
+    return [copy for copy in copies if not copy.released]
 
 
 def confirm(session: Session, exam_id: int) -> Exam:
@@ -72,15 +81,38 @@ def confirm(session: Session, exam_id: int) -> Exam:
 
 
 def back_to_scans(session: Session, exam_id: int) -> Exam:
-    """grading or review → ingest, for a late scan: scans, regions, students and the
+    """grading, review or released → ingest, for a late scan: scans, regions, students and the
     exercises' content can change again, and grading needs a new confirmation. A grading run
     on its way is cancelled (calls already sent finish and are stored). Grades made stay;
-    changed answers and rubrics make theirs stale."""
+    changed answers and rubrics make theirs stale. What's released stays as it is
+    (services/released.py)."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
     check_status_change(exam, new=ExamStatus.INGEST)
     grading.stop_runs(session, exam.id)
     return set_status(session, exam, new=ExamStatus.INGEST)
+
+
+def back_to_released(session: Session, exam_id: int) -> Exam:
+    """ingest → released: the late exam doesn't take place after all. 409 `exam_not_released`
+    without reports, `late_scans_there` while a scan of it is still there (delete it first)."""
+    exam: Exam = get_exam(session, exam_id)
+    check_course_active(session, exam)
+    if not exam.released:
+        raise ConflictError(
+            code="exam_not_released",
+            message=f"The reports of exam {exam.exam_code} aren't out",
+            ids=[exam.id],
+        )
+    check_status_change(exam, new=ExamStatus.RELEASED)
+    late: list[Submission] = _new_copies(session, exam)
+    if late or ingest_progress(session, exam).uploads_not_ready > 0:
+        raise ConflictError(
+            code="late_scans_there",
+            message="Delete the late exam's scans first",
+            ids=[copy.id for copy in late],
+        )
+    return set_status(session, exam, new=ExamStatus.RELEASED)
 
 
 @dataclass(frozen=True)
@@ -95,8 +127,10 @@ def samples(session: Session, data_dir: DataDir, exam_id: int, seed: int) -> lis
     """One answer per exercise of every form with copies, picked at random (the same for the
     same `seed`), in the forms' and exercises' order. Preferably one that would be sent: all
     its parts on the copy, and not blank (up to `TRIES` answers are measured to find one).
-    None for an exercise without a region yet."""
+    None for an exercise without a region yet. For a late exam after the release, only answers
+    that will be sent: the late ones."""
     exam: Exam = get_exam(session, exam_id)
+    new: list[int] = [copy.id for copy in _new_copies(session, exam)]
     found: list[Sample] = []
     for form in exam.forms:
         for exercise in form.exercises:
@@ -104,7 +138,7 @@ def samples(session: Session, data_dir: DataDir, exam_id: int, seed: int) -> lis
                 session.scalars(
                     select(AnswerSheet)
                     .join(Submission, Submission.id == AnswerSheet.submission_id)
-                    .where(AnswerSheet.exercise_id == exercise.id)
+                    .where(AnswerSheet.exercise_id == exercise.id, Submission.id.in_(new))
                     .order_by(AnswerSheet.id)
                 )
             )

@@ -69,6 +69,7 @@ class ExerciseCohort:
 def states(session: Session, exam: Exam) -> dict[int, ExerciseCohort]:
     """Every exercise of the exam, by id."""
     settings: ExamSettings = ExamSettings.model_validate(obj=exam.settings)
+    fixed: set[int] = {e.id for f in exam.forms if f.released for e in f.exercises}
     current, counts = _current_grades(session, exam)
     latest: dict[int, CohortPass] = {
         found.exercise_id: found
@@ -79,7 +80,11 @@ def states(session: Session, exam: Exam) -> dict[int, ExerciseCohort]:
     found: dict[int, ExerciseCohort] = {}
     for exercise_id, grades in current.items():
         newest: CohortPass | None = latest.get(exercise_id)
-        state: CohortState = _state(settings.cohort_pass, counts[exercise_id], grades, newest)
+        state: CohortState = (
+            _released_state(settings.cohort_pass, newest)
+            if exercise_id in fixed
+            else _state(settings.cohort_pass, counts[exercise_id], grades, newest)
+        )
         found[exercise_id] = ExerciseCohort(
             exercise_id=exercise_id, state=state, latest=newest, grades=grades or []
         )
@@ -117,6 +122,16 @@ def _state(
     if newest is not None and set(newest.grade_ids) == {grade.id for grade in grades}:
         return "done" if newest.outcome == "done" else "failed"
     return "to_do"
+
+
+def _released_state(on: bool, newest: CohortPass | None) -> CohortState:
+    """Once reports are out, the answers aren't compared again: a late one couldn't change
+    anything for the others any more. The pass from before the release stays."""
+    if not on:
+        return "off"
+    if newest is None:
+        return "too_few"
+    return "done" if newest.outcome == "done" else "failed"
 
 
 def _current_grades(

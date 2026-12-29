@@ -117,6 +117,8 @@ class Answer:
 
     sheet: AnswerSheet
     parts: list[Part]
+    released: bool = False
+    """The copy's report is out: the answer and its result stay as they are."""
 
 
 def answers_of_copy(session: Session, copy_id: int) -> list[Answer]:
@@ -195,6 +197,7 @@ def _answer(sheet: AnswerSheet, areas: Sequence[Area], copy: Submission) -> Answ
     return Answer(
         sheet=sheet,
         parts=[_part(area, areas, pages) for area in answer_areas(areas, sheet.exercise_id)],
+        released=copy.released,
     )
 
 

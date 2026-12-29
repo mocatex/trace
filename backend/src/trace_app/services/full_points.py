@@ -26,6 +26,7 @@ from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
 from trace_app.services.grading import own_grades
 from trace_app.services.grading_results import AnswerResult, answers_of_exercise
+from trace_app.services.released import check_copies_open
 from trace_app.services.review import (
     approved_grades,
     check_in_review,
@@ -53,7 +54,8 @@ class FullPoints:
 
 
 def give(session: Session, exercise_id: int, given: FullPoints) -> list[HumanGrade]:
-    """New own points for every answer that gains some; the others stay as they are. Without
+    """New own points for every answer that gains some; the others, and those whose report is
+    out, stay as they are. Without
     the AI's points, an answer only gets full points on the whole exercise.
 
     409 `criterion_unknown`, `grade_out_of_date` (some have to be graded again first),
@@ -73,7 +75,9 @@ def give(session: Session, exercise_id: int, given: FullPoints) -> list[HumanGra
         )
     whole: bool = len(chosen) == len(rubric.criteria)
     asked: list[AnswerResult] = [
-        r for r in _asked(results, given.sheet_ids) if given.blank or not _is_blank(r)
+        r
+        for r in _asked(results, given.sheet_ids)
+        if (given.blank or not _is_blank(r)) and not r.answer.released
     ]
     if stale := [
         r.answer.sheet.id for r in asked if r.own is None and r.state in ("stale", "open")
@@ -139,6 +143,7 @@ def take_back(session: Session, exam_id: int, own_ids: Sequence[int]) -> None:
                 message="An answer has other points since",
                 ids=[found.answer_sheet_id],
             )
+    check_copies_open(latest[own_id].answer_sheet.submission for own_id in own_ids)
     for own_id in dict.fromkeys(own_ids):
         audit.record(
             session,

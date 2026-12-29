@@ -30,6 +30,7 @@ from trace_app.db.models.absence import Absence
 from trace_app.db.models.course import Course
 from trace_app.db.models.exam import Exam, ExamForm, Exercise, Figure, RubricVersion
 from trace_app.db.models.region import Region
+from trace_app.db.models.report import Report
 from trace_app.db.models.scan import Submission, Upload
 from trace_app.db.models.school_class import SchoolClass, Student
 from trace_app.db.models.setting import Setting
@@ -50,6 +51,7 @@ from trace_app.services.classes import get_active_class
 from trace_app.services.courses import get_course
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.modules import get_active_module
+from trace_app.services.released import check_exam_open, check_form_open
 
 EXAM_DEFAULTS_KEY: str = "exam_defaults"
 
@@ -311,8 +313,14 @@ def check_structure_changeable(session: Session, exam: Exam) -> None:
 
 
 def check_content_changeable(session: Session, exam: Exam) -> None:
-    """For texts, points, rubrics, figures and settings: 409 once grading has started, and
-    while the class or module is archived."""
+    """For the settings: 409 once grading has started, once reports are out, and while the
+    class or module is archived."""
+    check_before_grading(session, exam)
+    check_exam_open(exam)  # 409 exam_released
+
+
+def check_before_grading(session: Session, exam: Exam) -> None:
+    """409 `exam_locked` once grading has started; `class_archived`, `module_archived`."""
     if exam.status not in {ExamStatus.SETUP, ExamStatus.INGEST}:
         raise ConflictError(
             code="exam_locked",
@@ -323,9 +331,9 @@ def check_content_changeable(session: Session, exam: Exam) -> None:
 
 
 LATE_POSSIBLE: frozenset[ExamStatus] = frozenset(
-    {ExamStatus.INGEST, ExamStatus.GRADING, ExamStatus.REVIEW}
+    {ExamStatus.INGEST, ExamStatus.GRADING, ExamStatus.REVIEW, ExamStatus.RELEASED}
 )
-"""While a student can still write the exam later: the scans have started, no reports are out."""
+"""While a student can still write the exam later: the scans have started, the exam isn't final."""
 
 
 def check_form_structure_changeable(session: Session, form: ExamForm) -> None:
@@ -338,12 +346,13 @@ def check_form_structure_changeable(session: Session, form: ExamForm) -> None:
 
 
 def check_form_content_changeable(session: Session, form: ExamForm) -> None:
-    """For a form's texts, points, rubrics and figures: as `check_content_changeable`, or while
-    it's a late variant in preparation."""
+    """For a form's texts, points, rubrics and figures: until grading starts and while no report
+    on it is out (409 `form_released`), or while it's a late variant in preparation."""
     if _prepared_late(form):
         check_course_active(session, form.exam)
     else:
-        check_content_changeable(session, form.exam)
+        check_before_grading(session, form.exam)
+        check_form_open(form)
 
 
 def _prepared_late(form: ExamForm) -> bool:
@@ -438,12 +447,19 @@ class IngestProgress:
     """Students of the class (who haven't left) with no copy and not marked absent."""
     absent: int
     """Students marked absent from this exam."""
+    copies_released: int
+    """Copies whose report is out; once there are any, the others are a late exam's."""
 
 
 def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
     copies: Sequence[tuple[int | None, int | None]] = session.execute(
         select(Submission.student_id, Submission.form_id).where(Submission.exam_id == exam.id)
     ).all()
+    released: int | None = session.scalar(
+        select(func.count(Report.submission_id.distinct()))
+        .join(Submission, Submission.id == Report.submission_id)
+        .where(Submission.exam_id == exam.id)
+    )
     written: set[int | None] = {form for _, form in copies}
     forms: list[ExamForm] = [
         form for form in exam.forms_in_use if not copies or None in written or form.id in written
@@ -463,6 +479,7 @@ def ingest_progress(session: Session, exam: Exam) -> IngestProgress:
     )
     return IngestProgress(
         copies=len(copies),
+        copies_released=released or 0,
         uploads_not_ready=session.scalar(
             select(func.count())
             .select_from(Upload)

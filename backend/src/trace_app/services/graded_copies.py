@@ -5,7 +5,8 @@ set aside, bring back, split again) or its variant, or removing it, would leave 
 pictures that are gone: TRACE asks first (409 `copies_graded`), and on the teacher's go-ahead
 deletes those copies' grades, with the teacher's own points and approvals for them
 (human_grade and review_item go with their AI grade). The AI calls stay stored, with the
-pseudonyms they sent. Turning a page or moving a region only makes the grades stale: the next
+pseudonyms they sent. A copy whose report is out can't change at all (services/released.py).
+Turning a page or moving a region only makes the grades stale: the next
 run grades them again.
 """
 
@@ -17,18 +18,25 @@ from sqlalchemy.orm import Session
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.exam import Exam
 from trace_app.db.models.grading import AIGrade
+from trace_app.db.models.report import Report
 from trace_app.db.models.review import HumanGrade
+from trace_app.db.models.scan import Submission
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError
+from trace_app.services.released import check_copies_open
 
 
 def graded_copies(session: Session, copy_ids: Collection[int]) -> list[int]:
     """Those of these copies that have AI grades, in id order: the Scans and Students steps
-    mark them, so the teacher is asked before a change that deletes their grades."""
+    mark them, so the teacher is asked before a change that deletes their grades. Without the
+    released ones: for them there's nothing to ask."""
     graded: Sequence[int] = session.scalars(
         select(AnswerSheet.submission_id)
         .join(AIGrade, AIGrade.answer_sheet_id == AnswerSheet.id)
-        .where(AnswerSheet.submission_id.in_(copy_ids))
+        .where(
+            AnswerSheet.submission_id.in_(copy_ids),
+            AnswerSheet.submission_id.not_in(select(Report.submission_id)),
+        )
         .distinct()
         .order_by(AnswerSheet.submission_id)
     ).all()
@@ -38,8 +46,10 @@ def graded_copies(session: Session, copy_ids: Collection[int]) -> list[int]:
 def check_graded_copies(
     session: Session, exam: Exam, copy_ids: Collection[int], delete_grades: bool
 ) -> None:
-    """Before changing these copies: 409 `copies_graded` (the graded ones' ids) unless
-    `delete_grades`, which deletes their grades now (in the caller's transaction)."""
+    """Before changing these copies: 409 `copies_released` if one's report is out; 409
+    `copies_graded` (the graded ones' ids) unless `delete_grades`, which deletes their grades
+    now (in the caller's transaction)."""
+    check_copies_open(session.scalars(select(Submission).where(Submission.id.in_(copy_ids))))
     graded: list[int] = graded_copies(session, copy_ids)
     if not graded:
         return

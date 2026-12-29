@@ -41,7 +41,8 @@ const props = defineProps<{
     order: Stop[];
     /** The exam is being reviewed: what is shown can be decided on. */
     reviewing?: Reviewing;
-    /** The reports are out: nothing can change any more. */
+    /** The results are fixed: nothing can change any more. (A single answer whose report is out
+     * is locked by itself, during a late exam.) */
     locked?: boolean;
 }>();
 /** What is shown; undefined: the panel is closed. */
@@ -87,10 +88,18 @@ watch(detail.data, (found) => {
         follow(found);
     }
 });
+const fixed = computed<boolean>(() => props.locked || detail.data.value?.answer.released === true);
+/** Nothing is decided on an answer whose report is out. */
+const reviewing = computed<Reviewing | undefined>(() => {
+    const released: boolean | undefined = props.reviewing?.review.exercises.some((exercise) =>
+        exercise.answers.some((a) => a.released && a.sheet_id === sheetId.value),
+    );
+    return released ? undefined : props.reviewing;
+});
 /** Blank answers aren't sent to the AI. */
 const canRegrade = computed<boolean>(
     () =>
-        !props.locked &&
+        !fixed.value &&
         detail.data.value != null &&
         detail.data.value.answer.state !== "blank" &&
         !isRegrading(detail.data.value),
@@ -104,7 +113,7 @@ async function send(shown: AnswerDetail, note: string): Promise<void> {
 }
 
 const review = useReviewing({
-    reviewing: () => props.reviewing,
+    reviewing: () => reviewing.value,
     stop: () => stop.value,
     order: () => props.order,
     detail: detail.data,
@@ -192,7 +201,7 @@ function openForm(which: OpenForm): void {
         which === "own"
             ? detail.data.value?.grade != null
             : exerciseShown.value !== undefined && review.observation.value !== undefined;
-    if (props.reviewing && possible && !review.busy.value) {
+    if (reviewing.value && possible && !review.busy.value) {
         editingNote.value = false;
         form.value = which;
     }
@@ -259,7 +268,7 @@ usePanelKeys(
         if (form.value) {
             return "form";
         }
-        return props.reviewing && !editingNote.value ? "review" : "look";
+        return reviewing.value && !editingNote.value ? "review" : "look";
     },
     {
         closeForm,
@@ -441,7 +450,7 @@ const whoseLine = computed<string>(() => {
                                 v-model:editing="editingNote"
                                 :detail="detail.data.value"
                                 :sending="sending"
-                                :locked="locked"
+                                :locked="fixed"
                                 @send="(note) => detail.data.value && send(detail.data.value, note)"
                                 @remove="detail.data.value && removeNote(detail.data.value)"
                             />

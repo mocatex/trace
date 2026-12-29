@@ -11,8 +11,8 @@ from trace_app.db.models.scan import Submission
 
 
 class Report(UpdatedAtMixin, Base):
-    """A copy's report. Created by the release, deleted when that is taken back (possible until
-    the first one is sent)."""
+    """A copy's report. Created by a release, deleted when that is taken back (possible until
+    the first one of it is sent)."""
 
     __tablename__ = "report"
     __table_args__: tuple[UniqueConstraint | CheckConstraint, ...] = (
@@ -34,7 +34,10 @@ class Report(UpdatedAtMixin, Base):
     sent_at: Mapped[datetime | None] = mapped_column(default=None)
     """Ticked off by the teacher, who sends the reports themselves."""
 
-    submission: Mapped[Submission] = relationship()
+    release: Mapped[int] = mapped_column(default=1, server_default="1")
+    """1 for the class; a late exam's report comes with a later release, numbered on."""
+
+    submission: Mapped[Submission] = relationship(back_populates="reports")
 
     @override
     def audit_class_id(self) -> int | None:

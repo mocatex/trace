@@ -98,8 +98,16 @@ def confirm(exam_id: int, session: SessionDep) -> ExamOut:
 
 @router.post(path="/exams/{exam_id}/back-to-scans")
 def back_to_scans(exam_id: int, session: SessionDep) -> ExamOut:
-    """grading → ingest, for a late scan; grading then needs a new confirmation."""
+    """grading, review or released → ingest, for a late scan; grading then needs a new
+    confirmation."""
     return exam_out(session, pseudonymization.back_to_scans(session, exam_id))
+
+
+@router.post(path="/exams/{exam_id}/back-to-released")
+def back_to_released(exam_id: int, session: SessionDep) -> ExamOut:
+    """ingest → released, if the late exam doesn't take place after all. 409
+    `late_scans_there`, `exam_not_released`."""
+    return exam_out(session, pseudonymization.back_to_released(session, exam_id))
 
 
 def _numbers(session: Session, exam: Exam) -> dict[int, int]:

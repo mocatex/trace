@@ -78,6 +78,8 @@ class CopyOut(BaseModel):
     """In order; pages set aside belong to no copy."""
     graded: bool
     """It has AI grades: a change to its pages deletes them, so the app asks first."""
+    released: bool
+    """The student has their report: nothing of the copy changes any more."""
 
 
 class ScanWarningOut(BaseModel):
@@ -266,5 +268,9 @@ def _out(found: Scans) -> ScansOut:
 def _copy(copy: Submission, graded: bool) -> CopyOut:
     pages: list[Page] = copy.pages
     return CopyOut(
-        id=copy.id, form_id=copy.form_id, page_ids=[page.id for page in pages], graded=graded
+        id=copy.id,
+        form_id=copy.form_id,
+        page_ids=[page.id for page in pages],
+        graded=graded,
+        released=copy.released,
     )

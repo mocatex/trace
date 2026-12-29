@@ -32,6 +32,7 @@ function compared(sheet: number, exercise: number, teacher: number, ai: number):
             parts: [],
             own: false,
             example: false,
+            released: false,
         },
         exercise_id: exercise,
         teacher_points: teacher,

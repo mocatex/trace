@@ -370,7 +370,7 @@ function menu(copy: CopyMatch): ContextMenuItem[][] {
             },
         ],
     ];
-    if (changeable.value) {
+    if (changeable.value && !copy.released) {
         groups.push([
             ...(copy.student_id !== null
                 ? [
@@ -612,7 +612,7 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                         :suggestion="suggestionOf(copy)"
                                         :by-reader="copy.by_reader"
                                         :read-as="copy.read_as"
-                                        :disabled="!changeable"
+                                        :disabled="!changeable || copy.released"
                                         :label="t('matching.studentOf', { n: copy.number })"
                                         @pick="pick(copy, $event)"
                                     />
@@ -637,7 +637,7 @@ async function openCopy(copy: CopyMatch): Promise<void> {
                                     :model-value="copy.form_id ?? undefined"
                                     :items="variants"
                                     :placeholder="t('matching.chooseVariant')"
-                                    :disabled="!changeable"
+                                    :disabled="!changeable || copy.released"
                                     :color="copy.form_id === null ? 'warning' : 'neutral'"
                                     :highlight="copy.form_id === null"
                                     class="w-32"

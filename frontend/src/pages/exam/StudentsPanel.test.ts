@@ -68,6 +68,7 @@ function copy(
         page_ids: [id * 10, id * 10 + 1],
         own_regions: 0,
         graded: false,
+        released: false,
         name_url: `/api/copies/${String(id)}/name-box?v=abc`,
         read_as: null,
         by_reader: false,

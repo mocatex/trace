@@ -34,6 +34,7 @@ from trace_app.services.answer_sheets import Picture
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
 from trace_app.services.graded_copies import check_graded_copies, graded_copies
+from trace_app.services.released import check_copies_open
 from trace_app.services.scans import check_scans_open, copies_in_strip_order
 from trace_app.storage.data_dir import DataDir
 
@@ -229,7 +230,7 @@ class Moved:
 def match_copies(session: Session, exam_id: int, matches: Sequence[Match]) -> list[Moved]:
     """Each copy gets its student, in order; all or nothing. A student who has another copy
     of the exam moves here, and one marked absent isn't any more. Students of the exam's class
-    only (those who left too)."""
+    only (those who left too). 409 `copies_released` if a copy whose report is out would change."""
     exam: Exam = get_exam(session, exam_id)
     check_scans_open(session, exam)
     copies: dict[int, Submission] = {
@@ -254,6 +255,7 @@ def match_copies(session: Session, exam_id: int, matches: Sequence[Match]) -> li
     changed: list[Submission] = [c for c in copies.values() if c.student_id != final[c.id]]
     if not changed:
         return []
+    check_copies_open(changed)
     changes: list[JSONValue] = [
         {"copy": c.id, "from": c.student_id, "to": final[c.id]} for c in changed
     ]

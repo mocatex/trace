@@ -23,6 +23,7 @@ from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_pseudonymized, get_exam
 from trace_app.services.grading import to_grade
 from trace_app.services.jobs import REGRADE_EXERCISE_JOB, create_job, exam_jobs
+from trace_app.services.released import check_copies_open, check_form_open
 from trace_app.services.review import check_in_review
 from trace_app.services.student_names import check_no_names
 from trace_app.services.teacher_notes import MAX_NOTE
@@ -41,7 +42,8 @@ def regrade(
 
     409 `exercise_regrade_running`, `note_names_student` (it goes to the AI), `comment_unchanged`
     (the rubric says so already), `answer_blank`, `note_too_long`, `grader_unavailable`,
-    `not_pseudonymized` and those of `check_in_review`. Commits."""
+    `not_pseudonymized`, `form_released`, `copies_released` and those of `check_in_review`.
+    Commits."""
     exercise: Exercise | None = session.get(entity=Exercise, ident=exercise_id)
     if exercise is None:
         raise NotFoundError("exercise", exercise_id)
@@ -63,6 +65,7 @@ def regrade(
             ids=[exam.id],
         )
     if sheet_ids is None:
+        check_form_open(exercise.form)  # the rubric is everyone's
         _clarify(session, exercise, comment)
     else:
         _add_note(session, exercise, sheet_ids, comment)
@@ -129,6 +132,7 @@ def _add_note(session: Session, exercise: Exercise, sheet_ids: Sequence[int], te
         if sheet is None or sheet.exercise_id != exercise.id:
             raise NotFoundError("answer_sheet", sheet_id)
         sheets.append(sheet)
+    check_copies_open(sheet.submission for sheet in sheets)
     if blank := [sheet.id for sheet in sheets if sheet.is_blank]:
         raise ConflictError(
             code="answer_blank", message="A blank answer isn't sent to the AI", ids=blank

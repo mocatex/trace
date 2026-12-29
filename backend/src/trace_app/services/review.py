@@ -32,6 +32,7 @@ from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_course_active, get_exam
 from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades, own_grades
+from trace_app.services.released import check_copies_open, check_form_open
 
 
 def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
@@ -41,7 +42,8 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
     An answer whose grade is out of date keeps its place by that grade until it's graded again,
     so the sample doesn't move meanwhile; one never graded isn't in it yet. Consistency
     warnings count while their cohort pass is current. A variant with fewer answers per exercise
-    than a cohort pass needs is in it as a whole."""
+    than a cohort pass needs is in it as a whole, and so is a late copy once the others' reports
+    are out: it isn't compared with them any more."""
     exam: Exam = get_exam(session, exam_id)
     answers = answers_of_exam(session, exam)
     latest = latest_grades(session, [a.sheet.id for a in answers])
@@ -67,7 +69,7 @@ def review_set_of(session: Session, exam_id: int) -> dict[int, ReviewReason]:
                 exercise_id=answer.sheet.exercise_id,
                 flagged=bool(grade.flags) or grade.outcome != "graded",
                 warned=answer.sheet.pseudonym in warned,
-                few=answer.sheet.exercise_id in few,
+                few=answer.sheet.exercise_id in few or (exam.released and not answer.released),
             )
             for answer in answers
             if (grade := latest.get(answer.sheet.id)) is not None
@@ -93,11 +95,13 @@ class ReviewEntry:
 
 
 def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
-    """The review set with what the teacher decided so far, by copy and exercise."""
+    """The review set with what the teacher decided so far, by copy and exercise. Of released
+    copies only the decisions: the random sample may fall on others now, but there's nothing to
+    check any more."""
     asked: dict[int, ReviewReason] = review_set_of(session, exam_id)
-    sheets: list[AnswerSheet] = [
-        a.sheet for a in answers_of_exam(session, get_exam(session, exam_id))
-    ]
+    answers: list[Answer] = answers_of_exam(session, get_exam(session, exam_id))
+    released: set[int] = {a.sheet.id for a in answers if a.released}
+    sheets: list[AnswerSheet] = [a.sheet for a in answers]
     ids: list[int] = [sheet.id for sheet in sheets]
     latest: dict[int, AIGrade] = latest_grades(session, ids)
     own: dict[int, HumanGrade] = own_grades(session, ids)
@@ -114,7 +118,7 @@ def review_entries(session: Session, exam_id: int) -> list[ReviewEntry]:
         elif grade.id in approved:
             state = "approved"
         reason: ReviewReason | None = asked.get(sheet.id)
-        if reason is not None or state != "open":
+        if state != "open" or (reason is not None and sheet.id not in released):
             entries.append(ReviewEntry(sheet, reason, state, grade))
     return entries
 
@@ -124,8 +128,8 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
     or, where they gave full points on some criteria to several answers at once
     (services/full_points.py), with the points the answer has now. Those approved already stay
     so. All or none: 409 `grade_replaced` (not the answer's latest any more),
-    `grade_out_of_date`, `grade_failed` (needs own points), `answer_has_own_points`, and those of
-    `check_in_review`. Commits."""
+    `grade_out_of_date`, `grade_failed` (needs own points), `answer_has_own_points`,
+    `copies_released`, and those of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
     answers: dict[int, Answer] = {a.sheet.id: a for a in answers_of_exam(session, exam)}
@@ -135,6 +139,7 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
     if replaced := [id for id in grade_ids if id not in latest]:
         raise _replaced(replaced)
     grades: list[AIGrade] = [latest[id] for id in dict.fromkeys(grade_ids)]
+    check_copies_open(answers[g.answer_sheet_id].sheet.submission for g in grades)
     rubrics: dict[int, int | None] = confirmed_rubrics(exam)
     own: dict[int, HumanGrade] = own_grades(session, [g.answer_sheet_id for g in grades])
     checked: set[int] = checked_own(session, [given.id for given in own.values()])
@@ -183,18 +188,19 @@ def approve(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
 def take_back(session: Session, exam_id: int, grade_ids: Sequence[int]) -> None:
     """Takes approvals back (a slip of the keyboard): the answers are open again, also those
     approved with the teacher's own points (which stay). Grades of the exam that aren't approved
-    are left alone. 409 of `check_in_review`. Commits."""
+    are left alone. 409 `copies_released` and those of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
-    sheet_ids: list[int] = [a.sheet.id for a in answers_of_exam(session, exam)]
-    own: list[int] = [given.id for given in own_grades(session, sheet_ids).values()]
+    sheets: dict[int, AnswerSheet] = {a.sheet.id: a.sheet for a in answers_of_exam(session, exam)}
+    own: list[int] = [given.id for given in own_grades(session, list(sheets)).values()]
     items: Sequence[ReviewItem] = session.scalars(
         select(ReviewItem).where(
             ReviewItem.ai_grade_id.in_(grade_ids),
-            ReviewItem.answer_sheet_id.in_(sheet_ids),
+            ReviewItem.answer_sheet_id.in_(sheets),
             or_(ReviewItem.outcome == "approved", ReviewItem.human_grade_id.in_(own)),
         )
     ).all()
+    check_copies_open(sheets[item.answer_sheet_id].submission for item in items)
     for item in items:
         session.delete(instance=item)
     if items:
@@ -232,6 +238,7 @@ def override(session: Session, sheet_id: int, ai_grade_id: int, given: OwnPoints
         raise NotFoundError("answer_sheet", sheet_id)
     exam: Exam = get_exam(session, sheet.submission.exam_id)
     check_in_review(session, exam)
+    check_copies_open([sheet.submission])
     grade: AIGrade | None = latest_grades(session, [sheet_id]).get(sheet_id)
     if grade is None or grade.id != ai_grade_id:
         raise _replaced([ai_grade_id])
@@ -318,6 +325,8 @@ def see_observation(session: Session, exam_id: int, observation_id: int, seen: b
     observation: CohortObservation | None = current.get(observation_id)
     if observation is None:
         raise NotFoundError("cohort_observation", observation_id)
+    exercise: Exercise = session.get_one(Exercise, observation.cohort_pass.exercise_id)
+    check_form_open(exercise.form)
     if seen != (observation.acknowledged_at is not None):
         observation.acknowledged_at = utc_now() if seen else None
         audit.record(

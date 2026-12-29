@@ -40,6 +40,7 @@ from trace_app.services.answer_sheets import Part, cut_part
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
 from trace_app.services.grading_results import AnswerResult, answers_by_exercise
+from trace_app.services.released import check_exam_open
 from trace_app.services.review import check_in_review
 from trace_app.services.totals import CopyTotal, copy_totals
 from trace_app.storage import figure_files
@@ -88,9 +89,11 @@ def default_hand_in(exam: Exam) -> str:
 
 def set_texts(session: Session, exam_id: int, message: str, hand_in: str) -> Exam:
     """The teacher's own texts in every report of the exam: the message (empty: none) and where
-    to hand the veto file in (empty: the default). 409 `exam_not_in_review`."""
+    to hand the veto file in (empty: the default). 409 `exam_not_in_review`, and `exam_released`
+    during a late exam: the texts are the same for everyone."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
+    check_exam_open(exam)
     texts: tuple[str, str] = (message.strip(), hand_in.strip())
     if texts[1] == default_hand_in(exam):
         texts = (texts[0], "")

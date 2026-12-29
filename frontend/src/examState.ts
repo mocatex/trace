@@ -47,23 +47,36 @@ export function structureChangeable(exam: ExamState): boolean {
     return exam.status === "setup" && !courseArchived(exam.course);
 }
 
-/** Whether texts, points, rubrics, figures and settings can change: until grading starts, and
- * not while the class or module is archived. */
-export function contentChangeable(exam: ExamState): boolean {
+type FormState = Pick<ExamForm, "in_preparation" | "released">;
+
+/** Whether reports are out: also while the exam is back in an earlier step for a late exam.
+ * What the others have then stays as it is; the backend refuses every change to it. */
+export function reportsOut(exam: { forms: Pick<ExamForm, "released">[] }): boolean {
+    return exam.forms.some((form) => form.released);
+}
+
+function beforeGrading(exam: ExamState): boolean {
     return (exam.status === "setup" || exam.status === "ingest") && !courseArchived(exam.course);
 }
 
-/** Whether the results are fixed: the reports are out. */
+/** Whether the settings can change: until grading starts or reports are out, and not while the
+ * class or module is archived. */
+export function contentChangeable(exam: ExamState & { forms: FormState[] }): boolean {
+    return beforeGrading(exam) && !reportsOut(exam);
+}
+
+/** Whether everyone's results are fixed: the reports are out, and no late exam is on its way. */
 export function resultsFixed(exam: { status: ExamStatus }): boolean {
     return exam.status === "released" || exam.status === "final";
 }
 
-type FormState = Pick<ExamForm, "in_preparation">;
-
-/** Whether an absent student can still write the exam later: the scans have started, and no
- * reports are out. */
+/** Whether an absent student can still write the exam later: the scans have started, and the exam
+ * isn't final. */
 export function lateExamPossible(exam: ExamState): boolean {
-    return ["ingest", "grading", "review"].includes(exam.status) && !courseArchived(exam.course);
+    return (
+        ["ingest", "grading", "review", "released"].includes(exam.status) &&
+        !courseArchived(exam.course)
+    );
 }
 
 /** Whether this variant's exercises can be added, removed and sorted, and the variant removed:
@@ -72,14 +85,16 @@ export function formStructureChangeable(exam: ExamState, form: FormState): boole
     return structureChangeable(exam) || (form.in_preparation && lateExamPossible(exam));
 }
 
-/** Whether this variant's texts, points, rubrics and figures can change: as the exam's
- * content, or while it's prepared for a late exam. */
+/** Whether this variant's texts, points, rubrics and figures can change: until grading starts
+ * and while no report on it is out, or while it's prepared for a late exam. */
 export function formContentChangeable(exam: ExamState, form: FormState): boolean {
-    return contentChangeable(exam) || (form.in_preparation && lateExamPossible(exam));
+    return (
+        (beforeGrading(exam) && !form.released) || (form.in_preparation && lateExamPossible(exam))
+    );
 }
 
 /** The exam's forms without a variant still prepared for a late exam: nobody wrote it yet. */
-export function formsInUse<F extends FormState>(exam: { forms: F[] }): F[] {
+export function formsInUse<F extends Pick<ExamForm, "in_preparation">>(exam: { forms: F[] }): F[] {
     return exam.forms.filter((form) => !form.in_preparation);
 }
 

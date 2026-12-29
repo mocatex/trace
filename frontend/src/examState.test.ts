@@ -30,15 +30,18 @@ describe("courseArchived", () => {
             true,
         ]);
         expect(structureChangeable({ status: "setup", course: moduleArchived })).toBe(false);
-        expect(contentChangeable({ status: "setup", course: classArchived })).toBe(false);
+        expect(contentChangeable({ status: "setup", course: classArchived, forms: [] })).toBe(
+            false,
+        );
     });
 });
 
 /** [structure, content] changeable for an exam of an active course in this status. */
-function changes(status: "setup" | "ingest" | "grading"): boolean[] {
+function changes(status: "setup" | "ingest" | "grading", released = false): boolean[] {
+    const forms = [{ in_preparation: false, released }];
     return [
         structureChangeable({ status, course: ACTIVE_COURSE }),
-        contentChangeable({ status, course: ACTIVE_COURSE }),
+        contentChangeable({ status, course: ACTIVE_COURSE, forms }),
     ];
 }
 
@@ -47,6 +50,7 @@ describe("structureChangeable and contentChangeable", () => {
         expect(changes("setup")).toEqual([true, true]);
         expect(changes("ingest")).toEqual([false, true]);
         expect(changes("grading")).toEqual([false, false]);
+        expect(changes("ingest", true)).toEqual([false, false]); // back for a late exam
     });
 });
 
@@ -127,11 +131,12 @@ describe("statusLook", () => {
 });
 
 describe("a variant for a late exam", () => {
-    const written = { in_preparation: false };
-    const prepared = { in_preparation: true };
+    const written = { in_preparation: false, released: false };
+    const prepared = { in_preparation: true, released: false };
+    const released = { in_preparation: false, released: true };
 
     it("can change until its first scan, while the others are graded and reviewed", () => {
-        for (const status of ["ingest", "grading", "review"] as const) {
+        for (const status of ["ingest", "grading", "review", "released"] as const) {
             const exam = { status, course: ACTIVE_COURSE };
             expect(formStructureChangeable(exam, prepared)).toBe(true);
             expect(formContentChangeable(exam, prepared)).toBe(true);
@@ -140,9 +145,15 @@ describe("a variant for a late exam", () => {
         expect(formContentChangeable({ status: "grading", course: ACTIVE_COURSE }, written)).toBe(
             false,
         );
-        expect(formContentChangeable({ status: "released", course: ACTIVE_COURSE }, prepared)).toBe(
+        expect(formContentChangeable({ status: "final", course: ACTIVE_COURSE }, prepared)).toBe(
             false,
         );
+    });
+
+    it("changes nothing of a version with reports, once its scans are open again", () => {
+        const exam = { status: "ingest" as const, course: ACTIVE_COURSE };
+        expect(formContentChangeable(exam, released)).toBe(false);
+        expect(formContentChangeable(exam, written)).toBe(true); // the late student's own
     });
 
     it("isn't in use yet, and says what it still needs", () => {

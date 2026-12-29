@@ -7,6 +7,7 @@ import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter, RouterView, type Router } from "vue-router";
 
 import { fetchExam, startScans, type Exam } from "@/api/exams";
+import { backToReleased } from "@/api/pseudonymization";
 import { i18n } from "@/i18n";
 
 import ExamLayout from "./ExamLayout.vue";
@@ -15,6 +16,7 @@ import ScansStep from "./ScansStep.vue";
 
 vi.mock("@/api/exams"); // no real requests: the test decides what the backend "answers"
 vi.mock("@/api/marks");
+vi.mock("@/api/pseudonymization");
 
 /** A class exam in setup with one exercise whose rubric is still a draft. */
 function exam(changes: Partial<Exam> = {}): Exam {
@@ -51,6 +53,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
                 marker_code: "M319-INF23A-03",
                 added_late: false,
                 in_preparation: false,
+                released: false,
                 total: 4,
                 exercises: [],
             },
@@ -69,6 +72,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
             copies_without_variant: 0,
             students_missing: 0,
             absent: 0,
+            copies_released: 0,
         },
         ...changes,
     };
@@ -89,6 +93,7 @@ async function open(path: string): Promise<VueWrapper> {
                 children: [
                     { path: "exercises", component: ExercisesStep, meta: { step: "exercises" } },
                     { path: "scans", component: ScansStep, meta: { step: "scans" } },
+                    { path: "reports", component: { template: "<p/>" }, meta: { step: "reports" } },
                     { path: "grading", component: { template: "<p/>" }, meta: { step: "grading" } },
                 ],
             },
@@ -208,6 +213,23 @@ describe("ExamLayout", () => {
         vi.mocked(fetchExam).mockResolvedValue(exam({ is_evaluation: true }));
         const page = await open("/exams/5/exercises");
         expect(page.get("[data-evaluation]").text()).toBe("· Evaluation");
+    });
+
+    it("says what's fixed while a late exam is on its way, and lets it be called off", async () => {
+        const back: Exam = exam({ status: "ingest" });
+        const forms = back.forms.map((form) => ({ ...form, released: true }));
+        const progress = { ...back.progress, copies: 3, copies_released: 3 };
+        vi.mocked(fetchExam).mockResolvedValue({ ...back, forms, progress });
+        const page = await open("/exams/5/exercises");
+        expect(page.get("[data-late-release]").text()).toContain("The reports are out");
+        expect(page.get("[data-read-only]").text()).toContain("the reports on this version");
+
+        vi.mocked(fetchExam).mockResolvedValue({ ...back, forms, progress, status: "released" });
+        await page.get("[data-call-off]").trigger("click");
+        await flushPromises();
+        expect(backToReleased).toHaveBeenCalledExactlyOnceWith(5);
+        expect(router.currentRoute.value.path).toBe("/exams/5/reports");
+        expect(page.find("[data-late-release]").exists()).toBe(false);
     });
 
     it("says in one slim line that a graded exam can't change", async () => {

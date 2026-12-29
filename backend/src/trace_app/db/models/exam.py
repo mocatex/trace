@@ -102,6 +102,12 @@ class Exam(UpdatedAtMixin, Base):
         return [form for form in self.forms if not form.in_preparation]
 
     @property
+    def released(self) -> bool:
+        """Reports are out: also while the exam is back at the scans, the grading or the review
+        for a late exam."""
+        return any(form.released for form in self.forms)
+
+    @property
     def exercise_count(self) -> int:
         """Of all forms together."""
         return sum(len(form.exercises) for form in self.forms)
@@ -176,6 +182,11 @@ class ExamForm(UpdatedAtMixin, Base):
         """A late variant without any scan yet: it can still change like in setup, whatever the
         others' state, since no answer refers to it."""
         return self.added_late and not self.submissions and not self.uploads
+
+    @property
+    def released(self) -> bool:
+        """A student has their report on it: its exercises, rubrics and regions are fixed."""
+        return any(copy.released for copy in self.submissions)
 
     @override
     def audit_class_id(self) -> int | None:

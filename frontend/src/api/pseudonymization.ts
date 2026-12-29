@@ -33,7 +33,16 @@ export function confirmPseudonymization(examId: number): Promise<Exam> {
     );
 }
 
-/** grading → ingest, for a late scan; grading then needs a new confirmation. */
+/** ingest → released: the late exam doesn't take place after all. 409 `late_scans_there`. */
+export function backToReleased(examId: number): Promise<Exam> {
+    return send(
+        api.POST("/api/exams/{exam_id}/back-to-released", {
+            params: { path: { exam_id: examId } },
+        }),
+    );
+}
+
+/** grading, review or released → ingest, for a late scan; grading then needs a new confirmation. */
 export function backToScans(examId: number): Promise<Exam> {
     return send(
         api.POST("/api/exams/{exam_id}/back-to-scans", { params: { path: { exam_id: examId } } }),

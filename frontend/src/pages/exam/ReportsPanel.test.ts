@@ -9,6 +9,8 @@ import type { Exam } from "@/api/exams";
 import {
     fetchReports,
     releaseExam,
+    setAllReportsSent,
+    setDeadline,
     setReportSent,
     setReportTexts,
     type ReportCopy,
@@ -26,6 +28,12 @@ vi.mock("@/api/reports", async (original) => ({
     setReportTexts: vi.fn(),
     releaseExam: vi.fn(),
     setReportSent: vi.fn(),
+    setAllReportsSent: vi.fn(),
+    setDeadline: vi.fn(),
+}));
+vi.mock("@/api/lateExams", async (original) => ({
+    ...(await original()),
+    fetchLateStudents: vi.fn(() => Promise.resolve([])),
 }));
 
 function copy(id: number, lastName: string, changes: Partial<ReportCopy> = {}): ReportCopy {
@@ -48,14 +56,18 @@ let wrapper: VueWrapper;
 const DEFAULT = "Upload it in Teams.";
 
 function found(copies: ReportCopy[], changes: Partial<Reports> = {}): Reports {
-    return { released_at: null, deadline: null, message: "", hand_in: DEFAULT, copies, ...changes };
+    return { releases: [], message: "", hand_in: DEFAULT, copies, ...changes };
 }
 
 const reload = vi.fn(() => Promise.resolve());
 
 async function show(
     copies: ReportCopy[],
-    { reviewDone = false, ...changes }: Partial<Reports> & { reviewDone?: boolean } = {},
+    {
+        reviewDone = false,
+        status,
+        ...changes
+    }: Partial<Reports> & { reviewDone?: boolean; status?: Exam["status"] } = {},
 ): Promise<void> {
     vi.mocked(fetchReports).mockResolvedValue(found(copies, changes));
     const router = createRouter({
@@ -64,7 +76,8 @@ async function show(
     });
     const exam = {
         id: 3,
-        status: changes.released_at ? "released" : "review",
+        status: status ?? (changes.releases ? "released" : "review"),
+        forms: [],
         review_done: reviewDone,
         course: { school_class: { archived_at: null }, module: { archived_at: null } },
     } as unknown as Exam;
@@ -161,11 +174,17 @@ describe("ReportsPanel", () => {
 });
 
 function sentCopy(id: number, lastName: string, sentAt: string | null): ReportCopy {
-    const report = { file_name: `${lastName}_Kim.html`, file_deadline: null, sent_at: sentAt };
+    const report = {
+        file_name: `${lastName}_Kim.html`,
+        file_deadline: null,
+        sent_at: sentAt,
+        release: 1,
+    };
     return copy(id, lastName, { report });
 }
 
 const RELEASED = "2026-12-29T10:00:00Z";
+const CLASS = { number: 1, released_at: RELEASED, deadline: null };
 const has = (selector: string): boolean => wrapper.find(selector).exists();
 
 const typeDate = async (text: string): Promise<void> => {
@@ -187,7 +206,7 @@ describe("the release", () => {
     });
 
     it("goes ahead without a deadline, and loads the exam again", async () => {
-        const after: Reports = found([sentCopy(1, "Muster", null)], { released_at: RELEASED });
+        const after: Reports = found([sentCopy(1, "Muster", null)], { releases: [CLASS] });
         vi.mocked(releaseExam).mockResolvedValue(after);
         await show([copy(1, "Muster")], { reviewDone: true });
         reload.mockClear();
@@ -206,7 +225,7 @@ describe("the release", () => {
     });
 
     it("takes a typed date as the deadline, but nothing that isn't one", async () => {
-        const after: Reports = found([sentCopy(1, "Muster", null)], { released_at: RELEASED });
+        const after: Reports = found([sentCopy(1, "Muster", null)], { releases: [CLASS] });
         vi.mocked(releaseExam).mockResolvedValue(after);
         await show([copy(1, "Muster")], { reviewDone: true });
         await wrapper.get("[data-release-button]").trigger("click");
@@ -235,10 +254,10 @@ describe("the release", () => {
 
     it("ticks off what was sent; then it can't be taken back", async () => {
         const other: ReportCopy = sentCopy(2, "Ammann", null);
-        await show([sentCopy(1, "Muster", null), other], { released_at: RELEASED });
+        await show([sentCopy(1, "Muster", null), other], { releases: [CLASS] });
         expect(has("[data-take-back]")).toBe(true);
         vi.mocked(setReportSent).mockResolvedValue(
-            found([sentCopy(1, "Muster", RELEASED), other], { released_at: RELEASED }),
+            found([sentCopy(1, "Muster", RELEASED), other], { releases: [CLASS] }),
         );
         await wrapper.get("[data-sent='1']").trigger("click");
         await flushPromises();
@@ -249,7 +268,88 @@ describe("the release", () => {
 
     it("names those whose report doesn't have the deadline", async () => {
         const copies = [sentCopy(1, "Muster", RELEASED), sentCopy(2, "Ammann", null)];
-        await show(copies, { released_at: RELEASED, deadline: "2027-01-15" });
+        await show(copies, { releases: [{ ...CLASS, deadline: "2027-01-15" }] });
         expect(wrapper.get("[data-outdated]").text()).toContain("Muster Kim already has");
+    });
+
+    it("ticks all off at once in the heading, and takes that back", async () => {
+        const some = [sentCopy(1, "Muster", RELEASED), sentCopy(2, "Ammann", null)];
+        const all = [sentCopy(1, "Muster", RELEASED), sentCopy(2, "Ammann", RELEASED)];
+        await show(some, { releases: [CLASS] });
+        const box = (): string | undefined =>
+            wrapper.get("[data-sent-all]").attributes("aria-checked");
+        const click = async (): Promise<void> => {
+            await wrapper.get("[data-sent-all]").trigger("click");
+            await flushPromises();
+        };
+        expect(box()).toBe("mixed");
+        vi.mocked(setAllReportsSent).mockResolvedValue(found(all, { releases: [CLASS] }));
+        await click();
+        expect(setAllReportsSent).toHaveBeenLastCalledWith(3, true);
+        expect(box()).toBe("true");
+        expect(wrapper.get("[data-sent-progress]").text()).toBe("All reports sent");
+        await click();
+        expect(setAllReportsSent).toHaveBeenLastCalledWith(3, false);
+    });
+});
+
+const late = (): ReportCopy => copy(2, "Ammann");
+const lateOut = (): ReportCopy => {
+    const out: ReportCopy = sentCopy(2, "Ammann", null);
+    return { ...out, report: out.report && { ...out.report, release: 2 } };
+};
+
+describe("a late exam after the release", () => {
+    it("leaves the class's reports to send, and shows no preview before the review", async () => {
+        await show([sentCopy(1, "Muster", null), late()], { releases: [CLASS], status: "grading" });
+        expect(wrapper.get("[data-sent-progress]").text()).toBe("0 of 1 sent");
+        expect(has("[data-sent='1']")).toBe(true);
+        expect(has("[data-preview='1']")).toBe(true);
+        expect(has("[data-sent='2'], [data-preview='2']")).toBe(false);
+        expect(has("[data-release-button], [data-to-review], [data-take-back]")).toBe(false);
+        expect(has("[data-text]")).toBe(false); // the texts are the same for everyone
+    });
+
+    it("releases only the late report", async () => {
+        const after: Reports = found([sentCopy(1, "Muster", RELEASED), lateOut()], {
+            releases: [CLASS, { ...CLASS, number: 2 }],
+        });
+        vi.mocked(releaseExam).mockResolvedValue(after);
+        await show([sentCopy(1, "Muster", RELEASED), late()], {
+            releases: [CLASS],
+            status: "review",
+            reviewDone: true,
+        });
+        await wrapper.get("[data-release-button]").trigger("click");
+        await flushPromises();
+        expect(document.querySelector("[role='dialog']")?.textContent).toContain(
+            "Release 1 report?",
+        );
+        document.querySelector<HTMLElement>("[data-confirm-deadline]")?.click();
+        await vi.waitFor(() => {
+            expect(releaseExam).toHaveBeenCalledOnce();
+        });
+    });
+
+    it("has a deadline of its own, and can be taken back by itself", async () => {
+        const releases = [
+            { ...CLASS, deadline: "2027-01-15" },
+            { ...CLASS, number: 2 },
+        ];
+        const copies = [sentCopy(1, "Muster", RELEASED), lateOut()];
+        await show(copies, { releases });
+        expect(has("[data-take-back]")).toBe(true); // the class's is sent, the late one isn't
+        expect(wrapper.get("[data-deadline-of='1']").text()).toContain("Class:");
+        const line = wrapper.get("[data-deadline-of='2']");
+        expect(line.text()).toContain("Ammann Kim:");
+        expect(line.find("[data-outdated]").exists()).toBe(false);
+        vi.mocked(setDeadline).mockResolvedValue(found(copies, { releases }));
+        await line.get("[data-change-deadline]").trigger("click");
+        await flushPromises();
+        await typeDate("15.02.2099");
+        document.querySelector<HTMLElement>("[data-confirm-deadline]")?.click();
+        await vi.waitFor(() => {
+            expect(setDeadline).toHaveBeenCalledExactlyOnceWith(3, 2, "2099-02-15");
+        });
     });
 });

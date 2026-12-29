@@ -408,7 +408,11 @@ async function editDetails(current: Exercise, of: Exam): Promise<void> {
 
             <ReadOnlyLine
                 v-if="!changeable"
-                :text="archived ? t('exams.archivedReadOnly') : t('exams.readOnly')"
+                :text="
+                    archived
+                        ? t('exams.archivedReadOnly')
+                        : t(form?.released ? 'exams.releasedReadOnly' : 'exams.readOnly')
+                "
             />
 
             <UAlert

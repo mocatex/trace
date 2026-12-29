@@ -79,6 +79,7 @@ def test_a_new_exam_is_a_class_exam_with_the_suggested_code(
             "marker_code": "M319-INF23A-01",
             "added_late": False,
             "in_preparation": False,
+            "released": False,
             "total": 0.0,
             "exercises": [],
         }

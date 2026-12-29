@@ -13,6 +13,7 @@ import { fetchExam, type Exam } from "@/api/exams";
 import { prefetchMarkScale } from "@/api/marks";
 import AppPage from "@/components/AppPage.vue";
 import ExamSettingsPanel from "@/components/ExamSettingsPanel.vue";
+import LateReleaseNote from "@/components/LateReleaseNote.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StepBar, { type StepItem } from "@/components/StepBar.vue";
 import { useExamActions } from "@/composables/useExamActions";
@@ -170,6 +171,8 @@ async function openSettings(current: Exam): Promise<void> {
             </PageHeader>
 
             <StepBar :items="steps" :shown="shown" />
+
+            <LateReleaseNote :exam="exam.data.value" @changed="exam.reload" />
 
             <RouterView />
         </template>

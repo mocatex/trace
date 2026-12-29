@@ -54,6 +54,7 @@ function copy(id: number, formId: number | null, pages: number): ScanCopy {
         form_id: formId,
         page_ids: Array.from({ length: pages }, (_, i) => id * 10 + i),
         graded: false,
+        released: false,
     };
 }
 

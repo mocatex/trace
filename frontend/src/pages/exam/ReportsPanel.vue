@@ -1,19 +1,23 @@
 <script setup lang="ts">
 /**
  * The exam's student reports: the release (ReleaseCard), before it the teacher's own texts in
- * them, and a line per student: a preview at first, then the file to send, to tick off. Always
- * with names: a report is for its student.
+ * them, and a line per student: a preview at first, then the file to send, to tick off (one by
+ * one, or all at once in the column's heading). Always with names: a report is for its student.
+ * After the release a student can still write late: their report joins the others.
  */
 import { computed, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import type { Exam } from "@/api/exams";
 import { fetchReports, reportFileUrl, type ReportCopy, type Reports } from "@/api/reports";
+import LateExamButton from "@/components/LateExamButton.vue";
+import LatePlans from "@/components/LatePlans.vue";
 import ReleaseCard from "@/components/ReleaseCard.vue";
 import ReportPreview from "@/components/ReportPreview.vue";
 import ReportTextFields from "@/components/ReportTextFields.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import { useFormat } from "@/composables/useFormat";
+import { useLateExams } from "@/composables/useLateExams";
 import { useRelease } from "@/composables/useRelease";
 import { useResource } from "@/composables/useResource";
 import { courseArchived } from "@/examState";
@@ -44,7 +48,12 @@ const copies = computed<ReportCopy[]>(() =>
     ),
 );
 
-const released = computed<boolean>(() => reports.data.value?.released_at != null);
+/** The copies whose report is out; during a late exam not all of them. */
+const out = computed<ReportCopy[]>(() => copies.value.filter((copy) => copy.report !== null));
+const released = computed<boolean>(() => out.value.length > 0);
+/** Previews are made from the review's results. */
+const inReview = computed<boolean>(() => props.exam.status === "review");
+const canOpen = (copy: ReportCopy): boolean => copy.report !== null || inReview.value;
 const readOnly = computed<boolean>(
     () => props.exam.status === "final" || courseArchived(props.exam.course),
 );
@@ -53,7 +62,7 @@ const { reload: reloadExam } = useExamOfPage();
 if (props.exam.status === "review") {
     void reloadExam();
 }
-const { busy, release, takeBack, changeDeadline, markSent } = useRelease(
+const { busy, release, takeBack, changeDeadline, markSent, markAllSent } = useRelease(
     () => props.exam.id,
     (found) => (reports.data.value = found),
     reloadExam,
@@ -63,12 +72,24 @@ const { busy, release, takeBack, changeDeadline, markSent } = useRelease(
 const fields = useTemplateRef("fields");
 async function releaseAll(): Promise<void> {
     if ((await fields.value?.save()) !== false) {
-        await release(copies.value.length);
+        await release(copies.value.length - out.value.length);
     }
 }
 
+/** The heading's checkbox: ticked once all are sent, a dash while only some are. */
+const allSent = computed<boolean | "indeterminate">(() => {
+    const sent: number = out.value.filter((copy) => copy.report?.sent_at != null).length;
+    return sent > 0 && sent < out.value.length ? "indeterminate" : sent > 0;
+});
+
+const late = useLateExams(() => props.exam, reloadExam);
+
 const shown = ref<number>();
-const items = computed(() => copies.value.map((c) => ({ copyId: c.copy_id, name: nameOf(c) })));
+const items = computed(() =>
+    copies.value
+        .filter(canOpen)
+        .map((c) => ({ copyId: c.copy_id, name: nameOf(c), released: c.report !== null })),
+);
 
 /** With the texts as they are typed, not as it was a moment ago. */
 async function open(copyId: number): Promise<void> {
@@ -91,13 +112,15 @@ async function open(copyId: number): Promise<void> {
             <ReleaseCard
                 :exam-id="exam.id"
                 :reports="reports.data.value"
+                :can-release="inReview && out.length < copies.length"
                 :review-done="exam.review_done"
+                :released="exam.status === 'released'"
                 :busy="busy"
                 :read-only="readOnly"
                 :name-of="nameOf"
                 @release="releaseAll"
                 @take-back="takeBack"
-                @deadline="changeDeadline(reports.data.value?.deadline ?? null)"
+                @deadline="changeDeadline"
             />
 
             <ReportTextFields
@@ -107,12 +130,17 @@ async function open(copyId: number): Promise<void> {
                 :texts="reports.data.value"
             />
 
+            <LatePlans v-if="released" :exam="exam" :late="late" />
+
             <section class="flex flex-col gap-3">
-                <SectionTitle
-                    :count="copies.length"
-                    :info="released ? t('reports.sendInfo') : t('reports.listInfo')"
-                    >{{ t("reports.list") }}</SectionTitle
-                >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <SectionTitle
+                        :count="copies.length"
+                        :info="released ? t('reports.sendInfo') : t('reports.listInfo')"
+                        >{{ t("reports.list") }}</SectionTitle
+                    >
+                    <LateExamButton v-if="released" :late="late" variant="ghost" />
+                </div>
                 <div class="overflow-x-auto rounded-lg ring-1 ring-default">
                     <table class="w-full border-separate border-spacing-0 text-sm tabular-nums">
                         <thead>
@@ -134,8 +162,19 @@ async function open(copyId: number): Promise<void> {
                                 <th>
                                     <span class="sr-only">{{ t("reports.preview") }}</span>
                                 </th>
-                                <th v-if="released" class="w-px text-center text-highlighted">
-                                    {{ t("reports.sent") }}
+                                <th v-if="released" class="w-px text-highlighted">
+                                    <UCheckbox
+                                        :model-value="allSent"
+                                        :disabled="busy || readOnly"
+                                        :label="t('reports.sent')"
+                                        :aria-label="t('reports.sentToAll')"
+                                        :title="t('reports.sentToAll')"
+                                        :ui="{ label: 'whitespace-nowrap' }"
+                                        data-sent-all
+                                        @update:model-value="
+                                            (sent) => void markAllSent(sent === true)
+                                        "
+                                    />
                                 </th>
                             </tr>
                         </thead>
@@ -174,15 +213,21 @@ async function open(copyId: number): Promise<void> {
                                 </td>
                                 <td class="text-end whitespace-nowrap">
                                     <UButton
+                                        v-if="canOpen(copy)"
                                         icon="i-lucide-eye"
                                         color="neutral"
                                         variant="ghost"
                                         size="sm"
-                                        :label="t(released ? 'reports.open' : 'reports.preview')"
+                                        :label="t(copy.report ? 'reports.open' : 'reports.preview')"
                                         :aria-label="
-                                            t(released ? 'reports.openOf' : 'reports.previewOf', {
-                                                name: nameOf(copy),
-                                            })
+                                            t(
+                                                copy.report
+                                                    ? 'reports.openOf'
+                                                    : 'reports.previewOf',
+                                                {
+                                                    name: nameOf(copy),
+                                                },
+                                            )
                                         "
                                         :data-preview="copy.copy_id"
                                         @click="open(copy.copy_id)"
@@ -203,12 +248,12 @@ async function open(copyId: number): Promise<void> {
                                         :data-download="copy.copy_id"
                                     />
                                 </td>
-                                <td v-if="copy.report" class="text-center">
+                                <td v-if="released">
                                     <UCheckbox
+                                        v-if="copy.report"
                                         :model-value="copy.report.sent_at !== null"
                                         :disabled="busy || readOnly"
                                         :aria-label="t('reports.sentTo', { name: nameOf(copy) })"
-                                        class="inline-flex"
                                         :data-sent="copy.copy_id"
                                         @update:model-value="
                                             (sent) => void markSent(copy.copy_id, sent === true)
@@ -220,7 +265,7 @@ async function open(copyId: number): Promise<void> {
                     </table>
                 </div>
             </section>
-            <ReportPreview v-model="shown" :reports="items" :released="released" />
+            <ReportPreview v-model="shown" :reports="items" />
         </template>
     </div>
 </template>

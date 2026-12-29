@@ -13,6 +13,7 @@ const NOTHING = {
     copies_without_variant: 0,
     students_missing: 11,
     absent: 0,
+    copies_released: 0,
 };
 const SCANNED = { ...NOTHING, copies: 11, copies_without_student: 11 };
 const DRAWN = { ...SCANNED, exercises_without_region: 0, forms_without_name_box: 0 };
@@ -70,6 +71,12 @@ describe("currentStep", () => {
         expect(currentStep(exam("ingest", SCANNED))).toBe("regions");
         expect(currentStep(exam("ingest", DRAWN))).toBe("students");
         expect(currentStep(exam("ingest", MATCHED))).toBe("grading"); // its confirmation
+    });
+
+    it("is the scans for a late exam after the release, until its scan is there", () => {
+        const back = { ...MATCHED, copies_released: 11 };
+        expect(currentStep(exam("ingest", back))).toBe("scans");
+        expect(currentStep(exam("ingest", { ...back, copies: 12 }))).toBe("grading");
     });
 });
 

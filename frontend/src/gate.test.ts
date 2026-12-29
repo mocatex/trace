@@ -13,6 +13,7 @@ const READY = {
     copies_without_variant: 0,
     students_missing: 0,
     absent: 1,
+    copies_released: 0,
 };
 
 function exam(progress: Partial<typeof READY> = {}, rest: Partial<Exam> = {}): Exam {
@@ -59,6 +60,11 @@ describe("gateChecks", () => {
         expect(gateReady(open)).toBe(false);
         expect(failed(exam({ copies: 0 }))).toEqual(["noCopies"]);
         expect(failed(exam({ uploads_not_ready: 1 }))).toEqual(["uploadsNotReady"]);
+    });
+
+    it("needs a scan of the late exam once the others have their reports", () => {
+        expect(failed(exam({ copies_released: 10 }))).toEqual(["noNewCopies"]);
+        expect(failed(exam({ copies_released: 9 }))).toEqual([]);
     });
 
     it("checks variants and their totals only for an exam with variants", () => {

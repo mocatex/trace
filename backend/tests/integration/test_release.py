@@ -35,7 +35,8 @@ def release(client: TestClient, exam_id: int, deadline: str | None = None) -> Re
 
 
 def set_deadline(client: TestClient, exam_id: int, deadline: str | None) -> Response:
-    return client.put(url=f"/api/exams/{exam_id}/deadline", json={"deadline": deadline})
+    url: str = f"/api/exams/{exam_id}/releases/1/deadline"
+    return client.put(url=url, json={"deadline": deadline})
 
 
 def send(client: TestClient, copy_id: int, sent: bool = True) -> Response:
@@ -95,12 +96,11 @@ def test_the_release_makes_a_file_per_student(
     checked: Ready, client: TestClient, data_dir: DataDir
 ) -> None:
     before: Json = reports_of(client, checked.id)
-    assert before["released_at"] is None
+    assert before["releases"] == []
     assert all(c["report"] is None for c in before["copies"])
 
     found: Json = release(client, checked.id, "2027-01-15").json()
-    assert found["released_at"] is not None
-    assert found["deadline"] == "2027-01-15"
+    assert [(r["number"], r["deadline"]) for r in found["releases"]] == [(1, "2027-01-15")]
     exam: Json = client.get(url=f"/api/exams/{checked.id}").json()
     assert (exam["status"], exam["review_done"]) == ("released", True)
     names: list[str] = sorted(c["report"]["file_name"] for c in found["copies"])
@@ -158,7 +158,7 @@ def test_a_deadline_set_later_is_in_the_reports_not_sent_yet(
     assert '"deadline": null' in without
     send(client, first)
     found: Json = set_deadline(client, checked.id, "2027-01-15").json()
-    assert found["deadline"] == "2027-01-15"
+    assert found["releases"][0]["deadline"] == "2027-01-15"
     shown: dict[int, str | None] = {
         c["copy_id"]: c["report"]["file_deadline"] for c in found["copies"]
     }
@@ -170,7 +170,7 @@ def test_a_deadline_set_later_is_in_the_reports_not_sent_yet(
     # The tick was a mistake: that report gets the deadline too.
     send(client, first, sent=False)
     assert '"deadline": "2027-01-15"' in report(client, first)
-    assert set_deadline(client, checked.id, None).json()["deadline"] is None
+    assert set_deadline(client, checked.id, None).json()["releases"][0]["deadline"] is None
     assert '"deadline": null' in report(client, second)
 
 
@@ -187,7 +187,7 @@ def test_the_release_can_be_taken_back_until_a_report_is_sent(
     assert refused.json()["ids"] == [copy]
 
     send(client, copy, sent=False)
-    assert client.delete(url=url).json()["released_at"] is None
+    assert client.delete(url=url).json()["releases"] == []
     assert files(data_dir) == []
     assert client.get(url=f"/api/exams/{checked.id}").json()["status"] == "review"
     assert send(client, copy).status_code == 404
@@ -195,3 +195,19 @@ def test_the_release_can_be_taken_back_until_a_report_is_sent(
     actions: list[str] = list(session.scalars(select(AuditEvent.action)))
     assert actions.count("released") == 2
     assert actions.count("release_taken_back") == 1
+
+
+def test_all_reports_ticked_as_sent_at_once(checked: Ready, client: TestClient) -> None:
+    release(client, checked.id)
+    first: int = checked.copies[0]
+    send(client, first)
+    url: str = f"/api/exams/{checked.id}/reports/sent"
+
+    def times(found: Json) -> dict[int, str | None]:
+        return {c["copy_id"]: c["report"]["sent_at"] for c in found["copies"]}
+
+    before: str | None = times(reports_of(client, checked.id))[first]
+    sent: dict[int, str | None] = times(client.put(url=url, json={"sent": True}).json())
+    assert all(sent.values())
+    assert sent[first] == before  # sent earlier
+    assert not any(times(client.put(url=url, json={"sent": False}).json()).values())

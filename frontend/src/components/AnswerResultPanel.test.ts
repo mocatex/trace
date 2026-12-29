@@ -37,6 +37,7 @@ function detail(sheetId: number, changes: Partial<AnswerDetail> = {}): AnswerDet
             parts: [{ page: 1, on_copy: true, picture_url: "/p/1", grid_url: "/g/1", frame: null }],
             own: false,
             example: false,
+            released: false,
         },
         exercise_id: 5,
         label: "2",
@@ -476,6 +477,30 @@ describe("AnswerResultPanel in the review", () => {
         expect(approveGrades).not.toHaveBeenCalled();
         expect(find("[data-own-form]")).toBeNull();
         expect(find("[data-review-bar]")).toBeNull();
+    });
+
+    it("decides nothing on an answer whose report is out, during a late exam", async () => {
+        const released = { ...detail(10).answer, released: true };
+        const exercise = {
+            exercise_id: 5,
+            label: "1",
+            title: null,
+            max_points: 5,
+            answers: [released],
+            cohort: "done" as const,
+            observations: [],
+        };
+        const review: Review = { ...reviewWith({ 10: "approved" }), exercises: [exercise] };
+        reviewing.value = { examId: 3, goOn: true, review };
+        await mountPanel(10, (id) => ({ ...own(id), answer: released }));
+
+        await press("z");
+        await press("e");
+
+        expect(takeBackApprovals).not.toHaveBeenCalled();
+        expect(find("[data-own-form]")).toBeNull();
+        expect(find("[data-review-bar]")).toBeNull();
+        expect(find("[data-grade-again]")).toBeNull();
     });
 
     it("doesn't approve an answer without a usable result: Enter opens the own points", async () => {

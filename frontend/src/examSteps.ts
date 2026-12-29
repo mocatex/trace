@@ -47,7 +47,8 @@ const INGEST_STEPS: readonly StepKey[] = ["scans", "regions", "students"];
 function ingestStepDone(step: StepKey, progress: Exam["progress"]): boolean {
     switch (step) {
         case "scans":
-            return progress.copies > 0 && progress.uploads_not_ready === 0;
+            // Once reports are out, it's about a late exam's copies.
+            return progress.copies > progress.copies_released && progress.uploads_not_ready === 0;
         case "regions":
             return progress.exercises_without_region === 0 && progress.forms_without_name_box === 0;
         case "students":

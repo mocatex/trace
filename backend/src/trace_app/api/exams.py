@@ -75,6 +75,8 @@ class FormOut(BaseModel):
     in_preparation: bool
     """A late variant without any scan yet: its exercises, rubrics and the variant itself can
     still change, whatever the exam's state; the gate and the results leave it out."""
+    released: bool
+    """A student has their report on it: nothing of it changes any more."""
     exercises: list[ExerciseSummaryOut]
 
 
@@ -141,6 +143,8 @@ class IngestProgressOut(BaseModel):
     """Students of the class (who haven't left) with no copy and not marked absent."""
     absent: int
     """Students marked absent from this exam."""
+    copies_released: int
+    """Copies whose report is out; once there are any, the others are a late exam's."""
 
 
 class ExamOut(_ExamDetails):

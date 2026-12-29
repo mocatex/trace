@@ -1,6 +1,7 @@
 """Releasing an exam (spec §4.7): once the review is done, every student gets their report, with a
 token and, if the teacher knows it already, a deadline for contesting. The teacher sends the
-files by hand and ticks them off.
+files by hand and ticks them off. A late exam after that is a release of its own: only the new
+reports are made, everything else stays (services/released.py).
 
 The database says what is in a report; its file is made from that. Results can't change any
 more after the release, so a missing file (deleted by hand, or the computer stopped meanwhile)
@@ -108,8 +109,9 @@ def reports_of(session: Session, exam_id: int) -> list[Report]:
 
 
 def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | None) -> None:
-    """The results are fixed from now on, and every student's report is made. 409
-    `review_not_done`, and those of `check_in_review`. Commits."""
+    """The results are fixed from now on, and every student's report is made; for a late exam
+    after the release only the new ones, with a deadline of their own. 409 `review_not_done`, and
+    those of `check_in_review`. Commits."""
     exam: Exam = get_exam(session, exam_id)
     check_in_review(session, exam)
     if not review_gaps(session, exam).none:
@@ -118,8 +120,13 @@ def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | 
             message=f"The review of exam {exam.exam_code} isn't done yet",
             ids=[exam.id],
         )
-    names: list[str] = []
+    before: list[Report] = reports_of(session, exam_id)
+    number: int = max((report.release for report in before), default=0) + 1
+    done: set[int] = {report.submission_id for report in before}
+    names: list[str] = [report.file_name for report in before]
     for copy in report_copies(session, exam):
+        if copy.total.copy_id in done:
+            continue
         student = copy.result.student
         assert student is not None  # the check before grading wants every copy matched
         names.append(
@@ -139,23 +146,34 @@ def release(session: Session, data_dir: DataDir, exam_id: int, deadline: date | 
                 file_name=names[-1],
                 deadline=deadline,
                 file_deadline=deadline,
+                release=number,
             )
         )
     audit.record(
         session,
         entity=exam,
         action="released",
-        payload={"reports": len(names), "deadline": _iso(deadline)},
+        payload={
+            "release": number,
+            "reports": len(names) - len(before),
+            "deadline": _iso(deadline),
+        },
     )
     set_status(session, exam, new=ExamStatus.RELEASED)  # commits
+    session.expire_all()  # the copies know their reports now
     _make_missing(session, data_dir, exam, reports_of(session, exam_id))
 
 
 def take_back(session: Session, data_dir: DataDir, exam_id: int) -> None:
-    """The exam is in the review again and its reports are gone. 409 `reports_sent` once one is
-    ticked as sent, `exam_not_released`. Commits."""
-    exam: Exam = _released_exam(session, exam_id)
-    reports: list[Report] = reports_of(session, exam_id)
+    """The exam is in the review again and the reports of its last release are gone (a late
+    exam's: the class keeps its own). 409 `reports_sent` once one of them is ticked as sent,
+    `exam_not_released`. Commits."""
+    exam: Exam = _exam_with_reports(session, exam_id)
+    if ExamStatus(exam.status) != ExamStatus.RELEASED:
+        raise _not_released(exam)  # a late exam is on its way: the class keeps its reports
+    every: list[Report] = reports_of(session, exam_id)
+    last: int = max(report.release for report in every)
+    reports: list[Report] = [report for report in every if report.release == last]
     if sent := [r.submission_id for r in reports if r.sent_at is not None]:
         raise ConflictError(
             code="reports_sent",
@@ -163,19 +181,29 @@ def take_back(session: Session, data_dir: DataDir, exam_id: int) -> None:
             ids=sent,
         )
     check_status_change(exam, new=ExamStatus.REVIEW)
+    folder: Path = data_dir.provisional_reports(exam.exam_code)
+    files: list[Path] = [folder / report.file_name for report in reports]
     for report in reports:
         session.delete(instance=report)
-    audit.record(session, entity=exam, action="release_taken_back")
+    audit.record(session, entity=exam, action="release_taken_back", payload={"release": last})
     set_status(session, exam, new=ExamStatus.REVIEW)  # commits
-    remove_folder(data_dir.provisional_reports(exam.exam_code))
+    session.expire_all()  # the copies can change again
+    if len(reports) == len(every):
+        remove_folder(folder)
+    for file in files:
+        file.unlink(missing_ok=True)
 
 
-def set_deadline(session: Session, data_dir: DataDir, exam_id: int, deadline: date | None) -> None:
-    """Sets, changes or removes the deadline. Reports not sent yet say it from now on; those
-    sent keep their file. 409 `exam_not_released`. Commits."""
-    exam: Exam = _released_exam(session, exam_id)
-    reports: list[Report] = reports_of(session, exam_id)
-    before: date | None = reports[0].deadline if reports else None
+def set_deadline(
+    session: Session, data_dir: DataDir, exam_id: int, number: int, deadline: date | None
+) -> None:
+    """Sets, changes or removes a release's deadline. Its reports not sent yet say it from now
+    on; those sent keep their file. 404 without this release; 409 `exam_not_released`. Commits."""
+    exam: Exam = _exam_with_reports(session, exam_id)
+    reports: list[Report] = [r for r in reports_of(session, exam_id) if r.release == number]
+    if not reports:
+        raise NotFoundError(what="release", id=number)
+    before: date | None = reports[0].deadline
     if deadline == before:
         return
     for report in reports:
@@ -186,7 +214,7 @@ def set_deadline(session: Session, data_dir: DataDir, exam_id: int, deadline: da
         session,
         entity=exam,
         action="deadline_changed",
-        payload={"from": _iso(before), "to": _iso(deadline)},
+        payload={"release": number, "from": _iso(before), "to": _iso(deadline)},
     )
     session.commit()
     _make_missing(session, data_dir, exam, reports)
@@ -196,14 +224,29 @@ def set_sent(session: Session, data_dir: DataDir, copy_id: int, sent: bool) -> E
     """The teacher ticks a report off as sent, or takes the tick back (then it gets the deadline
     as it is now). 404 without a report; 409 `exam_not_released`. Commits."""
     report: Report = _report_of(session, copy_id)
-    exam: Exam = _released_exam(session, report.submission.exam_id)
-    if sent != (report.sent_at is not None):
+    exam: Exam = _exam_with_reports(session, report.submission.exam_id)
+    _tick(session, data_dir, exam, [report], sent)
+    return exam
+
+
+def set_all_sent(session: Session, data_dir: DataDir, exam_id: int, sent: bool) -> None:
+    """`set_sent` for every report of the exam. 409 `exam_not_released`. Commits."""
+    exam: Exam = _exam_with_reports(session, exam_id)
+    _tick(session, data_dir, exam, reports_of(session, exam_id), sent)
+
+
+def _tick(
+    session: Session, data_dir: DataDir, exam: Exam, reports: Sequence[Report], sent: bool
+) -> None:
+    """Those ticked already keep the time they were sent."""
+    for report in reports:
+        if sent == (report.sent_at is not None):
+            continue
         report.sent_at = utc_now() if sent else None
         if not sent and report.file_deadline != report.deadline:
             _set_file_deadline(data_dir, exam, report)
         audit.record(session, entity=report, action="sent" if sent else "sent_taken_back")
-        session.commit()
-    return exam
+    session.commit()
 
 
 # ---- The files ---------------------------------------------------------------------------------
@@ -215,9 +258,11 @@ class ReportFile:
     content: bytes
 
 
-def report_file(session: Session, data_dir: DataDir, copy_id: int) -> ReportFile:
-    """A copy's report as the student gets it. 404 before the release."""
-    report: Report = _report_of(session, copy_id)
+def report_file(session: Session, data_dir: DataDir, copy_id: int) -> ReportFile | None:
+    """A copy's report as the student gets it; None before its release."""
+    report: Report | None = _find_report(session, copy_id)
+    if report is None:
+        return None
     exam: Exam = get_exam(session, report.submission.exam_id)
     return _files(session, data_dir, exam, [report])[0]
 
@@ -268,19 +313,25 @@ def _set_file_deadline(data_dir: DataDir, exam: Exam, report: Report) -> None:
     report.file_deadline = report.deadline
 
 
-def _report_of(session: Session, copy_id: int) -> Report:
-    report: Report | None = session.scalar(
+def _find_report(session: Session, copy_id: int) -> Report | None:
+    return session.scalar(
         select(Report).where(Report.submission_id == copy_id, Report.kind == KIND)
     )
+
+
+def _report_of(session: Session, copy_id: int) -> Report:
+    report: Report | None = _find_report(session, copy_id)
     if report is None:
         raise NotFoundError(what="report", id=copy_id)
     return report
 
 
-def _released_exam(session: Session, exam_id: int) -> Exam:
+def _exam_with_reports(session: Session, exam_id: int) -> Exam:
+    """Also while it's back in an earlier step for a late exam: the class's reports can be sent
+    meanwhile."""
     exam: Exam = get_exam(session, exam_id)
     check_course_active(session, exam)
-    if ExamStatus(exam.status) != ExamStatus.RELEASED:
+    if not exam.released or ExamStatus(exam.status) == ExamStatus.FINAL:
         raise _not_released(exam)
     return exam
 

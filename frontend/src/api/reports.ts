@@ -34,17 +34,24 @@ export function releaseExam(examId: number, deadline: string | null): Promise<Re
     );
 }
 
-/** Back to the review; only while no report is ticked as sent. */
+/** Back to the review, with the last release; only while none of its reports is ticked as sent. */
 export function takeReleaseBack(examId: number): Promise<Reports> {
     return send(
         api.DELETE("/api/exams/{exam_id}/release", { params: { path: { exam_id: examId } } }),
     );
 }
 
-export function setDeadline(examId: number, deadline: string | null): Promise<Reports> {
+/** The class's reports are release 1; those of late exams come with later ones. */
+export type Release = Reports["releases"][number];
+
+export function setDeadline(
+    examId: number,
+    release: number,
+    deadline: string | null,
+): Promise<Reports> {
     return send(
-        api.PUT("/api/exams/{exam_id}/deadline", {
-            params: { path: { exam_id: examId } },
+        api.PUT("/api/exams/{exam_id}/releases/{number}/deadline", {
+            params: { path: { exam_id: examId, number: release } },
             body: { deadline },
         }),
     );
@@ -54,6 +61,15 @@ export function setReportSent(copyId: number, sent: boolean): Promise<Reports> {
     return send(
         api.PUT("/api/copies/{copy_id}/report/sent", {
             params: { path: { copy_id: copyId } },
+            body: { sent },
+        }),
+    );
+}
+
+export function setAllReportsSent(examId: number, sent: boolean): Promise<Reports> {
+    return send(
+        api.PUT("/api/exams/{exam_id}/reports/sent", {
+            params: { path: { exam_id: examId } },
             body: { sent },
         }),
     );

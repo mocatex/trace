@@ -25,6 +25,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         warnings: [],
         own: false,
         example: false,
+        released: false,
         parts: [
             {
                 page: 1,

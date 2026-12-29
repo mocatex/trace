@@ -26,6 +26,7 @@ from trace_app.ingestion.crops import MARGIN, upright
 from trace_app.ingestion.pdf import RENDER_DPI
 from trace_app.services import audit
 from trace_app.services.answer_sheets import Answer, Part, answer_of
+from trace_app.services.released import check_copies_open
 from trace_app.services.scans import check_scans_open
 from trace_app.storage.data_dir import DataDir
 
@@ -93,6 +94,7 @@ def set_blank(session: Session, data_dir: DataDir, sheet_id: int, blank: bool) -
     measure(session, data_dir, [answer])
     # After measuring, in the transaction that stores the choice.
     check_scans_open(session, session.get_one(entity=Exam, ident=sheet.submission.exam_id))
+    check_copies_open([sheet.submission])
     choice: bool | None = None if blank == measured_blank(sheet) else blank
     if (sheet.blank_choice, sheet.is_blank) == (choice, blank):
         return answer

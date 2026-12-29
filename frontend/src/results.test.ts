@@ -18,6 +18,7 @@ function answer(copy: number, changes: Partial<AnswerResult> = {}): AnswerResult
         parts: [],
         own: false,
         example: false,
+        released: false,
         ...changes,
     };
 }

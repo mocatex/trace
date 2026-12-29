@@ -34,7 +34,7 @@ function page(id: number, copyId: number | null, extra: Partial<ScanPage> = {}):
 }
 
 function copy(id: number, pageIds: number[]): ScanCopy {
-    return { id, form_id: null, page_ids: pageIds, graded: false };
+    return { id, form_id: null, page_ids: pageIds, graded: false, released: false };
 }
 
 function aside(id: number, extra: Partial<ScanPage> = {}): ScanPage {
@@ -176,7 +176,7 @@ describe("uploading", () => {
 
 describe("partlyGraded", () => {
     const graded = { graded: true };
-    const open = { graded: false };
+    const open = { graded: false, released: false };
 
     it("is only true while some copies are graded and others aren't", () => {
         expect(partlyGraded([graded, open])).toBe(true);

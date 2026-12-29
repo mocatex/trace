@@ -21,6 +21,8 @@ const props = defineProps<{
     copyCounts: Map<number, number>;
     /** Per upload: how many of its copies have AI grades. */
     gradedCounts: Map<number, number>;
+    /** Uploads with a copy whose report is out: they stay. */
+    released: ReadonlySet<number>;
     changeable: boolean;
     /** Load the scans again, e.g. after a job finished or an upload was deleted. */
     reload: () => Promise<void>;
@@ -53,6 +55,14 @@ function result(upload: ScanUpload): string {
     }
     const copies: number = props.copyCounts.get(upload.id) ?? 0;
     return t(`scans.uploadList.split.${upload.split_method}`, { n: copies }, copies);
+}
+
+/** Why it can't be deleted; undefined: it can. */
+function blocked(upload: ScanUpload): string | undefined {
+    if (props.released.has(upload.id)) {
+        return t("scans.uploadList.released");
+    }
+    return upload.status === "processing" ? t("scans.uploadList.deleteBlocked") : undefined;
 }
 
 async function remove(upload: ScanUpload): Promise<void> {
@@ -130,20 +140,13 @@ async function remove(upload: ScanUpload): Promise<void> {
                         </span>
                     </p>
                 </div>
-                <UTooltip
-                    v-if="changeable"
-                    :text="
-                        upload.status === 'processing'
-                            ? t('scans.uploadList.deleteBlocked')
-                            : t('common.delete')
-                    "
-                >
+                <UTooltip v-if="changeable" :text="blocked(upload) ?? t('common.delete')">
                     <UButton
                         icon="i-lucide-trash-2"
                         color="neutral"
                         variant="ghost"
                         :aria-label="t('common.delete')"
-                        :disabled="upload.status === 'processing'"
+                        :disabled="blocked(upload) !== undefined"
                         @click="remove(upload)"
                     />
                 </UTooltip>

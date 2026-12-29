@@ -27,6 +27,7 @@ function answer(sheet: number, copy: number, changes: Partial<AnswerResult> = {}
         parts: [],
         own: false,
         example: false,
+        released: false,
         ...changes,
     };
 }
@@ -216,6 +217,32 @@ describe("reviewDone", () => {
         expect(reviewDone(reviewProgress(withOwnPoints(settled)))).toBe(true);
         const grading = [{ id: 9, status: "running" } as Job];
         expect(reviewDone(reviewProgress(withOwnPoints({ ...settled, grading })))).toBe(false);
+    });
+});
+
+describe("a late exam after the release", () => {
+    /** Copy 2 is late, on the class's version: only its answers are left. */
+    const late = observed({ 11: "approved", 13: "approved", 21: "approved" });
+    late.exercises = late.exercises.map((e) => ({
+        ...e,
+        answers: e.answers.map((a) => ({ ...a, released: a.copy_id !== 2 })),
+    }));
+
+    it("leads only through the late answers, not the observations dealt with", () => {
+        expect(reviewStops(late)).toEqual([22]);
+        expect(reviewProgress(late)).toMatchObject({ answers: 1, checked: 0, observations: 0 });
+    });
+
+    it("leaves out exercises the late student doesn't have", () => {
+        const [first, second] = late.exercises;
+        const released = first && {
+            ...first,
+            answers: first.answers.map((a) => ({ ...a, released: true })),
+        };
+        const exercises = [released, second].filter((e) => e !== undefined);
+        expect(reviewGroups({ ...late, exercises }).map((g) => g.exercise.exercise_id)).toEqual([
+            2,
+        ]);
     });
 });
 

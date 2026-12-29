@@ -102,6 +102,7 @@ async function open(unknown = 0, editable = true): Promise<VueWrapper> {
                         numbers: NUMBERS,
                         unknown,
                         editable,
+                        released: new Set<number>(),
                         exerciseId: exerciseId.value,
                         "onUpdate:exerciseId": (id: number | undefined) => {
                             exerciseId.value = id;

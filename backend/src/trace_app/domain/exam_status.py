@@ -19,12 +19,14 @@ class ExamStatus(StrEnum):
 ALLOWED: dict[ExamStatus, frozenset[ExamStatus]] = {
     ExamStatus.SETUP: frozenset({ExamStatus.INGEST}),
     # Back to setup only while no scans exist; the services check that (M3).
-    ExamStatus.INGEST: frozenset({ExamStatus.SETUP, ExamStatus.GRADING}),
+    # To released if the late exam it went back for doesn't take place after all.
+    ExamStatus.INGEST: frozenset({ExamStatus.SETUP, ExamStatus.GRADING, ExamStatus.RELEASED}),
     ExamStatus.GRADING: frozenset({ExamStatus.INGEST, ExamStatus.REVIEW}),  # back: late scans
     # Back to grading after a rubric change, or to ingest for a late submission.
     ExamStatus.REVIEW: frozenset({ExamStatus.INGEST, ExamStatus.GRADING, ExamStatus.RELEASED}),
-    # Back to the review only while no report was sent (services/release.py).
-    ExamStatus.RELEASED: frozenset({ExamStatus.REVIEW, ExamStatus.FINAL}),
+    # Back to the review only while no report of the last release was sent (services/release.py),
+    # to ingest for a late exam: what's released stays fixed (services/released.py).
+    ExamStatus.RELEASED: frozenset({ExamStatus.REVIEW, ExamStatus.INGEST, ExamStatus.FINAL}),
     ExamStatus.FINAL: frozenset(),
 }
 

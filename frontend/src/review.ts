@@ -62,13 +62,14 @@ export interface ReviewGroup {
     blank: ReviewAnswer[];
 }
 
-/** Every answer to check, exercise by exercise and by copy number. */
+/** Every answer to check, exercise by exercise and by copy number. Not those whose report is out:
+ * once the class has its reports, only a late exam's answers are left to check. */
 export function reviewAnswers(review: Review): ReviewAnswer[] {
     const items = new Map(review.items.map((item) => [item.sheet_id, item]));
     return review.exercises.flatMap((exercise) =>
         exercise.answers.flatMap((answer) => {
             const item: ReviewItem | undefined = items.get(answer.sheet_id);
-            return item ? [{ item, answer, exercise }] : [];
+            return item && !answer.released ? [{ item, answer, exercise }] : [];
         }),
     );
 }
@@ -78,9 +79,18 @@ function isBlank({ item, answer }: ReviewAnswer): boolean {
     return answer.state === "blank" && item.state !== "overridden";
 }
 
+/** A student has their report with an answer to it. */
+function isReleased(exercise: ExerciseAnswers): boolean {
+    return exercise.answers.some((answer) => answer.released);
+}
+
+/** Without the exercises whose answers are all released: nothing is left to decide there. */
 export function reviewGroups(review: Review): ReviewGroup[] {
     const answers: ReviewAnswer[] = reviewAnswers(review);
-    return review.exercises.map((exercise) => {
+    const exercises = review.exercises.filter(
+        (e) => !isReleased(e) || e.answers.some((answer) => !answer.released),
+    );
+    return exercises.map((exercise) => {
         const own = answers.filter((a) => a.exercise.exercise_id === exercise.exercise_id);
         return {
             exercise,
@@ -98,9 +108,10 @@ export function isBeingRegraded(review: Review, exerciseId: number): boolean {
     );
 }
 
-/** An exercise's current observations; those of an older cohort pass don't count. */
+/** An exercise's observations to look at; those of an older cohort pass don't count, nor those
+ * dealt with before the release. */
 export function currentObservations(exercise: ExerciseAnswers): ExerciseAnswers["observations"] {
-    return exercise.cohort === "done" ? exercise.observations : [];
+    return exercise.cohort === "done" && !isReleased(exercise) ? exercise.observations : [];
 }
 
 /** Everything the guided review leads through, in this order, checked or not. */
@@ -188,10 +199,11 @@ export function groupDone(review: Review, { exercise, single, blank }: ReviewGro
 
 export function reviewProgress(review: Review): ReviewProgress {
     const observations = review.exercises.flatMap(currentObservations);
+    const answers: ReviewAnswer[] = reviewAnswers(review);
     const settled = review.exercises.filter((e) => !isBeingRegraded(review, e.exercise_id));
     return {
-        answers: review.items.length,
-        checked: review.items.filter((item) => item.state !== "open").length,
+        answers: answers.length,
+        checked: answers.filter(({ item }) => item.state !== "open").length,
         observations: observations.length,
         seen: observations.filter((o) => o.acknowledged_at !== null).length,
         outOfDate: settled.reduce((sum, exercise) => sum + outOfDateIn(exercise), 0),

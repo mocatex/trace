@@ -271,7 +271,12 @@ def test_the_exam_tells_how_far_its_scans_and_regions_are(
     def progress() -> Json:
         return client.get(url=f"/api/exams/{exam.id}").json()["progress"]
 
-    students: Json = {"copies_without_variant": 0, "students_missing": 3, "absent": 0}
+    students: Json = {
+        "copies_without_variant": 0,
+        "students_missing": 3,
+        "absent": 0,
+        "copies_released": 0,
+    }
     students |= {"forms_without_name_box": 1}
     assert (
         progress()

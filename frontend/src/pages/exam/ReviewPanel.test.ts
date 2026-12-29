@@ -55,6 +55,7 @@ function answer(sheet: number, changes: Partial<AnswerResult> = {}): AnswerResul
         parts: [],
         own: false,
         example: false,
+        released: false,
         ...changes,
     };
 }

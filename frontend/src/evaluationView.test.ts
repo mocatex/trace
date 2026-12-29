@@ -26,6 +26,7 @@ function compared(copy: number, teacher: number, ai: number, step = 0.5): Compar
             parts: [],
             own: false,
             example: false,
+            released: false,
         },
         exercise_id: 1,
         teacher_points: teacher,

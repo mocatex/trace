@@ -2168,9 +2168,31 @@ export interface paths {
         put?: never;
         /**
          * Back To Scans
-         * @description grading → ingest, for a late scan; grading then needs a new confirmation.
+         * @description grading, review or released → ingest, for a late scan; grading then needs a new
+         *     confirmation.
          */
         post: operations["back_to_scans_api_exams__exam_id__back_to_scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/back-to-released": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back To Released
+         * @description ingest → released, if the late exam doesn't take place after all. 409
+         *     `late_scans_there`, `exam_not_released`.
+         */
+        post: operations["back_to_released_api_exams__exam_id__back_to_released_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2664,13 +2686,14 @@ export interface paths {
         put?: never;
         /**
          * Release Exam
-         * @description Fixes the results and makes every student's report. 409 `review_not_done`,
-         *     `exam_not_in_review`.
+         * @description Fixes the results and makes every student's report (of a late exam: the new ones). 409
+         *     `review_not_done`, `exam_not_in_review`.
          */
         post: operations["release_exam_api_exams__exam_id__release_post"];
         /**
          * Take Release Back
-         * @description Back to the review; the reports are deleted. 409 `reports_sent`, `exam_not_released`.
+         * @description Back to the review; the last release's reports are deleted. 409 `reports_sent`,
+         *     `exam_not_released`.
          */
         delete: operations["take_release_back_api_exams__exam_id__release_delete"];
         options?: never;
@@ -2678,7 +2701,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/exams/{exam_id}/deadline": {
+    "/api/exams/{exam_id}/releases/{number}/deadline": {
         parameters: {
             query?: never;
             header?: never;
@@ -2690,7 +2713,7 @@ export interface paths {
          * Set Deadline
          * @description Also in the reports not sent yet. 409 `exam_not_released`.
          */
-        put: operations["set_deadline_api_exams__exam_id__deadline_put"];
+        put: operations["set_deadline_api_exams__exam_id__releases__number__deadline_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2711,6 +2734,26 @@ export interface paths {
          */
         get: operations["download_reports_api_exams__exam_id__reports_zip_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/reports/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set All Sent
+         * @description The teacher sent all reports, or takes all ticks back. 409 `exam_not_released`.
+         */
+        put: operations["set_all_sent_api_exams__exam_id__reports_sent_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2747,8 +2790,8 @@ export interface paths {
         };
         /**
          * Get Report
-         * @description The copy's report as the student gets it; in the review a preview of it, as it would be
-         *     now. 409 `exam_not_in_review` before that.
+         * @description The copy's report as the student gets it; before its release, in the review, a preview of
+         *     it, as it would be now. 409 `exam_not_in_review` before that.
          */
         get: operations["get_report_api_copies__copy_id__report_get"];
         put?: never;
@@ -2992,6 +3035,8 @@ export interface components {
             parts: components["schemas"]["AnswerPartOut"][];
             /** Example */
             example: boolean;
+            /** Released */
+            released: boolean;
         };
         /** AnswerSheetOut */
         AnswerSheetOut: {
@@ -3409,6 +3454,8 @@ export interface components {
             own_regions: number;
             /** Graded */
             graded: boolean;
+            /** Released */
+            released: boolean;
             /** Name Url */
             name_url: string | null;
             /** Read As */
@@ -3427,6 +3474,8 @@ export interface components {
             page_ids: number[];
             /** Graded */
             graded: boolean;
+            /** Released */
+            released: boolean;
         };
         /** CopyRegionIn */
         CopyRegionIn: {
@@ -4245,6 +4294,8 @@ export interface components {
             added_late: boolean;
             /** In Preparation */
             in_preparation: boolean;
+            /** Released */
+            released: boolean;
             /** Exercises */
             exercises: components["schemas"]["ExerciseSummaryOut"][];
         };
@@ -4489,6 +4540,8 @@ export interface components {
             students_missing: number;
             /** Absent */
             absent: number;
+            /** Copies Released */
+            copies_released: number;
         };
         /** JobOut */
         JobOut: {
@@ -5135,6 +5188,18 @@ export interface components {
             /** Deadline */
             deadline: string | null;
         };
+        /** ReleaseOut */
+        ReleaseOut: {
+            /** Number */
+            number: number;
+            /**
+             * Released At
+             * Format: date-time
+             */
+            released_at: string;
+            /** Deadline */
+            deadline: string | null;
+        };
         /** ReportCopyOut */
         ReportCopyOut: {
             /** Copy Id */
@@ -5165,6 +5230,8 @@ export interface components {
             file_deadline: string | null;
             /** Sent At */
             sent_at: string | null;
+            /** Release */
+            release: number;
         };
         /** ReportTextsIn */
         ReportTextsIn: {
@@ -5175,10 +5242,8 @@ export interface components {
         };
         /** ReportsOut */
         ReportsOut: {
-            /** Released At */
-            released_at: string | null;
-            /** Deadline */
-            deadline: string | null;
+            /** Releases */
+            releases: components["schemas"]["ReleaseOut"][];
             /** Message */
             message: string;
             /** Hand In */
@@ -11627,6 +11692,55 @@ export interface operations {
             };
         };
     };
+    back_to_released_api_exams__exam_id__back_to_released_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_grading_api_exams__exam_id__grading_get: {
         parameters: {
             query?: never;
@@ -13029,12 +13143,13 @@ export interface operations {
             };
         };
     };
-    set_deadline_api_exams__exam_id__deadline_put: {
+    set_deadline_api_exams__exam_id__releases__number__deadline_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 exam_id: number;
+                number: number;
             };
             cookie?: never;
         };
@@ -13099,6 +13214,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_all_sent_api_exams__exam_id__reports_sent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsOut"];
+                };
             };
             /** @description Not Found */
             404: {

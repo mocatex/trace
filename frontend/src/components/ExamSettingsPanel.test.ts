@@ -50,6 +50,7 @@ const exam: Exam = {
             marker_code: "M319-INF23A-03",
             added_late: false,
             in_preparation: false,
+            released: false,
             total: 50,
             exercises: [],
         },
@@ -68,6 +69,7 @@ const exam: Exam = {
         copies_without_variant: 0,
         students_missing: 0,
         absent: 0,
+        copies_released: 0,
     },
 };
 

@@ -29,6 +29,7 @@ const CLASS = {
     label: null,
     total: 10,
     in_preparation: false,
+    released: false,
     exercises: [],
 } as unknown as ExamForm;
 const A = { ...CLASS, kind: "variant", label: "A" } as ExamForm;
@@ -118,12 +119,12 @@ describe("useLateExams", () => {
         vi.clearAllMocks();
     });
 
-    it("isn't offered when everyone has a copy, or once the reports are out", async () => {
+    it("isn't offered when everyone has a copy, or once the exam is final", async () => {
         await open([]);
         expect(find("[data-late-exam]")).toBeNull();
         wrapper?.unmount();
         vi.clearAllMocks();
-        await open([student(7, "Huber")], "released");
+        await open([student(7, "Huber")], "final");
         expect(find("[data-late-exam]")).toBeNull();
         expect(fetchLateStudents).not.toHaveBeenCalled();
     });

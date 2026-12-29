@@ -23,6 +23,7 @@ from trace_app.domain.regions import Rect, RegionKind
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import get_exam
+from trace_app.services.released import check_copies_open, check_form_open
 from trace_app.services.scans import check_scans_open
 
 
@@ -74,6 +75,7 @@ def save_template(session: Session, form_id: int, regions: Sequence[TemplateRegi
         raise NotFoundError(what="form", id=form_id)
     exam: Exam = get_exam(session, form.exam_id)
     check_scans_open(session, exam)  # 409 scans_not_started, exam_locked, …_archived
+    check_form_open(form)  # 409 form_released: a late copy can have regions of its own
     _check(session, exam, form, regions)
 
     stored: dict[int, Region] = {
@@ -121,6 +123,7 @@ def save_copy_regions(session: Session, copy_id: int, regions: Sequence[CopyRegi
         raise NotFoundError(what="copy", id=copy_id)
     exam: Exam = get_exam(session, copy.exam_id)
     check_scans_open(session, exam)
+    check_copies_open([copy])
     if copy.form_id is None:
         raise ConflictError(
             code="copy_variant_unknown",

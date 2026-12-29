@@ -91,9 +91,9 @@ const MESSY: Scans = {
     students: 4,
     uploads: [upload(1)],
     copies: [
-        { id: 10, form_id: null, page_ids: [1, 2], graded: false },
-        { id: 11, form_id: null, page_ids: [3, 4, 5], graded: false },
-        { id: 12, form_id: null, page_ids: [7], graded: false },
+        { id: 10, form_id: null, page_ids: [1, 2], graded: false, released: false },
+        { id: 11, form_id: null, page_ids: [3, 4, 5], graded: false, released: false },
+        { id: 12, form_id: null, page_ids: [7], graded: false, released: false },
     ],
     pages: [
         page(1, 10),
@@ -139,6 +139,7 @@ function answerAsSent(base: Scans = MESSY): void {
                 form_id: null,
                 page_ids: pages.filter((p) => p.copy_id === id).map((p) => p.id),
                 graded: false,
+                released: false,
             })),
             pages,
         });
@@ -506,10 +507,10 @@ describe("ScansPanel", () => {
                 ...MESSY,
                 uploads: [upload(1, { split_method: "page_count" })],
                 copies: [
-                    { id: 10, form_id: null, page_ids: [1, 2], graded: false },
-                    { id: 11, form_id: null, page_ids: [3, 4], graded: false },
-                    { id: 12, form_id: null, page_ids: [5, 6], graded: false },
-                    { id: 13, form_id: null, page_ids: [7], graded: false },
+                    { id: 10, form_id: null, page_ids: [1, 2], graded: false, released: false },
+                    { id: 11, form_id: null, page_ids: [3, 4], graded: false, released: false },
+                    { id: 12, form_id: null, page_ids: [5, 6], graded: false, released: false },
+                    { id: 13, form_id: null, page_ids: [7], graded: false, released: false },
                 ],
                 pages: [1, 2, 3, 4, 5, 6, 7].map((id) => page(id, 10 + Math.floor((id - 1) / 2))),
                 warnings: [],

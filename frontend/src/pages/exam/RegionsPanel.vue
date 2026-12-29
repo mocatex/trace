@@ -36,7 +36,7 @@ import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import RegionTargetList from "@/components/RegionTargetList.vue";
 import { useRegionEdits, type Scope } from "@/composables/useRegionEdits";
 import { useResource } from "@/composables/useResource";
-import { courseArchived, formsInUse } from "@/examState";
+import { courseArchived, formsInUse, reportsOut } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
     answerParts,
@@ -87,7 +87,7 @@ watch(regions.data, () => {
 const edits = useRegionEdits(regions.data, regions.reload);
 
 /** Regions change while the scans come in, unless the class or module is archived. */
-const changeable = computed<boolean>(
+const scansOpen = computed<boolean>(
     () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
 );
 const toast = useToast();
@@ -150,6 +150,28 @@ const editScope = computed<Scope | undefined>(() => {
     return copyScope.value && choice.value
         ? { kind: "copy", id: choice.value.copy.id }
         : { kind: "form", id: form.value.id };
+});
+
+/** Copies whose report is out. */
+const releasedCopies = computed<Set<number>>(
+    () => new Set((scans.data.value?.copies ?? []).filter((c) => c.released).map((c) => c.id)),
+);
+/** The regions shown are fixed, as a report is out: the template's once it's any copy's. */
+const fixed = computed<boolean>(() =>
+    copyScope.value && choice.value
+        ? releasedCopies.value.has(choice.value.copy.id)
+        : form.value?.released === true,
+);
+const changeable = computed<boolean>(() => scansOpen.value && !fixed.value);
+/** Why nothing can change here. */
+const readOnlyText = computed<string>(() => {
+    if (courseArchived(props.exam.course)) {
+        return t("exams.archivedReadOnly");
+    }
+    if (!scansOpen.value) {
+        return t("exams.readOnly");
+    }
+    return t(copyScope.value ? "regions.fixedCopy" : "regions.fixedForm");
 });
 
 /** Each copy's number in the exam, as on the Scans step. */
@@ -257,7 +279,8 @@ const copyItems = computed<SelectItem[]>(() =>
     })),
 );
 
-/** Opens on the first variant without any region: that's the one to do (e.g. a late one). */
+/** Opens on the first variant without any region: that's the one to do (e.g. a late one); and,
+ * once reports are out, on the late exam's copy. */
 const stopChoosing = watch(
     [scans.data, regions.data],
     ([loaded, drawn]) => {
@@ -269,6 +292,11 @@ const stopChoosing = watch(
                 loaded.copies.some((copy) => copy.form_id === f.id) &&
                 !drawn.regions.some((r) => r.form_id === f.id && r.submission_id === null),
         )?.id;
+        if (reportsOut(props.exam)) {
+            const late = loaded.copies.find((copy) => !copy.released && copy.form_id !== null);
+            chosenFormId.value ??= late?.form_id ?? undefined;
+            chosenCopyId.value ??= late?.id;
+        }
         stopChoosing();
     },
     { flush: "post" },
@@ -958,12 +986,8 @@ const ratio = computed<number>(() => {
                     />
                 </div>
                 <ReadOnlyLine
-                    v-if="!changeable"
-                    :text="
-                        courseArchived(exam.course)
-                            ? t('exams.archivedReadOnly')
-                            : t('exams.readOnly')
-                    "
+                    v-if="view === 'check' ? !scansOpen : !changeable"
+                    :text="readOnlyText"
                 />
 
                 <UAlert
@@ -1001,7 +1025,8 @@ const ratio = computed<number>(() => {
                     :colors="colors"
                     :numbers="numbers"
                     :unknown="unknownVariant"
-                    :editable="changeable"
+                    :editable="scansOpen"
+                    :released="releasedCopies"
                     @open="openCopy"
                 />
                 <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">

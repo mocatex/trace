@@ -40,7 +40,7 @@ export interface LateExams {
     reloadStudents: () => Promise<void>;
 }
 
-/** Late exams on the Students, Grading and Review steps. `changed` loads the exam again. */
+/** Late exams on the Students, Grading, Review and Reports steps. `changed` loads the exam again. */
 export function useLateExams(exam: () => Exam, changed: () => Promise<void>): LateExams {
     const { t } = useI18n();
     const toast = useToast();

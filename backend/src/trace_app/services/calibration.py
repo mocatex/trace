@@ -37,6 +37,7 @@ from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
 from trace_app.services.jobs import GRADE_JOB, unfinished_jobs
+from trace_app.services.released import check_form_open
 from trace_app.services.student_names import check_no_names
 from trace_app.storage.data_dir import DataDir
 
@@ -140,7 +141,11 @@ def not_ready(session: Session, exam: Exam) -> list[int]:
     """The exercises whose examples aren't all chosen and graded yet; none with it off."""
     if not is_on(exam):
         return []
-    return [c.exercise.id for c in overview(session, exam) if not c.ready]
+    return [
+        c.exercise.id
+        for c in overview(session, exam)
+        if not c.ready and not c.exercise.form.released
+    ]
 
 
 def fingerprint(exercise: Exercise) -> str | None:
@@ -204,7 +209,7 @@ def suggest_missing(session: Session, data_dir: DataDir, exam_id: int) -> Exam:
     exam = get_exam(session, exam_id)
     answers: list[Answer] = answers_of_exam(session, exam)
     for found in overview(session, exam, answers):
-        if len(found.examples) >= MIN_EXAMPLES or not found.needed:
+        if len(found.examples) >= MIN_EXAMPLES or not found.needed or found.exercise.form.released:
             continue
         for example in found.exercise.calibration_examples:
             if example.answer_sheet.is_blank:
@@ -227,6 +232,7 @@ def _example(session: Session, example_id: int) -> tuple[CalibrationExample, Exa
         raise NotFoundError(what="calibration_example", id=example_id)
     exam: Exam = get_exam(session, example.exercise.form.exam_id)
     _check_changeable(session, exam)
+    check_form_open(example.exercise.form)
     return example, exam
 
 

@@ -32,6 +32,8 @@ const props = defineProps<{
     unknown: number;
     /** Whether answers may be marked blank or not: while the scans are open. */
     editable: boolean;
+    /** Copies whose report is out: their answers stay as they are. */
+    released: ReadonlySet<number>;
 }>();
 /** The exercise shown; kept by the page while a copy is fixed. */
 const exerciseId = defineModel<number | undefined>("exerciseId");
@@ -137,6 +139,10 @@ async function setBlank(answer: CopyAnswer, blank: boolean): Promise<void> {
     };
 }
 
+function canChange(answer: CopyAnswer): boolean {
+    return props.editable && !props.released.has(answer.copy_id);
+}
+
 function menu(answer: CopyAnswer): DropdownMenuItem[][] {
     const items: DropdownMenuItem[][] = [
         [
@@ -149,7 +155,7 @@ function menu(answer: CopyAnswer): DropdownMenuItem[][] {
             },
         ],
     ];
-    if (props.editable) {
+    if (canChange(answer)) {
         items.push([
             answer.is_blank
                 ? {
@@ -294,7 +300,7 @@ function menu(answer: CopyAnswer): DropdownMenuItem[][] {
                                 />
                                 <BlankBadge
                                     :blank="answer"
-                                    :editable="editable"
+                                    :editable="canChange(answer)"
                                     :saving="saving === answer.sheet_id"
                                     class="relative z-10"
                                     @change="(blank) => void setBlank(answer, blank)"
