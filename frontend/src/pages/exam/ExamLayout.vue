@@ -16,12 +16,13 @@ import ExamSettingsPanel from "@/components/ExamSettingsPanel.vue";
 import LateReleaseNote from "@/components/LateReleaseNote.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StepBar, { type StepItem } from "@/components/StepBar.vue";
+import { useArchiving } from "@/composables/useArchiving";
 import { useExamActions } from "@/composables/useExamActions";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
 import {
     contentChangeable,
-    courseArchived,
+    examArchived,
     examTotal,
     finestPointStep,
     statusLook,
@@ -45,6 +46,7 @@ const overlay = useOverlay();
 const exam = useResource(() => fetchExam(props.id));
 provide(EXAM_KEY, exam);
 const { openCopyModal } = useExamActions(exam.reload);
+const setArchived = useArchiving("exams", exam.reload);
 
 /** The step whose page is shown; none on the bare address, which then moves on to where the
  * exam's work continues. */
@@ -144,7 +146,7 @@ async function openSettings(current: Exam): Promise<void> {
                         · {{ t("exams.evaluationBadge") }}</span
                     >
                     <UBadge
-                        v-if="courseArchived(exam.data.value.course)"
+                        v-if="examArchived(exam.data.value)"
                         :label="t('common.archivedBadge')"
                         color="neutral"
                         variant="soft"
@@ -153,6 +155,15 @@ async function openSettings(current: Exam): Promise<void> {
                     />
                 </template>
                 <template #actions>
+                    <UButton
+                        v-if="exam.data.value.archived_at"
+                        icon="i-lucide-archive-restore"
+                        color="neutral"
+                        variant="outline"
+                        :label="t('common.unarchive')"
+                        data-unarchive
+                        @click="setArchived([exam.data.value.id], false)"
+                    />
                     <UButton
                         icon="i-lucide-copy"
                         color="neutral"

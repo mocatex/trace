@@ -467,7 +467,7 @@ export interface paths {
         };
         /**
          * List Exams
-         * @description The exams of the active classes, or with `?archived=true` those of the archived
+         * @description The active exams, or with `?archived=true` the archived ones and those of archived
          *     classes; newest first.
          */
         get: operations["list_exams_api_exams_get"];
@@ -605,6 +605,44 @@ export interface paths {
          */
         put: operations["edit_exam_api_exams__exam_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Exams
+         * @description Read-only and out of the normal list; their marks still count. All or none (409
+         *     `exam_busy` while there is work to do on one).
+         */
+        post: operations["archive_exams_api_exams_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive Exams */
+        post: operations["unarchive_exams_api_exams_unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4092,6 +4130,8 @@ export interface components {
             totals_differ: boolean;
             /** Released */
             released: boolean;
+            /** Archived At */
+            archived_at: string | null;
             settings: components["schemas"]["ExamSettings-Output"];
             grade_scale: components["schemas"]["GradeScaleSettings-Output"];
             /** Forms */
@@ -4223,6 +4263,8 @@ export interface components {
             totals_differ: boolean;
             /** Released */
             released: boolean;
+            /** Archived At */
+            archived_at: string | null;
         };
         /** ExampleIn */
         ExampleIn: {
@@ -8257,6 +8299,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExamOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_exams_api_exams_archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_exams_api_exams_unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

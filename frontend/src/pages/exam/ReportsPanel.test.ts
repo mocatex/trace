@@ -79,6 +79,7 @@ async function show(
         status: status ?? (changes.releases ? "released" : "review"),
         forms: [],
         review_done: reviewDone,
+        archived_at: null,
         course: { school_class: { archived_at: null }, module: { archived_at: null } },
     } as unknown as Exam;
     const resource: Resource<Exam> = {

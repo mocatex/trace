@@ -35,7 +35,7 @@ import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import {
     formContentChangeable,
-    courseArchived,
+    examArchived,
     formStructureChangeable,
     preparationIssues,
     readinessIssues,
@@ -76,9 +76,7 @@ const tabValue = computed<string | undefined>({
     },
 });
 
-const archived = computed<boolean>(() =>
-    exam.data.value ? courseArchived(exam.data.value.course) : false,
-);
+const archived = computed<boolean>(() => (exam.data.value ? examArchived(exam.data.value) : false));
 /** Exercises and variants are added, removed and reordered only in setup (a variant prepared for
  * a late exam: until its first scan arrives), and not while the class or module is archived;
  * their texts, points and rubrics change until grading. */

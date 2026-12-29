@@ -42,7 +42,8 @@
         "increase": "Mehr",
         "optional": "optional",
         "dragToMove": "Ziehen zum Verschieben",
-        "copyFailed": "Kopieren hat nicht geklappt"
+        "copyFailed": "Kopieren hat nicht geklappt",
+        "fileMissing": "Datei fehlt"
     },
     "classes": {
         "new": "Neue Klasse",
@@ -115,7 +116,7 @@
     },
     "exams": {
         "empty": "Noch keine Prüfungen.",
-        "emptyArchived": "Keine Prüfungen archivierter Klassen.",
+        "emptyArchived": "Keine archivierten Prüfungen.",
         "none": "Noch keine Prüfungen.",
         "new": "Neue Prüfung",
         "forCourse": "Für {course}",
@@ -162,7 +163,7 @@
         "removeConfirmButton": "Variante entfernen",
         "removed": "Variante {label} entfernt",
         "readOnly": "Nur lesen: Die Bewertung hat begonnen.",
-        "archivedReadOnly": "Nur lesen: Klasse oder Modul ist archiviert.",
+        "archivedReadOnly": "Nur lesen: Die Prüfung, ihre Klasse oder ihr Modul ist archiviert.",
         "releasedReadOnly": "Nur lesen: Die Berichte zu dieser Version sind freigegeben.",
         "ready": "Bereit für die Scans",
         "readyHint": "Jede Aufgabe hat ein bestätigtes Bewertungsraster, das zu ihren Punkten passt.",
@@ -198,7 +199,11 @@
         "statusColumn": "Status",
         "evaluation": "Evaluationsprüfung",
         "evaluationHelp": "Eine frühere Prüfung, die du von Hand korrigiert hast, um zu sehen, wie gut die KI bewertet. Sie erzeugt nie Berichte.",
-        "evaluationBadge": "Evaluation"
+        "evaluationBadge": "Evaluation",
+        "archived": "{n} Prüfung archiviert | {n} Prüfungen archiviert",
+        "unarchived": "{n} Prüfung wiederhergestellt | {n} Prüfungen wiederhergestellt",
+        "courseArchived": "Ihre Klasse oder ihr Modul ist archiviert: Stelle zuerst das wieder her.",
+        "withClass": "mit ihrer Klasse"
     },
     "steps": {
         "label": "Schritte der Prüfung",
@@ -1101,11 +1106,12 @@
         "exam_not_final": "Die Prüfung ist noch nicht abgeschlossen.",
         "vetoes_not_compared": "Vergleiche zuerst die neuen Punkte mit den bisherigen.",
         "late_exam_open": "Eine Nachprüfung ist noch unterwegs.",
-        "exam_busy": "TRACE arbeitet noch an einer Prüfung. Warte, bis das fertig ist, oder brich es ab. Es wurde nichts gelöscht.",
+        "exam_busy": "TRACE arbeitet noch an einer Prüfung. Warte, bis das fertig ist, oder brich es ab. Es wurde nichts geändert.",
         "exam_code_in_trash": "Eine Prüfung im Papierkorb hat diesen Code. Wähle einen anderen oder lösche sie endgültig.",
         "class_name_in_trash": "Eine Klasse im Papierkorb heisst schon so. Stelle sie wieder her oder lösche sie endgültig.",
         "class_in_trash": "Die Klasse einer Prüfung ist im Papierkorb: Stelle zuerst sie wieder her. Es wurde nichts wiederhergestellt.",
-        "trash_not_found": "Das ist nicht mehr im Papierkorb."
+        "trash_not_found": "Das ist nicht mehr im Papierkorb.",
+        "exam_archived": "Diese Prüfung ist archiviert: zuerst wiederherstellen."
     },
     "apiStatus": {
         "checking": "Verbinde …",

@@ -38,12 +38,19 @@ export function courseArchived(course: ArchivableCourse): boolean {
     return course.school_class.archived_at !== null || course.module.archived_at !== null;
 }
 
-type ExamState = { status: ExamStatus; course: ArchivableCourse };
+type ArchivableExam = { archived_at: string | null; course: ArchivableCourse };
+
+/** Whether the exam is read-only because it, its class or its module is archived. */
+export function examArchived(exam: ArchivableExam): boolean {
+    return exam.archived_at !== null || courseArchived(exam.course);
+}
+
+type ExamState = ArchivableExam & { status: ExamStatus };
 
 /** Whether the exam's structure can change (its code, variants, the list of exercises): only in
- * setup, since scans and regions refer to it, and not while its class or module is archived. The backend checks the same. */
+ * setup, since scans and regions refer to it, and not while it, its class or module is archived. The backend checks the same. */
 export function structureChangeable(exam: ExamState): boolean {
-    return exam.status === "setup" && !courseArchived(exam.course);
+    return exam.status === "setup" && !examArchived(exam);
 }
 
 type FormState = Pick<ExamForm, "in_preparation" | "released">;
@@ -55,11 +62,11 @@ export function reportsOut(exam: { forms: Pick<ExamForm, "released">[] }): boole
 }
 
 function beforeGrading(exam: ExamState): boolean {
-    return (exam.status === "setup" || exam.status === "ingest") && !courseArchived(exam.course);
+    return (exam.status === "setup" || exam.status === "ingest") && !examArchived(exam);
 }
 
-/** Whether the settings can change: until grading starts or reports are out, and not while the
- * class or module is archived. */
+/** Whether the settings can change: until grading starts or reports are out, and not while it,
+ * its class or module is archived. */
 export function contentChangeable(exam: ExamState & { forms: FormState[] }): boolean {
     return beforeGrading(exam) && !reportsOut(exam);
 }
@@ -72,10 +79,7 @@ export function resultsFixed(exam: { status: ExamStatus }): boolean {
 /** Whether an absent student can still write the exam later: the scans have started, and the exam
  * isn't final. */
 export function lateExamPossible(exam: ExamState): boolean {
-    return (
-        ["ingest", "grading", "review", "released"].includes(exam.status) &&
-        !courseArchived(exam.course)
-    );
+    return ["ingest", "grading", "review", "released"].includes(exam.status) && !examArchived(exam);
 }
 
 /** Whether this variant's exercises can be added, removed and sorted, and the variant removed:

@@ -31,7 +31,7 @@ from trace_app.domain.rubric import Rubric
 from trace_app.services import audit, cohort
 from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_course_active, get_exam
+from trace_app.services.exams import check_active, get_exam
 from trace_app.services.grading import confirmed_rubrics, is_current, latest_grades, own_grades
 from trace_app.services.released import check_copies_open, check_form_open
 
@@ -356,7 +356,7 @@ def see_observation(session: Session, exam_id: int, observation_id: int, seen: b
 def check_in_review(session: Session, exam: Exam) -> None:
     """409 `class_archived`, `module_archived`, `exam_not_in_review` (an evaluation exam never
     is: there the teacher's points are for comparing, services/reference_points.py)."""
-    check_course_active(session, exam)
+    check_active(session, exam)
     if exam.is_evaluation or ExamStatus(exam.status) != ExamStatus.REVIEW:
         raise ConflictError(
             code="exam_not_in_review",

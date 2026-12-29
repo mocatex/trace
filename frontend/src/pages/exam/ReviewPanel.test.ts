@@ -37,6 +37,7 @@ vi.mock("@/api/jobs", { spy: true });
 const EXAM = {
     id: 3,
     status: "review",
+    archived_at: null,
     course: { school_class: { archived_at: null }, module: { archived_at: null } },
     forms: [{ id: 1, kind: "class", label: null, exercises: [{ id: 5 }] }],
 } as unknown as Exam;

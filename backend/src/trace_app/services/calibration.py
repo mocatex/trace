@@ -35,7 +35,7 @@ from trace_app.domain.rubric import Rubric, differ_only_in_clarification
 from trace_app.services import audit, blanks
 from trace_app.services.answer_sheets import Answer, answers_of_exam
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
+from trace_app.services.exams import check_active, check_pseudonymized, get_exam
 from trace_app.services.jobs import GRADE_JOB, unfinished_jobs
 from trace_app.services.released import check_form_open
 from trace_app.services.student_names import check_no_names
@@ -166,7 +166,7 @@ def fingerprint(exercise: Exercise) -> str | None:
 
 def _check_changeable(session: Session, exam: Exam) -> None:
     """While the exam is being graded, with the setting on, and no run on its way."""
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_pseudonymized(exam)
     if exam.status != ExamStatus.GRADING:
         raise ConflictError(

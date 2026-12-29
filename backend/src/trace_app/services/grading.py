@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Final
 
 from PIL import Image
@@ -35,6 +36,7 @@ from trace_app.db.engine import end_transaction
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.db.models.calibration import CalibrationExample
 from trace_app.db.models.exam import Exam, Exercise, RubricVersion
+from trace_app.db.models.exam import Figure as ExerciseFigure
 from trace_app.db.models.grading import AIGrade
 from trace_app.db.models.job import Job
 from trace_app.db.models.review import HumanGrade
@@ -62,7 +64,7 @@ from trace_app.llm.prompting import (
 from trace_app.services import blanks, calibration
 from trace_app.services.answer_sheets import Answer, answer_of, answers_of_exam, cut_part
 from trace_app.services.errors import ConflictError
-from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
+from trace_app.services.exams import check_active, check_pseudonymized, get_exam
 from trace_app.services.jobs import (
     GRADE_JOB,
     REGRADE_EXERCISE_JOB,
@@ -73,6 +75,7 @@ from trace_app.services.jobs import (
     unfinished_jobs,
 )
 from trace_app.services.llm_calls import Asked, CallAbout, Verdict, ask_twice
+from trace_app.storage import figure_files
 from trace_app.storage.data_dir import DataDir
 
 logger: logging.Logger = logging.getLogger(name=__name__)
@@ -257,7 +260,7 @@ def start(
     `grading_running` (a run is on its way), `grader_unavailable`, `job_end_before_start`,
     `class_archived`, `module_archived`. Commits."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_pseudonymized(exam)
     if ExamStatus(exam.status) not in OPEN:
         raise ConflictError(
@@ -469,13 +472,26 @@ def exercise_for_grading(
         figures={
             figure.name: Figure(
                 media_type=figure.media_type,
-                data=data_dir.figure_file(figure.sha256, figure.extension).read_bytes(),
+                data=_figure_data(data_dir, exercise, figure),
             )
             for figure in exercise.figures
         },
         language=as_language(exam.language),
         address=settings.address,
     )
+
+
+def _figure_data(data_dir: DataDir, exercise: Exercise, figure: ExerciseFigure) -> bytes:
+    """Without its figure an exercise can't be graded fairly, so a missing file stops the run."""
+    path: Path | None = figure_files.find(data_dir, figure.file_name)
+    if path is None:
+        raise ConflictError(
+            code="figure_file_missing",
+            message=f"The file of figure '{figure.name}' in exercise {exercise.label} is missing: "
+            "put it back into the figures folder",
+            ids=[exercise.id],
+        )
+    return path.read_bytes()
 
 
 def _example(data_dir: DataDir, answer: Answer, example: CalibrationExample) -> ExampleForGrading:

@@ -45,6 +45,7 @@ vi.mocked(useConfirm).mockReturnValue(confirm);
 const EXAM = {
     id: 5,
     status: "ingest",
+    archived_at: null,
     course: {
         id: 1,
         term: "2026/27",

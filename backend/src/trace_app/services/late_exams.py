@@ -24,7 +24,7 @@ from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import (
     LATE_POSSIBLE,
-    check_course_active,
+    check_active,
     get_exam,
     insert_variant,
 )
@@ -90,7 +90,7 @@ def add_variant(
 
 def _open_exam(session: Session, exam_id: int) -> Exam:
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     if ExamStatus(exam.status) not in LATE_POSSIBLE:
         raise ConflictError(
             code="late_exam_not_possible",

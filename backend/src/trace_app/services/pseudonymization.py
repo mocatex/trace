@@ -26,7 +26,7 @@ from trace_app.services.answer_sheets import Answer
 from trace_app.services.errors import ConflictError
 from trace_app.services.exams import (
     IngestProgress,
-    check_course_active,
+    check_active,
     check_not_final,
     check_status_change,
     get_exam,
@@ -69,7 +69,7 @@ def confirm(session: Session, exam_id: int) -> Exam:
     """ingest → grading. 409 `not_ready` (the message names what's missing) unless `unmet` is
     empty; `exam_status_change`, `class_archived`, `module_archived`."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_status_change(exam, new=ExamStatus.GRADING)
     missing: list[str] = unmet(session, exam)
     if missing:
@@ -88,7 +88,7 @@ def back_to_scans(session: Session, exam_id: int) -> Exam:
     changed answers and rubrics make theirs stale. What's released stays as it is
     (services/released.py)."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_status_change(exam, new=ExamStatus.INGEST)
     grading.stop_runs(session, exam.id)
     return set_status(session, exam, new=ExamStatus.INGEST)
@@ -98,7 +98,7 @@ def back_to_released(session: Session, exam_id: int) -> Exam:
     """ingest → released: the late exam doesn't take place after all. 409 `exam_not_released`
     without reports, `late_scans_there` while a scan of it is still there (delete it first)."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     if not exam.released:
         raise ConflictError(
             code="exam_not_released",

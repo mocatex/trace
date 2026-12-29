@@ -23,7 +23,7 @@ import { useFormat } from "@/composables/useFormat";
 import { useLateExams } from "@/composables/useLateExams";
 import { useRelease } from "@/composables/useRelease";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { studentName } from "@/matching";
 
@@ -58,9 +58,7 @@ const released = computed<boolean>(() => out.value.length > 0);
 /** Previews are made from the review's results. */
 const inReview = computed<boolean>(() => props.exam.status === "review");
 const canOpen = (copy: ReportCopy): boolean => copy.report !== null || inReview.value;
-const readOnly = computed<boolean>(
-    () => props.exam.status === "final" || courseArchived(props.exam.course),
-);
+const readOnly = computed<boolean>(() => props.exam.status === "final" || examArchived(props.exam));
 /** Whether the review is done may have changed since the exam was loaded (a job has ended). */
 const { reload: reloadExam } = useExamOfPage();
 if (props.exam.status === "review") {

@@ -150,6 +150,7 @@ async function show(
         id: 3,
         status,
         progress: { reports_to_send: 0 },
+        archived_at: null,
         course: { school_class: { archived_at: null }, module: { archived_at: null } },
     } as unknown as Exam;
     const router = createRouter({

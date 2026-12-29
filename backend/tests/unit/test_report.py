@@ -83,7 +83,7 @@ def test_a_report_says_everything_about_the_result() -> None:
         "Starts at 1, not at 0.",
         "1.5 / 2",
         "Good start.",
-        "This page of your exam wasn't scanned.".replace("'", "&#39;"),
+        "There's no picture of this page.".replace("'", "&#39;"),
         "It can be higher or lower.",
     ):
         assert part in text, part

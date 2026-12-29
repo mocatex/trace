@@ -42,7 +42,8 @@
         "increase": "More",
         "optional": "optional",
         "dragToMove": "Drag to move",
-        "copyFailed": "Copying didn't work"
+        "copyFailed": "Copying didn't work",
+        "fileMissing": "File missing"
     },
     "classes": {
         "new": "New class",
@@ -115,7 +116,7 @@
     },
     "exams": {
         "empty": "No exams yet.",
-        "emptyArchived": "No exams of archived classes.",
+        "emptyArchived": "No archived exams.",
         "none": "No exams yet.",
         "new": "New exam",
         "forCourse": "For {course}",
@@ -162,7 +163,7 @@
         "removeConfirmButton": "Remove variant",
         "removed": "Variant {label} removed",
         "readOnly": "Read-only: grading has started.",
-        "archivedReadOnly": "Read-only: its class or module is archived.",
+        "archivedReadOnly": "Read-only: the exam, its class or its module is archived.",
         "releasedReadOnly": "Read-only: the reports on this version are out.",
         "ready": "Ready for the scans",
         "readyHint": "Every exercise has a confirmed rubric that fits its points.",
@@ -198,7 +199,11 @@
         "statusColumn": "Status",
         "evaluation": "Evaluation exam",
         "evaluationHelp": "A past exam you graded by hand, to see how well the AI grades. It never produces reports.",
-        "evaluationBadge": "Evaluation"
+        "evaluationBadge": "Evaluation",
+        "archived": "{n} exam archived | {n} exams archived",
+        "unarchived": "{n} exam unarchived | {n} exams unarchived",
+        "courseArchived": "Its class or module is archived: unarchive that first.",
+        "withClass": "with its class"
     },
     "steps": {
         "label": "Steps of the exam",
@@ -1101,11 +1106,12 @@
         "exam_not_final": "The exam isn't finished yet.",
         "vetoes_not_compared": "Compare the new points with those before first.",
         "late_exam_open": "A late exam is still on its way.",
-        "exam_busy": "TRACE is still working on an exam. Wait until that's done, or cancel it. Nothing was deleted.",
+        "exam_busy": "TRACE is still working on an exam. Wait until that's done, or cancel it. Nothing was changed.",
         "exam_code_in_trash": "An exam in the trash has this code. Choose another one, or delete that exam for good.",
         "class_name_in_trash": "A class in the trash has this name. Restore it, or delete it for good.",
         "class_in_trash": "The class of an exam is in the trash: restore it first. Nothing was restored.",
-        "trash_not_found": "This isn't in the trash any more."
+        "trash_not_found": "This isn't in the trash any more.",
+        "exam_archived": "This exam is archived: unarchive it first."
     },
     "apiStatus": {
         "checking": "Connecting …",

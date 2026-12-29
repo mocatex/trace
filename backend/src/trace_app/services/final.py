@@ -19,7 +19,7 @@ from trace_app.domain.json import JSONValue
 from trace_app.domain.report_files import ReportKind
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError
-from trace_app.services.exams import check_course_active, check_status_change, get_exam, set_status
+from trace_app.services.exams import check_active, check_status_change, get_exam, set_status
 from trace_app.services.grading_results import AnswerResult, answers_by_exercise
 from trace_app.services.release import exam_with_reports
 from trace_app.services.report_store import (
@@ -191,7 +191,7 @@ def _make_missing(
 
 def _final_exam(session: Session, exam_id: int) -> Exam:
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     if ExamStatus(exam.status) != ExamStatus.FINAL:
         raise _not_final(exam)
     return exam

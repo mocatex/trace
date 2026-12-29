@@ -396,7 +396,11 @@ def _signatures(data_dir: DataDir) -> Callable[[Page], Signature]:
     def signature(page: Page) -> Signature:
         if page.id not in known:
             path: Path = data_dir.page_thumbnail(page.exam_id, page.id)
-            known[page.id] = page_images.signature(path.read_bytes())
+            known[page.id] = (
+                page_images.signature(path.read_bytes())
+                if path.is_file()
+                else page_images.blank_signature()
+            )
         return known[page.id]
 
     return signature

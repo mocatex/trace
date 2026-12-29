@@ -24,6 +24,7 @@ function exam(status: string): Exam {
         id: 5,
         status,
         forms: [],
+        archived_at: null,
         course: {
             id: 1,
             term: "2026/27",

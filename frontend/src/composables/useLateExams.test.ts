@@ -46,6 +46,7 @@ function exam(status: ExamStatus, forms: ExamForm[]): Exam {
         id: 5,
         status,
         is_evaluation: false,
+        archived_at: null,
         course: { school_class: { archived_at: null }, module: { archived_at: null } },
         forms,
     } as unknown as Exam;

@@ -49,7 +49,7 @@ import { POLL_MS } from "@/composables/useJob";
 import { useLateExams } from "@/composables/useLateExams";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
     nextWithout,
@@ -85,7 +85,7 @@ const writesLater = computed<Set<number>>(
 );
 
 const changeable = computed<boolean>(
-    () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
+    () => props.exam.status === "ingest" && !examArchived(props.exam),
 );
 const copies = computed<CopyMatch[]>(() => matching.data.value?.copies ?? []);
 const showGraded = computed<boolean>(() => partlyGraded(copies.value));

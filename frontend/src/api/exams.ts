@@ -65,6 +65,15 @@ export function copyExam(id: number, copy: ExamCopyInput): Promise<Exam> {
     );
 }
 
+/** Read-only and out of the normal list (`exam_busy` while there is work to do on one). */
+export function archiveExams(ids: number[]): Promise<void> {
+    return sendVoid(api.POST("/api/exams/archive", { body: { ids } }));
+}
+
+export function unarchiveExams(ids: number[]): Promise<void> {
+    return sendVoid(api.POST("/api/exams/unarchive", { body: { ids } }));
+}
+
 /** To the trash; all or none (`exam_busy` while TRACE is working on one). */
 export function deleteExams(ids: number[]): Promise<void> {
     return sendVoid(api.POST("/api/exams/delete", { body: { ids } }));

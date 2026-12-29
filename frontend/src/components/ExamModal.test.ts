@@ -40,6 +40,7 @@ const SOURCE: ExamSummary = {
     open_rubrics: 0,
     totals_differ: false,
     released: true,
+    archived_at: null,
 };
 
 const THIS_YEAR: Course = {

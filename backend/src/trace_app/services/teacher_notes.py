@@ -13,7 +13,7 @@ from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.jobs import FINISHED, JobStatus
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError, NotFoundError
-from trace_app.services.exams import check_course_active, check_pseudonymized, get_exam
+from trace_app.services.exams import check_active, check_pseudonymized, get_exam
 from trace_app.services.grading import OPEN
 from trace_app.services.jobs import REGRADE_JOB, create_job, exam_jobs, unfinished_jobs
 from trace_app.services.released import check_copies_open
@@ -32,7 +32,7 @@ def _sheet(session: Session, sheet_id: int) -> tuple[AnswerSheet, Exam]:
 def _check(session: Session, sheet: AnswerSheet, exam: Exam) -> None:
     """409 `class_archived`, `module_archived`, `not_pseudonymized`, `exam_not_graded` (only
     while the exam is graded or reviewed), `answer_blank` (nothing to read), `copies_released`."""
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_pseudonymized(exam)
     check_copies_open([sheet.submission])
     if ExamStatus(exam.status) not in OPEN:

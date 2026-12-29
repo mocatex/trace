@@ -22,9 +22,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy.sql.elements import BinaryExpression
+from sqlalchemy.sql.elements import ColumnElement
 
 from trace_app.db.base import WITH_TRASH
 from trace_app.db.models.absence import Absence
@@ -46,11 +46,12 @@ from trace_app.domain.exam_settings import ExamSettings, GradeScaleSettings, Lan
 from trace_app.domain.exam_status import ExamStatus, StatusChangeError, check_change
 from trace_app.domain.json import JSONObject, json_of
 from trace_app.domain.names import clean
-from trace_app.services import audit
+from trace_app.services import audit, batch
 from trace_app.services.batch import get_all
 from trace_app.services.classes import get_active_class
 from trace_app.services.courses import get_course
 from trace_app.services.errors import ConflictError, NotFoundError
+from trace_app.services.jobs import list_jobs
 from trace_app.services.modules import get_active_module
 from trace_app.services.released import check_exam_open, check_form_open
 
@@ -61,9 +62,11 @@ EXAM_DEFAULTS_KEY: str = "exam_defaults"
 
 
 def list_exams(session: Session, archived: bool = False) -> list[Exam]:
-    """The exams of the active classes, or with `archived` those of the archived classes;
+    """The active exams, or with `archived` the archived ones and those of archived classes;
     newest first."""
-    is_archived: BinaryExpression[bool] = SchoolClass.archived_at.is_not(other=None)
+    is_archived: ColumnElement[bool] = or_(
+        Exam.archived_at.is_not(other=None), SchoolClass.archived_at.is_not(other=None)
+    )
     return _sorted(
         session,
         statement=select(Exam)
@@ -287,7 +290,7 @@ def check_structure_changeable(session: Session, exam: Exam) -> None:
             ),
             ids=[exam.id],
         )
-    check_course_active(session, exam)
+    check_active(session, exam)
 
 
 def check_content_changeable(session: Session, exam: Exam) -> None:
@@ -305,7 +308,7 @@ def check_before_grading(session: Session, exam: Exam) -> None:
             message=f"Grading of exam {exam.exam_code} has started: it can't change here",
             ids=[exam.id],
         )
-    check_course_active(session, exam)
+    check_active(session, exam)
 
 
 LATE_POSSIBLE: frozenset[ExamStatus] = frozenset(
@@ -318,7 +321,7 @@ def check_form_structure_changeable(session: Session, form: ExamForm) -> None:
     """For a form's list of exercises, and removing the form: as `check_structure_changeable`,
     or while it's a late variant in preparation."""
     if _prepared_late(form):
-        check_course_active(session, form.exam)
+        check_active(session, form.exam)
     else:
         check_structure_changeable(session, form.exam)
 
@@ -327,7 +330,7 @@ def check_form_content_changeable(session: Session, form: ExamForm) -> None:
     """For a form's texts, points, rubrics and figures: until grading starts and while no report
     on it is out (409 `form_released`), or while it's a late variant in preparation."""
     if _prepared_late(form):
-        check_course_active(session, form.exam)
+        check_active(session, form.exam)
     else:
         check_before_grading(session, form.exam)
         check_form_open(form)
@@ -354,9 +357,33 @@ def check_pseudonymized(exam: Exam) -> None:
         )
 
 
+def check_active(session: Session, exam: Exam) -> None:
+    """Every change of an exam: archived ones are read-only (409 `exam_archived`), as is
+    everything of an archived class or module."""
+    if exam.archived_at is not None:
+        raise ConflictError(
+            code="exam_archived",
+            message=f"Exam {exam.exam_code} is archived: unarchive it first",
+            ids=[exam.id],
+        )
+    check_course_active(session, exam)
+
+
 def check_course_active(session: Session, exam: Exam) -> None:
     get_active_class(session, exam.course.class_id)  # 409 class_archived
     get_active_module(session, exam.course.module_id)  # 409 module_archived
+
+
+def set_archived(session: Session, exam_ids: Sequence[int], archived: bool) -> None:
+    """Archive exams, or unarchive them; those in that state already stay as they are. Their
+    marks still count in the gradebook. 409 `exam_busy` while there is work to do on one: its
+    results would change an exam that is read-only."""
+    exams: list[Exam] = get_all(session, model=Exam, ids=exam_ids, what="exam")
+    if archived and (busy := [e.id for e in exams if list_jobs(session, e.id, active=True)]):
+        raise ConflictError(
+            code="exam_busy", message="TRACE is still working on this exam", ids=busy
+        )
+    batch.set_archived(session, rows=exams, archived=archived)
 
 
 # ---- Status -------------------------------------------------------------------------------
@@ -366,7 +393,7 @@ def start_scans(session: Session, exam_id: int) -> Exam:
     """setup → ingest, once every form has an exercise (409 `exam_form_empty` with the empty
     forms). Rubrics may still be drafts: they must be confirmed before grading."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_status_change(exam, new=ExamStatus.INGEST)
     empty: list[ExamForm] = [form for form in exam.forms if not form.exercises]
     if empty:
@@ -382,7 +409,7 @@ def back_to_setup(session: Session, exam_id: int) -> Exam:
     """ingest → setup, which unlocks the structure again; not once scans are uploaded (their
     pages belong to the exam's forms)."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     check_status_change(exam, new=ExamStatus.SETUP)
     if (
         session.scalar(statement=select(Upload.id).where(Upload.exam_id == exam.id).limit(1))

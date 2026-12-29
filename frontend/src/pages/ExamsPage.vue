@@ -21,7 +21,8 @@ import { statusLook } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
-/** All exams at a glance, newest first; those of archived classes behind the switch. */
+/** All exams at a glance, newest first; archived ones and those of archived classes behind the
+ * switch. */
 const { t } = useI18n();
 const format = useFormat();
 const router = useRouter();
@@ -57,7 +58,6 @@ function open(exam: ExamSummary): void {
     void router.push(paths.exam(exam.id));
 }
 
-/** Exams of archived classes are read-only: they can be opened, not deleted. */
 function actions(selected: ExamSummary[]): DropdownMenuItem[][] {
     if (selected.length === 0) {
         return tab.value === "archived"
@@ -72,13 +72,7 @@ function actions(selected: ExamSummary[]): DropdownMenuItem[][] {
                   ],
               ];
     }
-    return menu(selected, { onCoursePage: false, readOnly: tab.value === "archived" });
-}
-
-function remove(selected: ExamSummary[]): void {
-    if (tab.value === "active") {
-        void removeExams(selected);
-    }
+    return menu(selected, { onCoursePage: false, readOnly: false });
 }
 </script>
 
@@ -121,7 +115,7 @@ function remove(selected: ExamSummary[]): void {
             :empty="tab === 'archived' ? t('exams.emptyArchived') : t('exams.empty')"
             kind="exam"
             @open="open"
-            @delete="remove"
+            @delete="removeExams"
         >
             <template #date-cell="{ row }">
                 <span class="whitespace-nowrap">
@@ -155,6 +149,12 @@ function remove(selected: ExamSummary[]): void {
                         variant="subtle"
                     />
                     <EvaluationBadge v-if="row.original.is_evaluation" />
+                    <span
+                        v-if="tab === 'archived' && !row.original.archived_at"
+                        class="text-sm text-muted"
+                        data-with-class
+                        >{{ t("exams.withClass") }}</span
+                    >
                     <ReadinessHint :exam="row.original" />
                 </div>
             </template>

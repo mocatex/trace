@@ -28,6 +28,7 @@ function exam(status: string): Exam {
     return {
         id: 5,
         status,
+        archived_at: null,
         course: {
             id: 1,
             term: "2026/27",

@@ -1,7 +1,7 @@
 """/api/exams and /api/courses/{course_id}/exams: exams, their forms (variants), and
 /api/forms for removing variants."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -105,6 +105,8 @@ class ExamSummaryOut(BaseModel):
     """Variants with different totals: grading can't start yet."""
     released: bool
     """Reports are out: also while the exam is back in an earlier step for a late exam."""
+    archived_at: datetime | None
+    """Set if archived: read-only (changes get 409 `exam_archived`) until unarchived."""
 
 
 class ExamSourceOut(BaseModel):
@@ -174,7 +176,7 @@ class ExamCodeSuggestionOut(BaseModel):
 
 @router.get(path="/exams")
 def list_exams(session: SessionDep, archived: bool = False) -> list[ExamSummaryOut]:
-    """The exams of the active classes, or with `?archived=true` those of the archived
+    """The active exams, or with `?archived=true` the archived ones and those of archived
     classes; newest first."""
     return [ExamSummaryOut.model_validate(obj=e) for e in exams.list_exams(session, archived)]
 
@@ -273,6 +275,18 @@ def edit_exam(exam_id: int, body: ExamIn, session: SessionDep) -> ExamOut:
         is_evaluation=body.is_evaluation,
     )
     return exam_out(session, exam)
+
+
+@router.post(path="/exams/archive", status_code=status.HTTP_204_NO_CONTENT)
+def archive_exams(body: IdsIn, session: SessionDep) -> None:
+    """Read-only and out of the normal list; their marks still count. All or none (409
+    `exam_busy` while there is work to do on one)."""
+    exams.set_archived(session, exam_ids=body.ids, archived=True)
+
+
+@router.post(path="/exams/unarchive", status_code=status.HTTP_204_NO_CONTENT)
+def unarchive_exams(body: IdsIn, session: SessionDep) -> None:
+    exams.set_archived(session, exam_ids=body.ids, archived=False)
 
 
 @router.post(path="/exams/delete", status_code=status.HTTP_204_NO_CONTENT)

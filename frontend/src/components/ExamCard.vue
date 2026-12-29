@@ -44,6 +44,14 @@ const format = useFormat();
                         size="sm"
                     />
                     <EvaluationBadge v-if="exam.is_evaluation" size="sm" />
+                    <UBadge
+                        v-if="exam.archived_at"
+                        :label="t('common.archivedBadge')"
+                        color="neutral"
+                        variant="subtle"
+                        size="sm"
+                        data-archived
+                    />
                     <UDropdownMenu v-if="actions.length > 0" :items="actions">
                         <UButton
                             icon="i-lucide-ellipsis-vertical"

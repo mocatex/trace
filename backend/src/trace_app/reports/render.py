@@ -61,7 +61,8 @@ class ReportExercise:
     solution: str | None
     """None: the exam's reports don't show it."""
     pictures: list[str | None]
-    """The answer's pictures as data addresses; None for a page that wasn't scanned."""
+    """The answer's pictures as data addresses; None for a page that wasn't scanned, or whose
+    picture was deleted by hand."""
     blank: bool
     transcription: str
     """What the AI read; empty if there's nothing to show."""

@@ -6,6 +6,7 @@ import { useRouter } from "vue-router";
 import { deleteExams, examFileUrl, type Exam, type ExamSummary } from "@/api/exams";
 import ExamFileModal from "@/components/ExamFileModal.vue";
 import ExamModal from "@/components/ExamModal.vue";
+import { useArchiving } from "@/composables/useArchiving";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
 import { paths } from "@/router/paths";
@@ -22,7 +23,8 @@ export interface ExamActions {
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
      * course page) or what students contest, copy it (also from archived classes: that's how old exams are reused),
-     * then delete (not for exams of archived classes: they're read-only). */
+     * then archive, unarchive and delete (not for exams of an archived class or module: they're
+     * read-only with it). */
     menu: (selected: ExamSummary[], where: MenuPlace) => DropdownMenuItem[][];
 }
 
@@ -30,6 +32,8 @@ export interface MenuPlace {
     onCoursePage: boolean;
     readOnly: boolean;
 }
+
+const ids = (exams: ExamSummary[]): number[] => exams.map((e) => e.id);
 
 /** The browser downloads the exam's TRACE exam file (named `<exam code>.trace.zip`). */
 function download(exam: ExamSummary): void {
@@ -46,6 +50,7 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     const toast = useToast();
     const overlay = useOverlay();
     const undo = useUndo();
+    const setArchived = useArchiving("exams", after);
 
     async function openExamModal(courseId?: number): Promise<void> {
         const modal = overlay.create(ExamModal, { destroyOnClose: true });
@@ -88,26 +93,26 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     async function removeExams(exams: ExamSummary[]): Promise<void> {
         if (exams.some((e) => courseArchived(e.course))) {
             toast.add({
-                title: t("exams.archivedReadOnly"),
+                title: t("exams.courseArchived"),
                 color: "error",
                 icon: "i-lucide-ban",
             });
             return;
         }
-        const ids: number[] = exams.map((e) => e.id);
+        const chosen: number[] = ids(exams);
         await undo.deleteLater({
             kind: "exam",
-            ids,
+            ids: chosen,
             confirm: {
-                title: t("exams.confirmTitle", ids.length),
+                title: t("exams.confirmTitle", chosen.length),
                 description: t(
                     "exams.confirmText",
                     { names: exams.map((e) => `${e.title} (${e.exam_code})`).join(", ") },
-                    ids.length,
+                    chosen.length,
                 ),
-                confirmLabel: t("exams.confirmButton", ids.length),
+                confirmLabel: t("exams.confirmButton", chosen.length),
             },
-            done: t("exams.deleted", ids.length),
+            done: t("exams.deleted", chosen.length),
             run: deleteExams,
             after,
         });
@@ -162,15 +167,32 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
         if (where.readOnly) {
             return [open, copy];
         }
+        const n: number = selected.length;
+        const archived: boolean = selected.every((e) => e.archived_at !== null);
+        const unchangeable: boolean = selected.some((e) => courseArchived(e.course));
         return [
             open,
             copy,
             [
+                archived
+                    ? {
+                          label: one ? t("common.unarchive") : t("common.unarchiveN", { n }),
+                          icon: "i-lucide-archive-restore",
+                          onSelect: () => void setArchived(ids(selected), false),
+                      }
+                    : {
+                          label: one ? t("common.archive") : t("common.archiveN", { n }),
+                          icon: "i-lucide-archive",
+                          disabled: unchangeable,
+                          onSelect: () => void setArchived(ids(selected), true),
+                      },
+            ],
+            [
                 {
-                    label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
+                    label: one ? t("common.delete") : t("common.deleteN", { n }),
                     icon: "i-lucide-trash-2",
                     color: "error",
-                    disabled: selected.some((e) => courseArchived(e.course)),
+                    disabled: unchangeable,
                     onSelect: () => void removeExams(selected),
                 },
             ],

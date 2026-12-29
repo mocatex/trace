@@ -27,7 +27,7 @@ import SectionTitle from "@/components/SectionTitle.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { studentName } from "@/matching";
 
@@ -56,7 +56,7 @@ const students = useResource<Student[]>(async () =>
 );
 
 const changeable = computed<boolean>(() =>
-    exam.data.value ? !courseArchived(exam.data.value.course) : false,
+    exam.data.value ? !examArchived(exam.data.value) : false,
 );
 
 interface Column {

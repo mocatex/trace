@@ -41,6 +41,7 @@ function exam(progress: Partial<typeof PROGRESS> = {}, openRubrics = 0): Exam {
     return {
         id: 5,
         status: "ingest",
+        archived_at: null,
         course: {
             school_class: { archived_at: null },
             module: { archived_at: null },

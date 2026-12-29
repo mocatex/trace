@@ -19,7 +19,7 @@ import AiSamples from "@/components/AiSamples.vue";
 import InfoTip from "@/components/InfoTip.vue";
 import PseudonymizationModal from "@/components/PseudonymizationModal.vue";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { gateChecks, gateReady, type GateCheck } from "@/gate";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
@@ -31,7 +31,7 @@ const toast = useToast();
 const overlay = useOverlay();
 
 const checks = computed<GateCheck[]>(() => gateChecks(props.exam));
-const archived = computed<boolean>(() => courseArchived(props.exam.course));
+const archived = computed<boolean>(() => examArchived(props.exam));
 const canConfirm = computed<boolean>(() => !archived.value && gateReady(props.exam));
 
 const problems = useResource<CutProblems[]>(() => fetchCutProblems(props.exam.id));

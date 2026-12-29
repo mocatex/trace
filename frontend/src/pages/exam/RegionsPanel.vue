@@ -36,7 +36,7 @@ import RegionCanvas, { type CanvasRegion } from "@/components/RegionCanvas.vue";
 import RegionTargetList from "@/components/RegionTargetList.vue";
 import { useRegionEdits, type Scope } from "@/composables/useRegionEdits";
 import { useResource } from "@/composables/useResource";
-import { courseArchived, formsInUse, reportsOut } from "@/examState";
+import { examArchived, formsInUse, reportsOut } from "@/examState";
 import { errorMessage } from "@/i18n";
 import {
     answerParts,
@@ -88,7 +88,7 @@ const edits = useRegionEdits(regions.data, regions.reload);
 
 /** Regions change while the scans come in, unless the class or module is archived. */
 const scansOpen = computed<boolean>(
-    () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
+    () => props.exam.status === "ingest" && !examArchived(props.exam),
 );
 const toast = useToast();
 
@@ -165,7 +165,7 @@ const fixed = computed<boolean>(() =>
 const changeable = computed<boolean>(() => scansOpen.value && !fixed.value);
 /** Why nothing can change here. */
 const readOnlyText = computed<string>(() => {
-    if (courseArchived(props.exam.course)) {
+    if (examArchived(props.exam)) {
         return t("exams.archivedReadOnly");
     }
     if (!scansOpen.value) {

@@ -28,7 +28,7 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useCopy } from "@/composables/useCopy";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import {
     answerTo,
     columnText,
@@ -49,7 +49,7 @@ const toast = useToast();
 const confirm = useConfirm();
 
 const final = useResource<Final>(() => fetchFinal(props.exam.id));
-const readOnly = computed<boolean>(() => courseArchived(props.exam.course));
+const readOnly = computed<boolean>(() => examArchived(props.exam));
 
 /** The student in the panel. */
 const inPanel = ref<number>();

@@ -22,7 +22,7 @@ from trace_app.reports.render import Contest
 from trace_app.services import audit, cohort
 from trace_app.services.errors import ConflictError, NotFoundError
 from trace_app.services.exams import (
-    check_course_active,
+    check_active,
     check_not_final,
     check_status_change,
     get_exam,
@@ -304,7 +304,7 @@ def exam_with_reports(session: Session, exam_id: int) -> Exam:
     """409 `exam_not_released`, `exam_final`. Also while it's back in an earlier step for a late
     exam: the class's reports can be sent and contested meanwhile."""
     exam: Exam = get_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     if not exam.released:
         raise _not_released(exam)
     check_not_final(exam)

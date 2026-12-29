@@ -23,7 +23,7 @@ import RegradePanel from "@/components/RegradePanel.vue";
 import SectionTitle from "@/components/SectionTitle.vue";
 import { useConfirm } from "@/composables/useConfirm";
 import { useResource } from "@/composables/useResource";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 
 const props = defineProps<{ exam: Exam }>();
@@ -35,9 +35,7 @@ const toast = useToast();
 const confirm = useConfirm();
 
 const vetoes = useResource<Vetoes>(() => fetchVetoes(props.exam.id));
-const readOnly = computed<boolean>(
-    () => props.exam.status === "final" || courseArchived(props.exam.course),
-);
+const readOnly = computed<boolean>(() => props.exam.status === "final" || examArchived(props.exam));
 
 const items = computed<VetoItem[]>(() => vetoes.data.value?.items ?? []);
 const openItems = computed<VetoItem[]>(() => items.value.filter((i) => i.state === "open"));

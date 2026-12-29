@@ -56,6 +56,12 @@ def ink_share(image: Image.Image) -> float:
     return float((inner < _DARK).mean())
 
 
+def blank_signature() -> np.ndarray:
+    """An empty page's: for a page whose picture is missing (deleted by hand)."""
+    width, height = _SIGNATURE_SIZE
+    return np.full((height, width), 255, dtype=np.float32)
+
+
 def signature(thumbnail: bytes) -> np.ndarray:
     """A tiny, blurred version of the page (30 x 42 values) to compare pages by their layout:
     two copies of page 1 look alike, whatever is written on them."""

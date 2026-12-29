@@ -10,7 +10,7 @@ import { useRouter } from "vue-router";
 
 import type { Exam } from "@/api/exams";
 import { backToReleased } from "@/api/pseudonymization";
-import { courseArchived, reportsOut, resultsFixed } from "@/examState";
+import { examArchived, reportsOut, resultsFixed } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
@@ -27,7 +27,7 @@ const canCallOff = computed<boolean>(
         props.exam.status === "ingest" &&
         props.exam.progress.copies === props.exam.progress.copies_released &&
         props.exam.progress.uploads_not_ready === 0 &&
-        !courseArchived(props.exam.course),
+        !examArchived(props.exam),
 );
 
 const busy = ref<boolean>(false);

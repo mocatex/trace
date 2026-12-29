@@ -9,7 +9,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { backToSetup, startScans, type Exam } from "@/api/exams";
-import { courseArchived, readyForScans } from "@/examState";
+import { examArchived, readyForScans } from "@/examState";
 import { errorMessage } from "@/i18n";
 
 import { useExamOfPage } from "./examContext";
@@ -63,9 +63,7 @@ const checks = computed<Check[]>(() => {
     return list;
 });
 
-const archived = computed<boolean>(() =>
-    exam.data.value ? courseArchived(exam.data.value.course) : false,
-);
+const archived = computed<boolean>(() => (exam.data.value ? examArchived(exam.data.value) : false));
 const canStart = computed<boolean>(
     () => !archived.value && exam.data.value !== undefined && readyForScans(exam.data.value),
 );

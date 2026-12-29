@@ -38,7 +38,7 @@ import { draggingFiles } from "@/composables/useFileDropGuard";
 import { useGradeLoss } from "@/composables/useGradeLoss";
 import { useResource } from "@/composables/useResource";
 import { useUndo } from "@/composables/useUndo";
-import { courseArchived, reportsOut } from "@/examState";
+import { examArchived, reportsOut } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { MAX_PAGES_PER_COPY, stripGroups, validPagesPerCopy, type StripGroup } from "@/scans";
 import { SWITCH_UI } from "@/switches";
@@ -62,7 +62,7 @@ watch(scans.data, () => {
 
 /** Uploading and changing: while the scans come in, unless the class or module is archived. */
 const changeable = computed<boolean>(
-    () => props.exam.status === "ingest" && !courseArchived(props.exam.course),
+    () => props.exam.status === "ingest" && !examArchived(props.exam),
 );
 
 /** The variants by form id ("A", "B"); empty for a class exam. */

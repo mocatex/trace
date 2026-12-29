@@ -40,6 +40,7 @@ function exam(changes: Partial<Exam> = {}): Exam {
         },
         grade_scale: { kind: "swiss", points_for_top_mark: null },
         copied_from: null,
+        archived_at: null,
         course: {
             id: 1,
             term: "2026/27",

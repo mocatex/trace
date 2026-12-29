@@ -17,7 +17,7 @@ import JobProgress from "@/components/JobProgress.vue";
 import { useGradingRuns } from "@/composables/useGradingRuns";
 import { POLL_MS } from "@/composables/useJob";
 import { useSchedule } from "@/composables/useSchedule";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 import RunUsage from "@/pages/exam/RunUsage.vue";
 import { paths } from "@/router/paths";
@@ -56,7 +56,7 @@ const calibrationMissing = computed<boolean>(() => {
 const canStart = computed<boolean>(
     () =>
         ["grading", "review"].includes(props.exam.status) &&
-        !courseArchived(props.exam.course) &&
+        !examArchived(props.exam) &&
         !running.value &&
         !calibrationMissing.value &&
         toGrade.value + cohortToDo.value > 0,

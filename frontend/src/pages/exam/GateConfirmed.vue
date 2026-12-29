@@ -13,7 +13,7 @@ import LateExamButton from "@/components/LateExamButton.vue";
 import LatePlans from "@/components/LatePlans.vue";
 import { useBackToScans } from "@/composables/useBackToScans";
 import { useLateExams } from "@/composables/useLateExams";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { paths } from "@/router/paths";
 
 import { useExamOfPage } from "./examContext";
@@ -26,7 +26,7 @@ const { busy, goBack } = useBackToScans(shared.reload);
 const late = useLateExams(() => props.exam, shared.reload);
 
 const canGoBack = computed<boolean>(
-    () => ["grading", "review"].includes(props.exam.status) && !courseArchived(props.exam.course),
+    () => ["grading", "review"].includes(props.exam.status) && !examArchived(props.exam),
 );
 
 /** That's where a late scan goes. */

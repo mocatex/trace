@@ -25,6 +25,7 @@ function exam(status = "grading"): Exam {
         id: 5,
         status,
         settings: { calibration: true },
+        archived_at: null,
         course: {
             id: 1,
             term: "2026/27",

@@ -23,7 +23,7 @@ import type { Exam } from "@/api/exams";
 import ExampleGradeModal from "@/components/ExampleGradeModal.vue";
 import InfoTip from "@/components/InfoTip.vue";
 import { useFormat } from "@/composables/useFormat";
-import { courseArchived } from "@/examState";
+import { examArchived } from "@/examState";
 import { errorMessage } from "@/i18n";
 
 const props = defineProps<{ exam: Exam }>();
@@ -40,7 +40,7 @@ const busy = ref<number | null>(null);
 
 /** Examples can change while the exam is being graded (the backend refuses during a run). */
 const changeable = computed<boolean>(
-    () => props.exam.status === "grading" && !courseArchived(props.exam.course),
+    () => props.exam.status === "grading" && !examArchived(props.exam),
 );
 /** Exercises that get examples; the others are listed in one line. */
 const needed = computed<ExerciseCalibration[]>(

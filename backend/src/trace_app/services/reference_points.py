@@ -27,7 +27,7 @@ from trace_app.domain.reference_points import (
 )
 from trace_app.services import audit
 from trace_app.services.errors import ConflictError
-from trace_app.services.exams import check_course_active, get_exam
+from trace_app.services.exams import check_active, get_exam
 
 MAX_FILE_BYTES: int = 2 * 1024 * 1024
 """A class's points are a few kB; anything far larger isn't such a file."""
@@ -147,7 +147,7 @@ def save_points(
     a student not in the class, an exercise not in the exam, points above its maximum, or a
     student with points in two variants."""
     exam: Exam = evaluation_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     by_exercise: dict[int, PointsColumn] = {c.exercise_id: c for c in columns(exam)}
     in_class: set[int] = {s.id for s in exam.course.school_class.students}
     _check(points, by_exercise, in_class)
@@ -208,7 +208,7 @@ def _check(
 
 def delete_points(session: Session, exam_id: int) -> None:
     exam: Exam = evaluation_exam(session, exam_id)
-    check_course_active(session, exam)
+    check_active(session, exam)
     session.execute(delete(ReferencePoints).where(ReferencePoints.exam_id == exam.id))
     audit.record(session, entity=exam, action="reference_points_deleted")
     session.commit()
