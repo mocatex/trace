@@ -49,7 +49,7 @@ const ai = computed<{
             found.credentials === "token" && i18n.te(forToken)
                 ? forToken
                 : `apiStatus.issue.${found.issue.kind}`;
-        const issue: string = t(key, { date });
+        const issue: string = t(key, { date, message: found.issue.message ?? "" });
         return { name, full, status: "issue", issue, tone: found.issue.severity };
     }
     const status = found.credentials === "not_needed" ? null : "ok";

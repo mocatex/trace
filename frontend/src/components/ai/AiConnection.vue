@@ -8,6 +8,7 @@ import { useToast } from "@nuxt/ui/composables";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { isInstalled } from "@/aiState";
 import { checkAi, logout, type Ai, type AiIssue } from "@/api/ai";
 import ClaudeLogin from "@/components/ai/ClaudeLogin.vue";
 import ClaudeTokenDate from "@/components/ai/ClaudeTokenDate.vue";
@@ -32,6 +33,8 @@ const report = computed(() => props.ai.report);
 const issue = computed<AiIssue | null>(() => props.ai.issue);
 /** The fake grader needs no connection or login. */
 const isFake = computed<boolean>(() => props.ai.provider === "fake");
+/** It runs here and is installed: it can be logged in and asked. */
+const usable = computed<boolean>(() => !isFake.value && isInstalled(props.ai));
 const name = computed<string>(() => t(`ai.name.${props.ai.provider}`));
 
 /** What's wrong and what to do about it, in the teacher's words; an expiry reads differently
@@ -45,6 +48,7 @@ const issueText = computed<{ title: string; action: string } | null>(() => {
         version: props.ai.version ?? "",
         expected: props.ai.expected_version ?? "",
         date: found.expires_at ? format.day(found.expires_at) : "",
+        message: found.message ?? "",
     };
     const key = `ai.issue.${found.kind}`;
     const token: boolean = props.ai.credentials === "token";
@@ -131,7 +135,10 @@ function changed(found: Ai): void {
             data-ai-alert
         >
             <template #description>
-                <p v-if="issue.message" class="font-mono text-xs break-words">
+                <p
+                    v-if="issue.message && issue.kind !== 'downloading'"
+                    class="font-mono text-xs break-words"
+                >
                     {{ issue.message }}
                 </p>
                 <p>{{ issueText.action }}</p>
@@ -144,7 +151,7 @@ function changed(found: Ai): void {
                 {{ ai.version ? t("ai.withVersion", { name, version: ai.version }) : name }}
             </dd>
 
-            <template v-if="!isFake && ai.available">
+            <template v-if="usable">
                 <dt class="text-muted">{{ t("ai.login") }}</dt>
                 <dd class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span data-login>{{ login }}</span>
@@ -176,7 +183,7 @@ function changed(found: Ai): void {
             </template>
         </dl>
 
-        <template v-if="!isFake && ai.available">
+        <template v-if="usable">
             <ClaudeLogin
                 v-if="ai.can_log_in && (ai.credentials !== 'login' || ai.login)"
                 :ai="ai"

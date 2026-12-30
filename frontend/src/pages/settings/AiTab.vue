@@ -4,9 +4,11 @@
  * (login, last call, check), Models (grading, preparing), Usage (windows, paid extra usage),
  * Self-test (does it still work the way TRACE expects); for the fake grader only its options. The sidebar's AI warning links here.
  */
+import { useIntervalFn } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { isInstalled } from "@/aiState";
 import { fetchAi, type Ai } from "@/api/ai";
 import AiConnection from "@/components/ai/AiConnection.vue";
 import AiModels from "@/components/ai/AiModels.vue";
@@ -21,16 +23,26 @@ const { t } = useI18n();
 const ai = ref<Ai>();
 const loadError = ref<string>();
 
-/** Models and usage only for a real provider that runs here. */
-const real = computed<boolean>(() => !!ai.value && ai.value.provider !== "fake");
+/** Models, usage and the self-test only for a real provider that runs here. */
+const usable = computed<boolean>(
+    () => !!ai.value && ai.value.provider !== "fake" && isInstalled(ai.value),
+);
 
-onMounted(async () => {
+async function load(): Promise<void> {
     try {
         ai.value = await fetchAi();
+        loadError.value = undefined;
     } catch (error: unknown) {
         loadError.value = errorMessage(error);
     }
-});
+}
+onMounted(load);
+// After TRACE's first start Claude Code is still being downloaded: show how far it is.
+useIntervalFn(() => {
+    if (ai.value && !isInstalled(ai.value)) {
+        void load();
+    }
+}, 2000);
 
 function changed(found: Ai): void {
     ai.value = found;
@@ -45,9 +57,9 @@ function changed(found: Ai): void {
         data-ai-tab
     >
         <AiConnection :ai="ai" @changed="changed" />
-        <AiModels v-if="real && ai.available" :ai="ai" @changed="changed" />
-        <AiUsage v-if="real && ai.available && ai.claude_code" :ai="ai" @changed="changed" />
-        <AiSelfTest v-if="ai.can_self_test" :ai="ai" @changed="changed" />
+        <AiModels v-if="usable" :ai="ai" @changed="changed" />
+        <AiUsage v-if="usable && ai.claude_code" :ai="ai" @changed="changed" />
+        <AiSelfTest v-if="usable && ai.can_self_test" :ai="ai" @changed="changed" />
         <SettingsSection
             v-if="ai.fake"
             :title="t('ai.fake.title')"

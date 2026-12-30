@@ -786,6 +786,14 @@
                 "title": "Claude Code läuft nicht in TRACEs Container",
                 "action": "Baue TRACEs Image neu (docker compose build) und starte es."
             },
+            "downloading": {
+                "title": "Claude Code wird heruntergeladen ({message})",
+                "action": "Das geschieht einmal, beim ersten Start. Danach kannst du dich hier anmelden."
+            },
+            "download_failed": {
+                "title": "Claude Code konnte nicht heruntergeladen werden",
+                "action": "Ist dieser Computer mit dem Internet verbunden? TRACE versucht es jede Minute nochmals."
+            },
             "wrong_version": {
                 "title": "Claude Code {version} ist installiert, TRACE erwartet {expected}",
                 "action": "Baue TRACEs Image neu (docker compose build) und starte es."
@@ -1111,7 +1119,10 @@
         "class_name_in_trash": "Eine Klasse im Papierkorb heisst schon so. Stelle sie wieder her oder lösche sie endgültig.",
         "class_in_trash": "Die Klasse einer Prüfung ist im Papierkorb: Stelle zuerst sie wieder her. Es wurde nichts wiederhergestellt.",
         "trash_not_found": "Das ist nicht mehr im Papierkorb.",
-        "exam_archived": "Diese Prüfung ist archiviert: zuerst wiederherstellen."
+        "exam_archived": "Diese Prüfung ist archiviert: zuerst wiederherstellen.",
+        "no_update": "Das ist die neuste Version von TRACE.",
+        "trace_busy": "TRACE arbeitet gerade an einer Prüfung. Warte, bis es fertig ist, oder pausiere es, und aktualisiere dann.",
+        "updates_off": "Nur ein veröffentlichtes TRACE kann nach neuen Versionen suchen."
     },
     "apiStatus": {
         "checking": "Verbinde …",
@@ -1122,6 +1133,8 @@
         "issue": {
             "unavailable": "nur in Docker",
             "missing": "nicht gefunden",
+            "downloading": "wird heruntergeladen, {message}",
+            "download_failed": "Download fehlgeschlagen",
             "wrong_version": "falsche Version",
             "not_logged_in": "nicht angemeldet",
             "failed": "letzter Aufruf fehlgeschlagen",
@@ -2032,5 +2045,30 @@
             "linux": "Führe ./start.sh in einem Terminal aus. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
             "reload": "Lade diese Seite neu."
         }
+    },
+    "updates": {
+        "title": "Version",
+        "info": "TRACE fragt einmal am Tag bei GitHub nach der neusten Version. Über dich oder deine Prüfungen wird nichts gesendet.",
+        "available": "Update auf {version}",
+        "availableHint": "Eine neue Version von TRACE ist da",
+        "daily": "Einmal am Tag nach neuen Versionen suchen",
+        "check": "Jetzt suchen",
+        "checked": "Gesucht {moment}",
+        "upToDate": "TRACE ist aktuell",
+        "failed": "GitHub war nicht erreichbar. Ist dieser Computer online?",
+        "fromCode": "Aus dem Code gebaut: Es sucht nicht nach neuen Versionen.",
+        "news": "Was ist neu",
+        "newsTitle": "Neu in TRACE",
+        "newsEmpty": "Zu dieser Version ist nichts beschrieben.",
+        "offerTitle": "TRACE {version} ist da",
+        "offerText": "Du hast Version {current}. Deine Prüfungen und Einstellungen bleiben, wie sie sind.",
+        "later": "Später",
+        "now": "Jetzt aktualisieren",
+        "byHand": "Das Aktualisieren von hier aus ist auf diesem Computer noch nicht eingerichtet. Starte TRACE nochmals mit seiner Startdatei und lade dann diese Seite neu.",
+        "runningTitle": "TRACE wird auf {version} aktualisiert",
+        "running": "Ein Fenster auf deinem Computer zeigt, wie weit es ist. Diese Seite lädt sich selbst neu, sobald TRACE bereit ist, meist nach ein paar Minuten.",
+        "noWindow": "Kein Fenster? Erlaube dem Browser, TRACE zu öffnen, und",
+        "again": "starte es nochmals",
+        "done": "TRACE wurde auf Version {version} aktualisiert"
     }
 }

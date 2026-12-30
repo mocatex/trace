@@ -5,6 +5,7 @@ import ApiStatus from "@/components/ApiStatus.vue";
 import OpenFolderLink from "@/components/OpenFolderLink.vue";
 import RunIndicator from "@/components/RunIndicator.vue";
 import SidebarLink from "@/components/SidebarLink.vue";
+import UpdateNotice from "@/components/UpdateNotice.vue";
 
 const { t } = useI18n();
 
@@ -49,6 +50,7 @@ const SIDEBAR_UI = {
                 <OpenFolderLink />
             </nav>
             <USeparator class="my-2" />
+            <UpdateNotice />
             <ApiStatus />
         </template>
     </UDashboardSidebar>

@@ -22,7 +22,9 @@ services:
     volumes:
       - ./backend/src:/app/backend/src # your code, so changes apply without a rebuild
       - ./data-dev:/app/data
+      - ./CHANGELOG.md:/app/CHANGELOG.md:ro
       - claude-config:/home/trace/.claude-config # log in once under Settings › AI
+      - claude-code:/home/trace/claude-code # downloaded from Anthropic at the first start
     command:
       - uvicorn
       - trace_app.main:create_app
@@ -34,3 +36,4 @@ services:
 
 volumes:
   claude-config:
+  claude-code:

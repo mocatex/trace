@@ -5,34 +5,16 @@
 # 1. Docker: starts Docker Desktop if needed.
 # 2. The data folder: asked for once, then kept in .env as TRACE_DATA_PATH.
 # 3. The link that opens the data folder from TRACE's page (setup-link.sh).
-# 4. TRACE itself: built the first time and after an update, then opened in the browser.
+# 4. TRACE itself: downloaded if it isn't there yet, or built where its code is (the project
+#    folder); then opened in the browser. update.sh sets TRACE_NO_BROWSER, as a page is open.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/.."
-. "$here/data-path.sh"
+. "$here/common.sh"
 
-address=http://localhost:8000
-mac=false
-[ "$(uname)" = Darwin ] && mac=true
-
-language=${LANG:-}
-$mac && language=$(defaults read -g AppleLocale 2>/dev/null || true)
-
-# text <English> <German>
-text() {
-    case $language in
-        de*) printf '%s' "$2" ;;
-        *) printf '%s' "$1" ;;
-    esac
-}
-say() {
-    printf '\n%s\n' "$(text "$1" "$2")"
-}
-fail() {
-    say "$1" "$2" >&2
-    exit 1
-}
+port=$(env_value TRACE_PORT .env)
+address=http://localhost:${port:-8000}
 
 # ---- 1. Docker ----
 
@@ -123,16 +105,25 @@ sh "$here/setup-link.sh" "$data" >/dev/null 2>&1 ||
 
 # ---- 4. TRACE ----
 
-if ! docker image inspect trace:local >/dev/null 2>&1; then
-    say "TRACE is being built. The first time, that takes several minutes ..." \
-        "TRACE wird gebaut. Beim ersten Mal dauert das einige Minuten ..."
-fi
-if ! docker compose build; then
-    docker image inspect trace:local >/dev/null 2>&1 ||
-        fail "TRACE couldn't be built (see above). Are you connected to the internet?" \
-            "TRACE konnte nicht gebaut werden (siehe oben). Bist du mit dem Internet verbunden?"
-    say "The build failed (see above), so the version built last starts." \
-        "Das hat nicht geklappt (siehe oben), darum startet die zuletzt gebaute Version."
+image=$(docker compose config --images)
+if [ -f Dockerfile ]; then
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+        say "TRACE is being built. The first time, that takes several minutes ..." \
+            "TRACE wird gebaut. Beim ersten Mal dauert das einige Minuten ..."
+    fi
+    if ! docker compose build; then
+        docker image inspect "$image" >/dev/null 2>&1 ||
+            fail "TRACE couldn't be built (see above). Are you connected to the internet?" \
+                "TRACE konnte nicht gebaut werden (siehe oben). Bist du mit dem Internet verbunden?"
+        say "The build failed (see above), so the version built last starts." \
+            "Das hat nicht geklappt (siehe oben), darum startet die zuletzt gebaute Version."
+    fi
+elif ! docker image inspect "$image" >/dev/null 2>&1; then
+    say "TRACE is being downloaded. That takes a few minutes ..." \
+        "TRACE wird heruntergeladen. Das dauert ein paar Minuten ..."
+    docker pull "$image" ||
+        fail "TRACE couldn't be downloaded (see above). Are you connected to the internet?" \
+            "TRACE konnte nicht heruntergeladen werden (siehe oben). Bist du mit dem Internet verbunden?"
 fi
 docker compose up -d --no-build ||
     fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)."
@@ -145,6 +136,8 @@ until curl -fs "$address/api/health" >/dev/null 2>&1; do
     sleep 2
 done
 
-if $mac; then open "$address"; else xdg-open "$address" >/dev/null 2>&1 || true; fi
+if [ -z "${TRACE_NO_BROWSER:-}" ]; then
+    if $mac; then open "$address"; else xdg-open "$address" >/dev/null 2>&1 || true; fi
+fi
 say "TRACE is running: $address  You can close this window." \
     "TRACE läuft: $address  Du kannst dieses Fenster schliessen."

@@ -23,5 +23,6 @@ exec docker compose -f compose.dev.yaml run --rm --build --no-deps -T \
     --env "TRACE_CONTRACT_MODEL=${TRACE_CONTRACT_MODEL:-}" \
     trace sh -c '
         uv sync --frozen --quiet &&
+        python -m trace_app.llm.claude_install &&
         exec pytest -m llm -p no:cacheprovider --color="$0" -v tests/llm "$@"
     ' "$color" "$@"

@@ -5,7 +5,10 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEV_DATA_DIR = Path(__file__).resolve().parents[3] / "data-dev"
+PROJECT_DIR = Path(__file__).resolve().parents[3]
+"""The project folder; /app in the Docker image."""
+
+DEV_DATA_DIR = PROJECT_DIR / "data-dev"
 """data-dev/ at the project root. The Docker image sets TRACE_DATA_DIR=/app/data instead."""
 
 type GraderBackendName = Literal["fake", "cli", "api"]
@@ -31,6 +34,15 @@ class Settings(BaseSettings):
     claude_version: str | None = None
     """Claude Code version pinned in the Docker image. Unset when TRACE runs natively:
     TRACE then never runs the laptop's own Claude Code."""
+
+    claude_dir: Path | None = None
+    """Where TRACE installs Claude Code at its first start (set in the Docker image)."""
+
+    updates_url: str | None = None
+    """GitHub's list of TRACE's releases, asked once a day for newer versions. Only set in
+    released versions (release/compose.yaml)."""
+
+    changelog: Path = PROJECT_DIR / "CHANGELOG.md"
 
     frontend_dir: Path | None = None
     """Built frontend to serve (set in compose.yaml). Unset in development, where Vite serves it."""

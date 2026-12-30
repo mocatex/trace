@@ -310,7 +310,11 @@ def issue(
     """The most important thing to fix; None when nothing needs the teacher. A failed call
     outranks the credentials' expiry; a report changes only with the next call."""
     if connection.trouble is not None:
-        return ProviderIssue(kind=connection.trouble, severity="error")
+        return ProviderIssue(
+            kind=connection.trouble,
+            severity="warning" if connection.trouble == "downloading" else "error",
+            message=connection.trouble_detail,
+        )
     if connection.credentials == "none":
         return ProviderIssue(kind="not_logged_in", severity="error")
     if report is not None and report.problem is not None:

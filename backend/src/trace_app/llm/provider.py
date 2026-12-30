@@ -98,7 +98,7 @@ Credentials = Literal["login", "token", "none", "not_needed"]
 """How the provider is connected: a login from TRACE's web page, a token from .env, nothing
 yet, or nothing needed (the fake grader)."""
 
-Trouble = Literal["unavailable", "missing", "wrong_version"]
+Trouble = Literal["unavailable", "missing", "downloading", "download_failed", "wrong_version"]
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,9 @@ class Connection:
     credentials: Credentials
     trouble: Trouble | None = None
     """It can't work at all: not here ("unavailable", e.g. Claude Code outside TRACE's
-    container), not installed, or the wrong version."""
+    container), not installed (yet), or the wrong version."""
+    trouble_detail: str | None = None
+    """How far the download is ("45 %"), or why it failed."""
     version: str | None = None
     """Its software's version, where it has one (Claude Code's CLI)."""
     expected_version: str | None = None
@@ -123,7 +125,15 @@ class Connection:
 
 
 IssueKind = Literal[
-    "unavailable", "missing", "wrong_version", "not_logged_in", "failed", "expired", "expires_soon"
+    "unavailable",
+    "missing",
+    "downloading",
+    "download_failed",
+    "wrong_version",
+    "not_logged_in",
+    "failed",
+    "expired",
+    "expires_soon",
 ]
 
 
@@ -134,7 +144,7 @@ class ProviderIssue:
     kind: IssueKind
     severity: Literal["error", "warning"]
     message: str | None = None
-    """For "failed": what the last call reported."""
+    """For "failed": what the last call reported; for a download, `trouble_detail`."""
     expires_at: datetime | None = None
     """For "expired" and "expires_soon"."""
 

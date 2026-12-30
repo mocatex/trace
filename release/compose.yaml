@@ -1,0 +1,29 @@
+# TRACE, a released version. Made to be started with start.command (Mac), start.bat (Windows) or
+# start.sh (Linux); an update replaces this file. Your own settings belong into .env.
+
+name: ${TRACE_NAME:-trace}
+
+services:
+  trace:
+    container_name: ${TRACE_NAME:-trace}
+    image: ghcr.io/mocatex/trace:@VERSION@
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TRACE_PORT:-8000}:8000" # reachable only from this computer
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRACE_FRONTEND_DIR: /app/frontend/dist
+      TRACE_UPDATES_URL: ${TRACE_UPDATES_URL:-https://api.github.com/repos/mocatex/trace/releases}
+    volumes:
+      # The exams: the folder chosen at the first start (TRACE_DATA_PATH in .env).
+      - ${TRACE_DATA_PATH:-~/TRACE-data}:/app/data
+      # Claude Code's own files, with the login made in TRACE.
+      - claude-config:/home/trace/.claude-config
+      # Claude Code itself, downloaded from Anthropic at the first start.
+      - claude-code:/home/trace/claude-code
+
+volumes:
+  claude-config:
+  claude-code:

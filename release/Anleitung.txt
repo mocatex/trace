@@ -1,0 +1,29 @@
+TRACE STARTEN
+
+Du brauchst:
+  - Docker Desktop: https://www.docker.com/products/docker-desktop/
+  - ein Claude-Abo (Pro oder Max)
+
+1. Verschiebe diesen Ordner an einen festen Ort, z. B. in deinen Benutzerordner.
+   Nicht in OneDrive, iCloud oder Dropbox.
+
+2. Starte TRACE:
+     Mac:      Doppelklick auf start.command
+     Windows:  Doppelklick auf start.bat
+     Linux:    ./start.sh in einem Terminal
+
+   Beim ersten Mal warnt dein Computer, weil die Datei aus dem Internet kommt:
+     Mac:      Schliesse die Meldung, öffne Systemeinstellungen > Datenschutz & Sicherheit,
+               klicke unten auf "Dennoch öffnen" und starte TRACE nochmals.
+     Windows:  Klicke auf "Weitere Informationen", dann auf "Trotzdem ausführen".
+
+3. Wähle, wo TRACE deine Prüfungen ablegt. Danach lädt TRACE sich selbst herunter; das dauert
+   beim ersten Mal ein paar Minuten. Am Schluss öffnet sich TRACE im Browser.
+
+4. Melde dich in TRACE unter Einstellungen > KI mit deinem Claude-Konto an.
+
+Später: TRACE startet zusammen mit Docker Desktop von selbst: http://localhost:8000
+Ist es einmal nicht da, starte es wieder wie in Schritt 2.
+
+Neue Versionen meldet TRACE links unten. Ein Klick auf "Jetzt aktualisieren" genügt; deine
+Prüfungen bleiben, wo sie sind.

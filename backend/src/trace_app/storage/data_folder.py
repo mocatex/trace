@@ -16,6 +16,8 @@ class DataFolder(BaseModel):
     path: str
     key: str = Field(pattern="^[0-9a-f]+$")
     """Its name in the links: several TRACEs can run on one computer, each with its folder."""
+    can_update: bool = False
+    """The computer also answers trace://update/<key>: this TRACE is a release."""
 
 
 def find(data_dir: DataDir) -> DataFolder | None:

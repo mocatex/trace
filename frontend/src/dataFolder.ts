@@ -1,7 +1,7 @@
 /**
- * Links that open TRACE's data folder in Finder, Explorer or the file manager. A page can't open
- * folders itself: a small helper on the computer answers trace:// links (launcher/ in the
- * project), and only for the folders named here.
+ * Links that open TRACE's data folder in Finder, Explorer or the file manager, and the one that
+ * updates TRACE. A page can't do that itself: a small helper on the computer answers trace://
+ * links (launcher/ in the project), and only these.
  */
 import type { DataFolder } from "@/api/health";
 
@@ -17,4 +17,9 @@ export function thisComputer(agent: string = navigator.userAgent): DataFolder["s
 export function folderLink(folder: DataFolder, examCode?: string): string {
     const root = `trace://open/${folder.key}`;
     return examCode === undefined ? root : `${root}/scans/${examCode}`;
+}
+
+/** Starts the update TRACE has been asked for (`requestUpdate`); it names no version. */
+export function updateLink(folder: DataFolder): string {
+    return `trace://update/${folder.key}`;
 }

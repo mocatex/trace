@@ -1,6 +1,6 @@
 #!/bin/sh
-# Lets TRACE's page open its data folder on this computer ("Show in Finder"), on macOS and
-# Linux. On Windows: setup-link.ps1.
+# Lets TRACE's page open its data folder on this computer ("Show in Finder") and, in a released
+# version, update TRACE ("Update now"). On macOS and Linux; on Windows: setup-link.ps1.
 #
 #   ./launcher/setup-link.sh             the folder of real exams: TRACE_DATA_PATH in .env, or
 #                                        ~/TRACE-data
@@ -12,7 +12,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-. "$here/data-path.sh"
+. "$here/common.sh"
 
 data=${1:-}
 [ -n "$data" ] || data=$(data_path "$here/../.env")
@@ -20,18 +20,25 @@ data=${data:-$HOME/TRACE-data}
 mkdir -p "$data"
 data=$(cd "$data" && pwd)
 
-if [ "$(uname)" = Darwin ]; then
+if $mac; then
     system=mac
     helper="$HOME/Library/Application Support/TRACE"
 else
     system=linux
     helper="${XDG_DATA_HOME:-$HOME/.local/share}/trace"
 fi
-mkdir -p "$helper/folders"
-cp "$here/open-folder.sh" "$helper/open-folder.sh"
+mkdir -p "$helper/folders" "$helper/installs"
+rm -f "$helper/open-folder.sh" # its name before
+cat "$here/link.sh" >"$helper/link.sh"
 key=$(printf '%s' "$data" | cksum | cut -d " " -f 1)
 printf '%s\n' "$data" >"$helper/folders/$key"
 printf '%s\n' "$data" >"$helper/folders/last"
+can_update=false
+rm -f "$helper/installs/$key"
+if [ ! -f "$here/../Dockerfile" ]; then # a release, not the project's own folder
+    can_update=true
+    (cd "$here/.." && pwd) >"$helper/installs/$key"
+fi
 
 if [ "$system" = mac ]; then
     app="$helper/TRACE.app"
@@ -56,7 +63,7 @@ else
 [Desktop Entry]
 Type=Application
 Name=TRACE
-Exec=/bin/sh "$helper/open-folder.sh" %u
+Exec=/bin/sh "$helper/link.sh" %u
 MimeType=x-scheme-handler/trace;
 NoDisplay=true
 DESKTOP
@@ -64,5 +71,6 @@ DESKTOP
 fi
 
 escaped=$(printf '%s' "$data" | sed 's/\\/\\\\/g; s/"/\\"/g')
-printf '{"system": "%s", "path": "%s", "key": "%s"}\n' "$system" "$escaped" "$key" >"$data/launcher.json"
+printf '{"system": "%s", "path": "%s", "key": "%s", "can_update": %s}\n' \
+    "$system" "$escaped" "$key" "$can_update" >"$data/launcher.json"
 echo "TRACE can open this folder now: $data"

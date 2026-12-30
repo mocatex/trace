@@ -25,6 +25,7 @@ vi.mock("@/api/ai");
 vi.mock("@/api/health");
 vi.mock("@/api/settings");
 vi.mock("@/api/jobs");
+vi.mock("@/api/updates");
 
 const OPTIONS: FakeGrader = {
     delay_seconds: 1,

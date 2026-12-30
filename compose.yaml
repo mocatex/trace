@@ -1,4 +1,4 @@
-# TRACE for real exams.
+# TRACE for real exams, built from this code. Releases have their own: release/compose.yaml.
 #   docker compose up -d --build     start (or update after code changes)
 #   docker compose stop              stop; otherwise TRACE starts again with Docker Desktop
 # Then open http://localhost:8000
@@ -24,6 +24,9 @@ services:
       - ${TRACE_DATA_PATH:-~/TRACE-data}:/app/data
       # Claude Code's own files, e.g. a login made inside the container.
       - claude-config:/home/trace/.claude-config
+      # Claude Code itself, downloaded from Anthropic at the first start.
+      - claude-code:/home/trace/claude-code
 
 volumes:
   claude-config:
+  claude-code:

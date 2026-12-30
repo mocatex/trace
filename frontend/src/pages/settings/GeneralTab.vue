@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Settings → General: how TRACE looks, its language and how dates are written (all three are
- * remembered in this browser), and where its data is. */
+ * remembered in this browser), where its data is, and its version. */
 import type { RadioGroupItem } from "@nuxt/ui";
 import { useColorMode } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 
 import { fetchHealth, type DataFolder } from "@/api/health";
 import SettingsSection from "@/components/SettingsSection.vue";
+import VersionSection from "@/components/VersionSection.vue";
 import { useCopy } from "@/composables/useCopy";
 import { dateStyle } from "@/composables/useFormat";
 import { folderLink, thisComputer } from "@/dataFolder";
@@ -126,5 +127,6 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 </ol>
             </div>
         </SettingsSection>
+        <VersionSection />
     </div>
 </template>

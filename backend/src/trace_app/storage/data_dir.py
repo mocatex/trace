@@ -39,6 +39,11 @@ class DataDir:
         return self.root / "launcher.json"
 
     @property
+    def wanted_version(self) -> Path:
+        """The version "Update now" asks launcher/update for; there only until it's done."""
+        return self.internal / "wanted-version"
+
+    @property
     def figures(self) -> Path:
         """Figure pictures, named by their content (SHA-256): exercises with the same picture
         share one file, and replacing a figure never changes another exercise."""

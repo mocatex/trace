@@ -3,6 +3,7 @@
 .env.*
 data/
 data-dev/
+dist/
 local_docs/
 .git/
 **/node_modules/

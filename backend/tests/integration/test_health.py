@@ -31,6 +31,7 @@ def test_health_says_where_the_data_is_on_the_computer(settings: Settings) -> No
             "system": "mac",
             "path": "/Users/kim/TRACE-data",
             "key": "12",
+            "can_update": False,
         }
         marker.write_text("{broken")
         assert client.get(url="/api/health").json()["data_folder"] is None

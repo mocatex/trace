@@ -786,6 +786,14 @@
                 "title": "Claude Code doesn't run in TRACE's container",
                 "action": "Build TRACE's image again (docker compose build), then start it."
             },
+            "downloading": {
+                "title": "Claude Code is being downloaded ({message})",
+                "action": "This happens once, at the first start. Then you can log in here."
+            },
+            "download_failed": {
+                "title": "Claude Code couldn't be downloaded",
+                "action": "Is this computer connected to the internet? TRACE tries again every minute."
+            },
             "wrong_version": {
                 "title": "Claude Code {version} is installed, but TRACE expects {expected}",
                 "action": "Build TRACE's image again (docker compose build), then start it."
@@ -1111,7 +1119,10 @@
         "class_name_in_trash": "A class in the trash has this name. Restore it, or delete it for good.",
         "class_in_trash": "The class of an exam is in the trash: restore it first. Nothing was restored.",
         "trash_not_found": "This isn't in the trash any more.",
-        "exam_archived": "This exam is archived: unarchive it first."
+        "exam_archived": "This exam is archived: unarchive it first.",
+        "no_update": "This is the newest version of TRACE.",
+        "trace_busy": "TRACE is working on an exam. Wait until it's done, or pause it, then update.",
+        "updates_off": "Only a released TRACE can look for new versions."
     },
     "apiStatus": {
         "checking": "Connecting …",
@@ -1122,6 +1133,8 @@
         "issue": {
             "unavailable": "only in Docker",
             "missing": "not found",
+            "downloading": "being downloaded, {message}",
+            "download_failed": "download failed",
             "wrong_version": "wrong version",
             "not_logged_in": "not logged in",
             "failed": "last call failed",
@@ -2032,5 +2045,30 @@
             "linux": "Run ./start.sh in a terminal. It sets up the button and restarts TRACE if needed; your data stays.",
             "reload": "Reload this page."
         }
+    },
+    "updates": {
+        "title": "Version",
+        "info": "Once a day TRACE asks GitHub for the newest version. Nothing about you or your exams is sent.",
+        "available": "Update to {version}",
+        "availableHint": "A new version of TRACE is available",
+        "daily": "Look for new versions once a day",
+        "check": "Check now",
+        "checked": "Checked {moment}",
+        "upToDate": "TRACE is up to date",
+        "failed": "Couldn't reach GitHub. Is this computer online?",
+        "fromCode": "Built from the code: it doesn't look for new versions.",
+        "news": "What's new",
+        "newsTitle": "What's new in TRACE",
+        "newsEmpty": "Nothing is written about this version.",
+        "offerTitle": "TRACE {version} is available",
+        "offerText": "You have version {current}. Your exams and settings stay as they are.",
+        "later": "Later",
+        "now": "Update now",
+        "byHand": "Updating from here isn't set up on this computer yet. Start TRACE again with its start file, then reload this page.",
+        "runningTitle": "TRACE is being updated to {version}",
+        "running": "A window on your computer shows how far it is. This page reloads by itself when TRACE is ready, usually after a few minutes.",
+        "noWindow": "No window? Allow the browser to open TRACE, then",
+        "again": "start it again",
+        "done": "TRACE was updated to version {version}"
     }
 }

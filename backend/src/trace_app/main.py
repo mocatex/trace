@@ -44,6 +44,7 @@ from trace_app.api import (
     vetoes,
 )
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
+from trace_app.api import updates as updates_routes
 from trace_app.api.errors import register_error_handlers
 from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
@@ -54,9 +55,10 @@ from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend
 from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.llm.claude_install import ClaudeInstall
 from trace_app.llm.provider import Provider, Task
 from trace_app.llm.providers import make_provider
-from trace_app.services import ai
+from trace_app.services import ai, updates
 from trace_app.services.exam_import import remove_unused_files as remove_unused_import_files
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
 from trace_app.services.scans import name_stored_scans
@@ -84,13 +86,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     data_dir = DataDir(root=settings.data_dir)
     engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
-    # Claude Code exists only in TRACE's image, which sets the version it pins.
-    claude_cli: ClaudeCli | None = (
-        ClaudeCli(expected_version=settings.claude_version)
-        if settings.claude_version is not None
-        else None
-    )
-    provider: Provider | None = make_provider(settings.grader_backend, claude_cli)
+    claude_cli, claude_install = _claude_code(settings)
+    provider: Provider | None = make_provider(settings.grader_backend, claude_cli, claude_install)
+    update_checker = updates.UpdateChecker(session_factory, settings.updates_url)
     worker = JobWorker(
         context=JobContext(
             session_factory=session_factory,
@@ -110,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
             tidy(data_dir)
+            updates.forget_request(data_dir)
             revision: str | None = upgrade_database(data_dir=data_dir)
             with session_factory() as session:
                 name_stored_scans(session, data_dir)
@@ -122,6 +121,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.info("Removed %d scan files of deleted uploads", leftovers)
             if imports:
                 logger.info("Removed the files of %d deleted imports", imports)
+            if claude_install is not None:
+                claude_install.start()
+            update_checker.start()
             if settings.run_jobs:
                 worker.start()  # first resumes the jobs the last stop interrupted
             logger.info(
@@ -133,6 +135,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             yield
         finally:
+            if claude_install is not None:
+                claude_install.stop()
+            update_checker.stop()
             worker.stop()  # running items get a few seconds; the rest runs again next time
             engine.dispose()
             lock.release()
@@ -183,12 +188,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(gradebook.router, prefix="/api")
     app.include_router(observations.router, prefix="/api")
     app.include_router(trash.router, prefix="/api")
+    app.include_router(updates_routes.router, prefix="/api")
     if settings.dev_tools_on:
         app.include_router(dev.router, prefix="/api")
     if settings.frontend_dir is not None:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 
     return app
+
+
+def _claude_code(settings: Settings) -> tuple[ClaudeCli | None, ClaudeInstall | None]:
+    """Claude Code and its download. It exists only in TRACE's image, which sets the version it
+    pins and where to install it."""
+    if settings.claude_version is None:
+        return None, None
+    cli = ClaudeCli(expected_version=settings.claude_version)
+    if settings.claude_dir is None:
+        return cli, None
+    return cli, ClaudeInstall(settings.claude_version, settings.claude_dir, cli.forget)
 
 
 def _grader(

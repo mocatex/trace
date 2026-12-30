@@ -21,6 +21,7 @@ from trace_app.llm.claude_code import (
     version_problem,
 )
 from trace_app.llm.claude_code_self_test import Capture, ClaudeCodeSelfTest, FreshCli, fresh_cli
+from trace_app.llm.claude_install import ClaudeInstall
 from trace_app.llm.claude_login import ClaudeLogin
 from trace_app.llm.provider import (
     Connection,
@@ -82,11 +83,17 @@ class ClaudeCodeProvider:
     id: ProviderId = "claude_code"
 
     def __init__(
-        self, cli: ClaudeCli | None, login: LoginFlow | None = None, fresh: FreshCli | None = None
+        self,
+        cli: ClaudeCli | None,
+        login: LoginFlow | None = None,
+        fresh: FreshCli | None = None,
+        install: ClaudeInstall | None = None,
     ) -> None:
         """`cli` is None outside TRACE's container: TRACE never runs the laptop's own Claude
-        Code. `fresh`: Claude Code as on a fresh install, for the self-test."""
+        Code. `fresh`: Claude Code as on a fresh install, for the self-test. `install`: its
+        download, still running after TRACE's first start."""
         self.cli: ClaudeCli | None = cli
+        self._install: ClaudeInstall | None = install
         self._fresh: FreshCli | None = (
             fresh if fresh is not None or cli is None else fresh_cli(cli.expected_version)
         )
@@ -99,6 +106,7 @@ class ClaudeCodeProvider:
         if self.cli is None:
             return Connection(credentials="none", trouble="unavailable")
         status: ClaudeCliStatus = self.cli.status()
+        trouble, detail = _trouble(status, self._install)
         if status.credentials == "login":
             expires_at: datetime | None = status.login_expires_at
             warn_before: timedelta = LOGIN_WARNING
@@ -111,7 +119,8 @@ class ClaudeCodeProvider:
             warn_before = TOKEN_WARNING
         return Connection(
             credentials=status.credentials,
-            trouble=_trouble(status),
+            trouble=trouble,
+            trouble_detail=detail,
             version=status.version,
             expected_version=status.expected_version,
             expires_at=expires_at,
@@ -196,12 +205,19 @@ def _cli_choice(settings: ProviderSettings, task: Task) -> CliChoice:
     )
 
 
-def _trouble(status: ClaudeCliStatus) -> Trouble | None:
+def _trouble(
+    status: ClaudeCliStatus, install: ClaudeInstall | None
+) -> tuple[Trouble | None, str | None]:
+    """What's wrong with the program itself, and the details of its download."""
     if status.version is None:
-        return "missing"
+        if install is None or install.state == "installed":
+            return "missing", None
+        if install.state == "downloading":
+            return "downloading", f"{install.progress:.0%}".replace("%", " %")
+        return "download_failed", install.problem
     if status.version != status.expected_version:
-        return "wrong_version"
-    return None
+        return "wrong_version", None
+    return None, None
 
 
 def _day(value: JSONValue) -> date | None:

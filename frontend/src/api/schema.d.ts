@@ -3253,6 +3253,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Updates */
+        get: operations["get_updates_api_updates_get"];
+        /**
+         * Set Updates
+         * @description Whether TRACE asks once a day for newer versions.
+         */
+        put: operations["set_updates_api_updates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check For Updates
+         * @description Asks now, whether or not the daily check is on.
+         */
+        post: operations["check_for_updates_api_updates_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/updates/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Update
+         * @description Right before the page opens the trace://update link.
+         */
+        post: operations["request_update_api_updates_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/demo-job": {
         parameters: {
             query?: never;
@@ -4012,6 +4073,11 @@ export interface components {
             path: string;
             /** Key */
             key: string;
+            /**
+             * Can Update
+             * @default false
+             */
+            can_update: boolean;
         };
         /** DemoJobIn */
         DemoJobIn: {
@@ -5454,6 +5520,13 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** NotesOut */
+        NotesOut: {
+            /** Version */
+            version: string;
+            /** Html */
+            html: string;
+        };
         /** ObservationOut */
         ObservationOut: {
             /** Id */
@@ -5629,7 +5702,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "unavailable" | "missing" | "wrong_version" | "not_logged_in" | "failed" | "expired" | "expires_soon";
+            kind: "unavailable" | "missing" | "downloading" | "download_failed" | "wrong_version" | "not_logged_in" | "failed" | "expired" | "expires_soon";
             /**
              * Severity
              * @enum {string}
@@ -6261,6 +6334,30 @@ export interface components {
             copies: number;
             /** Class Entry Id */
             class_entry_id: number | null;
+        };
+        /** UpdatesIn */
+        UpdatesIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** UpdatesOut */
+        UpdatesOut: {
+            /** Version */
+            version: string;
+            /** Can Check */
+            can_check: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Check Failed */
+            check_failed: boolean;
+            /** Newer */
+            newer: components["schemas"]["NotesOut"][];
+            /** History */
+            history: components["schemas"]["NotesOut"][];
+            /** Can Update */
+            can_update: boolean;
         };
         /** UploadOut */
         UploadOut: {
@@ -15427,6 +15524,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_updates_api_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_updates_api_updates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_for_updates_api_updates_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    request_update_api_updates_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

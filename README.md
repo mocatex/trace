@@ -79,7 +79,7 @@ Install once, in the project folder: `prek install`. The hooks are defined in `p
 
 ## Docker
 
-TRACE for real exams runs in Docker, with its own pinned Claude Code CLI (independent of any Claude Code on your computer).
+TRACE for real exams runs in Docker, with its own pinned Claude Code CLI (independent of any Claude Code on your computer). The image doesn't contain Claude Code: TRACE downloads it from Anthropic at the first start (about 130 MB) and keeps it in a Docker volume.
 
 First time: copy `.env.example` to `.env` and set `TRACE_GRADER_BACKEND=cli` in it (without it, a fake grader stands in for the AI). Start TRACE, then log in with your Claude account under Settings › AI › "Log in with Claude". The login is kept in a Docker volume, so it survives restarts. Instead, you can put a token into `.env` as `CLAUDE_CODE_OAUTH_TOKEN` (create it with `claude setup-token`; valid for one year).
 
@@ -91,7 +91,7 @@ docker compose logs -f         # follow the log
 
 Real exams are stored in `~/TRACE-data` (change it with `TRACE_DATA_PATH` in `.env`).
 
-Easier, and all that's needed on a new computer: double-click `start.command` (Mac) or `start.bat` (Windows, not tested yet), or run `./start.sh` (Linux). It starts Docker, asks for the data folder the first time (and writes `.env`), builds and starts TRACE, sets up "Show in Finder" and opens the browser.
+Easier, and all that's needed on a new computer: double-click `start.command` (Mac) or `start.bat` (Windows, not tested yet), or run `./start.sh` (Linux). It starts Docker, asks for the data folder the first time (and writes `.env`), builds and starts TRACE, sets up "Show in Finder" and opens the browser. In a released version it downloads TRACE instead of building it.
 
 For "Show in Finder" with the test data in `data-dev/`, run `./launcher/setup-link.sh data-dev` once.
 
@@ -105,13 +105,55 @@ docker compose -f compose.dev.yaml up --build
 
 Both can run at the same time: real exams in the container `trace` on port 8000 with `~/TRACE-data`, development in `trace-dev` on port 8001 with `data-dev/`. Each has its own Claude login. Best keep them in separate folders too: TRACE for real exams from a downloaded version, development here.
 
+## Releases
+
+A release is what people download and start: a small ZIP with the start files, and the finished image (`ghcr.io/mocatex/trace`), built by GitHub. Neither has the tests, the development files or your data in it.
+
+### Publish a version
+
+1. Add a section to `CHANGELOG.md`: `## 0.2.0`, and below it what's new. TRACE shows this text with the update, and GitHub on the release's page.
+2. Set the same version in the backend and the frontend:
+
+   ```sh
+   (cd backend && uv version 0.2.0)
+   (cd frontend && npm pkg set version=0.2.0)
+   ```
+
+3. Try it on your computer (below), then commit and push.
+4. Give the commit its version tag, and push the tag:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+GitHub then checks that tag, versions and changelog fit, runs all tests, builds the image and makes the release (`.github/workflows/release.yml`, under "Actions" on GitHub). If something fails, nothing is released: fix it, commit, and move the tag with `git tag -f v0.2.0 && git push -f origin v0.2.0`. Once people have a version, don't change it any more; make the next one.
+
+Before the first release for others, make the repository public, and the image too (once: GitHub › your profile › Packages › trace › Package settings › Change visibility).
+
+### Try a release without publishing it
+
+```sh
+./scripts/try-release.sh          # builds 0.0.1 and an update to 0.0.2, and unpacks 0.0.1 in dist/
+open dist/TRACE/start.command     # starts it like anyone would -> http://localhost:8002
+./scripts/try-release.sh clean    # removes it again
+```
+
+It runs next to your real TRACE, with its own data and login, and shows the newest section of `CHANGELOG.md` as the news of 0.0.2.
+
+### Try it on GitHub
+
+A tag like `v0.2.0-rc.1` ("release candidate") makes a test version: GitHub marks it "Pre-release", and TRACE never offers it to people with a normal version. Someone who runs a test version is offered the next one. Delete it with `gh release delete v0.2.0-rc.1 --cleanup-tag`, and its image under Packages.
+
+While the repository is private, only you can download the image, after `gh auth refresh -s read:packages` and `gh auth token | docker login ghcr.io -u mocatex --password-stdin`; TRACE can't look for new versions then.
+
 ### Updating Claude Code
 
 TRACE runs only the Claude Code version pinned in the `Dockerfile` (`ARG CLAUDE_VERSION`), never the one on your computer. A newer version can change what TRACE relies on (Claude Code has announced that `--bare` will become the default for `-p`, which would ignore subscription logins), so update it on purpose:
 
 1. Read [Claude Code's changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) from the pinned version up to the new one. Look for changes to `-p`, `--bare`, `--json-schema`, `--tools`, `--safe-mode`, the `stream-json` output, logging in, and model names.
 2. Change `ARG CLAUDE_VERSION` in the `Dockerfile`.
-3. Run the contract test (below). It builds the image with the new version first.
+3. Run the contract test (below). It builds the image and downloads the new version first.
 4. If it passes, restart TRACE with the new image: `docker compose -f compose.dev.yaml up -d --build` (and `docker compose up -d --build` for real exams). The login stays.
 
 ### Contract test

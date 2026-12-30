@@ -87,6 +87,27 @@ describe("Settings → AI", () => {
         expect(fetchModels).not.toHaveBeenCalled();
     });
 
+    it("shows how far Claude Code's download is after the first start, then the login", async () => {
+        vi.useFakeTimers();
+        const downloading = {
+            kind: "downloading",
+            severity: "warning",
+            message: "45 %",
+        } as const;
+        await mountTab(claudeCodeAi({ version: null, credentials: "none", issue: downloading }));
+        expect(text("[data-ai-alert]")).toContain("Claude Code is being downloaded (45 %)");
+        expect(find("[data-log-in]")).toBeNull();
+        expect(fetchModels).not.toHaveBeenCalled();
+
+        vi.mocked(fetchAi).mockResolvedValue(claudeCodeAi({ credentials: "none", report: null }));
+        await vi.advanceTimersByTimeAsync(2500);
+        expect(find("[data-log-in]")).not.toBeNull();
+        expect(find("[data-ai-alert]")).toBeNull();
+        vi.mocked(fetchAi).mockClear();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(fetchAi).not.toHaveBeenCalled(); // no more asking
+    });
+
     it("shows the connection, the models and the usage windows", async () => {
         await mountTab(claudeCodeAi());
         expect(text("[data-provider]")).toBe("Claude Code 2.1.346");

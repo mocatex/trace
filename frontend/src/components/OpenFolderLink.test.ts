@@ -12,7 +12,12 @@ import OpenFolderLink from "./OpenFolderLink.vue";
 vi.mock("@/api/health");
 vi.mock("@/api/exams");
 
-const MAC: DataFolder = { system: "mac", path: "/Users/kim/TRACE-data", key: "42" };
+const MAC: DataFolder = {
+    system: "mac",
+    path: "/Users/kim/TRACE-data",
+    key: "42",
+    can_update: false,
+};
 
 async function mountAt(path: string, folder: DataFolder | null): Promise<VueWrapper> {
     vi.mocked(fetchHealth).mockResolvedValue({ data_folder: folder } as Health);

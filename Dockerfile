@@ -1,4 +1,5 @@
-# TRACE image: the built frontend, the backend and a pinned Claude Code CLI.
+# TRACE image: the built frontend and the backend. Claude Code isn't in it: TRACE downloads the
+# version pinned here from Anthropic at its first start (backend/src/trace_app/llm/claude_install.py).
 # Python, Node.js, pnpm and uv versions must match backend/pyproject.toml and mise.toml
 # (checked by backend/tests/unit/test_version_pins.py).
 # Works with Docker and Podman; image names are written out in full, because Podman doesn't
@@ -11,7 +12,8 @@ ARG UV_VERSION=0.14.0
 
 # ---- 1. Build the frontend ------------------------------------------------------------
 
-FROM docker.io/library/node:${NODE_VERSION}-slim AS frontend
+# On the building computer's own processor: the result is the same for Intel and ARM.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION}-slim AS frontend
 ARG PNPM_VERSION
 RUN npm install --global --allow-scripts=pnpm pnpm@${PNPM_VERSION}
 WORKDIR /frontend
@@ -33,28 +35,26 @@ FROM docker.io/library/python:${PYTHON_VERSION}-slim
 ARG CLAUDE_VERSION=2.1.358
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /usr/local/bin/uv
 
 # Everything runs as the unprivileged user "trace", never as root.
 RUN useradd --create-home --uid 1000 trace \
-    && mkdir -p /app/data /home/trace/.claude-config \
-    && chown -R trace:trace /app /home/trace/.claude-config
+    && mkdir -p /app/data /app/install /home/trace/.claude-config /home/trace/claude-code \
+    && chown -R trace:trace /app /home/trace/.claude-config /home/trace/claude-code
 USER trace
 
-ENV PATH=/home/trace/.local/bin:/app/backend/.venv/bin:$PATH \
+ENV PATH=/home/trace/claude-code/${CLAUDE_VERSION}:/app/backend/.venv/bin:$PATH \
     CLAUDE_CONFIG_DIR=/home/trace/.claude-config \
     DISABLE_AUTOUPDATER=1 \
     TRACE_CLAUDE_VERSION=${CLAUDE_VERSION} \
+    TRACE_CLAUDE_DIR=/home/trace/claude-code \
     TRACE_DATA_DIR=/app/data \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
     UV_PYTHON_DOWNLOADS=never
-
-# Claude Code CLI for the user "trace", before the app code, so code changes don't reinstall it.
-RUN curl -fsSL https://claude.ai/install.sh | bash -s ${CLAUDE_VERSION} \
-    && claude --version
 
 # Python dependencies first (cached while only the code changes), then the code.
 WORKDIR /app/backend
@@ -64,6 +64,16 @@ COPY --chown=trace:trace backend/src ./src
 RUN uv sync --frozen --no-dev
 
 COPY --from=frontend --chown=trace:trace /frontend/dist /app/frontend/dist
+COPY --chown=trace:trace CHANGELOG.md /app/
+
+# The files on the teacher's computer: the release's ZIP is made of them, and an update takes the
+# new version's from here (launcher/update.sh). So they always fit the image.
+# Empty unless a release is built (.github/workflows/release.yml, scripts/try-release.sh).
+ARG TRACE_VERSION=
+ENV TRACE_VERSION=${TRACE_VERSION}
+COPY --chown=trace:trace release/ start.command start.bat start.sh /app/install/
+COPY --chown=trace:trace launcher/ /app/install/launcher/
+RUN sed -i "s/@VERSION@/${TRACE_VERSION}/" /app/install/compose.yaml
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s \

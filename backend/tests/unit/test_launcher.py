@@ -1,4 +1,5 @@
-"""launcher/: the helper that opens TRACE's folder, with a stand-in for `open`/`xdg-open`.
+"""launcher/: starting and updating TRACE, and the helper for trace:// links, with stand-ins for
+`docker`, `open` and `xdg-open`.
 The Windows scripts (.ps1) can't run here."""
 
 import json
@@ -31,11 +32,24 @@ class Computer:
             self.program(name, f'printf "%s" "$1" > "{self.opened}"')
         self.answers: Path = root / "answers"
         self.docker: Path = root / "docker-calls"
-        self.program("docker", f'echo "$@" >> "{self.docker}"')
+        self.images: Path = root / "images"  # the ones downloaded, a line each
+        self.images.touch()
+        self.new_files: Path = root / "new files"  # what a new image brings for the folder
+        self.program("docker", self.docker_script())
         # Dialogs (macOS) take their answers from a file, one line each.
         self.program("osascript", f'head -n 1 "{self.answers}"; sed -i.old 1d "{self.answers}"')
         for name in ("xdg-mime", "register", "curl", "sleep"):
             self.program(name, "exit 0")
+
+    def docker_script(self) -> str:
+        return f"""echo "$@" >> "{self.docker}"
+case "$1 $2" in
+    "compose config") sed -n 's/^ *image: //p' compose.yaml ;;
+    "image inspect") grep -qx "$3" "{self.images}" ;;
+    "pull "*) [ ! -e "{self.docker}.offline" ] && echo "$2" >> "{self.images}" ;;
+    "create "*) echo container-1 ;;
+    "cp "*) cp -R "{self.new_files}/." "$3" ;;
+esac"""
 
     def program(self, name: str, line: str) -> None:
         path: Path = self.bin / name
@@ -63,7 +77,7 @@ class Computer:
     def open_link(self, link: str) -> str | None:
         """The folder that opens; None if the link is refused."""
         self.opened.unlink(missing_ok=True)
-        [script] = self.home.rglob("open-folder.sh")
+        [script] = self.home.rglob("link.sh")
         done = self.run(script, link)
         assert (done.returncode == 0) == self.opened.exists()
         return self.opened.read_text() if self.opened.exists() else None
@@ -105,6 +119,10 @@ def test_a_link_opens_the_data_folder_or_an_exams_scans(computer: Computer, tmp_
         "trace://open/../folders/last",
         "trace://open/last",
         "trace://open/123",
+        "trace://update",
+        "trace://update/last",
+        "trace://update/KEY",  # not a release
+        "trace://update/KEY/0.9.0",
         "file:///etc",
         "",
     ],
@@ -116,9 +134,15 @@ def test_any_other_link_opens_nothing(computer: Computer, tmp_path: Path, link: 
 
 
 def copy_of_trace(folder: Path) -> Path:
+    """A released TRACE: without the Dockerfile the project has."""
     project: Path = folder / "trace"
     shutil.copytree(LAUNCHER, project / "launcher")
+    (project / "compose.yaml").write_text(compose("0.1.0"))
     return project
+
+
+def compose(version: str) -> str:
+    return f"services:\n  trace:\n    image: ghcr.io/mocatex/trace:{version}\n"
 
 
 def test_the_default_is_the_folder_of_real_exams(computer: Computer, tmp_path: Path) -> None:
@@ -155,7 +179,9 @@ def test_the_first_start_asks_for_the_folder_and_opens_trace(
     env: str = (project / ".env").read_text()
     assert env == f"TRACE_GRADER_BACKEND=cli\n\nTRACE_DATA_PATH='{data}'\n"
     assert (data / "launcher.json").exists()
-    assert "compose up -d --no-build" in computer.docker.read_text()
+    calls: str = computer.docker.read_text()
+    assert "pull ghcr.io/mocatex/trace:0.1.0" in calls
+    assert "compose up -d --no-build" in calls
     assert computer.opened.read_text() == "http://localhost:8000"
 
     assert start(computer, project, choice="/elsewhere").returncode == 0  # not asked again
@@ -181,3 +207,97 @@ def test_a_synced_folder_is_refused(computer: Computer, tmp_path: Path) -> None:
     done = start(computer, project, choice=str(tmp_path / "OneDrive" / "Schule"))
     assert "synced to the cloud" in done.stdout
     assert not (tmp_path / "OneDrive").exists()
+
+
+def test_in_the_project_folder_trace_is_built(computer: Computer, tmp_path: Path) -> None:
+    project: Path = copy_of_trace(tmp_path)
+    (project / "Dockerfile").touch()
+    (project / ".env").write_text("TRACE_PORT=8005\n")
+    assert start(computer, project).returncode == 0
+    calls: str = computer.docker.read_text()
+    assert "compose build" in calls
+    assert "pull" not in calls
+    assert computer.opened.read_text() == "http://localhost:8005"
+
+
+# ---- Updates ----
+
+
+@pytest.fixture
+def installed(computer: Computer, tmp_path: Path) -> Path:
+    """TRACE 0.1.0, started once; 0.2.0 has another start file and a changed one."""
+    project: Path = copy_of_trace(tmp_path)
+    assert start(computer, project).returncode == 0
+    shutil.copytree(LAUNCHER, computer.new_files / "launcher")
+    (computer.new_files / "launcher" / "new.sh").touch()
+    # Replaced while it runs: must not matter.
+    (computer.new_files / "launcher" / "update.sh").write_text("echo broken; exit 1\n" * 200)
+    (computer.new_files / "compose.yaml").write_text(compose("0.2.0"))
+    computer.docker.unlink()
+    computer.opened.unlink()
+    return project
+
+
+def ask_for(computer: Computer, version: str) -> Path:
+    """What TRACE does on "Update now"."""
+    request: Path = computer.home / "TRACE-data" / "internal" / "wanted-version"
+    request.parent.mkdir(exist_ok=True)
+    request.write_text(f"{version}\n")
+    return request
+
+
+def test_an_update_replaces_the_files_and_starts_the_new_version(
+    computer: Computer, installed: Path
+) -> None:
+    env: str = (installed / ".env").read_text()
+    request: Path = ask_for(computer, "0.2.0")
+    done = computer.run(installed / "launcher" / "update.sh")
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    assert (installed / "compose.yaml").read_text() == compose("0.2.0")
+    assert (installed / "launcher" / "new.sh").exists()
+    assert (installed / ".env").read_text() == env
+    assert not request.exists()
+    assert not computer.opened.exists()  # TRACE's page is open already
+    calls: list[str] = computer.docker.read_text().splitlines()
+    pull: int = calls.index("pull ghcr.io/mocatex/trace:0.2.0")
+    up: int = calls.index("compose up -d --no-build")
+    assert pull < up < calls.index("image rm ghcr.io/mocatex/trace:0.1.0")
+
+
+def test_a_failed_download_changes_nothing(computer: Computer, installed: Path) -> None:
+    Path(f"{computer.docker}.offline").touch()
+    request: Path = ask_for(computer, "0.2.0")
+    done = computer.run(installed / "launcher" / "update.sh")
+    assert done.returncode == 1
+    assert "Nothing has changed" in done.stderr
+    assert (installed / "compose.yaml").read_text() == compose("0.1.0")
+    assert "compose up" not in computer.docker.read_text()
+    assert request.exists()  # so it can be tried again
+
+
+@pytest.mark.parametrize("version", ["latest", "0.2.0;ls", "../x", ""])
+def test_only_a_version_number_is_downloaded(
+    computer: Computer, installed: Path, version: str
+) -> None:
+    ask_for(computer, version)
+    assert computer.run(installed / "launcher" / "update.sh").returncode == 1
+    assert not computer.docker.exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Linux opens one of many terminals")
+def test_the_update_link_works_only_when_trace_asked_for_it(
+    computer: Computer, installed: Path
+) -> None:
+    computer.program("open", f'echo "$3" > "{computer.opened}"')  # open -a Terminal <file>
+    marker: Json = json.loads((computer.home / "TRACE-data" / "launcher.json").read_text())
+    assert marker["can_update"] is True
+    link: str = f"trace://update/{marker['key']}"
+    assert computer.open_link(link) is None
+
+    ask_for(computer, "0.2.0")
+    command: str | None = computer.open_link(link)
+    assert command is not None
+    done = computer.run(Path(command.strip()))
+    assert done.returncode == 0, done.stderr
+    assert (installed / "compose.yaml").read_text() == compose("0.2.0")

@@ -1,16 +1,15 @@
 ﻿# Starts TRACE for real exams on Windows (start.bat). The same steps as start.sh (see there).
 # Saved as UTF-8 with a BOM: without it, Windows PowerShell misreads the umlauts.
 # Errors of programs are checked with $LASTEXITCODE; "Stop" would end on any warning of theirs.
-Set-Location -LiteralPath (Join-Path $PSScriptRoot "..")
+$here = $PSScriptRoot
+Set-Location -LiteralPath (Join-Path $here "..")
+. (Join-Path $here "common.ps1")
 Add-Type -AssemblyName System.Windows.Forms
 
-$address = "http://localhost:8000"
-$german = (Get-UICulture).TwoLetterISOLanguageName -eq "de"
-function Text([string]$English, [string]$German_) { if ($german) { $German_ } else { $English } }
-function Say([string]$English, [string]$German_) { Write-Host ""; Write-Host (Text $English $German_) }
-function Fail([string]$English, [string]$German_) { Say $English $German_; exit 1 }
+$port = Get-EnvValue "TRACE_PORT"
+if (-not $port) { $port = "8000" }
+$address = "http://localhost:$port"
 function Test-Docker { docker info *> $null; $LASTEXITCODE -eq 0 }
-function Test-Image { docker image inspect trace:local *> $null; $LASTEXITCODE -eq 0 }
 
 # ---- 1. Docker ----
 
@@ -38,12 +37,7 @@ if (-not (Test-Docker)) {
 $utf8 = New-Object System.Text.UTF8Encoding($false) # without a BOM
 $envFile = Join-Path (Get-Location).ProviderPath ".env"
 $default = Join-Path $env:USERPROFILE "TRACE-data"
-$data = $null
-if (Test-Path -LiteralPath $envFile) {
-    $line = Get-Content -LiteralPath $envFile -Encoding UTF8 |
-        Where-Object { $_ -match '^TRACE_DATA_PATH=' } | Select-Object -Last 1
-    if ($line) { $data = ($line -replace '^TRACE_DATA_PATH=', '').Trim() -replace '^([''"])(.*)\1$', '$2' }
-}
+$data = Get-EnvValue "TRACE_DATA_PATH"
 if (-not $data -and (Test-Path -LiteralPath $default)) { $data = $default }
 if (-not $data) {
     $question = Text "Where should TRACE keep your exams (scans, grades, reports)?`n`nYes: in the folder TRACE-data in your user folder (suggested)`nNo: choose another folder" `
@@ -87,18 +81,30 @@ catch {
 
 # ---- 4. TRACE ----
 
-if (-not (Test-Image)) {
-    Say "TRACE is being built. The first time, that takes several minutes ..." `
-        "TRACE wird gebaut. Beim ersten Mal dauert das einige Minuten ..."
-}
-docker compose build
-if ($LASTEXITCODE -ne 0) {
-    if (-not (Test-Image)) {
-        Fail "TRACE couldn't be built (see above). Are you connected to the internet?" `
-            "TRACE konnte nicht gebaut werden (siehe oben). Bist du mit dem Internet verbunden?"
+$image = docker compose config --images
+if (Test-Path -LiteralPath "Dockerfile") {
+    if (-not (Test-Image $image)) {
+        Say "TRACE is being built. The first time, that takes several minutes ..." `
+            "TRACE wird gebaut. Beim ersten Mal dauert das einige Minuten ..."
     }
-    Say "The build failed (see above), so the version built last starts." `
-        "Das hat nicht geklappt (siehe oben), darum startet die zuletzt gebaute Version."
+    docker compose build
+    if ($LASTEXITCODE -ne 0) {
+        if (-not (Test-Image $image)) {
+            Fail "TRACE couldn't be built (see above). Are you connected to the internet?" `
+                "TRACE konnte nicht gebaut werden (siehe oben). Bist du mit dem Internet verbunden?"
+        }
+        Say "The build failed (see above), so the version built last starts." `
+            "Das hat nicht geklappt (siehe oben), darum startet die zuletzt gebaute Version."
+    }
+}
+elseif (-not (Test-Image $image)) {
+    Say "TRACE is being downloaded. That takes a few minutes ..." `
+        "TRACE wird heruntergeladen. Das dauert ein paar Minuten ..."
+    docker pull $image
+    if ($LASTEXITCODE -ne 0) {
+        Fail "TRACE couldn't be downloaded (see above). Are you connected to the internet?" `
+            "TRACE konnte nicht heruntergeladen werden (siehe oben). Bist du mit dem Internet verbunden?"
+    }
 }
 docker compose up -d --no-build
 if ($LASTEXITCODE -ne 0) { Fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)." }
@@ -109,5 +115,5 @@ while ($true) {
     if ($tries -ge 60) { Fail "TRACE doesn't answer. Its log: docker compose logs" "TRACE antwortet nicht. Sein Protokoll: docker compose logs" }
     Start-Sleep -Seconds 2
 }
-Start-Process $address
+if (-not $env:TRACE_NO_BROWSER) { Start-Process $address }
 Say "TRACE is running: $address  You can close this window." "TRACE läuft: $address  Du kannst dieses Fenster schliessen."
