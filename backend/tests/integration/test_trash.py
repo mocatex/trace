@@ -50,7 +50,7 @@ def exam_files(data_dir: DataDir) -> list[str]:
     """The files of exams in their usual place."""
     return sorted(
         str(path.relative_to(data_dir.root))
-        for folder in ("scans", "pages", "reports", "imports")
+        for folder in ("scans", "internal/pages", "reports", "internal/imports")
         for path in (data_dir.root / folder).rglob("*")
         if path.is_file()
     )
@@ -76,7 +76,7 @@ def test_a_deleted_exam_is_gone_everywhere_and_comes_back_whole(
     exam: Json = client.get(url=f"/api/exams/{released.id}").json()
     course: str = f"/api/courses/{exam['course']['id']}"
     before: list[str] = exam_files(data_dir)
-    assert {Path(name).parts[0] for name in before} == {"scans", "pages", "reports"}
+    assert {Path(name).parts[0] for name in before} == {"scans", "internal", "reports"}
     html: str = report(client, released.copies[0])
 
     assert post(client, "exams/delete", released.id).status_code == 204

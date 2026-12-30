@@ -4001,6 +4001,18 @@ export interface components {
             /** Extra Pages */
             extra_pages: number[];
         };
+        /** DataFolder */
+        DataFolder: {
+            /**
+             * System
+             * @enum {string}
+             */
+            system: "mac" | "windows" | "linux";
+            /** Path */
+            path: string;
+            /** Key */
+            key: string;
+        };
         /** DemoJobIn */
         DemoJobIn: {
             /**
@@ -4937,6 +4949,7 @@ export interface components {
             ai: components["schemas"]["AiHealth"] | null;
             /** Dev Tools */
             dev_tools: boolean;
+            data_folder: components["schemas"]["DataFolder"] | null;
         };
         /**
          * IdsIn

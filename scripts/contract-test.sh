@@ -4,7 +4,7 @@
 #
 # Builds the dev image if needed, then runs the tests marked `llm` (backend/tests/llm) in a
 # throwaway container from it: the same Claude Code and the same login (the claude-config volume)
-# as TRACE, with your current backend code. The running TRACE container isn't touched; each
+# as the development TRACE, with your current backend code. The running TRACE container isn't touched; each
 # call's output is kept in data-dev/contract-test/. Besides free checks it makes three small
 # paid calls (about 8k tokens of your subscription).
 #

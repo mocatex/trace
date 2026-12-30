@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from trace_app.storage.data_dir import DataDir
-from trace_app.storage.files import remove_folder
+from trace_app.storage.files import move_folder, remove_folder
 
 
 @dataclass(frozen=True)
@@ -37,12 +37,12 @@ def free_folder(data_dir: DataDir, name: str, taken: Collection[str]) -> str:
 
 def to_trash(data_dir: DataDir, folder: str, exam: ExamFiles) -> None:
     for place, in_trash in _places(data_dir, folder, exam):
-        _move(place, in_trash)
+        move_folder(place, in_trash)
 
 
 def from_trash(data_dir: DataDir, folder: str, exam: ExamFiles) -> None:
     for place, in_trash in _places(data_dir, folder, exam):
-        _move(in_trash, place)
+        move_folder(in_trash, place)
 
 
 def delete(data_dir: DataDir, exam: ExamFiles) -> None:
@@ -56,28 +56,16 @@ def delete_folder(data_dir: DataDir, folder: str) -> None:
     remove_folder(data_dir.trash / folder)
 
 
+def scans_in_trash(data_dir: DataDir, folder: str, exam_code: str) -> Path:
+    return data_dir.trash / folder / exam_code / "scans"
+
+
 def _places(data_dir: DataDir, folder: str, exam: ExamFiles) -> list[tuple[Path, Path]]:
     """Each folder of the exam, and where it is in the trash."""
     trash: Path = data_dir.trash / folder / exam.exam_code
     return [
-        (data_dir.scans / str(exam.exam_id), trash / "scans"),
+        (data_dir.scans_of(exam.exam_code), scans_in_trash(data_dir, folder, exam.exam_code)),
         (data_dir.pages / str(exam.exam_id), trash / "pages"),
         (data_dir.reports_of(exam.exam_code), trash / "reports"),
         *((data_dir.import_folder(id_), trash / "imports" / str(id_)) for id_ in exam.import_ids),
     ]
-
-
-def _move(source: Path, target: Path) -> None:
-    """The folder with everything in it. If the target exists, its files are added to it."""
-    if not source.is_dir():
-        return
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        source.rename(target)  # at once, whatever its size: both are in the data directory
-        return
-    for path in list(source.iterdir()):
-        if path.is_dir():
-            _move(path, target / path.name)
-        else:
-            path.replace(target / path.name)
-    source.rmdir()

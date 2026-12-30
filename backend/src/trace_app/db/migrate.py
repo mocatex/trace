@@ -66,6 +66,7 @@ def _upgrade(engine: Engine, data_dir: DataDir) -> str | None:
         if backup.exists():  # an earlier attempt failed: keep the first, untouched copy
             logger.info("Backup %s exists already, keeping it", backup.name)
         else:
+            backup.parent.mkdir(exist_ok=True)
             _copy_database(source=data_dir.database, target=backup)
             logger.info("Backed up the database to %s", backup.name)
 

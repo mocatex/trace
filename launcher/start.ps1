@@ -1,0 +1,113 @@
+﻿# Starts TRACE for real exams on Windows (start.bat). The same steps as start.sh (see there).
+# Saved as UTF-8 with a BOM: without it, Windows PowerShell misreads the umlauts.
+# Errors of programs are checked with $LASTEXITCODE; "Stop" would end on any warning of theirs.
+Set-Location -LiteralPath (Join-Path $PSScriptRoot "..")
+Add-Type -AssemblyName System.Windows.Forms
+
+$address = "http://localhost:8000"
+$german = (Get-UICulture).TwoLetterISOLanguageName -eq "de"
+function Text([string]$English, [string]$German_) { if ($german) { $German_ } else { $English } }
+function Say([string]$English, [string]$German_) { Write-Host ""; Write-Host (Text $English $German_) }
+function Fail([string]$English, [string]$German_) { Say $English $German_; exit 1 }
+function Test-Docker { docker info *> $null; $LASTEXITCODE -eq 0 }
+function Test-Image { docker image inspect trace:local *> $null; $LASTEXITCODE -eq 0 }
+
+# ---- 1. Docker ----
+
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    Fail "TRACE needs Docker Desktop. Install it from https://www.docker.com/products/docker-desktop/ and start TRACE again." `
+        "TRACE braucht Docker Desktop. Installiere es von https://www.docker.com/products/docker-desktop/ und starte TRACE dann nochmals."
+}
+if (-not (Test-Docker)) {
+    Say "Starting Docker ..." "Docker wird gestartet ..."
+    $desktop = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+    if (Test-Path -LiteralPath $desktop) { Start-Process -FilePath $desktop }
+    $tries = 0
+    while (-not (Test-Docker)) {
+        $tries++
+        if ($tries -ge 60) {
+            Fail "Docker isn't running. Start Docker Desktop, wait until it's ready, and start TRACE again." `
+                "Docker läuft nicht. Starte Docker Desktop, warte, bis es bereit ist, und starte TRACE dann nochmals."
+        }
+        Start-Sleep -Seconds 3
+    }
+}
+
+# ---- 2. The data folder ----
+
+$utf8 = New-Object System.Text.UTF8Encoding($false) # without a BOM
+$envFile = Join-Path (Get-Location).ProviderPath ".env"
+$default = Join-Path $env:USERPROFILE "TRACE-data"
+$data = $null
+if (Test-Path -LiteralPath $envFile) {
+    $line = Get-Content -LiteralPath $envFile -Encoding UTF8 |
+        Where-Object { $_ -match '^TRACE_DATA_PATH=' } | Select-Object -Last 1
+    if ($line) { $data = ($line -replace '^TRACE_DATA_PATH=', '').Trim() -replace '^([''"])(.*)\1$', '$2' }
+}
+if (-not $data -and (Test-Path -LiteralPath $default)) { $data = $default }
+if (-not $data) {
+    $question = Text "Where should TRACE keep your exams (scans, grades, reports)?`n`nYes: in the folder TRACE-data in your user folder (suggested)`nNo: choose another folder" `
+        "Wo soll TRACE deine Prüfungen ablegen (Scans, Bewertungen, Berichte)?`n`nJa: im Ordner TRACE-data in deinem Benutzerordner (Vorschlag)`nNein: anderen Ordner wählen"
+    while (-not $data) {
+        $answer = [System.Windows.Forms.MessageBox]::Show($question, "TRACE", "YesNoCancel", "Question")
+        if ($answer -eq "Yes") { $data = $default }
+        elseif ($answer -eq "No") {
+            $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+            if ($dialog.ShowDialog() -ne "OK") { continue }
+            $data = $dialog.SelectedPath
+        }
+        else { Fail "No folder chosen, so TRACE wasn't started." "Kein Ordner gewählt, TRACE wurde nicht gestartet." }
+        # Exams belong on this computer only, and a syncing program can damage the database.
+        if ($data -match 'OneDrive|Dropbox|Google Drive|iCloud') {
+            [void][System.Windows.Forms.MessageBox]::Show((Text "This folder is synced to the cloud. Exams must stay on this computer: choose another one." `
+                "Dieser Ordner wird mit der Cloud synchronisiert. Prüfungen müssen auf diesem Computer bleiben: Wähle einen anderen."), "TRACE")
+            $data = $null
+        }
+    }
+    # Not between other files: a folder that has some gets one of TRACE's own in it.
+    if ((Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath (Join-Path $data "db.sqlite")) -and
+        (Get-ChildItem -LiteralPath $data | Select-Object -First 1)) {
+        $data = Join-Path $data "TRACE-data"
+    }
+    if (-not (Test-Path -LiteralPath $envFile)) {
+        [System.IO.File]::WriteAllText($envFile, "TRACE_GRADER_BACKEND=cli`n", $utf8) # the AI, not the fake grader
+    }
+    # In single quotes, as a backslash means something else in double ones.
+    [System.IO.File]::AppendAllText($envFile, "`nTRACE_DATA_PATH='$data'`n", $utf8)
+}
+
+# ---- 3. The link to the data folder ----
+
+[void](New-Item -ItemType Directory -Force -Path $data)
+try { & (Join-Path $PSScriptRoot "setup-link.ps1") $data | Out-Null }
+catch {
+    Say "`"Show in Explorer`" couldn't be set up; everything else works." `
+        "`"Im Explorer zeigen`" konnte nicht eingerichtet werden; alles andere funktioniert."
+}
+
+# ---- 4. TRACE ----
+
+if (-not (Test-Image)) {
+    Say "TRACE is being built. The first time, that takes several minutes ..." `
+        "TRACE wird gebaut. Beim ersten Mal dauert das einige Minuten ..."
+}
+docker compose build
+if ($LASTEXITCODE -ne 0) {
+    if (-not (Test-Image)) {
+        Fail "TRACE couldn't be built (see above). Are you connected to the internet?" `
+            "TRACE konnte nicht gebaut werden (siehe oben). Bist du mit dem Internet verbunden?"
+    }
+    Say "The build failed (see above), so the version built last starts." `
+        "Das hat nicht geklappt (siehe oben), darum startet die zuletzt gebaute Version."
+}
+docker compose up -d --no-build
+if ($LASTEXITCODE -ne 0) { Fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)." }
+
+$tries = 0
+while ($true) {
+    try { [void](Invoke-WebRequest -Uri "$address/api/health" -UseBasicParsing -TimeoutSec 5); break } catch { $tries++ }
+    if ($tries -ge 60) { Fail "TRACE doesn't answer. Its log: docker compose logs" "TRACE antwortet nicht. Sein Protokoll: docker compose logs" }
+    Start-Sleep -Seconds 2
+}
+Start-Process $address
+Say "TRACE is running: $address  You can close this window." "TRACE läuft: $address  Du kannst dieses Fenster schliessen."

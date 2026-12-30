@@ -1,4 +1,9 @@
-"""Where things live in the data directory. The only module that knows the layout."""
+"""Where things live in the data directory. The only module that knows the layout.
+
+Outside `internal/` are the things the teacher may look for in Finder: scans/<exam code>/ with
+the PDFs under their own names, reports/<exam code>/, backups/ and trash/. What only TRACE needs
+is in `internal/`, named by ids.
+"""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,17 +19,30 @@ class DataDir:
 
     def database_backup(self, revision: str) -> Path:
         """Copy of the database before migrating away from `revision`."""
-        return self.root / f"db.sqlite.bak-{revision}"
+        return self.backups / f"db.sqlite.bak-{revision}"
+
+    @property
+    def backups(self) -> Path:
+        return self.root / "backups"
+
+    @property
+    def internal(self) -> Path:
+        return self.root / "internal"
 
     @property
     def lock_file(self) -> Path:
         return self.root / "trace.lock"
 
     @property
+    def launcher(self) -> Path:
+        """Written by launcher/setup-link: where this folder is on the teacher's computer."""
+        return self.root / "launcher.json"
+
+    @property
     def figures(self) -> Path:
         """Figure pictures, named by their content (SHA-256): exercises with the same picture
         share one file, and replacing a figure never changes another exercise."""
-        return self.root / "figures"
+        return self.internal / "figures"
 
     def figure_file(self, sha256: str, extension: str) -> Path:
         return self.figures / f"{sha256}.{extension}"
@@ -34,13 +52,17 @@ class DataDir:
         """The uploaded PDFs, as uploaded: one folder per exam."""
         return self.root / "scans"
 
-    def scan_file(self, exam_id: int, upload_id: int) -> Path:
-        return self.scans / str(exam_id) / f"{upload_id}.pdf"
+    def scans_of(self, exam_code: str) -> Path:
+        return self.scans / exam_code
+
+    def scan_file(self, exam_code: str, file_name: str) -> Path:
+        """`file_name`: made by storage/scan_files.py, never the name from the browser."""
+        return self.scans_of(exam_code) / file_name
 
     @property
     def pages(self) -> Path:
         """The rendered pages and their thumbnails: one folder per exam."""
-        return self.root / "pages"
+        return self.internal / "pages"
 
     def page_image(self, exam_id: int, page_id: int) -> Path:
         return self.pages / str(exam_id) / f"{page_id}.webp"
@@ -52,7 +74,7 @@ class DataDir:
     def imports(self) -> Path:
         """The files of AI imports (blank exam material), one folder per import, each file
         named by its place in the upload: 1.pdf, 2.tex, …"""
-        return self.root / "imports"
+        return self.internal / "imports"
 
     def import_folder(self, import_id: int) -> Path:
         return self.imports / str(import_id)
@@ -80,7 +102,7 @@ class DataDir:
     @property
     def models(self) -> Path:
         """Downloaded models: the name reader's, downloaded on first use."""
-        return self.root / "models"
+        return self.internal / "models"
 
     def name_reader(self, revision: str) -> Path:
         return self.models / "trocr-small-handwritten" / revision[:12]

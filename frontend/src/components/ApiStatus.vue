@@ -80,6 +80,16 @@ onUnmounted(() => {
                 <span v-if="health" class="text-xs font-normal text-muted">
                     · {{ t("apiStatus.details", { version: health.version }) }}
                 </span>
+                <UBadge
+                    v-if="health?.dev_tools"
+                    :label="t('apiStatus.dev')"
+                    :title="t('apiStatus.devInfo')"
+                    color="warning"
+                    variant="subtle"
+                    size="sm"
+                    class="ms-1 align-middle"
+                    data-dev
+                />
             </span>
             <template v-if="ai">
                 <span class="flex items-center gap-1 text-xs text-muted">

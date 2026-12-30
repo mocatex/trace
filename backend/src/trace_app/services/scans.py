@@ -14,12 +14,14 @@ from pathlib import Path
 from typing import BinaryIO, Literal
 
 from sqlalchemy import delete, exists, func, select, update
-from sqlalchemy.orm import Session, selectinload, sessionmaker
+from sqlalchemy.orm import Session, joinedload, selectinload, sessionmaker
 
+from trace_app.db.base import WITH_TRASH
 from trace_app.db.models.exam import Exam, ExamForm
 from trace_app.db.models.region import Region
 from trace_app.db.models.scan import Page, Submission, Upload
 from trace_app.db.models.school_class import Student
+from trace_app.db.models.trash import TrashEntry
 from trace_app.db.queries import rows_changed
 from trace_app.domain.exam_status import ExamStatus
 from trace_app.domain.scans import (
@@ -41,7 +43,7 @@ from trace_app.services.exams import check_before_grading, get_exam
 from trace_app.services.graded_copies import check_graded_copies, graded_copies
 from trace_app.services.jobs import create_job
 from trace_app.services.released import check_copies_open, check_exam_open
-from trace_app.storage import scan_files
+from trace_app.storage import scan_files, trash_files
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.files import FileTooLargeError, copy_atomic, write_atomic
 
@@ -162,10 +164,12 @@ def upload_scans(
     job = create_job(session, type=RENDER_JOB, payload={}, exam_id=exam.id)
     position: int = _next_position(session, exam)
     uploads: list[Upload] = []
+    stored: list[Path] = []
     try:
         for file in files:
             upload: Upload = _store(session, data_dir, exam, file, kind, form, position)
             upload.job = job
+            stored.append(_file_of(data_dir, upload))
             uploads.append(upload)
             position += upload.page_count
         for upload in uploads:
@@ -182,8 +186,8 @@ def upload_scans(
         session.commit()
     except BaseException:
         session.rollback()
-        for upload in uploads:
-            data_dir.scan_file(exam.id, upload.id).unlink(missing_ok=True)
+        for path in stored:
+            scan_files.remove_scan(path)
         raise
     return uploads
 
@@ -197,7 +201,7 @@ def _store(
     form: ExamForm | None,
     position: int,
 ) -> Upload:
-    """Check the file, add its upload and pages, and save it under the upload's id."""
+    """Check the file, add its upload and pages, and save it under its own name."""
     name: str = Path(file.name).name.strip()[:200] or "scan.pdf"
     file.content.seek(0, SEEK_END)
     if file.content.tell() > MAX_FILE_BYTES:
@@ -219,10 +223,12 @@ def _store(
         page_count=count,
     )
     session.add(instance=upload)
-    session.flush()  # for its id, which names the file
+    session.flush()  # from here on no other upload can take the same name
+    upload.file_name = _free_name(session, data_dir, exam, name)
+    session.flush()
     file.content.seek(0)
     try:
-        copy_atomic(data_dir.scan_file(exam.id, upload.id), file.content, MAX_FILE_BYTES)
+        copy_atomic(_file_of(data_dir, upload), file.content, MAX_FILE_BYTES)
     except FileTooLargeError as error:
         raise _rejected(code="scan_too_large", name=name, reason=str(error)) from error
     session.add_all(
@@ -232,6 +238,52 @@ def _store(
         ]
     )
     return upload
+
+
+def _file_of(data_dir: DataDir, upload: Upload) -> Path:
+    assert upload.file_name is not None  # every upload has one after TRACE's start
+    return data_dir.scan_file(upload.exam.exam_code, upload.file_name)
+
+
+def _free_name(session: Session, data_dir: DataDir, exam: Exam, name: str) -> str:
+    """Not one of another upload, nor of a file the teacher put into the folder."""
+    on_disk: set[str] = scan_files.names_in(data_dir.scans_of(exam.exam_code))
+    return scan_files.free_name(name, taken=on_disk | _names_of(session, exam.id))
+
+
+def _names_of(session: Session, exam_id: int) -> set[str]:
+    names = session.scalars(select(Upload.file_name).where(Upload.exam_id == exam_id))
+    return {name for name in names if name is not None}
+
+
+def name_stored_scans(session: Session, data_dir: DataDir) -> None:
+    """At startup, once for uploads from before M15: scans/<exam id>/<upload id>.pdf becomes
+    scans/<exam code>/<its own name>.pdf, in the trash too. If TRACE stops in between, the next
+    start picks the same names and goes on."""
+    uploads: Sequence[Upload] = session.scalars(
+        select(Upload)
+        .where(Upload.file_name.is_(None))
+        .options(joinedload(Upload.exam))
+        .order_by(Upload.id),
+        execution_options=WITH_TRASH,
+    ).all()
+    for upload in uploads:
+        exam: Exam = upload.exam
+        name: str = scan_files.free_name(upload.original_name, _names_of(session, exam.id))
+        folders: list[tuple[Path, Path]] = [
+            (data_dir.scans / str(exam.id), data_dir.scans_of(exam.exam_code))
+        ]
+        if exam.trash_id is not None:
+            entry: TrashEntry = session.get_one(TrashEntry, exam.trash_id)
+            trashed: Path = trash_files.scans_in_trash(data_dir, entry.folder, exam.exam_code)
+            folders.append((trashed, trashed))
+        for old, new in folders:
+            path: Path = old / f"{upload.id}.pdf"
+            if path.is_file():
+                new.mkdir(parents=True, exist_ok=True)
+                path.rename(new / name)
+        upload.file_name = name
+        session.commit()
 
 
 def _rejected(code: str, name: str, reason: str) -> ConflictError:
@@ -275,9 +327,10 @@ def render_page(session_factory: sessionmaker[Session], data_dir: DataDir, page_
         page: Page | None = session.get(entity=Page, ident=page_id)
         if page is None or page.rendered:
             return
-        exam_id, upload_id, index = page.exam_id, page.upload_id, page.source_index
+        exam_id, index = page.exam_id, page.source_index
+        path: Path = _file_of(data_dir, page.upload)
     # No database session while rendering: it takes a moment, and others may write meanwhile.
-    rendered = page_images.prepare(pdf.render_page(data_dir.scan_file(exam_id, upload_id), index))
+    rendered = page_images.prepare(pdf.render_page(path, index))
     write_atomic(data_dir.page_image(exam_id, page_id), rendered.image)
     write_atomic(data_dir.page_thumbnail(exam_id, page_id), rendered.thumbnail)
     with session_factory() as session:
@@ -670,8 +723,9 @@ def delete_uploads(
             message="These uploads are being processed: cancel that first",
             ids=processing,
         )
-    files: list[tuple[int, int, list[int]]] = [
-        (upload.exam_id, upload.id, [page.id for page in upload.pages]) for upload in uploads
+    files: list[tuple[Path, int, list[int]]] = [
+        (_file_of(data_dir, upload), upload.exam_id, [page.id for page in upload.pages])
+        for upload in uploads
     ]
     exam_ids: set[int] = {upload.exam_id for upload in uploads}
     for upload in uploads:
@@ -690,16 +744,16 @@ def delete_uploads(
         )
     )
     session.commit()
-    # Only now: if TRACE stops in between, the startup clean-up removes the files.
-    for exam_id, upload_id, page_ids in files:
-        scan_files.remove_upload(data_dir, exam_id, upload_id, page_ids)
+    # Only now: if TRACE stops in between, the startup clean-up removes the pages.
+    for path, exam_id, page_ids in files:
+        scan_files.remove_scan(path)
+        scan_files.remove_pages(data_dir, exam_id, page_ids)
 
 
 def remove_unused_files(session: Session, data_dir: DataDir) -> int:
-    """At startup: delete scan and page files that belong to no upload or page any more."""
+    """At startup: delete the page files that belong to no upload any more."""
     return scan_files.remove_unused(
         data_dir,
-        upload_ids=set(session.scalars(statement=select(Upload.id))),
         page_ids=set(session.scalars(statement=select(Page.id))),
     )
 

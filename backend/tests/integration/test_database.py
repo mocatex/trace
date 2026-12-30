@@ -102,7 +102,7 @@ def test_new_database_is_migrated_without_backup(engine: Engine, data_dir: DataD
 
     assert revision is not None
     assert current_revision(path=data_dir.database) == revision
-    assert list(data_dir.root.glob(pattern="db.sqlite.bak-*")) == []
+    assert list(data_dir.root.rglob(pattern="db.sqlite.bak-*")) == []
 
 
 def test_existing_database_is_backed_up_before_migrating(engine: Engine, data_dir: DataDir) -> None:
@@ -123,6 +123,7 @@ def test_existing_database_is_backed_up_before_migrating(engine: Engine, data_di
 def test_an_earlier_backup_is_never_overwritten(engine: Engine, data_dir: DataDir) -> None:
     with engine.begin() as connection:
         connection.execute(statement=text(text="CREATE TABLE note (text TEXT)"))
+    data_dir.backups.mkdir()
     data_dir.database_backup(revision="base").write_text(data="first backup")
 
     upgrade_database(data_dir=data_dir)

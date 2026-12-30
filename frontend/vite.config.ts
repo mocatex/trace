@@ -19,7 +19,7 @@ export default defineConfig({
     },
     server: {
         // `pnpm dev` serves the frontend and forwards API requests to the backend.
-        proxy: { "/api": "http://127.0.0.1:8000" },
+        proxy: { "/api": "http://127.0.0.1:8001" },
     },
     test: {
         environment: "jsdom",

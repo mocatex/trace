@@ -56,7 +56,7 @@ def add(
 
 
 def figure_files(settings: Settings) -> list[str]:
-    folder: Path = settings.data_dir / "figures"
+    folder: Path = settings.data_dir / "internal" / "figures"
     return sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
 
 

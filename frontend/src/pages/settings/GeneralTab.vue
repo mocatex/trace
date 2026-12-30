@@ -1,13 +1,16 @@
 <script setup lang="ts">
-/** Settings → General: how TRACE looks, its language and how dates are written. All three are
- * remembered in this browser. */
+/** Settings → General: how TRACE looks, its language and how dates are written (all three are
+ * remembered in this browser), and where its data is. */
 import type { RadioGroupItem } from "@nuxt/ui";
 import { useColorMode } from "@vueuse/core";
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { fetchHealth, type DataFolder } from "@/api/health";
 import SettingsSection from "@/components/SettingsSection.vue";
+import { useCopy } from "@/composables/useCopy";
 import { dateStyle } from "@/composables/useFormat";
+import { folderLink, thisComputer } from "@/dataFolder";
 import { formatDate, todayIso, type DateStyle } from "@/format";
 
 const { t, locale } = useI18n();
@@ -34,6 +37,22 @@ const dateStyles = computed<RadioGroupItem[]>(() =>
         label: formatDate(todayIso(), style, locale.value),
     })),
 );
+
+const copy = useCopy();
+/** `undefined` while it's loading, null if links to it aren't set up. */
+const folder = ref<DataFolder | null>();
+const devTools = ref<boolean>(false);
+const computer: DataFolder["system"] = thisComputer();
+/** With data-dev/ the start script would switch to the real exams. */
+const devCommand: string =
+    computer === "windows"
+        ? "powershell -ExecutionPolicy Bypass -File launcher\\setup-link.ps1 data-dev"
+        : "./launcher/setup-link.sh data-dev";
+onMounted(async () => {
+    const health = await fetchHealth();
+    devTools.value = health?.dev_tools ?? false;
+    folder.value = health?.data_folder ?? null;
+});
 
 /** Big selectable cards, all the same width. */
 const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
@@ -70,6 +89,42 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                 indicator="hidden"
                 :ui="CHOICE_UI"
             />
+        </SettingsSection>
+        <SettingsSection
+            v-if="folder !== undefined"
+            :title="t('dataFolder.title')"
+            :info="t('dataFolder.info')"
+        >
+            <div v-if="folder" class="flex flex-wrap items-center gap-2" data-folder>
+                <code class="min-w-0 text-sm break-all">{{ folder.path }}</code>
+                <UButton
+                    icon="i-lucide-copy"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="t('dataFolder.copy')"
+                    :title="t('dataFolder.copy')"
+                    @click="copy(folder.path, t('dataFolder.copied'))"
+                />
+                <UButton
+                    icon="i-lucide-folder-open"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    :href="folderLink(folder)"
+                    external
+                    :label="t('dataFolder.show', { app: t(`dataFolder.app.${folder.system}`) })"
+                />
+            </div>
+            <div v-else class="flex flex-col gap-1.5 text-sm text-muted" data-folder-setup>
+                <p>{{ t("dataFolder.setup") }}</p>
+                <code v-if="devTools" class="text-default">{{ devCommand }}</code>
+                <ol v-else class="list-decimal space-y-1 ps-5">
+                    <li>{{ t("dataFolder.steps.open") }}</li>
+                    <li>{{ t(`dataFolder.steps.${computer}`) }}</li>
+                    <li>{{ t("dataFolder.steps.reload") }}</li>
+                </ol>
+            </div>
         </SettingsSection>
     </div>
 </template>

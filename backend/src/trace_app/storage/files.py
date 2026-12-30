@@ -53,6 +53,23 @@ def remove_folder(path: Path) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
+def move_folder(source: Path, target: Path) -> None:
+    """The folder with everything in it. If the target exists, its files are added to it;
+    nothing happens if the source isn't there, so an interrupted move can simply run again."""
+    if not source.is_dir():
+        return
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)  # at once, whatever its size: both are in the data directory
+        return
+    for path in list(source.iterdir()):
+        if path.is_dir():
+            move_folder(path, target / path.name)
+        else:
+            path.replace(target / path.name)
+    source.rmdir()
+
+
 def _partial(path: Path) -> Path:
     return path.with_name(name=f"{path.name}{PARTIAL_SUFFIX}")
 

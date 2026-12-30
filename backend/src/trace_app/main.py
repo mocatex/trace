@@ -59,9 +59,11 @@ from trace_app.llm.providers import make_provider
 from trace_app.services import ai
 from trace_app.services.exam_import import remove_unused_files as remove_unused_import_files
 from trace_app.services.figures import remove_unused_files as remove_unused_figure_files
+from trace_app.services.scans import name_stored_scans
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.services.self_test import SelfTests
 from trace_app.storage.data_dir import DataDir
+from trace_app.storage.layout import tidy
 from trace_app.storage.lock import DataDirLock
 
 logger: logging.Logger = logging.getLogger(name=__name__)
@@ -107,8 +109,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lock = DataDirLock(path=data_dir.lock_file)
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
+            tidy(data_dir)
             revision: str | None = upgrade_database(data_dir=data_dir)
             with session_factory() as session:
+                name_stored_scans(session, data_dir)
                 removed: int = remove_unused_figure_files(session, data_dir)
                 leftovers: int = remove_unused_scan_files(session, data_dir)
                 imports: int = remove_unused_import_files(session, data_dir)

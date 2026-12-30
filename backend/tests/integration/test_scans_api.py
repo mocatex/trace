@@ -308,10 +308,13 @@ def test_rendering_continues_after_a_stop_without_doing_pages_twice(
     assert len(scans_of(client, exam_id)["copies"]) == 1
 
 
-def test_startup_removes_scan_files_without_an_upload(
+def test_startup_removes_leftovers(
     client: TestClient, settings: Settings, data_dir: DataDir
 ) -> None:
-    stray: list[Path] = [data_dir.scan_file(9, 9), data_dir.page_thumbnail(9, 9)]
+    stray: list[Path] = [
+        data_dir.scan_file("X-1", "a.pdf.partial"),
+        data_dir.page_thumbnail(9, 9),
+    ]
     for path in stray:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")

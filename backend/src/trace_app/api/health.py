@@ -19,6 +19,9 @@ from trace_app.llm.provider import (
     ProviderSettings,
 )
 from trace_app.services import ai
+from trace_app.storage import data_folder
+from trace_app.storage.data_dir import DataDir
+from trace_app.storage.data_folder import DataFolder
 
 router = APIRouter(tags=["health"])
 
@@ -41,6 +44,9 @@ class Health(BaseModel):
     """None for a provider TRACE doesn't have yet (the API, M16)."""
     dev_tools: bool
     """Developer helpers are on (`/api/dev/...`), e.g. the demo job on the Settings page."""
+    data_folder: DataFolder | None
+    """Where TRACE's data is on this computer; the page can open it with trace:// links. None
+    if that isn't set up (launcher/setup-link)."""
 
 
 @router.get(path="/health")
@@ -51,6 +57,7 @@ def get_health(settings: SettingsDep, provider: ProviderDep, session: SessionDep
         grader_backend=settings.grader_backend,
         ai=_ai(session, provider) if provider is not None else None,
         dev_tools=settings.dev_tools_on,
+        data_folder=data_folder.find(DataDir(root=settings.data_dir)),
     )
 
 

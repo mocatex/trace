@@ -62,12 +62,13 @@ from trace_app.services.matching import Match
 from trace_app.services.regions import TemplateRegion
 from trace_app.services.scans import ScanFile
 from trace_app.storage.data_dir import DataDir
+from trace_app.storage.layout import tidy
 from trace_app.storage.lock import DataDirInUseError, DataDirLock
 
 
 def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
     """Delete everything in `data_dir` and fill it with fresh test data; downloaded models
-    stay (the name reader is 88 MB). `scan_sets`: where the test scans are
+    stay (the name reader is 88 MB), as does launcher.json. `scan_sets`: where the test scans are
     (trace_app.dev_scans); missing ones are generated there.
 
     Raises DataDirInUseError (and deletes nothing) if a TRACE is using it.
@@ -77,8 +78,16 @@ def rebuild(data_dir: DataDir, scan_sets: Path = GENERATED_DIR) -> str | None:
     lock = DataDirLock(path=data_dir.lock_file)
     lock.acquire()
     try:
-        for child in data_dir.root.iterdir():
-            if child in {data_dir.lock_file, data_dir.models}:
+        tidy(data_dir)
+        kept: set[Path] = {
+            data_dir.lock_file,
+            data_dir.launcher,
+            data_dir.internal,
+            data_dir.models,
+        }
+        inside = data_dir.internal.iterdir() if data_dir.internal.is_dir() else ()
+        for child in [*data_dir.root.iterdir(), *inside]:
+            if child in kept:
                 continue
             if child.is_dir():
                 shutil.rmtree(path=child)

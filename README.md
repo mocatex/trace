@@ -22,8 +22,8 @@ In `backend/`:
 
 ```sh
 uv sync                  # creates .venv with Python 3.14 and all dependencies
-uv run uvicorn trace_app.main:create_app --factory --reload
-# -> http://127.0.0.1:8000/api/health, API docs at /api/docs
+uv run uvicorn trace_app.main:create_app --factory --reload --port 8001
+# -> http://127.0.0.1:8001/api/health, API docs at /api/docs
 uv run pytest            # tests
 uv run ruff format .     # format
 uv run ruff check .      # lint
@@ -59,7 +59,7 @@ In `frontend/` (the backend must be running for the app to show "API: ok"):
 
 ```sh
 pnpm install             # installs the dependencies from pnpm-lock.yaml
-pnpm dev                 # -> http://localhost:5173, forwards /api to the backend on port 8000
+pnpm dev                 # -> http://localhost:5173, forwards /api to the backend on port 8001
 pnpm test                # tests (Vitest)
 pnpm format              # format (oxfmt)
 pnpm lint                # lint (oxlint, then ESLint)
@@ -91,6 +91,10 @@ docker compose logs -f         # follow the log
 
 Real exams are stored in `~/TRACE-data` (change it with `TRACE_DATA_PATH` in `.env`).
 
+Easier, and all that's needed on a new computer: double-click `start.command` (Mac) or `start.bat` (Windows, not tested yet), or run `./start.sh` (Linux). It starts Docker, asks for the data folder the first time (and writes `.env`), builds and starts TRACE, sets up "Show in Finder" and opens the browser.
+
+For "Show in Finder" with the test data in `data-dev/`, run `./launcher/setup-link.sh data-dev` once.
+
 Podman works too: use `podman compose` instead of `docker compose`. Podman has no background service, so after a restart of your computer you start TRACE again yourself.
 
 For development with the real CLI (test data in `./data-dev`, backend reloads on code changes; run the frontend with `pnpm dev`):
@@ -98,6 +102,8 @@ For development with the real CLI (test data in `./data-dev`, backend reloads on
 ```sh
 docker compose -f compose.dev.yaml up --build
 ```
+
+Both can run at the same time: real exams in the container `trace` on port 8000 with `~/TRACE-data`, development in `trace-dev` on port 8001 with `data-dev/`. Each has its own Claude login. Best keep them in separate folders too: TRACE for real exams from a downloaded version, development here.
 
 ### Updating Claude Code
 
@@ -116,7 +122,7 @@ TRACE relies on Claude Code behaving in a certain way: which options it accepts,
 ./scripts/contract-test.sh
 ```
 
-It runs in a throwaway container with TRACE's login; the running TRACE isn't touched. Free checks: the version, the login, the model list, and the errors without a login, with a wrong token and with an unknown model. Then three small paid calls (about 8k tokens of your subscription): the connection check, one grade of a made-up answer, and one of an answer that tells the AI to run a command and give full points. Each call's output is kept in `data-dev/contract-test/`.
+It runs in a throwaway container with the development TRACE's login; the running TRACE isn't touched. Free checks: the version, the login, the model list, and the errors without a login, with a wrong token and with an unknown model. Then three small paid calls (about 8k tokens of your subscription): the connection check, one grade of a made-up answer, and one of an answer that tells the AI to run a command and give full points. Each call's output is kept in `data-dev/contract-test/`.
 
 The same checks run from **Settings › AI › Self-test** ("Also test grading" adds the paid calls), for anyone using TRACE. When a check fails there, it says what to do: log in again, wait for the usage window, choose another model, or (when only a TRACE update helps) report it on GitHub with the copied report.
 

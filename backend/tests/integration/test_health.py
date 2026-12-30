@@ -19,7 +19,21 @@ def test_health_reports_version_and_backend(settings: Settings) -> None:
         "grader_backend": "fake",
         "ai": {"provider": "fake", "version": None, "credentials": "not_needed", "issue": None},
         "dev_tools": False,  # off unless the data folder is data-dev/
+        "data_folder": None,
     }
+
+
+def test_health_says_where_the_data_is_on_the_computer(settings: Settings) -> None:
+    marker: Path = settings.data_dir / "launcher.json"
+    with TestClient(create_app(settings)) as client:
+        marker.write_text('{"system": "mac", "path": "/Users/kim/TRACE-data", "key": "12"}')
+        assert client.get(url="/api/health").json()["data_folder"] == {
+            "system": "mac",
+            "path": "/Users/kim/TRACE-data",
+            "key": "12",
+        }
+        marker.write_text("{broken")
+        assert client.get(url="/api/health").json()["data_folder"] is None
 
 
 def test_dev_tools_follow_the_data_folder(tmp_path: Path) -> None:

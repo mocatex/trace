@@ -30,6 +30,7 @@ const nativeHealth: Health = {
     grader_backend: "fake",
     ai: { provider: "fake", version: null, credentials: "not_needed", issue: null },
     dev_tools: false,
+    data_folder: null,
 };
 
 const inDocker: Health["ai"] = {
@@ -47,6 +48,12 @@ describe("ApiStatus", () => {
         expect(wrapper.text()).toContain("v1.2.3");
         expect(wrapper.get("[data-ai-name]").text()).toBe("Fake grader");
         expect(wrapper.find("[data-ai-ok]").exists()).toBe(false); // nothing to log in
+        expect(wrapper.find("[data-dev]").exists()).toBe(false);
+    });
+
+    it("marks the development version, which can run next to the real one", async () => {
+        vi.mocked(fetchHealth).mockResolvedValue({ ...nativeHealth, dev_tools: true });
+        expect((await mountWrapper()).get("[data-dev]").text()).toBe("Dev");
     });
 
     it("shows Claude Code with a tick in Docker, its version on hover", async () => {

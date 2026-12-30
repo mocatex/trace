@@ -43,6 +43,9 @@ class Upload(Base):
     """"stack": a whole class, split into copies; "per_student": one student's copy."""
     original_name: Mapped[str]
     """The file's name, only shown to the teacher: never in file paths or sent to the AI."""
+    file_name: Mapped[str | None]
+    """The name of its file in scans/<exam code>/, made from `original_name` (`free_name` in
+    storage/scan_files.py). None only in databases from before M15, until TRACE's next start."""
     page_count: Mapped[int]
     job_id: Mapped[int | None] = mapped_column(
         ForeignKey(column="job.id", ondelete="SET NULL"), index=True

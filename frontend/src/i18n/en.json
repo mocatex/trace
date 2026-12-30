@@ -1131,7 +1131,9 @@
         "issueToken": {
             "expired": "token expired",
             "expires_soon": "token expires {date}"
-        }
+        },
+        "dev": "Dev",
+        "devInfo": "Development version, with test data only"
     },
     "students": {
         "add": "Add student",
@@ -2009,5 +2011,26 @@
         "open": "No mark yet",
         "absent": "Not written",
         "none": "No exams yet."
+    },
+    "dataFolder": {
+        "title": "Data folder",
+        "info": "Everything TRACE stores is in here: the database, scans and reports.",
+        "show": "Show in {app}",
+        "showScans": "Scans in {app}",
+        "copy": "Copy path",
+        "copied": "Path copied",
+        "setup": "The button that opens the folder isn't set up on this computer yet:",
+        "app": {
+            "mac": "Finder",
+            "windows": "Explorer",
+            "linux": "file manager"
+        },
+        "steps": {
+            "open": "Open TRACE's own folder, the one you start TRACE from.",
+            "mac": "Double-click start.command. It sets up the button and restarts TRACE if needed; your data stays.",
+            "windows": "Double-click start.bat. It sets up the button and restarts TRACE if needed; your data stays.",
+            "linux": "Run ./start.sh in a terminal. It sets up the button and restarts TRACE if needed; your data stays.",
+            "reload": "Reload this page."
+        }
     }
 }

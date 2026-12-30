@@ -1131,7 +1131,9 @@
         "issueToken": {
             "expired": "Token abgelaufen",
             "expires_soon": "Token läuft am {date} ab"
-        }
+        },
+        "dev": "Dev",
+        "devInfo": "Entwicklungsversion, nur mit Testdaten"
     },
     "students": {
         "add": "Lernende hinzufügen",
@@ -2009,5 +2011,26 @@
         "open": "Noch keine Note",
         "absent": "Nicht geschrieben",
         "none": "Noch keine Prüfungen."
+    },
+    "dataFolder": {
+        "title": "Datenordner",
+        "info": "Hier liegt alles, was TRACE speichert: die Datenbank, Scans und Berichte.",
+        "show": "Im {app} zeigen",
+        "showScans": "Scans im {app}",
+        "copy": "Pfad kopieren",
+        "copied": "Pfad kopiert",
+        "setup": "Der Knopf, der den Ordner öffnet, ist auf diesem Computer noch nicht eingerichtet:",
+        "app": {
+            "mac": "Finder",
+            "windows": "Explorer",
+            "linux": "Dateimanager"
+        },
+        "steps": {
+            "open": "Öffne den Ordner von TRACE selbst, aus dem du TRACE startest.",
+            "mac": "Doppelklicke auf start.command. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
+            "windows": "Doppelklicke auf start.bat. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
+            "linux": "Führe ./start.sh in einem Terminal aus. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
+            "reload": "Lade diese Seite neu."
+        }
     }
 }

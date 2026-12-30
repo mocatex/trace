@@ -2,6 +2,7 @@
 import { useI18n } from "vue-i18n";
 
 import ApiStatus from "@/components/ApiStatus.vue";
+import OpenFolderLink from "@/components/OpenFolderLink.vue";
 import RunIndicator from "@/components/RunIndicator.vue";
 import SidebarLink from "@/components/SidebarLink.vue";
 
@@ -45,6 +46,7 @@ const SIDEBAR_UI = {
             <nav class="flex flex-col gap-0.5" :aria-label="t('nav.more')">
                 <SidebarLink kind="settings" to="/settings" :label="t('nav.settings')" />
                 <SidebarLink kind="trash" to="/trash" :label="t('nav.trash')" />
+                <OpenFolderLink />
             </nav>
             <USeparator class="my-2" />
             <ApiStatus />
