@@ -12,6 +12,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/.."
 . "$here/common.sh"
+rm -f Anleitung.txt # START-HERE.txt until 0.1.1
 
 port=$(env_value TRACE_PORT .env)
 address=http://localhost:${port:-8723}
@@ -35,14 +36,6 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 # ---- 2. The data folder ----
-
-# Exams belong on this computer only, and a syncing program can damage the database.
-in_cloud() {
-    case $1 in
-        *"/Mobile Documents"* | */CloudStorage* | *OneDrive* | *Dropbox* | *"Google Drive"* | *iCloud*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
 
 # Prints the chosen folder, or nothing for the default one. Fails when the choice is cancelled.
 ask() {
@@ -84,15 +77,8 @@ elif [ -z "$data" ]; then
                 "$(text "This folder is synced to the cloud. Exams must stay on this computer: choose another one." "Dieser Ordner wird mit der Cloud synchronisiert. Prüfungen müssen auf diesem Computer bleiben: Wähle einen anderen.")" >/dev/null || true
         fi
     done
-    # Not between other files: a folder that has some gets one of TRACE's own in it.
-    if [ -d "$data" ] && [ ! -f "$data/db.sqlite" ] && [ -n "$(ls "$data")" ]; then
-        data=$data/TRACE-data
-    fi
-    case $data in
-        *"'"*) quote='"' ;;
-        *) quote="'" ;;
-    esac
-    printf '\nTRACE_DATA_PATH=%s%s%s\n' "$quote" "$data" "$quote" >>.env
+    data=$(own_folder "$data")
+    save_data_path "$data"
 fi
 
 # ---- 3. The link to the data folder ----

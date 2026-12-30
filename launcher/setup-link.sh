@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lets TRACE's page open its data folder on this computer ("Show in Finder") and, in a released
-# version, update TRACE ("Update now"). On macOS and Linux; on Windows: setup-link.ps1.
+# version, update TRACE ("Update now") and move the folder. On macOS and Linux; on Windows: setup-link.ps1.
 #
 #   ./launcher/setup-link.sh             the folder of real exams: TRACE_DATA_PATH in .env, or
 #                                        ~/TRACE-data

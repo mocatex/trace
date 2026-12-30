@@ -1,0 +1,61 @@
+# Every check and test, side by side: for each pull request into main, and before a release (release.yml)
+name: Tests
+
+on:
+    pull_request:
+        branches: [main]
+    workflow_call:
+
+permissions:
+    contents: read
+
+# A new push to a pull request stops the run for the one before.
+concurrency:
+    group: tests-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    backend:
+        name: Backend (checks and unit tests)
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        defaults:
+            run:
+                working-directory: backend
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+            - run: uv sync --frozen
+            - run: uv run ruff check .
+            - run: uv run ruff format --check .
+            - run: uv run --directory .. --project backend ty check
+            - run: uv run pytest -q -n auto --ignore=tests/integration
+
+    integration:
+        name: Backend (integration tests)
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        defaults:
+            run:
+                working-directory: backend
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+            - run: uv run --frozen pytest -q -n auto tests/integration
+
+    frontend:
+        name: Frontend
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        defaults:
+            run:
+                working-directory: frontend
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm build
+            - run: pnpm lint
+            - run: pnpm format:check
+            - run: pnpm check:api
+            - run: pnpm test

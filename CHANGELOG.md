@@ -1,7 +1,16 @@
 # Changelog
 
 What's new in TRACE, for the people who use it. TRACE shows a version's section when it offers the
-update, and under Settings › General. The heading is only the version's number.
+update, and under Settings > General. The heading is only the version's number.
+
+## 0.1.2
+
+### New features
+
+- **Move your data folder:** under Settings > General. TRACE copies everything, checks it, and only then offers to delete the old folder.
+- **Get started:** a new TRACE shows what's left to set up: the folder, Claude and your first class.
+- TRACE is now free software under the AGPL-3.0 license.
+- The guide in the download is now in English: `START-HERE.txt`.
 
 ## 0.1.1
 

@@ -1,5 +1,7 @@
 # TRACE
 
+![TRACE in four steps: set how points are given, scan the exams, check what the AI graded, give every student a report](docs/images/overview.webp)
+
 **Transparent, Reviewable AI Correction of Exams.** TRACE helps teachers grade scanned paper exams with AI:
 
 1. You enter the exercises and how points are given, or let the AI suggest it from your exam file.
@@ -35,6 +37,8 @@ TRACE runs on your own computer, and your exams are stored only there. For gradi
 
 - **Open TRACE** at <http://localhost:8723>. It starts together with Docker Desktop. If it doesn't, start it like in step 3.
 - **Update it** when "Update to ..." appears at the bottom left: click it, then "Update now". Your exams stay.
+- **Grade overnight:** plug your computer in, leave it open, and keep it from sleeping. Mac: System Settings › Battery › Options, turn on "Prevent automatic sleeping on power adapter when the display is off". Windows: Settings › System › Power, set sleep to "Never" when plugged in.
+- **Move your exams** to another folder under Settings › General › Data folder.
 - **Something doesn't work?** [Report it](https://github.com/mocatex/trace/issues), but never attach real exams or student names: everyone can read it.
 
 ## For developers
@@ -57,4 +61,8 @@ pnpm install
 pnpm dev                                           # -> http://localhost:5173
 ```
 
-Test data goes to `data-dev/`; never put real exams there. Tests, releases and everything else: [docs/development.md](docs/development.md).
+Work on a branch and open a pull request into `main`. Test data goes to `data-dev/`; never put real exams there. Tests, releases and everything else: [docs/development.md](docs/development.md).
+
+## License
+
+[AGPL-3.0](LICENSE): you may use, change and share TRACE. If you share a changed version, or let others use it over a network, you must publish its source code under the same license.

@@ -1,5 +1,5 @@
 # Lets TRACE's page open its data folder on this computer ("Show in Explorer") and, in a released
-# version, update TRACE ("Update now"), on Windows. The same as setup-link.sh (see there).
+# version, update TRACE ("Update now") and move the folder, on Windows. The same as setup-link.sh (see there).
 #
 #   powershell -ExecutionPolicy Bypass -File launcher\setup-link.ps1 [folder]
 param([string]$Data)

@@ -91,6 +91,21 @@ describe("SettingsPage: tabs", () => {
         expect(find("[data-ai-models]")).not.toBeNull();
     });
 
+    it("offers to move the data folder only where the computer can do it", async () => {
+        const folder = { system: "mac", path: "/Users/kim/TRACE-data", key: "42" };
+        for (const canUpdate of [true, false]) {
+            await mountPage(claudeCodeAi(), "/settings/ai");
+            vi.mocked(fetchHealth).mockResolvedValue({
+                data_folder: { ...folder, can_update: canUpdate },
+            } as Health);
+            await router.push("/settings/general");
+            await flushPromises();
+            const link = find("[data-move-folder]")?.getAttribute("href") ?? null;
+            expect(link).toBe(canUpdate ? "trace://move/42" : null);
+            wrapper?.unmount();
+        }
+    });
+
     it("offers Developer only with data-dev/", async () => {
         await mountPage(claudeCodeAi(), "/settings/developer", true);
         expect(tabs()).toEqual(["General", "AI", "New exams", "Developer"]);

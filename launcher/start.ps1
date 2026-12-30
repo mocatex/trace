@@ -4,6 +4,7 @@
 $here = $PSScriptRoot
 Set-Location -LiteralPath (Join-Path $here "..")
 . (Join-Path $here "common.ps1")
+Remove-Item -LiteralPath "Anleitung.txt" -ErrorAction SilentlyContinue # START-HERE.txt until 0.1.1
 Add-Type -AssemblyName System.Windows.Forms
 
 $port = Get-EnvValue "TRACE_PORT"
@@ -34,9 +35,6 @@ if (-not (Test-Docker)) {
 
 # ---- 2. The data folder ----
 
-$utf8 = New-Object System.Text.UTF8Encoding($false) # without a BOM
-$envFile = Join-Path (Get-Location).ProviderPath ".env"
-$default = Join-Path $env:USERPROFILE "TRACE-data"
 $data = Get-EnvValue "TRACE_DATA_PATH"
 if (-not $data -and (Test-Path -LiteralPath $default)) { $data = $default }
 if (-not $data) {
@@ -51,20 +49,14 @@ if (-not $data) {
             $data = $dialog.SelectedPath
         }
         else { Fail "No folder chosen, so TRACE wasn't started." "Kein Ordner gewählt, TRACE wurde nicht gestartet." }
-        # Exams belong on this computer only, and a syncing program can damage the database.
-        if ($data -match 'OneDrive|Dropbox|Google Drive|iCloud') {
+        if (Test-Cloud $data) {
             [void][System.Windows.Forms.MessageBox]::Show((Text "This folder is synced to the cloud. Exams must stay on this computer: choose another one." `
                 "Dieser Ordner wird mit der Cloud synchronisiert. Prüfungen müssen auf diesem Computer bleiben: Wähle einen anderen."), "TRACE")
             $data = $null
         }
     }
-    # Not between other files: a folder that has some gets one of TRACE's own in it.
-    if ((Test-Path -LiteralPath $data) -and -not (Test-Path -LiteralPath (Join-Path $data "db.sqlite")) -and
-        (Get-ChildItem -LiteralPath $data | Select-Object -First 1)) {
-        $data = Join-Path $data "TRACE-data"
-    }
-    # In single quotes, as a backslash means something else in double ones.
-    [System.IO.File]::AppendAllText($envFile, "`nTRACE_DATA_PATH='$data'`n", $utf8)
+    $data = Get-OwnFolder $data
+    Save-DataPath $data
 }
 
 # ---- 3. The link to the data folder ----

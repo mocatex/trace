@@ -1,9 +1,11 @@
 """Fixtures for the integration tests."""
 
-from collections.abc import Callable, Iterator
+import hashlib
+from collections.abc import Callable, Iterator, Sequence
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -12,13 +14,51 @@ from tests.helpers import sheets
 from tests.integration.test_pseudonymization import Ready
 from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
+from trace_app.domain.regions import Rect
+from trace_app.ingestion import page_images
+from trace_app.ingestion.page_images import RenderedPage
 from trace_app.jobs import render_scans
 from trace_app.jobs.grade_answers import GradeAnswers
 from trace_app.jobs.handler import JobContext
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend
+from trace_app.services import blanks
 from trace_app.services.jobs import GRADE_JOB
 from trace_app.storage.data_dir import DataDir
+
+
+def _content(image: Image.Image) -> tuple[str, tuple[int, int], bytes]:
+    return image.mode, image.size, hashlib.blake2b(image.tobytes()).digest()
+
+
+@pytest.fixture(scope="package", autouse=True)
+def _same_pages_once() -> Iterator[None]:
+    """Many tests upload the same few scans. What only depends on a page's pixels is worked out
+    once per page: its WebP files, and how much is written in an area. Both have unit tests,
+    which run without this."""
+    prepare = page_images.prepare
+    written_ink = blanks.written_ink
+    prepared: dict[object, RenderedPage] = {}
+    measured: dict[object, float] = {}
+
+    def prepare_once(image: Image.Image) -> RenderedPage:
+        key: object = _content(image)
+        if key not in prepared:
+            prepared[key] = prepare(image)
+        return prepared[key]
+
+    def measure_once(
+        page: Image.Image, area: Rect, masks: Sequence[Rect], margin: int, dpi: int
+    ) -> float:
+        key: object = (_content(page), area, tuple(masks), margin, dpi)
+        if key not in measured:
+            measured[key] = written_ink(page, area, masks, margin, dpi)
+        return measured[key]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(page_images, "prepare", prepare_once)
+        patch.setattr(blanks, "written_ink", measure_once)
+        yield
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 /**
- * Links that open TRACE's data folder in Finder, Explorer or the file manager, and the one that
- * updates TRACE. A page can't do that itself: a small helper on the computer answers trace://
+ * Links that open TRACE's data folder in Finder, Explorer or the file manager, move it, or update
+ * TRACE. A page can't do that itself: a small helper on the computer answers trace://
  * links (launcher/ in the project), and only these.
  */
 import type { DataFolder } from "@/api/health";
@@ -22,4 +22,9 @@ export function folderLink(folder: DataFolder, examCode?: string): string {
 /** Starts the update TRACE has been asked for (`requestUpdate`); it names no version. */
 export function updateLink(folder: DataFolder): string {
     return `trace://update/${folder.key}`;
+}
+
+/** Moves the data folder; the computer asks for the new one. Only in a release (`can_update`). */
+export function moveLink(folder: DataFolder): string {
+    return `trace://move/${folder.key}`;
 }

@@ -2044,7 +2044,9 @@
             "windows": "Doppelklicke auf start.bat. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
             "linux": "Führe ./start.sh in einem Terminal aus. Das richtet den Knopf ein und startet TRACE neu, falls nötig; deine Daten bleiben.",
             "reload": "Lade diese Seite neu."
-        }
+        },
+        "move": "Verschieben …",
+        "moveHint": "Fragt in einem Fenster auf deinem Computer nach dem neuen Ordner, verschiebt alles dorthin und startet TRACE wieder."
     },
     "updates": {
         "title": "Version",
@@ -2069,6 +2071,34 @@
         "running": "Ein Fenster auf deinem Computer zeigt, wie weit es ist. Diese Seite lädt sich selbst neu, sobald TRACE bereit ist, meist nach ein paar Minuten.",
         "noWindow": "Kein Fenster? Erlaube dem Browser, TRACE zu öffnen, und",
         "again": "starte es nochmals",
-        "done": "TRACE wurde auf Version {version} aktualisiert"
+        "done": "TRACE wurde auf Version {version} aktualisiert",
+        "license": "Freie Software unter der Lizenz AGPL-3.0.",
+        "source": "Quellcode"
+    },
+    "firstSteps": {
+        "title": "Erste Schritte",
+        "state": {
+            "done": "erledigt",
+            "busy": "läuft",
+            "open": "offen"
+        },
+        "folder": {
+            "title": "Ordner für deine Prüfungen",
+            "open": "Der Ordner funktioniert, aber der Knopf, der ihn öffnet, ist noch nicht eingerichtet.",
+            "button": "Einrichten"
+        },
+        "ai": {
+            "title": "Claude",
+            "done": "Bereit zum Bewerten.",
+            "fake": "Ein Testgrader steht für Claude ein, zum Ausprobieren.",
+            "downloading": "Claude Code wird heruntergeladen: {progress}",
+            "login": "Melde dich mit deinem Claude-Konto an, damit es bewerten kann.",
+            "problem": "Claude kann noch nicht bewerten.",
+            "button": "Einstellungen öffnen"
+        },
+        "class": {
+            "title": "Deine erste Klasse",
+            "text": "Füge die Liste der Lernenden ein. Danach legst du einen Kurs an und erstellst darin deine erste Prüfung."
+        }
     }
 }

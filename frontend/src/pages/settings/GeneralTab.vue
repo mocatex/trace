@@ -11,7 +11,7 @@ import SettingsSection from "@/components/SettingsSection.vue";
 import VersionSection from "@/components/VersionSection.vue";
 import { useCopy } from "@/composables/useCopy";
 import { dateStyle } from "@/composables/useFormat";
-import { folderLink, thisComputer } from "@/dataFolder";
+import { folderLink, moveLink, thisComputer } from "@/dataFolder";
 import { formatDate, todayIso, type DateStyle } from "@/format";
 
 const { t, locale } = useI18n();
@@ -116,6 +116,18 @@ const CHOICE_UI = { item: "min-w-32 flex-1 sm:flex-none" } as const;
                     external
                     :label="t('dataFolder.show', { app: t(`dataFolder.app.${folder.system}`) })"
                 />
+                <UTooltip v-if="folder.can_update" :text="t('dataFolder.moveHint')">
+                    <UButton
+                        icon="i-lucide-folder-input"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        :href="moveLink(folder)"
+                        external
+                        :label="t('dataFolder.move')"
+                        data-move-folder
+                    />
+                </UTooltip>
             </div>
             <div v-else class="flex flex-col gap-1.5 text-sm text-muted" data-folder-setup>
                 <p>{{ t("dataFolder.setup") }}</p>

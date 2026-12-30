@@ -110,5 +110,15 @@ function showUpdate(): void {
             </div>
         </template>
         <p v-else class="text-sm text-muted" data-from-code>{{ t("updates.fromCode") }}</p>
+        <p class="text-sm text-muted">
+            {{ t("updates.license") }}
+            <ULink
+                href="https://github.com/mocatex/trace"
+                target="_blank"
+                class="text-default underline"
+                data-source
+                >{{ t("updates.source") }}</ULink
+            >
+        </p>
     </SettingsSection>
 </template>

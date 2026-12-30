@@ -71,7 +71,7 @@ COPY --chown=trace:trace CHANGELOG.md /app/
 # Empty unless a release is built (.github/workflows/release.yml, scripts/try-release.sh).
 ARG TRACE_VERSION=
 ENV TRACE_VERSION=${TRACE_VERSION}
-COPY --chown=trace:trace release/ start.command start.bat start.sh /app/install/
+COPY --chown=trace:trace LICENSE release/ start.command start.bat start.sh /app/install/
 COPY --chown=trace:trace launcher/ /app/install/launcher/
 RUN sed -i "s/@VERSION@/${TRACE_VERSION}/" /app/install/compose.yaml
 
