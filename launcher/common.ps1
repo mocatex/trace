@@ -1,4 +1,4 @@
-﻿# Used by start.ps1 and update.ps1; not a program of its own. Expects TRACE's folder as the
+﻿# Used by start.ps1, update.ps1 and move.ps1; not a program of its own. Expects TRACE's folder as the
 # current one. Saved as UTF-8 with a BOM: without it, Windows PowerShell misreads the umlauts.
 
 # A setting from .env, or $null if it isn't set there.
@@ -15,3 +15,30 @@ function Text([string]$English, [string]$German_) { if ($german) { $German_ } el
 function Say([string]$English, [string]$German_) { Write-Host ""; Write-Host (Text $English $German_) }
 function Fail([string]$English, [string]$German_) { Say $English $German_; exit 1 }
 function Test-Image([string]$Image) { docker image inspect $Image *> $null; $LASTEXITCODE -eq 0 }
+
+$default = Join-Path $env:USERPROFILE "TRACE-data"
+
+# Writes the data folder into .env; the other settings stay.
+function Save-DataPath([string]$Folder) {
+    $lines = @()
+    if (Test-Path -LiteralPath ".env") {
+        $lines = @(Get-Content -LiteralPath ".env" -Encoding UTF8 | Where-Object { $_ -notmatch '^TRACE_DATA_PATH=' })
+    }
+    # In single quotes, as a backslash means something else in double ones.
+    $lines += "TRACE_DATA_PATH='$Folder'"
+    $utf8 = New-Object System.Text.UTF8Encoding($false) # without a BOM
+    [System.IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath ".env"), (($lines -join "`n") + "`n"), $utf8)
+}
+
+# Exams belong on this computer only, and a syncing program can damage the database.
+function Test-Cloud([string]$Folder) { $Folder -match 'OneDrive|Dropbox|Google Drive|iCloud' }
+
+# The folder to use for a chosen one. Not between other files: a folder that has some gets one
+# of TRACE's own in it.
+function Get-OwnFolder([string]$Folder) {
+    if ((Test-Path -LiteralPath $Folder) -and -not (Test-Path -LiteralPath (Join-Path $Folder "db.sqlite")) -and
+        (Get-ChildItem -LiteralPath $Folder | Select-Object -First 1)) {
+        return Join-Path $Folder "TRACE-data"
+    }
+    $Folder
+}

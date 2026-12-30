@@ -10,7 +10,7 @@ In `backend/` (the first two lines run it without Docker, and so without Claude 
 uv sync                  # creates .venv with Python 3.14 and all dependencies
 uv run uvicorn trace_app.main:create_app --factory --reload --port 8001
 # -> http://127.0.0.1:8001/api/health, API docs at /api/docs
-uv run pytest            # tests
+uv run pytest -n auto    # tests, on all processor cores
 uv run ruff format .     # format
 uv run ruff check .      # lint
 uv run ty check          # type check (settings in ../ty.toml)
@@ -60,7 +60,8 @@ pnpm check:api           # check that src/api/schema.d.ts matches the backend
 Install once, in the project folder: `prek install`. The hooks are defined in `prek.toml`.
 
 - **Before each commit:** blocks student data (scans, images, databases, files over 500 KB) and secrets (`.env`, API keys, tokens), cleans up whitespace and line endings, then runs ruff, oxlint and oxfmt. When a hook fixes a file, the commit stops: check `git diff`, add the files and commit again.
-- **Before each push:** ty, pytest, the API types check, ESLint, the frontend build with vue-tsc, and Vitest, each only if its part of the code changed (about 10 seconds for everything).
+- **Before each push:** ty, pytest, the API types check, ESLint, the frontend build with vue-tsc, and Vitest, each only if its part of the code changed (the backend tests take 2 to 3 minutes, the rest is quick).
+- **For each pull request into `main`:** GitHub runs all checks and tests (`.github/workflows/tests.yml`). The result is shown at the bottom of the pull request.
 - **By hand:** `prek run --all-files` (commit hooks), `prek run --stage pre-push --all-files` (push hooks).
 
 ## Docker
@@ -71,12 +72,12 @@ To grade with Claude, set `TRACE_GRADER_BACKEND=cli` in `.env` and log in under 
 
 TRACE for real exams and the one for development can run at the same time:
 
-| | Real exams | Development |
-| --- | --- | --- |
-| Start | a downloaded release, or `./start.command` here to build it from the code | `docker compose -f compose.dev.yaml up --build` |
-| Address | <http://localhost:8723> (`TRACE_PORT` in `.env` changes it) | <http://localhost:5173>, backend on 8001 |
-| Container | `trace` | `trace-dev` |
-| Data | `~/TRACE-data`, or `TRACE_DATA_PATH` in `.env` | `data-dev/` |
+|           | Real exams                                                                | Development                                     |
+| --------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| Start     | a downloaded release, or `./start.command` here to build it from the code | `docker compose -f compose.dev.yaml up --build` |
+| Address   | <http://localhost:8723> (`TRACE_PORT` in `.env` changes it)               | <http://localhost:5173>, backend on 8001        |
+| Container | `trace`                                                                   | `trace-dev`                                     |
+| Data      | `~/TRACE-data`, or `TRACE_DATA_PATH` in `.env`                            | `data-dev/`                                     |
 
 For "Show in Finder" with the test data, run `./launcher/setup-link.sh data-dev` once. Podman works too (`podman compose`), but doesn't start TRACE again after a restart of the computer.
 
@@ -102,7 +103,9 @@ A release is what people download and start: a small ZIP with the start files, a
    git push origin v0.2.0
    ```
 
-GitHub then checks that tag, versions and changelog fit, runs all tests, builds the image and makes the release (`.github/workflows/release.yml`, under "Actions" on GitHub). If something fails, nothing is released: fix it, commit, and move the tag with `git tag -f v0.2.0 && git push -f origin v0.2.0`. Once people have a version, don't change it any more; make the next one.
+GitHub then checks that tag, versions and changelog fit, runs all tests while it builds the image, and makes the release only if both worked (`.github/workflows/release.yml`, under "Actions" on GitHub). If something fails, nobody gets the version: fix it, commit, and move the tag with `git tag -f v0.2.0 && git push -f origin v0.2.0`. Once people have a version, don't change it any more; make the next one.
+
+A new version should also go through the [setup checklist](setup-checklist.md) when the start scripts changed.
 
 ### Try a release without publishing it
 

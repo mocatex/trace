@@ -22,7 +22,7 @@ args = [
     "--ignore-case",
     '\.(pdf|png|jpe?g|tiff?|heic|webp|gif|bmp|db|sqlite3?)$',
 ]
-exclude = '^backend/tests/fixtures/' # made-up test exams only
+exclude = '^(backend/tests/fixtures|docs/images)/' # made-up exams only
 
 [[repos.hooks]]
 id = "check-added-large-files"
@@ -130,7 +130,7 @@ stages = ["pre-push"]
 [[repos.hooks]]
 id = "pytest"
 name = "pytest (backend tests)"
-entry = "uv run --directory backend pytest -q"
+entry = "uv run --directory backend pytest -q -n auto"
 language = "system"
 files = '^(backend/|Dockerfile$|mise\.toml$)'
 pass_filenames = false

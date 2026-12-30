@@ -11,6 +11,7 @@ import AppPage from "@/components/AppPage.vue";
 import ArchiveSwitch from "@/components/ArchiveSwitch.vue";
 import ClassNameModal from "@/components/ClassNameModal.vue";
 import CourseLinks from "@/components/CourseLinks.vue";
+import FirstSteps from "@/components/FirstSteps.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
@@ -44,6 +45,11 @@ const rows = computed<ClassSummary[]>(() => visible(classes.rows.value));
 const selection = useSelection(() => rows.value.map((c) => c.id));
 const selectedRows = computed<ClassSummary[]>(() =>
     rows.value.filter((c) => selection.selected.value.includes(c.id)),
+);
+
+/** A new TRACE: no class yet, not even an archived one. */
+const isNew = computed<boolean>(
+    () => classes.active.data.value?.length === 0 && classes.archived.data.value?.length === 0,
 );
 
 watch(tab, () => {
@@ -169,11 +175,17 @@ function newClass(): void {
     <AppPage>
         <PageHeader kind="class" :title="t('nav.classes')">
             <template #actions>
-                <UButton icon="i-lucide-plus" :label="t('classes.new')" @click="newClass" />
+                <UButton
+                    v-if="!isNew"
+                    icon="i-lucide-plus"
+                    :label="t('classes.new')"
+                    @click="newClass"
+                />
             </template>
         </PageHeader>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <FirstSteps v-if="isNew" @new-class="newClass" />
+        <div v-else class="flex flex-wrap items-center justify-between gap-3">
             <ArchiveSwitch
                 v-model="tab"
                 :active="count(classes.active.data.value)"
@@ -209,7 +221,7 @@ function newClass(): void {
             :actions="[{ label: t('common.retry'), onClick: () => void classes.reload() }]"
         />
         <SelectableTable
-            v-else
+            v-else-if="!isNew"
             :rows="rows"
             :columns="columns"
             :selection="selection"

@@ -1,0 +1,35 @@
+START TRACE
+
+You need:
+    - Docker Desktop: https://www.docker.com/products/docker-desktop/
+    - a Claude subscription (Pro or Max)
+
+1. Move this folder to where it can stay, e.g. your home folder.
+-> Not into OneDrive, iCloud or Dropbox.
+
+2. Start TRACE:
+    Mac:        double-click start.command
+    Windows:    double-click start.bat
+    Linux:      ./start.sh in a terminal
+
+    The first time, your computer warns you because the file comes from the internet:
+        Mac:        Close the message, open System Settings > Privacy & Security, click "Open Anyway" at the bottom, and start TRACE again.
+        Windows:    Click "More info", then "Run anyway".
+
+3. Choose where TRACE keeps your exams. TRACE then downloads itself; the first time, that takes a few minutes. At the end, TRACE opens in your browser.
+
+4. In TRACE, log in with your Claude account under Settings > AI.
+
+Later: TRACE starts by itself together with Docker Desktop: http://localhost:8723
+If it isn't there, start it again as in step 2.
+
+TRACE tells you about new versions at the bottom left. Just click "Update now"
+-> your exams stay where they are.
+
+Grading overnight: plug your computer in, leave it open, and keep it from sleeping:
+    Mac:        System Settings > Battery > Options: turn on "Prevent automatic sleeping on power adapter when the display is off"
+    Windows:    Settings > System > Power: set sleep to "Never" when plugged in
+
+Moving your exams to another place: in TRACE under Settings > General > Data folder > "Move"
+
+TRACE is free software (license AGPL-3.0, see LICENSE): https://github.com/mocatex/trace

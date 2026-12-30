@@ -2044,7 +2044,9 @@
             "windows": "Double-click start.bat. It sets up the button and restarts TRACE if needed; your data stays.",
             "linux": "Run ./start.sh in a terminal. It sets up the button and restarts TRACE if needed; your data stays.",
             "reload": "Reload this page."
-        }
+        },
+        "move": "Move …",
+        "moveHint": "Asks for the new folder in a window on your computer, moves everything there and starts TRACE again."
     },
     "updates": {
         "title": "Version",
@@ -2069,6 +2071,34 @@
         "running": "A window on your computer shows how far it is. This page reloads by itself when TRACE is ready, usually after a few minutes.",
         "noWindow": "No window? Allow the browser to open TRACE, then",
         "again": "start it again",
-        "done": "TRACE was updated to version {version}"
+        "done": "TRACE was updated to version {version}",
+        "license": "Free software under the AGPL-3.0 license.",
+        "source": "Source code"
+    },
+    "firstSteps": {
+        "title": "Get started",
+        "state": {
+            "done": "done",
+            "busy": "in progress",
+            "open": "open"
+        },
+        "folder": {
+            "title": "Folder for your exams",
+            "open": "The folder works, but the button that opens it isn't set up yet.",
+            "button": "Set up"
+        },
+        "ai": {
+            "title": "Claude",
+            "done": "Ready to grade.",
+            "fake": "A fake grader stands in for Claude, to try things out.",
+            "downloading": "Claude Code is being downloaded: {progress}",
+            "login": "Log in with your Claude account, so it can grade.",
+            "problem": "Claude can't grade yet.",
+            "button": "Open settings"
+        },
+        "class": {
+            "title": "Your first class",
+            "text": "Paste the list of students. After that, add a course and create your first exam in it."
+        }
     }
 }

@@ -125,6 +125,10 @@ def test_a_link_opens_the_data_folder_or_an_exams_scans(computer: Computer, tmp_
         "trace://update/last",
         "trace://update/KEY",  # not a release
         "trace://update/KEY/0.9.0",
+        "trace://move",
+        "trace://move/last",
+        "trace://move/KEY",
+        "trace://move/KEY/tmp",
         "file:///etc",
         "",
     ],
@@ -179,7 +183,7 @@ def test_the_first_start_asks_for_the_folder_and_opens_trace(
     assert done.returncode == 0, done.stderr
     data: Path = computer.home / "TRACE-data"
     env: str = (project / ".env").read_text()
-    assert env == f"\nTRACE_DATA_PATH='{data}'\n"
+    assert env == f"TRACE_DATA_PATH='{data}'\n"
     assert (data / "launcher.json").exists()
     calls: str = computer.docker.read_text()
     assert "pull ghcr.io/mocatex/trace:0.1.0" in calls
@@ -326,3 +330,125 @@ def test_the_update_link_works_only_when_trace_asked_for_it(
     done = computer.run(Path(command.strip()))
     assert done.returncode == 0, done.stderr
     assert (installed / "compose.yaml").read_text() == compose("0.2.0")
+
+
+# ---- Moving the data folder ----
+
+
+def move(
+    computer: Computer, project: Path, to: Path, *, sure: bool = True, delete: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Runs move.sh as if the teacher chose `to`, agreed, and deleted the old folder or not."""
+    if sys.platform == "darwin":
+        buttons: list[str] = ["Move" if sure else "Cancel", "Delete it" if delete else "Keep it"]
+        computer.answers.write_text("\n".join([f"{to}/", *buttons]) + "\n")
+    typed: list[str] = [str(to), "yes" if sure else "", "yes" if delete else ""]
+    return computer.run(project / "launcher" / "move.sh", answers="\n".join(typed) + "\n")
+
+
+@pytest.fixture
+def exams(computer: Computer, installed: Path) -> Path:
+    """The data folder of `installed`, with something in it."""
+    data: Path = computer.home / "TRACE-data"
+    (data / "db.sqlite").write_text("exams")
+    (data / "scans" / "M319").mkdir(parents=True)
+    (data / "scans" / "M319" / "Müller.pdf").write_text("scan")
+    with (installed / ".env").open("a") as env:
+        env.write("TRACE_LOG_LEVEL=DEBUG\n")
+    return data
+
+
+@pytest.mark.parametrize("delete", [True, False])
+def test_the_data_folder_moves_with_everything_in_it(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path, delete: bool
+) -> None:
+    new: Path = tmp_path / "It's my school"
+    done = move(computer, installed, new, delete=delete)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (new / "db.sqlite").read_text() == "exams"
+    assert (new / "scans" / "M319" / "Müller.pdf").read_text() == "scan"
+    assert json.loads((new / "launcher.json").read_text())["path"] == str(new.resolve())
+    env: list[str] = (installed / ".env").read_text().splitlines()
+    assert env == ["TRACE_LOG_LEVEL=DEBUG", f'TRACE_DATA_PATH="{new.resolve()}"']
+    calls: list[str] = computer.docker.read_text().splitlines()
+    assert calls.index("compose stop") < calls.index("compose up -d --no-build")
+    assert exams.exists() is not delete
+
+
+def test_a_folder_moved_by_hand_is_used_as_it_is(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path
+) -> None:
+    new: Path = tmp_path / "moved"
+    exams.rename(new)
+    if sys.platform == "darwin":
+        computer.answers.write_text(f"{new}/\nUse it\n")
+    done = computer.run(installed / "launcher" / "move.sh", answers=f"{new}\nyes\n")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"TRACE_DATA_PATH='{new.resolve()}'" in (installed / ".env").read_text()
+    assert (new / "db.sqlite").read_text() == "exams"
+
+
+@pytest.mark.parametrize("to", ["cancelled", "same", "inside", "cloud", "used"])
+def test_a_move_that_cant_be_done_changes_nothing(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path, to: str
+) -> None:
+    used: Path = tmp_path / "used"
+    (used / "TRACE-data").mkdir(parents=True)
+    (used / "TRACE-data" / "notes.txt").touch()
+    chosen: dict[str, Path] = {
+        "cancelled": tmp_path / "new",
+        "same": exams,
+        "inside": exams / "new",
+        "cloud": tmp_path / "Dropbox" / "new",
+        "used": used,
+    }
+    env: str = (installed / ".env").read_text()
+    done = move(computer, installed, chosen[to], sure=to != "cancelled")
+    assert done.returncode == 1
+    assert "Nothing has changed" in done.stderr
+    assert (installed / ".env").read_text() == env
+    assert "compose stop" not in computer.docker.read_text()
+    assert to == "same" or to == "used" or not chosen[to].exists()
+
+
+def test_a_failed_copy_leaves_the_exams_where_they_were(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path
+) -> None:
+    computer.program("diff", "exit 1")
+    env: str = (installed / ".env").read_text()
+    done = move(computer, installed, tmp_path / "new", delete=True)
+    assert done.returncode == 1
+    assert "stay where they were" in done.stderr
+    assert (installed / ".env").read_text() == env
+    assert (exams / "db.sqlite").exists()
+    assert not (tmp_path / "new").exists()
+    assert "compose start" in computer.docker.read_text()
+
+
+def test_if_trace_cant_start_with_the_new_folder_it_uses_the_old_one(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path
+) -> None:
+    failed: Path = tmp_path / "failed"  # the first start fails, e.g. a disk Docker can't see
+    computer.program(
+        "docker",
+        f'[ "$2" = up ] && [ ! -e "{failed}" ] && touch "{failed}" && exit 1\n'
+        + computer.docker_script(),
+    )
+    done = move(computer, installed, tmp_path / "new", delete=True)
+    assert done.returncode == 1
+    assert "uses the old one again" in done.stderr
+    assert f"TRACE_DATA_PATH='{exams.resolve()}'" in (installed / ".env").read_text()
+    assert (exams / "db.sqlite").exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Linux opens one of many terminals")
+def test_the_move_link_opens_the_script_in_a_window(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path
+) -> None:
+    computer.program("open", f'echo "$3" > "{computer.opened}"')
+    key = str(json.loads((exams / "launcher.json").read_text())["key"])
+    command: str | None = computer.open_link(f"trace://move/{key}")
+    assert command is not None
+    computer.answers.write_text(f"{tmp_path / 'new'}\nMove\nKeep it\n")
+    assert computer.run(Path(command.strip())).returncode == 0
+    assert (tmp_path / "new" / "db.sqlite").exists()

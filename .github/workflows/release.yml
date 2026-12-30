@@ -14,42 +14,29 @@ env:
     IMAGE: ghcr.io/mocatex/trace
 
 jobs:
-    test:
+    version:
+        name: The tag, the version numbers and the changelog fit
         runs-on: ubuntu-latest
-        timeout-minutes: 60
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-
-            - name: The tag, the version numbers and the changelog fit
-              working-directory: backend
+            - working-directory: backend
               run: uv run --no-dev python -m trace_app.release_notes "$GITHUB_REF_NAME"
 
-            - name: Backend
-              working-directory: backend
-              run: |
-                  uv sync --frozen
-                  uv run ruff check .
-                  uv run ruff format --check .
-                  uv run --directory .. --project backend ty check
-                  uv run --with pytest-xdist pytest -q -n auto
+    tests:
+        needs: version
+        uses: ./.github/workflows/tests.yml
 
-            - name: Frontend
-              working-directory: frontend
-              run: |
-                  pnpm install --frozen-lockfile
-                  pnpm build
-                  pnpm lint
-                  pnpm check:api
-                  pnpm test
-
-    release:
-        needs: test
+    # Built while the tests run. Nobody gets it before the release page exists: TRACE and the ZIP
+    # only know versions from there.
+    image:
+        needs: version
         runs-on: ubuntu-latest
         timeout-minutes: 60
         permissions:
-            contents: write # the release page
-            packages: write # the image
+            contents: read
+            packages: write
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
@@ -77,6 +64,17 @@ jobs:
                       org.opencontainers.image.source=https://github.com/${{ github.repository }}
                       org.opencontainers.image.version=${{ env.VERSION }}
 
+    release:
+        needs: [tests, image]
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write # the release page
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+            - name: Version
+              run: echo "VERSION=${GITHUB_REF_NAME#v}" >>"$GITHUB_ENV"
             - name: Make the release page with the ZIP
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
