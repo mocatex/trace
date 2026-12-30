@@ -13,8 +13,10 @@ import CourseLinks from "@/components/CourseLinks.vue";
 import ModuleModal from "@/components/ModuleModal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import SelectionButtons from "@/components/SelectionButtons.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
 import { useArchiving } from "@/composables/useArchiving";
+import { useRowActions } from "@/composables/useRowActions";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
@@ -25,6 +27,7 @@ const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
+const { archiveItem, deleteItem } = useRowActions();
 
 /** The active modules (default) or the archived ones; both loaded for the switch's counts. */
 const modules = useArchivableList(fetchModules);
@@ -125,31 +128,14 @@ function actions(selected: ModuleSummary[]): DropdownMenuItem[][] {
                 onSelect: () => void openModuleModal(first),
             },
         ],
+        [archiveItem({ n, archived, run: () => setArchived(selected, !archived) })],
         [
-            archived
-                ? {
-                      label: one ? t("common.unarchive") : t("common.unarchiveN", { n }),
-                      icon: "i-lucide-archive-restore",
-                      onSelect: () => void setArchived(selected, false),
-                  }
-                : {
-                      label: one ? t("common.archive") : t("common.archiveN", { n }),
-                      icon: "i-lucide-archive",
-                      onSelect: () => void setArchived(selected, true),
-                  },
-        ],
-        [
-            {
-                label: inUse
-                    ? t("modules.inUse")
-                    : one
-                      ? t("common.delete")
-                      : t("common.deleteN", { n }),
-                icon: "i-lucide-trash-2",
-                color: "error",
+            deleteItem({
+                n,
+                label: inUse ? t("modules.inUse") : undefined,
                 disabled: inUse,
-                onSelect: () => void remove(selected),
-            },
+                run: () => remove(selected),
+            }),
         ],
     ];
 }
@@ -173,26 +159,12 @@ function newModule(): void {
                 :active="count(modules.active.data.value)"
                 :archived="count(modules.archived.data.value)"
             />
-            <div v-if="selectedRows.length > 0" class="flex flex-wrap gap-2">
-                <UButton
-                    :icon="tab === 'active' ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
-                    color="neutral"
-                    variant="outline"
-                    :label="
-                        t(tab === 'active' ? 'common.archiveN' : 'common.unarchiveN', {
-                            n: selectedRows.length,
-                        })
-                    "
-                    @click="setArchived(selectedRows, tab === 'active')"
-                />
-                <UButton
-                    icon="i-lucide-trash-2"
-                    color="error"
-                    variant="outline"
-                    :label="t('common.deleteN', { n: selectedRows.length })"
-                    @click="remove(selectedRows)"
-                />
-            </div>
+            <SelectionButtons
+                :n="selectedRows.length"
+                :archived="tab === 'archived'"
+                @archive="setArchived(selectedRows, tab === 'active')"
+                @delete="remove(selectedRows)"
+            />
         </div>
 
         <UAlert

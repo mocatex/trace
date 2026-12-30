@@ -13,24 +13,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/.."
 . "$here/common.sh"
 
-# The chosen folder, or nothing when cancelled.
-choose_folder() {
-    question=$(text "Where should your exams go?" "Wohin sollen deine Prüfungen?")
-    if $mac; then
-        osascript -e 'on run argv' -e 'POSIX path of (choose folder with prompt (item 1 of argv))' \
-            -e 'end run' "$question" || true
-    else
-        printf '\n%s ' "$question" >&2
-        read -r answer || true
-        case $answer in
-            "~/"*) answer=$HOME/${answer#"~/"} ;;
-            "" | /*) ;;
-            *) answer=$HOME/$answer ;;
-        esac
-        printf '%s' "$answer"
-    fi
-}
-
 # agrees <question> <button for yes> <button for no>: whether the answer is yes; no is suggested.
 agrees() {
     if $mac; then
@@ -59,8 +41,7 @@ old=${old:-$HOME/TRACE-data}
 
 # ---- 1. The new folder ----
 
-new=$(choose_folder)
-new=${new%/}
+new=$(choose_folder "$(text "Where should your exams go?" "Wohin sollen deine Prüfungen?")")
 [ -n "$new" ] || unchanged "No folder chosen." "Kein Ordner gewählt."
 in_cloud "$new" && unchanged "This folder is synced to the cloud, but exams must stay on this computer." \
     "Dieser Ordner wird mit der Cloud synchronisiert, Prüfungen müssen aber auf diesem Computer bleiben."
@@ -92,7 +73,7 @@ Neu: $new
 Alt: $old")" "$(text "Use it" "Verwenden")" "$(text Cancel Abbrechen)" || unchanged "Cancelled." "Abgebrochen."
 else
     [ -d "$old" ] || unchanged "TRACE's data folder wasn't found: $old" "Der Datenordner von TRACE wurde nicht gefunden: $old"
-    [ -z "$(ls "$new")" ] || unchanged "There are other files in this folder: $new" "In diesem Ordner sind andere Dateien: $new"
+    ! has_files "$new" || unchanged "There are other files in this folder: $new" "In diesem Ordner sind andere Dateien: $new"
     agrees "$(text "Move all exams? TRACE stops meanwhile and then starts again.
 
 From: $old
@@ -122,7 +103,9 @@ fi
 save_data_path "$new"
 if ! sh launcher/start.sh; then
     save_data_path "$old"
-    sh launcher/start.sh || true
+    if sh launcher/start.sh && $copy; then
+        rm -rf "$new" # or it would be taken for the current data later
+    fi
     fail "TRACE couldn't start with the new folder, so it uses the old one again: $old" \
         "TRACE konnte mit dem neuen Ordner nicht starten und verwendet wieder den alten: $old"
 fi

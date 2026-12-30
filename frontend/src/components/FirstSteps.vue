@@ -64,7 +64,7 @@ const ICONS: Record<State, { name: string; class: string }> = {
 };
 
 async function check(): Promise<void> {
-    health.value = await fetchHealth();
+    health.value = (await fetchHealth()) ?? health.value; // unreachable for a moment: keep the last
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;

@@ -36,8 +36,8 @@ class UpdatesOut(BaseModel):
     check_failed: bool
     newer: list[NotesOut]
     """The versions after this one, the newest first."""
-    history: list[NotesOut]
-    """What's new in this version and the ones before it."""
+    news: list[NotesOut]
+    """What's new since the version this TRACE was updated from, the newest first."""
     can_update: bool
     """The computer can answer the trace://update link."""
 
@@ -90,7 +90,7 @@ def _out(session: Session, settings: Settings, data_dir: DataDir) -> UpdatesOut:
         checked_at=found.checked_at if found is not None else None,
         check_failed=found is not None and found.failed,
         newer=_notes(updates.newer_versions(session)) if settings.updates_url is not None else [],
-        history=_notes(updates.history(settings.changelog)),
+        news=_notes(updates.news(session, settings.changelog)),
         can_update=folder is not None and folder.can_update,
     )
 

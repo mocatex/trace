@@ -14,9 +14,12 @@ import CourseLinks from "@/components/CourseLinks.vue";
 import FirstSteps from "@/components/FirstSteps.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import SelectionButtons from "@/components/SelectionButtons.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
 import { useArchiving } from "@/composables/useArchiving";
+import { useClassContents } from "@/composables/useClassContents";
 import { useFormat } from "@/composables/useFormat";
+import { useRowActions } from "@/composables/useRowActions";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
@@ -28,6 +31,8 @@ const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
+const classContents = useClassContents();
+const { archiveItem, deleteItem } = useRowActions();
 
 /** The active classes (default) or the archived ones; both loaded for the switch's counts. */
 const classes = useArchivableList(fetchClasses);
@@ -90,12 +95,12 @@ function setArchived(selected: ClassSummary[], archived: boolean): Promise<void>
 
 /** "INF23a (22 students, 3 courses, 5 exams)" */
 function withContents(c: ClassSummary): string {
-    const contents: string[] = [
-        t("trash.students", { n: c.student_count }, c.student_count),
-        t("trash.courses", { n: c.course_count }, c.course_count),
-        t("trash.exams", { n: c.exam_count }, c.exam_count),
-    ];
-    return `${c.name} (${contents.join(", ")})`;
+    const contents: string = classContents({
+        students: c.student_count,
+        courses: c.course_count,
+        exams: c.exam_count,
+    });
+    return `${c.name} (${contents})`;
 }
 
 /** To the trash, archived classes too: confirm, hide, then delete after the 10-second Undo. */
@@ -142,27 +147,8 @@ function actions(selected: ClassSummary[]): DropdownMenuItem[][] {
                 onSelect: () => void openNameModal(first),
             },
         ],
-        [
-            archived
-                ? {
-                      label: one ? t("common.unarchive") : t("common.unarchiveN", { n }),
-                      icon: "i-lucide-archive-restore",
-                      onSelect: () => void setArchived(selected, false),
-                  }
-                : {
-                      label: one ? t("common.archive") : t("common.archiveN", { n }),
-                      icon: "i-lucide-archive",
-                      onSelect: () => void setArchived(selected, true),
-                  },
-        ],
-        [
-            {
-                label: one ? t("common.delete") : t("common.deleteN", { n }),
-                icon: "i-lucide-trash-2",
-                color: "error",
-                onSelect: () => void remove(selected),
-            },
-        ],
+        [archiveItem({ n, archived, run: () => setArchived(selected, !archived) })],
+        [deleteItem({ n, run: () => remove(selected) })],
     ];
 }
 
@@ -191,26 +177,12 @@ function newClass(): void {
                 :active="count(classes.active.data.value)"
                 :archived="count(classes.archived.data.value)"
             />
-            <div v-if="selectedRows.length > 0" class="flex flex-wrap gap-2">
-                <UButton
-                    :icon="tab === 'active' ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
-                    color="neutral"
-                    variant="outline"
-                    :label="
-                        t(tab === 'active' ? 'common.archiveN' : 'common.unarchiveN', {
-                            n: selectedRows.length,
-                        })
-                    "
-                    @click="setArchived(selectedRows, tab === 'active')"
-                />
-                <UButton
-                    icon="i-lucide-trash-2"
-                    color="error"
-                    variant="outline"
-                    :label="t('common.deleteN', { n: selectedRows.length })"
-                    @click="remove(selectedRows)"
-                />
-            </div>
+            <SelectionButtons
+                :n="selectedRows.length"
+                :archived="tab === 'archived'"
+                @archive="setArchived(selectedRows, tab === 'active')"
+                @delete="remove(selectedRows)"
+            />
         </div>
 
         <UAlert

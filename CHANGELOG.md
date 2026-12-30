@@ -10,6 +10,9 @@ update, and under Settings > General. The heading is only the version's number.
 - **Move your data folder:** under Settings > General. TRACE copies everything, checks it, and only then offers to delete the old folder.
 - **Get started:** a new TRACE shows what's left to set up: the folder, Claude and your first class.
 - TRACE is now free software under the AGPL-3.0 license.
+- **What's new** shows only what changed since the version you had before.
+- **Safer:** if your exam folder isn't where it was, TRACE asks for it instead of starting empty. It also refuses Desktop and Documents if your Mac syncs them to iCloud.
+- **Tidier:** the trash, the version under Settings, and buttons to archive or delete several exams at once.
 - The guide in the download is now in English: `START-HERE.txt`.
 
 ## 0.1.1

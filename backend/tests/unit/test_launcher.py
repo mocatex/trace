@@ -228,6 +228,45 @@ def test_a_synced_folder_is_refused(computer: Computer, tmp_path: Path) -> None:
     assert not (tmp_path / "OneDrive").exists()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="iCloud")
+@pytest.mark.parametrize("synced", [True, False])
+def test_documents_is_refused_if_icloud_syncs_it(
+    computer: Computer, tmp_path: Path, synced: bool
+) -> None:
+    project: Path = copy_of_trace(tmp_path)
+    exams: Path = computer.home / "Documents" / "exams"
+    computer.answers.write_text(f"Choose another folder\n{exams}/\n")
+    computer.program("defaults", f'[ "$3" = FXICloudDriveDocuments ] && echo {int(synced)}')
+    done = computer.run(project / "launcher" / "start.sh")
+    assert ("synced to the cloud" in done.stdout) is synced
+    assert exams.exists() is not synced
+
+
+def test_if_the_exams_arent_there_trace_asks_instead_of_starting_empty(
+    computer: Computer, tmp_path: Path
+) -> None:
+    project: Path = copy_of_trace(tmp_path)
+    env: Path = project / ".env"
+    gone: Path = tmp_path / "exams"
+    env.write_text(f"TRACE_DATA_PATH='{gone}'\n")
+
+    def start_with(choice: Path) -> subprocess.CompletedProcess[str]:
+        computer.answers.write_text(f"{choice}/\n")
+        return computer.run(project / "launcher" / "start.sh", answers=f"{choice}\n")
+
+    moved: Path = tmp_path / "moved"
+    moved.mkdir()
+    done = start_with(moved)  # no exams in it
+    assert done.returncode == 1
+    assert "your exams weren't found" in done.stderr
+    assert not gone.exists()
+    assert "compose up" not in computer.docker.read_text()
+
+    (moved / "db.sqlite").touch()
+    assert start_with(moved).returncode == 0
+    assert env.read_text() == f"TRACE_DATA_PATH='{moved}'\n"
+
+
 def test_in_the_project_folder_trace_is_built(computer: Computer, tmp_path: Path) -> None:
     project: Path = copy_of_trace(tmp_path)
     (project / "Dockerfile").touch()
@@ -439,6 +478,19 @@ def test_if_trace_cant_start_with_the_new_folder_it_uses_the_old_one(
     assert "uses the old one again" in done.stderr
     assert f"TRACE_DATA_PATH='{exams.resolve()}'" in (installed / ".env").read_text()
     assert (exams / "db.sqlite").exists()
+    assert not (tmp_path / "new").exists()  # or it would be taken for the current data later
+
+
+def test_hidden_files_in_the_new_folder_survive_a_failed_copy(
+    computer: Computer, installed: Path, exams: Path, tmp_path: Path
+) -> None:
+    computer.program("diff", "exit 1")
+    chosen: Path = tmp_path / "chosen"
+    chosen.mkdir()
+    (chosen / ".hidden").touch()
+    assert move(computer, installed, chosen).returncode == 1
+    assert (chosen / ".hidden").exists()
+    assert not (chosen / "TRACE-data").exists()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Linux opens one of many terminals")

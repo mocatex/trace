@@ -36,6 +36,20 @@ if (-not (Test-Docker)) {
 # ---- 2. The data folder ----
 
 $data = Get-EnvValue "TRACE_DATA_PATH"
+if ($data -and -not (Test-Path -LiteralPath $data)) { # never start with an empty one instead
+    $found = Select-Folder (Text "Your exams weren't found: $data. If you moved the folder, choose it:" `
+        "Deine Prüfungen wurden nicht gefunden: $data. Falls du den Ordner verschoben hast, wähle ihn:")
+    if (-not $found -or -not (Test-Path -LiteralPath (Join-Path $found "db.sqlite"))) {
+        Fail "TRACE wasn't started, as your exams weren't found: $data. Connect their drive or put the folder back, then start TRACE again." `
+            "TRACE wurde nicht gestartet, weil deine Prüfungen nicht gefunden wurden: $data. Schliesse ihr Laufwerk an oder lege den Ordner zurück und starte TRACE dann nochmals."
+    }
+    if (Test-Cloud $found) {
+        Fail "This folder is synced to the cloud, but exams must stay on this computer. Move it to another place, then start TRACE again." `
+            "Dieser Ordner wird mit der Cloud synchronisiert, Prüfungen müssen aber auf diesem Computer bleiben. Verschiebe ihn an einen anderen Ort und starte TRACE dann nochmals."
+    }
+    $data = $found
+    Save-DataPath $data
+}
 if (-not $data -and (Test-Path -LiteralPath $default)) { $data = $default }
 if (-not $data) {
     $question = Text "Where should TRACE keep your exams (scans, grades, reports)?`n`nYes: in the folder TRACE-data in your user folder (suggested)`nNo: choose another folder" `
@@ -44,9 +58,8 @@ if (-not $data) {
         $answer = [System.Windows.Forms.MessageBox]::Show($question, "TRACE", "YesNoCancel", "Question")
         if ($answer -eq "Yes") { $data = $default }
         elseif ($answer -eq "No") {
-            $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-            if ($dialog.ShowDialog() -ne "OK") { continue }
-            $data = $dialog.SelectedPath
+            $data = Select-Folder (Text "The folder for your exams" "Der Ordner für deine Prüfungen")
+            if (-not $data) { continue }
         }
         else { Fail "No folder chosen, so TRACE wasn't started." "Kein Ordner gewählt, TRACE wurde nicht gestartet." }
         if (Test-Cloud $data) {

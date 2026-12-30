@@ -34,11 +34,18 @@ function Save-DataPath([string]$Folder) {
 function Test-Cloud([string]$Folder) { $Folder -match 'OneDrive|Dropbox|Google Drive|iCloud' }
 
 # The folder to use for a chosen one. Not between other files: a folder that has some gets one
-# of TRACE's own in it.
+# of TRACE's own in it. Hidden files count too.
 function Get-OwnFolder([string]$Folder) {
     if ((Test-Path -LiteralPath $Folder) -and -not (Test-Path -LiteralPath (Join-Path $Folder "db.sqlite")) -and
-        (Get-ChildItem -LiteralPath $Folder | Select-Object -First 1)) {
+        (Get-ChildItem -LiteralPath $Folder -Force | Select-Object -First 1)) {
         return Join-Path $Folder "TRACE-data"
     }
     $Folder
+}
+
+# The chosen folder, or $null when cancelled. Needs System.Windows.Forms.
+function Select-Folder([string]$Question) {
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dialog.Description = $Question
+    if ($dialog.ShowDialog() -eq "OK") { $dialog.SelectedPath }
 }

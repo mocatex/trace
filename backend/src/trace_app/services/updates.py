@@ -35,6 +35,7 @@ logger: logging.Logger = logging.getLogger(name=__name__)
 
 CHOICE_KEY: Final[str] = "updates"
 FOUND_KEY: Final[str] = "updates.found"
+RUNNING_KEY: Final[str] = "updates.running"
 CHECK_EVERY: Final[timedelta] = timedelta(days=1)
 TIMEOUT_SECONDS: Final[float] = 10
 _LOOK_EVERY_SECONDS: Final[float] = 3600
@@ -62,6 +63,13 @@ class Found(BaseModel):
 
 class Choice(BaseModel):
     enabled: bool = True
+
+
+class Running(BaseModel):
+    """The version that runs with this data, and the one that ran before it."""
+
+    version: str
+    before: str | None = None
 
 
 class _GitHubRelease(BaseModel):
@@ -111,13 +119,28 @@ def newer_versions(session: Session) -> list[Notes]:
     return _newer(found.releases if found is not None else [], than=current())
 
 
-def history(changelog: Path) -> list[Notes]:
-    """What's new in this version and the ones before it."""
+def remember_version(session: Session) -> None:
+    """At every start, so `news` knows what this TRACE was updated from."""
+    row: Setting | None = _row(session, RUNNING_KEY)
+    before: str | None = _running(row).version if row is not None else None
+    if before != __version__:
+        running = Running(version=__version__, before=before)
+        _store(session, RUNNING_KEY, running.model_dump(mode="json"))
+        session.commit()
+
+
+def news(session: Session, changelog: Path) -> list[Notes]:
+    """What's new since the version that ran before this one, the newest first. Only this
+    version's if there was none, or a newer one."""
     try:
         text: str = changelog.read_text(encoding="utf-8")
     except OSError:
         return []
-    return [notes for notes in read_changelog(text) if notes.version <= current().released_as]
+    known: list[Notes] = [n for n in read_changelog(text) if n.version <= current().released_as]
+    row: Setting | None = _row(session, RUNNING_KEY)
+    before: str | None = _running(row).before if row is not None else None
+    since: Version | None = Version.parse(before) if before is not None else None
+    return [n for n in known if since is not None and n.version > since] or known[:1]
 
 
 # ---- Asking GitHub -----------------------------------------------------------------------
@@ -239,6 +262,13 @@ def _choice(row: Setting) -> Choice:
         return Choice.model_validate(row.value)
     except ValidationError:
         return Choice()
+
+
+def _running(row: Setting) -> Running:
+    try:
+        return Running.model_validate(row.value)
+    except ValidationError:
+        return Running(version=__version__)
 
 
 def _row(session: Session, key: str) -> Setting | None:

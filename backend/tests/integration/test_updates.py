@@ -75,8 +75,8 @@ def versions(notes: Json) -> list[str]:
 def test_all_newer_versions_are_shown_with_what_is_new(client: TestClient, github: GitHub) -> None:
     before: Json = client.get(URL).json()
     assert (before["checked_at"], before["newer"]) == (None, [])
-    assert versions(before["history"]) == ["0.2.0", "0.1.0"]
-    assert before["history"][0]["html"] == "<ul>\n<li><strong>Two</strong></li>\n</ul>\n"
+    assert versions(before["news"]) == ["0.2.0"]
+    assert before["news"][0]["html"] == "<ul>\n<li><strong>Two</strong></li>\n</ul>\n"
 
     github.releases(
         release("0.3.0", "- <script>x</script>"),
@@ -99,7 +99,21 @@ def test_a_test_version_is_offered_the_next_one(
     github.releases(release("0.2.0-rc.2", prerelease=True), release("0.2.0-rc.1", prerelease=True))
     found: Json = check(client)
     assert versions(found["newer"]) == ["0.2.0-rc.2"]
-    assert versions(found["history"]) == ["0.2.0", "0.1.0"]
+    assert versions(found["news"]) == ["0.2.0"]
+
+
+def test_the_news_are_everything_since_the_version_before(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def news_of(version: str) -> list[str]:
+        monkeypatch.setattr(updates, "__version__", version)
+        with TestClient(create_app(settings)) as client:
+            return versions(client.get(URL).json()["news"])
+
+    assert news_of("0.1.0") == ["0.1.0"]
+    assert news_of("9.0.0") == ["9.0.0", "0.2.0"]  # two versions at once
+    assert news_of("9.0.0") == ["9.0.0", "0.2.0"]  # still, after another start
+    assert news_of("0.2.0") == ["0.2.0"]  # back to an older one
 
 
 def test_without_internet_the_last_answer_stays(client: TestClient, github: GitHub) -> None:

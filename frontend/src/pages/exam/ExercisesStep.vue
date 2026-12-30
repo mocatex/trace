@@ -31,6 +31,7 @@ import SectionTitle from "@/components/SectionTitle.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
 import StatusCard, { type Tone } from "@/components/StatusCard.vue";
 import { useFormat } from "@/composables/useFormat";
+import { useRowActions } from "@/composables/useRowActions";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import {
@@ -59,6 +60,7 @@ const format = useFormat();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
+const { deleteItem } = useRowActions();
 const exam = useExamOfPage();
 
 /** Forms waiting to be removed (Undo still possible) are hidden. */
@@ -354,13 +356,11 @@ function actions(selected: ExerciseSummary[]): DropdownMenuItem[][] {
             },
         ],
         [
-            {
-                label: one ? t("common.delete") : t("common.deleteN", { n: selected.length }),
-                icon: "i-lucide-trash-2",
-                color: "error",
+            deleteItem({
+                n: selected.length,
                 disabled: !changeable.value,
-                onSelect: () => void removeExercises(selected),
-            },
+                run: () => removeExercises(selected),
+            }),
         ],
     ];
 }

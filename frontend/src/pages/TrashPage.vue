@@ -9,6 +9,7 @@ import AppPage from "@/components/AppPage.vue";
 import KindIcon from "@/components/KindIcon.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import { useClassContents } from "@/composables/useClassContents";
 import { useConfirm } from "@/composables/useConfirm";
 import { useFormat } from "@/composables/useFormat";
 import { useResource } from "@/composables/useResource";
@@ -20,6 +21,7 @@ const { t } = useI18n();
 const format = useFormat();
 const toast = useToast();
 const confirm = useConfirm();
+const classContents = useClassContents();
 
 const trash = useResource(fetchTrash);
 const rows = computed<TrashEntry[]>(() => trash.data.value ?? []);
@@ -34,16 +36,12 @@ const columns = computed<TableColumn<TrashEntry>[]>(() => [
     { id: "deleted", header: t("trash.deletedOn") },
 ]);
 
-/** What went along: "22 students, 3 courses, 5 exams", or "22 copies". */
+/** What went along: "22 students, 1 course", or "22 copies". */
 function contents(entry: TrashEntry): string {
     if (entry.kind === "exam") {
         return t("trash.copies", { n: entry.copies }, entry.copies);
     }
-    return [
-        t("trash.students", { n: entry.students }, entry.students),
-        t("trash.courses", { n: entry.courses }, entry.courses),
-        t("trash.exams", { n: entry.exams }, entry.exams),
-    ].join(", ");
+    return classContents(entry);
 }
 
 /** An exam comes back only into its class: once that is restored, or together with it. */
@@ -97,7 +95,8 @@ async function remove(selected: TrashEntry[]): Promise<void> {
     }
     const sure: boolean = await confirm({
         title: t("trash.confirmTitle", { n, name: selected[0]?.name ?? "" }, n),
-        description: t("trash.confirmText", { items: named.join("; ") }),
+        items: named,
+        description: t("trash.confirmText"),
         confirmLabel: t("trash.forGood"),
     });
     if (sure) {

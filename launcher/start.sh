@@ -3,7 +3,8 @@
 # start.ps1. It can run again at any time: a TRACE that runs already just opens in the browser.
 #
 # 1. Docker: starts Docker Desktop if needed.
-# 2. The data folder: asked for once, then kept in .env as TRACE_DATA_PATH.
+# 2. The data folder: asked for once, then kept in .env as TRACE_DATA_PATH. If it isn't there any
+#    more, TRACE asks where it is.
 # 3. The link that opens the data folder from TRACE's page (setup-link.sh).
 # 4. TRACE itself: downloaded if it isn't there yet, or built where its code is (the project
 #    folder); then opened in the browser. update.sh sets TRACE_NO_BROWSER, as a page is open.
@@ -62,7 +63,16 @@ ask() {
 }
 
 data=$(data_path .env)
-if [ -z "$data" ] && [ -d "$HOME/TRACE-data" ]; then
+if [ -n "$data" ] && [ ! -d "$data" ]; then # never start with an empty one instead
+    found=$(choose_folder "$(text "Your exams weren't found: $data. If you moved the folder, choose it:" \
+        "Deine Prüfungen wurden nicht gefunden: $data. Falls du den Ordner verschoben hast, wähle ihn:")")
+    [ -f "$found/db.sqlite" ] || fail "TRACE wasn't started, as your exams weren't found: $data. Connect their drive or put the folder back, then start TRACE again." \
+        "TRACE wurde nicht gestartet, weil deine Prüfungen nicht gefunden wurden: $data. Schliesse ihr Laufwerk an oder lege den Ordner zurück und starte TRACE dann nochmals."
+    ! in_cloud "$found" || fail "This folder is synced to the cloud, but exams must stay on this computer. Move it to another place, then start TRACE again." \
+        "Dieser Ordner wird mit der Cloud synchronisiert, Prüfungen müssen aber auf diesem Computer bleiben. Verschiebe ihn an einen anderen Ort und starte TRACE dann nochmals."
+    data=$found
+    save_data_path "$data"
+elif [ -z "$data" ] && [ -d "$HOME/TRACE-data" ]; then
     data=$HOME/TRACE-data # used before without choosing
 elif [ -z "$data" ]; then
     while :; do

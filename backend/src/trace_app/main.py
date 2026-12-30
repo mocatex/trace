@@ -111,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             updates.forget_request(data_dir)
             revision: str | None = upgrade_database(data_dir=data_dir)
             with session_factory() as session:
+                updates.remember_version(session)
                 name_stored_scans(session, data_dir)
                 removed: int = remove_unused_figure_files(session, data_dir)
                 leftovers: int = remove_unused_scan_files(session, data_dir)

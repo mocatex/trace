@@ -16,6 +16,7 @@ import SelectableTable from "@/components/SelectableTable.vue";
 import { useArchiving } from "@/composables/useArchiving";
 import { useCourseActions } from "@/composables/useCourseActions";
 import { useResource } from "@/composables/useResource";
+import { useRowActions } from "@/composables/useRowActions";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
 import { errorMessage } from "@/i18n";
@@ -30,6 +31,7 @@ const router = useRouter();
 const toast = useToast();
 const overlay = useOverlay();
 const undo = useUndo();
+const { deleteItem } = useRowActions();
 
 const module = useResource(() => fetchModule(props.id));
 const courses = useResource(() => fetchCoursesOfModule(props.id));
@@ -100,15 +102,7 @@ function actions(selected: Course[]): DropdownMenuItem[][] {
                 onSelect: () => void openCourseModal(first),
             },
         ],
-        [
-            {
-                label: one ? t("common.delete") : t("common.deleteN", { n }),
-                icon: "i-lucide-trash-2",
-                color: "error",
-                disabled: locked,
-                onSelect: () => void remove(selected),
-            },
-        ],
+        [deleteItem({ n, disabled: locked, run: () => remove(selected) })],
     ];
 }
 

@@ -36,7 +36,7 @@ function updates(changes: Partial<Updates> = {}): Updates {
         checked_at: "2026-12-30T08:00:00Z",
         check_failed: false,
         newer: NEWER,
-        history: [
+        news: [
             { version: "0.1.0", html: "<p>One</p>" },
             { version: "0.0.9", html: "<p>Before</p>" },
         ],
@@ -146,7 +146,7 @@ it("lets the teacher check now and switch the daily check off", async () => {
     await show(updates({ newer: [], checked_at: null }), VersionSection);
     vi.mocked(checkForUpdates).mockResolvedValue(updates());
     await click("[data-check-updates]");
-    expect(find("[data-show-update]")?.textContent).toContain("Update to 0.3.0");
+    expect(find("[data-checked]")?.textContent).toContain("TRACE 0.3.0 is available");
 
     vi.mocked(saveUpdateCheck).mockResolvedValue(updates({ enabled: false }));
     await click("[data-daily] button, button[data-daily]");

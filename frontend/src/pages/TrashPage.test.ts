@@ -99,7 +99,7 @@ describe("TrashPage", () => {
         await flushPromises();
         expect(dialog()?.textContent).toContain("Delete INF23a for good?");
         expect(dialog()?.textContent).toContain(
-            "INF23a: 22 students, 1 course, 2 exams, 1 exam deleted before (60 copies).",
+            "INF23a: 22 students, 1 course, 2 exams, 1 exam deleted before (60 copies)",
         );
         await press("Cancel");
         expect(deleteForGood).not.toHaveBeenCalled();
@@ -115,7 +115,8 @@ describe("TrashPage", () => {
         await wrapper.get("[data-empty]").trigger("click");
         await flushPromises();
         expect(dialog()?.textContent).toContain("Delete 7 items for good?");
-        expect(dialog()?.textContent).toContain("Test 5: 3 copies; and 2 more.");
+        const lines = [...(dialog()?.querySelectorAll("li") ?? [])].map((li) => li.textContent);
+        expect(lines.slice(-2)).toEqual(["Test 5: 3 copies", "and 2 more"]);
         await press("Delete for good");
         expect(deleteForGood).toHaveBeenCalledExactlyOnceWith([1, 2, 3, 4, 5, 6, 7]);
     });

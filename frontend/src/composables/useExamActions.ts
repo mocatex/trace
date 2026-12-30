@@ -7,6 +7,7 @@ import { deleteExams, examFileUrl, type Exam, type ExamSummary } from "@/api/exa
 import ExamFileModal from "@/components/ExamFileModal.vue";
 import ExamModal from "@/components/ExamModal.vue";
 import { useArchiving } from "@/composables/useArchiving";
+import { useRowActions } from "@/composables/useRowActions";
 import { useUndo } from "@/composables/useUndo";
 import { courseArchived } from "@/examState";
 import { paths } from "@/router/paths";
@@ -18,13 +19,15 @@ export interface ExamActions {
     openCopyModal: (source: ExamSummary) => Promise<void>;
     /** Import a TRACE exam file into `courseId`, or a course chosen in the dialog; opens it. */
     openExamFileModal: (courseId?: number) => Promise<void>;
+    /** Archive the exams, or unarchive them. */
+    setArchived: (exams: ExamSummary[], archived: boolean) => Promise<void>;
     /** Confirm, hide, then move to the trash after the 10-second Undo. Exams of an archived class
      * or module are read-only: say so, without asking first. */
     removeExams: (exams: ExamSummary[]) => Promise<void>;
     /** The menu for the selected exams: open it (and its course, unless the menu is on the
-     * course page) or what students contest, copy it (also from archived classes: that's how old exams are reused),
-     * then archive, unarchive and delete (not for exams of an archived class or module: they're
-     * read-only with it). */
+     * course page) or what students contest, copy it (also from archived classes: that's how old
+     * exams are reused), then archive, unarchive and delete (not for exams of an archived class or
+     * module: they're read-only with it). */
     menu: (selected: ExamSummary[], where: MenuPlace) => DropdownMenuItem[][];
 }
 
@@ -50,7 +53,12 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
     const toast = useToast();
     const overlay = useOverlay();
     const undo = useUndo();
-    const setArchived = useArchiving("exams", after);
+    const { archiveItem, deleteItem } = useRowActions();
+    const archiving = useArchiving("exams", after);
+
+    function setArchived(exams: ExamSummary[], archived: boolean): Promise<void> {
+        return archiving(ids(exams), archived);
+    }
 
     async function openExamModal(courseId?: number): Promise<void> {
         const modal = overlay.create(ExamModal, { destroyOnClose: true });
@@ -174,30 +182,16 @@ export function useExamActions(after: () => Promise<void>): ExamActions {
             open,
             copy,
             [
-                archived
-                    ? {
-                          label: one ? t("common.unarchive") : t("common.unarchiveN", { n }),
-                          icon: "i-lucide-archive-restore",
-                          onSelect: () => void setArchived(ids(selected), false),
-                      }
-                    : {
-                          label: one ? t("common.archive") : t("common.archiveN", { n }),
-                          icon: "i-lucide-archive",
-                          disabled: unchangeable,
-                          onSelect: () => void setArchived(ids(selected), true),
-                      },
+                archiveItem({
+                    n,
+                    archived,
+                    disabled: !archived && unchangeable,
+                    run: () => setArchived(selected, !archived),
+                }),
             ],
-            [
-                {
-                    label: one ? t("common.delete") : t("common.deleteN", { n }),
-                    icon: "i-lucide-trash-2",
-                    color: "error",
-                    disabled: unchangeable,
-                    onSelect: () => void removeExams(selected),
-                },
-            ],
+            [deleteItem({ n, disabled: unchangeable, run: () => removeExams(selected) })],
         ];
     }
 
-    return { openExamModal, openCopyModal, openExamFileModal, removeExams, menu };
+    return { openExamModal, openCopyModal, openExamFileModal, setArchived, removeExams, menu };
 }

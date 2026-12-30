@@ -254,8 +254,8 @@ def restore(session: Session, data_dir: DataDir, entry_ids: Sequence[int]) -> No
 
 def delete_for_good(session: Session, data_dir: DataDir, entry_ids: Sequence[int]) -> None:
     """All of them or none: the files and every row, the history included (a deleted exam
-    leaves one line in its class's). A class takes the
-    exams along that were deleted before it. Nothing can bring them back."""
+    leaves one line in its class's). A class takes the exams along that were deleted before it.
+    Nothing can bring them back."""
     entries: dict[int, TrashEntry] = {
         entry.id: entry for entry in get_all(session, model=TrashEntry, ids=entry_ids, what="trash")
     }

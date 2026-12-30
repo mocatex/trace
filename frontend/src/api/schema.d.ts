@@ -6354,8 +6354,8 @@ export interface components {
             check_failed: boolean;
             /** Newer */
             newer: components["schemas"]["NotesOut"][];
-            /** History */
-            history: components["schemas"]["NotesOut"][];
+            /** News */
+            news: components["schemas"]["NotesOut"][];
             /** Can Update */
             can_update: boolean;
         };

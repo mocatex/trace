@@ -2,7 +2,7 @@
 /**
  * A small grey (i) beside a heading or a field's label: its text shows on hover or keyboard
  * focus. For a short explanation (1–2 sentences) that helps now and then but needn't be on the
- * page all the time.
+ * page all the time. The slot goes below the text, e.g. for a link.
  */
 defineProps<{ text: string }>();
 
@@ -21,7 +21,10 @@ const TIP_UI = { content: "h-auto max-w-72 px-3 py-2" } as const;
             <UIcon name="i-lucide-info" class="size-3.5" />
         </button>
         <template #content>
-            <span class="text-xs leading-snug font-normal whitespace-normal">{{ text }}</span>
+            <span class="text-xs leading-snug font-normal whitespace-normal">
+                {{ text }}
+                <slot />
+            </span>
         </template>
     </UTooltip>
 </template>

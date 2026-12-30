@@ -5,6 +5,8 @@ import ConfirmModal from "@/components/ConfirmModal.vue";
 export interface ConfirmOptions {
     title: string;
     description: string;
+    /** What it is about, a line each, above the description. */
+    items?: string[];
     /** The label of the red button, e.g. "Remove 3 students". */
     confirmLabel: string;
     /** The label of the "no" button, if "Cancel" would be confusing. */

@@ -30,10 +30,9 @@ $old = $old.TrimEnd('\')
 
 # ---- 1. The new folder ----
 
-$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.Description = Text "Where should your exams go?" "Wohin sollen deine Prüfungen?"
-if ($dialog.ShowDialog() -ne "OK") { Exit-Unchanged "No folder chosen." "Kein Ordner gewählt." }
-$new = (Get-OwnFolder $dialog.SelectedPath).TrimEnd('\')
+$chosen = Select-Folder (Text "Where should your exams go?" "Wohin sollen deine Prüfungen?")
+if (-not $chosen) { Exit-Unchanged "No folder chosen." "Kein Ordner gewählt." }
+$new = (Get-OwnFolder $chosen).TrimEnd('\')
 if (Test-Cloud $new) {
     Exit-Unchanged "This folder is synced to the cloud, but exams must stay on this computer." `
         "Dieser Ordner wird mit der Cloud synchronisiert, Prüfungen müssen aber auf diesem Computer bleiben."
@@ -86,7 +85,10 @@ if ($copy) {
 Save-DataPath $new
 if (-not (Start-Trace)) {
     Save-DataPath $old
-    [void](Start-Trace)
+    if ((Start-Trace) -and $copy) {
+        # Or it would be taken for the current data later.
+        Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
+    }
     Fail "TRACE couldn't start with the new folder, so it uses the old one again: $old" `
         "TRACE konnte mit dem neuen Ordner nicht starten und verwendet wieder den alten: $old"
 }

@@ -31,14 +31,26 @@ save_data_path() {
 in_cloud() {
     case $1 in
         *"/Mobile Documents"* | */CloudStorage* | *OneDrive* | *Dropbox* | *"Google Drive"* | *iCloud*) return 0 ;;
+    esac
+    $mac || return 1
+    # iCloud can sync Desktop and Documents, which their paths don't show.
+    case $1/ in
+        "$HOME/Desktop/"*) setting=FXICloudDriveDesktop ;;
+        "$HOME/Documents/"*) setting=FXICloudDriveDocuments ;;
         *) return 1 ;;
     esac
+    [ "$(defaults read com.apple.finder "$setting" 2>/dev/null)" = 1 ]
+}
+
+# has_files <folder>: hidden files count too, except the one Finder makes by itself.
+has_files() {
+    ls -A "$1" | grep -qvx "\.DS_Store"
 }
 
 # own_folder <chosen folder>: the one to use. Not between other files: a folder that has some
 # gets one of TRACE's own in it.
 own_folder() {
-    if [ -d "$1" ] && [ ! -f "$1/db.sqlite" ] && [ -n "$(ls "$1")" ]; then
+    if [ -d "$1" ] && [ ! -f "$1/db.sqlite" ] && has_files "$1"; then
         printf '%s' "$1/TRACE-data"
     else
         printf '%s' "$1"
@@ -63,4 +75,21 @@ say() {
 fail() {
     say "$1" "$2" >&2
     exit 1
+}
+
+# choose_folder <question>: prints the chosen folder, or nothing when cancelled.
+choose_folder() {
+    if $mac; then
+        answer=$(osascript -e 'on run argv' -e 'POSIX path of (choose folder with prompt (item 1 of argv))' \
+            -e 'end run' "$1") || true
+    else
+        printf '\n%s ' "$1" >&2
+        read -r answer || true
+        case $answer in
+            "~/"*) answer=$HOME/${answer#"~/"} ;;
+            "" | /*) ;;
+            *) answer=$HOME/$answer ;;
+        esac
+    fi
+    printf '%s' "${answer%/}"
 }

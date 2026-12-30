@@ -40,8 +40,7 @@ onMounted(async () => {
 });
 
 function showNews(): void {
-    // Only of this version: the ones before are under Settings.
-    const versions = updates.value?.history.slice(0, 1) ?? [];
+    const versions = updates.value?.news ?? [];
     void overlay.create(NewsModal, { destroyOnClose: true }).open({ versions });
 }
 

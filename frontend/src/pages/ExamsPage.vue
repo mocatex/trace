@@ -12,12 +12,13 @@ import KindRef from "@/components/KindRef.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import ReadinessHint from "@/components/ReadinessHint.vue";
 import SelectableTable from "@/components/SelectableTable.vue";
+import SelectionButtons from "@/components/SelectionButtons.vue";
 import { useArchivableList } from "@/composables/useArchivableList";
 import { useExamActions } from "@/composables/useExamActions";
 import { useFormat } from "@/composables/useFormat";
 import { useSelection } from "@/composables/useSelection";
 import { useUndo } from "@/composables/useUndo";
-import { statusLook } from "@/examState";
+import { courseArchived, statusLook } from "@/examState";
 import { errorMessage } from "@/i18n";
 import { paths } from "@/router/paths";
 
@@ -29,7 +30,9 @@ const router = useRouter();
 const undo = useUndo();
 
 const exams = useArchivableList(fetchExams);
-const { openExamModal, openExamFileModal, removeExams, menu } = useExamActions(exams.reload);
+const { openExamModal, openExamFileModal, setArchived, removeExams, menu } = useExamActions(
+    exams.reload,
+);
 const tab = exams.tab;
 
 /** Exams waiting to be deleted (Undo still possible) are hidden. */
@@ -42,6 +45,9 @@ function count(list: ExamSummary[] | undefined): number | undefined {
 
 const rows = computed<ExamSummary[]>(() => visible(exams.rows.value));
 const selection = useSelection(() => rows.value.map((e) => e.id));
+const selectedRows = computed<ExamSummary[]>(() =>
+    rows.value.filter((e) => selection.selected.value.includes(e.id)),
+);
 
 watch(tab, () => {
     selection.clear();
@@ -92,11 +98,20 @@ function actions(selected: ExamSummary[]): DropdownMenuItem[][] {
             </template>
         </PageHeader>
 
-        <ArchiveSwitch
-            v-model="tab"
-            :active="count(exams.active.data.value)"
-            :archived="count(exams.archived.data.value)"
-        />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <ArchiveSwitch
+                v-model="tab"
+                :active="count(exams.active.data.value)"
+                :archived="count(exams.archived.data.value)"
+            />
+            <SelectionButtons
+                :n="selectedRows.length"
+                :archived="tab === 'archived'"
+                :disabled="selectedRows.some((e) => courseArchived(e.course))"
+                @archive="setArchived(selectedRows, tab === 'active')"
+                @delete="removeExams(selectedRows)"
+            />
+        </div>
 
         <UAlert
             v-if="exams.error.value"

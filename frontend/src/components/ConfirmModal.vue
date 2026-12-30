@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 defineProps<{
     title: string;
     description: string;
+    items?: string[];
     confirmLabel: string;
     /** The "no" button; "Cancel" unless that would clash, e.g. when cancelling a job. */
     cancelLabel?: string;
@@ -17,9 +18,15 @@ const { t } = useI18n();
 <template>
     <UModal
         :title="title"
-        :description="description"
+        :description="items ? undefined : description"
         :close="{ onClick: () => emit('close', false) }"
     >
+        <template v-if="items" #body>
+            <ul class="list-disc space-y-1 ps-5">
+                <li v-for="(item, index) in items" :key="index">{{ item }}</li>
+            </ul>
+            <p class="mt-4 text-sm text-muted">{{ description }}</p>
+        </template>
         <template #footer>
             <div class="flex w-full justify-end gap-2">
                 <UButton

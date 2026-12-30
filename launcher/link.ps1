@@ -1,7 +1,6 @@
 # Opens TRACE's data folder, or the scans of an exam in it, in Explorer; updates TRACE; or moves
 # its data folder. The same as link.sh (see there): only trace://open, trace://open/<key>,
-# trace://open/<key>/scans/<exam code>, trace://update/<key> and
-# trace://move/<key> are accepted.
+# trace://open/<key>/scans/<exam code>, trace://update/<key> and trace://move/<key> are accepted.
 param([string]$Link)
 
 Add-Type -AssemblyName System.Windows.Forms

@@ -48,6 +48,10 @@ it("follows Claude from the download to the login", async () => {
     expect(step("ai").state).toBe("busy");
     expect(step("ai").text).toContain("45 %");
 
+    vi.mocked(fetchHealth).mockResolvedValue(null); // TRACE restarts: the card stays
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(step("ai").state).toBe("busy");
+
     vi.mocked(fetchHealth).mockResolvedValue(health("not_logged_in"));
     await vi.advanceTimersByTimeAsync(5_000);
     expect(step("ai").state).toBe("open");
