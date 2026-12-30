@@ -11,7 +11,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <UModal :title="t('updates.newsTitle')" scrollable>
+    <UModal :title="t('updates.newsTitle')" scrollable :ui="{ content: 'sm:max-w-3xl' }">
         <template #body>
             <VersionNotes :versions="versions" :empty="t('updates.newsEmpty')" data-news />
         </template>

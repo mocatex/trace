@@ -31,7 +31,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 FROM docker.io/library/python:${PYTHON_VERSION}-slim
 
 # Pinned on purpose: a future release is announced to make --bare the default for -p, and
-# bare mode ignores subscription logins. Bump only as described in README › Updating Claude Code.
+# bare mode ignores subscription logins. Bump only as described in docs/development.md.
 ARG CLAUDE_VERSION=2.1.358
 
 RUN apt-get update \

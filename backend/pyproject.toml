@@ -1,6 +1,6 @@
 [project]
 name = "trace-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "TRACE: Transparent, Reviewable AI Correction of Exams"
 requires-python = ">=3.14"
 dependencies = [

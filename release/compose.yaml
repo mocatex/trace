@@ -9,12 +9,14 @@ services:
     image: ghcr.io/mocatex/trace:@VERSION@
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${TRACE_PORT:-8000}:8000" # reachable only from this computer
+      - "127.0.0.1:${TRACE_PORT:-8723}:8000" # reachable only from this computer
     env_file:
       - path: .env
         required: false
     environment:
       TRACE_FRONTEND_DIR: /app/frontend/dist
+      # Real exams are graded by Claude, also without .env; TRACE_GRADER_BACKEND in it changes that.
+      TRACE_GRADER_BACKEND: ${TRACE_GRADER_BACKEND:-cli}
       TRACE_UPDATES_URL: ${TRACE_UPDATES_URL:-https://api.github.com/repos/mocatex/trace/releases}
     volumes:
       # The exams: the folder chosen at the first start (TRACE_DATA_PATH in .env).

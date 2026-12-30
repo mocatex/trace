@@ -60,7 +60,7 @@ async function start(): Promise<void> {
         :description="running ? undefined : t('updates.offerText', { current: updates.version })"
         :close="{ onClick: () => emit('close') }"
         scrollable
-        :ui="{ footer: 'justify-end' }"
+        :ui="{ content: running ? undefined : 'sm:max-w-3xl', footer: 'justify-end' }"
     >
         <template #body>
             <div v-if="running" class="flex flex-col gap-4" role="status" data-updating>

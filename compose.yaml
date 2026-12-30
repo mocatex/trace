@@ -1,7 +1,7 @@
 # TRACE for real exams, built from this code. Releases have their own: release/compose.yaml.
 #   docker compose up -d --build     start (or update after code changes)
 #   docker compose stop              stop; otherwise TRACE starts again with Docker Desktop
-# Then open http://localhost:8000
+# Then open http://localhost:8723
 # Works the same with Podman: `podman compose ...`
 
 name: trace # fixed, so names don't depend on the folder name (the login volume stays the same)
@@ -13,12 +13,14 @@ services:
     image: trace:local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000" # reachable only from this computer
+      - "127.0.0.1:${TRACE_PORT:-8723}:8000" # reachable only from this computer
     env_file:
       - path: .env # Claude token and settings, see .env.example
         required: false
     environment:
       TRACE_FRONTEND_DIR: /app/frontend/dist
+      # Real exams are graded by Claude, also without .env; TRACE_GRADER_BACKEND in it changes that.
+      TRACE_GRADER_BACKEND: ${TRACE_GRADER_BACKEND:-cli}
     volumes:
       # Real exams: ~/TRACE-data, or the folder set as TRACE_DATA_PATH in .env.
       - ${TRACE_DATA_PATH:-~/TRACE-data}:/app/data

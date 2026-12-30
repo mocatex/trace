@@ -1,4 +1,4 @@
-# Publishes a release when you push a version tag (README > Releases):
+# Publishes a release when you push a version tag (docs/development.md):
 #   git tag v0.2.0 && git push origin v0.2.0
 # A tag like v0.2.0-rc.1 makes a test version: marked as such, and never offered to people who run a normal one
 name: Release

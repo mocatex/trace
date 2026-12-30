@@ -2,7 +2,7 @@
 #   docker compose -f compose.dev.yaml up --build
 # The backend reloads when you change backend/src. The frontend runs on your Mac with
 # `pnpm dev` (http://localhost:5173), which forwards /api to this container (port 8001).
-# Runs next to the TRACE for real exams (compose.yaml, port 8000): container, image, data and
+# Runs next to the TRACE for real exams (compose.yaml, port 8723): container, image, data and
 # Claude login are its own.
 
 name: trace-dev

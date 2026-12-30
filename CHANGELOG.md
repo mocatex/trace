@@ -3,6 +3,13 @@
 What's new in TRACE, for the people who use it. TRACE shows a version's section when it offers the
 update, and under Settings › General. The heading is only the version's number.
 
+## 0.1.1
+
+- **New address:** TRACE now runs at http://localhost:8723, because many other programs use 8000. After the update it opens there by itself. Change your bookmark, and choose language and appearance once more under Settings.
+- **Fixed:** if you already had a data folder, a newly downloaded TRACE used the built-in fake grader instead of Claude.
+- The window with what's new is wider.
+- A short setup guide on [TRACE's page on GitHub](https://github.com/mocatex/trace).
+
 ## 0.1.0
 
 The first version of TRACE.

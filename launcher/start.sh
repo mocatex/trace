@@ -14,7 +14,7 @@ cd "$here/.."
 . "$here/common.sh"
 
 port=$(env_value TRACE_PORT .env)
-address=http://localhost:${port:-8000}
+address=http://localhost:${port:-8723}
 
 # ---- 1. Docker ----
 
@@ -88,7 +88,6 @@ elif [ -z "$data" ]; then
     if [ -d "$data" ] && [ ! -f "$data/db.sqlite" ] && [ -n "$(ls "$data")" ]; then
         data=$data/TRACE-data
     fi
-    [ -f .env ] || printf 'TRACE_GRADER_BACKEND=cli\n' >.env # the AI, not the fake grader
     case $data in
         *"'"*) quote='"' ;;
         *) quote="'" ;;
@@ -124,6 +123,12 @@ elif ! docker image inspect "$image" >/dev/null 2>&1; then
     docker pull "$image" ||
         fail "TRACE couldn't be downloaded (see above). Are you connected to the internet?" \
             "TRACE konnte nicht heruntergeladen werden (siehe oben). Bist du mit dem Internet verbunden?"
+fi
+# An update can bring another port: then the page that waits for it stays at the old address.
+before=$(docker compose port trace 8000 2>/dev/null || true)
+if [ -n "$before" ] && [ "${before##*:}" != "${address##*:}" ]; then
+    TRACE_NO_BROWSER=
+    say "TRACE has a new address: $address" "TRACE hat eine neue Adresse: $address"
 fi
 docker compose up -d --no-build ||
     fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)."

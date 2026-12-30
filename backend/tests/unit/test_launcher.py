@@ -32,6 +32,7 @@ class Computer:
             self.program(name, f'printf "%s" "$1" > "{self.opened}"')
         self.answers: Path = root / "answers"
         self.docker: Path = root / "docker-calls"
+        self.port: Path = root / "port"  # where a running TRACE listens, if any
         self.images: Path = root / "images"  # the ones downloaded, a line each
         self.images.touch()
         self.new_files: Path = root / "new files"  # what a new image brings for the folder
@@ -44,6 +45,7 @@ class Computer:
     def docker_script(self) -> str:
         return f"""echo "$@" >> "{self.docker}"
 case "$1 $2" in
+    "compose port") cat "{self.port}" 2>/dev/null ;;
     "compose config") sed -n 's/^ *image: //p' compose.yaml ;;
     "image inspect") grep -qx "$3" "{self.images}" ;;
     "pull "*) [ ! -e "{self.docker}.offline" ] && echo "$2" >> "{self.images}" ;;
@@ -177,12 +179,12 @@ def test_the_first_start_asks_for_the_folder_and_opens_trace(
     assert done.returncode == 0, done.stderr
     data: Path = computer.home / "TRACE-data"
     env: str = (project / ".env").read_text()
-    assert env == f"TRACE_GRADER_BACKEND=cli\n\nTRACE_DATA_PATH='{data}'\n"
+    assert env == f"\nTRACE_DATA_PATH='{data}'\n"
     assert (data / "launcher.json").exists()
     calls: str = computer.docker.read_text()
     assert "pull ghcr.io/mocatex/trace:0.1.0" in calls
     assert "compose up -d --no-build" in calls
-    assert computer.opened.read_text() == "http://localhost:8000"
+    assert computer.opened.read_text() == "http://localhost:8723"
 
     assert start(computer, project, choice="/elsewhere").returncode == 0  # not asked again
     assert (project / ".env").read_text() == env
@@ -200,6 +202,19 @@ def test_a_chosen_folder_with_other_files_gets_one_for_trace(
     lines: list[str] = (project / ".env").read_text().splitlines()
     assert lines == ["TRACE_LOG_LEVEL=DEBUG", f'TRACE_DATA_PATH="{chosen}/TRACE-data"']
     assert (chosen / "TRACE-data" / "launcher.json").exists()
+
+
+def test_an_existing_data_folder_is_used_without_asking(computer: Computer, tmp_path: Path) -> None:
+    project: Path = copy_of_trace(tmp_path)
+    (computer.home / "TRACE-data").mkdir()
+    assert start(computer, project, choice="/elsewhere").returncode == 0
+    assert not (project / ".env").exists()  # so nothing may depend on what's in it
+
+
+@pytest.mark.parametrize("file", ["compose.yaml", "release/compose.yaml"])
+def test_real_exams_are_graded_by_claude_without_any_settings(file: str) -> None:
+    compose_file: str = (LAUNCHER.parent / file).read_text()
+    assert "TRACE_GRADER_BACKEND: ${TRACE_GRADER_BACKEND:-cli}" in compose_file
 
 
 def test_a_synced_folder_is_refused(computer: Computer, tmp_path: Path) -> None:
@@ -263,6 +278,16 @@ def test_an_update_replaces_the_files_and_starts_the_new_version(
     pull: int = calls.index("pull ghcr.io/mocatex/trace:0.2.0")
     up: int = calls.index("compose up -d --no-build")
     assert pull < up < calls.index("image rm ghcr.io/mocatex/trace:0.1.0")
+
+
+def test_after_an_update_that_changes_the_port_the_new_address_opens(
+    computer: Computer, installed: Path
+) -> None:
+    ask_for(computer, "0.2.0")
+    computer.port.write_text("127.0.0.1:8000\n")
+    done = computer.run(installed / "launcher" / "update.sh")
+    assert done.returncode == 0, done.stderr
+    assert computer.opened.read_text() == "http://localhost:8723"
 
 
 def test_a_failed_download_changes_nothing(computer: Computer, installed: Path) -> None:

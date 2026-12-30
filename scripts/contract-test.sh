@@ -1,6 +1,6 @@
 #!/bin/sh
 # Contract test: does the Claude Code pinned in TRACE's image still behave the way TRACE relies
-# on? Run it before every change of the pinned version (README: "Updating Claude Code").
+# on? Run it before every change of the pinned version (docs/development.md).
 #
 # Builds the dev image if needed, then runs the tests marked `llm` (backend/tests/llm) in a
 # throwaway container from it: the same Claude Code and the same login (the claude-config volume)

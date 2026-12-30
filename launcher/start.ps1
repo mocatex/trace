@@ -7,7 +7,7 @@ Set-Location -LiteralPath (Join-Path $here "..")
 Add-Type -AssemblyName System.Windows.Forms
 
 $port = Get-EnvValue "TRACE_PORT"
-if (-not $port) { $port = "8000" }
+if (-not $port) { $port = "8723" }
 $address = "http://localhost:$port"
 function Test-Docker { docker info *> $null; $LASTEXITCODE -eq 0 }
 
@@ -63,9 +63,6 @@ if (-not $data) {
         (Get-ChildItem -LiteralPath $data | Select-Object -First 1)) {
         $data = Join-Path $data "TRACE-data"
     }
-    if (-not (Test-Path -LiteralPath $envFile)) {
-        [System.IO.File]::WriteAllText($envFile, "TRACE_GRADER_BACKEND=cli`n", $utf8) # the AI, not the fake grader
-    }
     # In single quotes, as a backslash means something else in double ones.
     [System.IO.File]::AppendAllText($envFile, "`nTRACE_DATA_PATH='$data'`n", $utf8)
 }
@@ -105,6 +102,12 @@ elseif (-not (Test-Image $image)) {
         Fail "TRACE couldn't be downloaded (see above). Are you connected to the internet?" `
             "TRACE konnte nicht heruntergeladen werden (siehe oben). Bist du mit dem Internet verbunden?"
     }
+}
+# An update can bring another port: then the page that waits for it stays at the old address.
+$before = docker compose port trace 8000 2> $null
+if ($before -and ($before -replace '^.*:', '') -ne $port) {
+    $env:TRACE_NO_BROWSER = $null
+    Say "TRACE has a new address: $address" "TRACE hat eine neue Adresse: $address"
 }
 docker compose up -d --no-build
 if ($LASTEXITCODE -ne 0) { Fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)." }
