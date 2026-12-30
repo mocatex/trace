@@ -1,91 +1,90 @@
-# Publishes a release when you push a version tag (README › Releases):
+# Publishes a release when you push a version tag (README > Releases):
 #   git tag v0.2.0 && git push origin v0.2.0
-# A tag like v0.2.0-rc.1 makes a test version: marked as such, and never offered to people who
-# run a normal one.
+# A tag like v0.2.0-rc.1 makes a test version: marked as such, and never offered to people who run a normal one
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+    push:
+        tags: ["v*"]
 
 permissions:
-  contents: read
+    contents: read
 
 env:
-  IMAGE: ghcr.io/mocatex/trace
+    IMAGE: ghcr.io/mocatex/trace
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+    test:
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
-      - name: The tag, the version numbers and the changelog fit
-        working-directory: backend
-        run: uv run --no-dev python -m trace_app.release_notes "$GITHUB_REF_NAME"
+            - name: The tag, the version numbers and the changelog fit
+              working-directory: backend
+              run: uv run --no-dev python -m trace_app.release_notes "$GITHUB_REF_NAME"
 
-      - name: Backend
-        working-directory: backend
-        run: |
-          uv sync --frozen
-          uv run ruff check .
-          uv run ruff format --check .
-          uv run --directory .. --project backend ty check
-          uv run --with pytest-xdist pytest -q -n auto
+            - name: Backend
+              working-directory: backend
+              run: |
+                  uv sync --frozen
+                  uv run ruff check .
+                  uv run ruff format --check .
+                  uv run --directory .. --project backend ty check
+                  uv run --with pytest-xdist pytest -q -n auto
 
-      - name: Frontend
-        working-directory: frontend
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build
-          pnpm lint
-          pnpm check:api
-          pnpm test
+            - name: Frontend
+              working-directory: frontend
+              run: |
+                  pnpm install --frozen-lockfile
+                  pnpm build
+                  pnpm lint
+                  pnpm check:api
+                  pnpm test
 
-  release:
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write # the release page
-      packages: write # the image
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-      - name: Version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >>"$GITHUB_ENV"
+    release:
+        needs: test
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: write # the release page
+            packages: write # the image
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+            - name: Version
+              run: echo "VERSION=${GITHUB_REF_NAME#v}" >>"$GITHUB_ENV"
 
-      # For ARM (Macs with Apple chips) besides Intel.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and store the image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
-          provenance: false # keeps the list of image versions on GitHub readable
-          build-args: TRACE_VERSION=${{ env.VERSION }}
-          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.version=${{ env.VERSION }}
+            # For ARM (Macs with Apple chips) besides Intel.
+            - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+            - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - name: Build and store the image
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  push: true
+                  platforms: linux/amd64,linux/arm64
+                  provenance: false # keeps the list of image versions on GitHub readable
+                  build-args: TRACE_VERSION=${{ env.VERSION }}
+                  tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+                  labels: |
+                      org.opencontainers.image.source=https://github.com/${{ github.repository }}
+                      org.opencontainers.image.version=${{ env.VERSION }}
 
-      - name: Make the release page with the ZIP
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          zip=$(./scripts/release-zip.sh "$IMAGE:$VERSION" dist)
-          (cd backend && uv run --no-dev python -m trace_app.release_notes "$GITHUB_REF_NAME") >notes.md
-          case $VERSION in
-            *-rc.*) kind=--prerelease ;;
-            *) kind=--latest ;;
-          esac
-          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "TRACE $VERSION" --notes-file notes.md "$kind"
+            - name: Make the release page with the ZIP
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  zip=$(./scripts/release-zip.sh "$IMAGE:$VERSION" dist)
+                  (cd backend && uv run --no-dev python -m trace_app.release_notes "$GITHUB_REF_NAME") >notes.md
+                  case $VERSION in
+                    *-rc.*) kind=--prerelease ;;
+                    *) kind=--latest ;;
+                  esac
+                  gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "TRACE $VERSION" --notes-file notes.md "$kind"

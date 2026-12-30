@@ -60,7 +60,7 @@ stages = ["pre-commit"]  # never change files during a push
 [[repos.hooks]]
 id = "mixed-line-ending"
 args = ["--fix=lf"]
-exclude = '\.bat$' # Windows needs CRLF there (.gitattributes)
+exclude = '\.bat$'       # Windows needs CRLF there (.gitattributes)
 
 [[repos.hooks]]
 id = "check-yaml"
