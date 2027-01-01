@@ -12,6 +12,10 @@ from typing import Any
 
 import pytest
 
+from trace_app.db.migrate import BackupError, DatabaseTooNewError
+from trace_app.start_errors import StartError
+from trace_app.storage.lock import DataDirInUseError
+
 type Json = Any
 
 LAUNCHER: Path = Path(__file__).resolve().parents[3] / "launcher"
@@ -32,6 +36,7 @@ class Computer:
             self.program(name, f'printf "%s" "$1" > "{self.opened}"')
         self.answers: Path = root / "answers"
         self.docker: Path = root / "docker-calls"
+        self.log: Path = root / "log"  # what TRACE has written since its start
         self.port: Path = root / "port"  # where a running TRACE listens, if any
         self.images: Path = root / "images"  # the ones downloaded, a line each
         self.images.touch()
@@ -46,6 +51,7 @@ class Computer:
         return f"""echo "$@" >> "{self.docker}"
 case "$1 $2" in
     "compose port") cat "{self.port}" 2>/dev/null ;;
+    "compose logs") cat "{self.log}" 2>/dev/null ;;
     "compose config") sed -n 's/^ *image: //p' compose.yaml ;;
     "image inspect") grep -qx "$3" "{self.images}" ;;
     "pull "*) [ ! -e "{self.docker}.offline" ] && echo "$2" >> "{self.images}" ;;
@@ -194,6 +200,47 @@ def test_the_first_start_asks_for_the_folder_and_opens_trace(
     assert (project / ".env").read_text() == env
 
 
+@pytest.mark.parametrize(
+    ("error", "said", "stops", "looks"),
+    [
+        (DatabaseTooNewError("0099"), "a newer version of TRACE has used your exams", True, 1),
+        (BackupError("disk full"), "couldn't make a copy of its database", True, 1),
+        # A lock can be left over and ends by itself: TRACE gets the time for that.
+        (DataDirInUseError("In use"), "another TRACE is using the same folder", False, 60),
+    ],
+)
+def test_if_trace_cant_start_the_script_says_why(
+    computer: Computer, tmp_path: Path, error: StartError, said: str, stops: bool, looks: int
+) -> None:
+    project: Path = copy_of_trace(tmp_path)
+    asked: Path = tmp_path / "asked"
+    computer.program("curl", f'echo >> "{asked}"; exit 1')
+    computer.log.write_text(f"INFO: Waiting for application startup.\nERROR: {error.log_line}\n")
+    done = start(computer, project)
+    assert done.returncode != 0
+    assert said in done.stderr
+    assert "doesn't answer" not in done.stderr
+    assert ("compose stop" in computer.docker.read_text()) == stops
+    assert len(asked.read_text().splitlines()) == looks
+    assert not computer.opened.exists()
+
+
+def test_without_a_known_reason_the_script_points_to_the_log(
+    computer: Computer, tmp_path: Path
+) -> None:
+    computer.program("curl", "exit 1")
+    computer.log.write_text("Traceback ...\n")
+    done = start(computer, copy_of_trace(tmp_path))
+    assert done.returncode != 0
+    assert "TRACE doesn't answer. Its log: docker compose logs" in done.stderr
+
+
+@pytest.mark.parametrize("file", ["compose.yaml", "compose.dev.yaml", "release/compose.yaml"])
+def test_docker_gives_trace_the_time_to_stop(file: str) -> None:
+    """Without it, some Dockers kill TRACE after a second, and its lock stays behind."""
+    assert "\n    stop_grace_period: 30s" in (LAUNCHER.parent / file).read_text()
+
+
 def test_a_chosen_folder_with_other_files_gets_one_for_trace(
     computer: Computer, tmp_path: Path
 ) -> None:
@@ -319,7 +366,7 @@ def test_an_update_replaces_the_files_and_starts_the_new_version(
     assert not computer.opened.exists()  # TRACE's page is open already
     calls: list[str] = computer.docker.read_text().splitlines()
     pull: int = calls.index("pull ghcr.io/mocatex/trace:0.2.0")
-    up: int = calls.index("compose up -d --no-build")
+    up: int = calls.index("compose up -d --no-build --timeout 30")
     assert pull < up < calls.index("image rm ghcr.io/mocatex/trace:0.1.0")
 
 
@@ -410,7 +457,7 @@ def test_the_data_folder_moves_with_everything_in_it(
     env: list[str] = (installed / ".env").read_text().splitlines()
     assert env == ["TRACE_LOG_LEVEL=DEBUG", f'TRACE_DATA_PATH="{new.resolve()}"']
     calls: list[str] = computer.docker.read_text().splitlines()
-    assert calls.index("compose stop") < calls.index("compose up -d --no-build")
+    assert calls.index("compose stop") < calls.index("compose up -d --no-build --timeout 30")
     assert exams.exists() is not delete
 
 

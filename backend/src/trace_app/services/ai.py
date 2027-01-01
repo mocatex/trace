@@ -75,7 +75,10 @@ def settings_for_use(sessions: sessionmaker[Session], provider: Provider) -> Pro
     meanwhile (build plan §3.5). GraderUnavailableError if no model can be chosen."""
     with sessions() as session:
         settings: ProviderSettings = get_settings(session, provider.id)
-    due: list[Task] = _due(provider, settings)
+    again: bool = (
+        settings.listed_from == "built_in" and provider.connection(settings).account_models
+    )
+    due: list[Task] = _due(settings, again)
     if not due:
         return settings
     try:
@@ -91,7 +94,7 @@ def settings_for_use(sessions: sessionmaker[Session], provider: Provider) -> Pro
         return settings  # still only a built-in list
     with sessions() as session:
         current: ProviderSettings = get_settings(session, provider.id)
-        still_due: list[Task] = [task for task in _due(provider, current) if task in chosen]
+        still_due: list[Task] = [task for task in _due(current, again) if task in chosen]
         if not still_due:
             return current  # another answer chose meanwhile
         updated: ProviderSettings = replace(
@@ -114,12 +117,10 @@ def _complete(settings: ProviderSettings) -> bool:
     return all(settings.choice(task) is not None for task in TASKS)
 
 
-def _due(provider: Provider, settings: ProviderSettings) -> list[Task]:
+def _due(settings: ProviderSettings, again: bool) -> list[Task]:
     """The tasks TRACE picks a model for now: those without one, and, once the account's own
-    list is readable, those it picked from the built-in list (never the teacher's)."""
-    again: bool = (
-        settings.listed_from == "built_in" and provider.connection(settings).account_models
-    )
+    list is readable (`again`), those it picked from the built-in list (never the teacher's)."""
+    again = again and settings.listed_from == "built_in"  # perhaps another answer chose since
     return [
         task
         for task in TASKS

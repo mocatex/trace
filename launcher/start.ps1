@@ -114,12 +114,34 @@ if ($before -and ($before -replace '^.*:', '') -ne $port) {
     $env:TRACE_NO_BROWSER = $null
     Say "TRACE has a new address: $address" "TRACE hat eine neue Adresse: $address"
 }
-docker compose up -d --no-build
+# Its log from now on tells why it doesn't start, if so (backend: start_errors.py).
+$since = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+function Test-CantStart([string]$Code) {
+    $log = docker compose logs --no-log-prefix --since $since trace 2> $null
+    [bool]($log | Select-String -SimpleMatch "TRACE can't start ($Code)" -Quiet)
+}
+# The timeout: a version that runs now gets the time to close its data.
+docker compose up -d --no-build --timeout 30
 if ($LASTEXITCODE -ne 0) { Fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)." }
 
 $tries = 0
 while ($true) {
     try { [void](Invoke-WebRequest -Uri "$address/api/health" -UseBasicParsing -TimeoutSec 5); break } catch { $tries++ }
+    if (Test-CantStart "database_too_new") {
+        docker compose stop *> $null # it would try again and again
+        Fail "TRACE wasn't started: a newer version of TRACE has used your exams, and this one can't read them. Nothing has changed. Start the newer version, or get it from https://github.com/mocatex/trace/releases" `
+            "TRACE wurde nicht gestartet: Eine neuere Version von TRACE hat deine Prüfungen verwendet, und diese kann sie nicht lesen. Es hat sich nichts geändert. Starte die neuere Version, oder hol sie von https://github.com/mocatex/trace/releases"
+    }
+    if (Test-CantStart "backup_failed") {
+        docker compose stop *> $null
+        Fail "TRACE wasn't started: it couldn't make a copy of its database before the update. Your exams haven't changed. Is there enough space on the disk? The reason is in its log: docker compose logs" `
+            "TRACE wurde nicht gestartet: Es konnte vor der Aktualisierung keine Kopie seiner Datenbank machen. Deine Prüfungen haben sich nicht geändert. Hat es genug Platz auf der Festplatte? Der Grund steht im Protokoll: docker compose logs"
+    }
+    # A lock can be left over and ends by itself, so this is only said at the end.
+    if ($tries -ge 60 -and (Test-CantStart "data_folder_in_use")) {
+        Fail "TRACE doesn't start, because another TRACE is using the same folder: $data. Stop the other one, then start TRACE again." `
+            "TRACE startet nicht, weil ein anderes TRACE denselben Ordner verwendet: $data. Stoppe das andere und starte TRACE dann nochmals."
+    }
     if ($tries -ge 60) { Fail "TRACE doesn't answer. Its log: docker compose logs" "TRACE antwortet nicht. Sein Protokoll: docker compose logs" }
     Start-Sleep -Seconds 2
 }

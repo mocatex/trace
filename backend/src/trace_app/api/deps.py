@@ -53,15 +53,32 @@ SelfTestsDep = Annotated[SelfTests, Depends(get_self_tests)]
 
 def get_session(request: Request) -> Iterator[Session]:
     """A database session for one request. Services commit; anything not committed is
-    rolled back when the request ends."""
-    session_factory = request.app.state.session_factory
+    rolled back when the request ends. A GET request can only read, and so never waits for a
+    job that writes; the few that store something use `WritingSessionDep`."""
+    state = request.app.state
+    yield from _session(
+        state.reading_sessions if request.method in ("GET", "HEAD") else state.session_factory
+    )
+
+
+# "function": a session ends before the response is sent, not after. A slow download would keep
+# the database locked until it's done otherwise.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
+
+
+def get_writing_session(request: Request) -> Iterator[Session]:
+    """For a GET request that also stores something, e.g. what it has just measured."""
+    yield from _session(request.app.state.session_factory)
+
+
+WritingSessionDep = Annotated[Session, Depends(get_writing_session, scope="function")]
+
+
+def _session(session_factory: object) -> Iterator[Session]:
     assert isinstance(session_factory, sessionmaker)
     with session_factory() as session:
         assert isinstance(session, Session)
         yield session
-
-
-SessionDep = Annotated[Session, Depends(get_session)]
 
 
 def get_sessions(request: Request) -> sessionmaker[Session]:

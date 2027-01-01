@@ -28,6 +28,7 @@ from trace_app.domain.jobs import (
     scheduled_now,
 )
 from trace_app.jobs.handler import Item, JobContext, JobHandler, Plan, UsageLimitReachedError
+from trace_app.storage.lock import DataDirNotHeldError
 
 logger: logging.Logger = logging.getLogger(name=__name__)
 
@@ -80,7 +81,8 @@ class JobWorker:
 
     def stop(self, timeout: float = 5.0) -> None:
         """No new items start; waits up to `timeout` seconds for running ones. Whatever is
-        still running then is cut off with TRACE and runs again at the next start."""
+        still running then can't store its result any more (storage/lock.py) and runs again at
+        the next start."""
         self._stopping.set()
         if self._thread is not None:
             self._thread.join(timeout=timeout)
@@ -116,6 +118,9 @@ class JobWorker:
         while not self._stopping.is_set():
             try:
                 ran: bool = self.run_next()
+            except DataDirNotHeldError:
+                logger.warning("Jobs stop here: TRACE may not store anything any more")
+                return
             except Exception:
                 logger.exception("Job worker error; trying again shortly")
                 ran = False
@@ -250,6 +255,8 @@ class JobWorker:
                     .values(done=Job.done + 1, updated_at=self._clock())
                 )
                 session.commit()
+        elif isinstance(error, DataDirNotHeldError):
+            run.stop = _Stop.SHUTDOWN  # the item isn't stored and runs again at the next start
         elif isinstance(error, UsageLimitReachedError):
             if run.stop != _Stop.FAILED:  # a failure wins: the job ends
                 run.stop = _Stop.USAGE_LIMIT

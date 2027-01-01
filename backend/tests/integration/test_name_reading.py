@@ -33,10 +33,8 @@ CLASS: list[tuple[str, str]] = [
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
-    return Settings(
-        grader_backend="fake", data_dir=tmp_path / "data", run_jobs=False, name_reader=True
-    )
+def settings(settings: Settings) -> Settings:
+    return settings.model_copy(update={"name_reader": True})
 
 
 class FakeReader:

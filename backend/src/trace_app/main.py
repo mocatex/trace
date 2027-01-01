@@ -3,6 +3,7 @@ Start it with: uvicorn trace_app.main:create_app --factory
 """
 
 import logging
+import signal
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -46,6 +47,7 @@ from trace_app.api import (
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
 from trace_app.api import updates as updates_routes
 from trace_app.api.errors import register_error_handlers
+from trace_app.api.own_requests import OwnRequestsOnly
 from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
@@ -54,7 +56,7 @@ from trace_app.jobs.handler import JobContext
 from trace_app.jobs.registry import HANDLERS
 from trace_app.jobs.worker import JobWorker
 from trace_app.llm.backend import GraderBackend
-from trace_app.llm.claude_cli import ClaudeCli
+from trace_app.llm.claude_cli import ClaudeCli, end_running_claude
 from trace_app.llm.claude_install import ClaudeInstall
 from trace_app.llm.provider import Provider, Task
 from trace_app.llm.providers import make_provider
@@ -64,6 +66,7 @@ from trace_app.services.figures import remove_unused_files as remove_unused_figu
 from trace_app.services.scans import name_stored_scans
 from trace_app.services.scans import remove_unused_files as remove_unused_scan_files
 from trace_app.services.self_test import SelfTests
+from trace_app.start_errors import ShortStartErrors
 from trace_app.storage.data_dir import DataDir
 from trace_app.storage.layout import tidy
 from trace_app.storage.lock import DataDirLock
@@ -84,8 +87,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Alembic's routine lines at every start; trace_app.db.migrate logs what matters.
     logging.getLogger(name="alembic.runtime.migration").setLevel(level=logging.WARNING)
     data_dir = DataDir(root=settings.data_dir)
-    engine: Engine = create_db_engine(path=data_dir.database)  # connects only when first used
+    lock = DataDirLock(path=data_dir.lock_file, on_lost=lambda: _stop_trace())
+    # Connects only when first used; writes only while the data directory is ours.
+    engine: Engine = create_db_engine(path=data_dir.database, check=lock.check)
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
+    reading: Engine = create_db_engine(path=data_dir.database, check=lock.check, read_only=True)
     claude_cli, claude_install = _claude_code(settings)
     provider: Provider | None = make_provider(settings.grader_backend, claude_cli, claude_install)
     update_checker = updates.UpdateChecker(session_factory, settings.updates_url)
@@ -104,7 +110,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         """Runs once at startup (before `yield`) and once at shutdown (after it)."""
         data_dir.root.mkdir(parents=True, exist_ok=True)
-        lock = DataDirLock(path=data_dir.lock_file)
         lock.acquire()  # another TRACE uses this data directory: DataDirInUseError, no start
         try:
             tidy(data_dir)
@@ -140,22 +145,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 claude_install.stop()
             update_checker.stop()
             worker.stop()  # running items get a few seconds; the rest runs again next time
+            lock.release()  # what still runs can't store anything from here on
             engine.dispose()
-            lock.release()
+            reading.dispose()
+            end_running_claude()  # its answers would be lost, and TRACE would wait for them
 
     app = FastAPI(
         title="TRACE",
         version=__version__,
         lifespan=lifespan,
         # All backend routes live under /api; every other path belongs to the frontend.
-        openapi_url="/api/openapi.json",
+        # Only for development: the docs page loads its code from the internet.
+        openapi_url="/api/openapi.json" if settings.dev_tools_on else None,
         docs_url="/api/docs",
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,  # no login -> no OAuth2 needed for docs
     )
+    app.add_middleware(OwnRequestsOnly, hosts=settings.extra_hosts.replace(",", " ").split())
+    app.add_middleware(ShortStartErrors)
     app.state.settings = settings
     app.state.data_dir = data_dir
     app.state.session_factory = session_factory
+    app.state.reading_sessions = create_session_factory(engine=reading)
     app.state.ai_provider = provider
     app.state.self_tests = SelfTests()
     register_error_handlers(app)
@@ -196,6 +207,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         serve_frontend(app=app, directory=settings.frontend_dir)  # last: catches all other paths
 
     return app
+
+
+def _stop_trace() -> None:
+    """As `docker compose stop` does: uvicorn shuts down in an orderly way."""
+    signal.raise_signal(signal.SIGTERM)
 
 
 def _claude_code(settings: Settings) -> tuple[ClaudeCli | None, ClaudeInstall | None]:

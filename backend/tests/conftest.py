@@ -19,7 +19,11 @@ def settings(tmp_path: Path) -> Settings:
     """Settings with a temporary data directory: tests never touch data-dev/ or real data.
     No worker thread: tests that need jobs run them themselves, step by step."""
     return Settings(
-        grader_backend="fake", data_dir=tmp_path / "data", run_jobs=False, name_reader=False
+        grader_backend="fake",
+        data_dir=tmp_path / "data",
+        run_jobs=False,
+        name_reader=False,
+        extra_hosts="testserver",  # what TestClient calls itself
     )
 
 

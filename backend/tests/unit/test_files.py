@@ -80,5 +80,5 @@ def test_an_old_data_folder_is_tidied_and_only_once(tmp_path: Path) -> None:
         layout.tidy(data_dir)
         assert data_dir.page_image(1, 5).read_bytes() == b"pages/1/5.webp"
         assert data_dir.page_image(1, 6).exists()
-        assert data_dir.database_backup("0040").exists()
+        assert (data_dir.backups / "db.sqlite.bak-0040").exists()
         assert {path.name for path in tmp_path.iterdir()} == {"internal", "backups"}

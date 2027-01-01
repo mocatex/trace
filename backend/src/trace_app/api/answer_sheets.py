@@ -7,7 +7,7 @@ from fastapi import APIRouter, Response
 from PIL import Image
 from pydantic import BaseModel
 
-from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep, WritingSessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.db.models.answer_sheet import AnswerSheet
 from trace_app.services import answer_sheets, blanks
@@ -63,7 +63,7 @@ class AnswerSheetOut(BlankOut):
 
 @router.get(path="/copies/{copy_id}/answer-sheets")
 def answer_sheets_of_copy(
-    copy_id: int, session: SessionDep, data_dir: DataDirDep
+    copy_id: int, session: WritingSessionDep, data_dir: DataDirDep
 ) -> list[AnswerSheetOut]:
     """In the order of the form's exercises; none while the copy's variant isn't known.
     Answers not measured since their pictures changed are measured first (about 65 ms each)."""
@@ -109,7 +109,9 @@ class ExerciseCheckOut(BaseModel):
 
 
 @router.get(path="/exercises/{exercise_id}/check")
-def check_exercise(exercise_id: int, session: SessionDep, data_dir: DataDirDep) -> ExerciseCheckOut:
+def check_exercise(
+    exercise_id: int, session: WritingSessionDep, data_dir: DataDirDep
+) -> ExerciseCheckOut:
     """The outlier check: every copy's answer to the exercise, with what is sure to be wrong
     (a page the copy lacks, an extra page no answer covers) and which are blank. Answers not
     measured since their pictures changed are measured first (about 65 ms each)."""

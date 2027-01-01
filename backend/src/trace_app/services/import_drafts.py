@@ -149,13 +149,34 @@ def settle_drafts(session: Session, exam_id: int) -> bool:
     """Exercises still marked "waiting" whose draft will never come (its job failed, e.g. not
     logged in, or was cancelled) are marked failed, so the AI can be asked again and nothing
     shows "AI drafting" forever. Whether anything changed; the caller commits."""
+    stuck: list[Exercise] = _stuck(session, exam_id)
+    for exercise in stuck:
+        exercise.ai_draft = "failed"
+    if stuck:
+        session.flush()
+        logger.info("No draft will come for exercises %s: marked failed", [e.id for e in stuck])
+    return bool(stuck)
+
+
+def settle_before_reading(session: Session, sessions: sessionmaker[Session], exam_id: int) -> None:
+    """`settle_drafts` for a request that only reads: it needs to write only rarely, and then
+    does so in a session of its own. `session` sees the change."""
+    if not _stuck(session, exam_id):
+        return
+    with sessions() as writing:
+        settle_drafts(writing, exam_id)
+        writing.commit()
+    session.rollback()  # its next query sees the database as it is now
+
+
+def _stuck(session: Session, exam_id: int) -> list[Exercise]:
     waiting: Sequence[Exercise] = session.scalars(
         statement=select(Exercise)
         .join(ExamForm, Exercise.form_id == ExamForm.id)
         .where(ExamForm.exam_id == exam_id, Exercise.ai_draft == "waiting")
     ).all()
     if not waiting:
-        return False
+        return []
     jobs: Sequence[Job] = session.scalars(
         statement=select(Job).where(
             Job.exam_id == exam_id,
@@ -170,17 +191,11 @@ def settle_drafts(session: Session, exam_id: int) -> bool:
             exercise_ids.update(int(str(i)) for i in _list(job.payload.get("exercise_ids")))
         else:  # pass 1 starts pass 2 when it's done; pass 2 drafts the import's exercises
             import_ids.add(int(str(job.payload.get("import_id"))))
-    stuck: list[Exercise] = [
+    return [
         exercise
         for exercise in waiting
         if exercise.id not in exercise_ids and exercise.import_id not in import_ids
     ]
-    for exercise in stuck:
-        exercise.ai_draft = "failed"
-    if stuck:
-        session.flush()
-        logger.info("No draft will come for exercises %s: marked failed", [e.id for e in stuck])
-    return bool(stuck)
 
 
 def request_draft(session: Session, exercise_id: int, scheme: str = "") -> Exercise:

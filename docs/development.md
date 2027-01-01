@@ -9,7 +9,7 @@ In `backend/` (the first two lines run it without Docker, and so without Claude 
 ```sh
 uv sync                  # creates .venv with Python 3.14 and all dependencies
 uv run uvicorn trace_app.main:create_app --factory --reload --port 8001
-# -> http://127.0.0.1:8001/api/health, API docs at /api/docs
+# -> http://127.0.0.1:8001/api/health, API docs at /api/docs (only with the developer tools on)
 uv run pytest -n auto    # tests, on all processor cores
 uv run ruff format .     # format
 uv run ruff check .      # lint

@@ -44,8 +44,8 @@ def test_dev_tools_follow_the_data_folder(tmp_path: Path) -> None:
 
 
 def test_dev_routes_exist_only_with_dev_tools(settings: Settings) -> None:
-    without = TestClient(create_app(settings))
-    with_tools = TestClient(create_app(settings.model_copy(update={"dev_tools": True})))
+    without = create_app(settings)
+    with_tools = create_app(settings.model_copy(update={"dev_tools": True}))
 
-    assert "/api/dev/demo-job" not in without.get(url="/api/openapi.json").json()["paths"]
-    assert "/api/dev/demo-job" in with_tools.get(url="/api/openapi.json").json()["paths"]
+    assert "/api/dev/demo-job" not in without.openapi()["paths"]
+    assert "/api/dev/demo-job" in with_tools.openapi()["paths"]

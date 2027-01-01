@@ -19,7 +19,8 @@ export default defineConfig({
     },
     server: {
         // `pnpm dev` serves the frontend and forwards API requests to the backend.
-        proxy: { "/api": "http://127.0.0.1:8001" },
+        // The page's own host name stays: TRACE refuses changes that come from another page.
+        proxy: { "/api": { target: "http://127.0.0.1:8001", changeOrigin: false } },
     },
     test: {
         environment: "jsdom",

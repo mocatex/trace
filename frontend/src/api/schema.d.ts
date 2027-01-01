@@ -553,7 +553,7 @@ export interface paths {
         /**
          * Export Exam File
          * @description The exam as a TRACE exam file (`<exam code>.trace.zip`): any exam, in any state; never
-         *     student data.
+         *     student data. The history records it.
          */
         get: operations["export_exam_file_api_exams__exam_id__file_get"];
         put?: never;

@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import threading
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -14,6 +15,7 @@ from trace_app.llm.claude_cli import (
     ClaudeCliStatus,
     OnLine,
     Ran,
+    end_running_claude,
     newest,
     read_models,
     run_claude,
@@ -413,6 +415,24 @@ def fake_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str],
 
 def everything(_line: str) -> bool:
     return False
+
+
+def test_stopping_trace_ends_running_calls(fake_cli: Callable[[str], None]) -> None:
+    fake_cli("echo started; sleep 30")
+    ending: list[threading.Thread] = []
+
+    def on_line(_line: str) -> bool:
+        ending.append(threading.Thread(target=end_running_claude))
+        ending[0].start()
+        return False
+
+    begin: float = time.monotonic()
+    ran: Ran = run_claude(["-p"], "", 30, on_line)
+    ending[0].join()
+    assert time.monotonic() - begin < 10
+    assert ran.returncode != 0
+    assert (ran.timed_out, ran.stopped) == (False, False)
+    end_running_claude()  # none left
 
 
 def test_run_passes_the_input_in_an_empty_folder_without_api_keys(

@@ -12,6 +12,7 @@ services:
     build: .
     image: trace:local
     restart: unless-stopped
+    stop_grace_period: 30s # TRACE finishes what it stores; some Dockers would wait only a second
     ports:
       - "127.0.0.1:${TRACE_PORT:-8723}:8000" # reachable only from this computer
     env_file:

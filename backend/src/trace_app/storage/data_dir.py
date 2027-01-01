@@ -6,6 +6,7 @@ is in `internal/`, named by ids.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 
@@ -17,9 +18,13 @@ class DataDir:
     def database(self) -> Path:
         return self.root / "db.sqlite"
 
-    def database_backup(self, revision: str) -> Path:
-        """Copy of the database before migrating away from `revision`."""
-        return self.backups / f"db.sqlite.bak-{revision}"
+    def new_database_backup(self, revision: str) -> Path:
+        """Copy of the database before migrating away from `revision`, until that worked."""
+        return self.backups / f"db.sqlite.bak-{revision}-new"
+
+    def database_backup(self, revision: str, made_at: datetime) -> Path:
+        """The same copy afterwards, kept for good: every migration has its own."""
+        return self.backups / f"db.sqlite.bak-{revision}-{made_at:%Y-%m-%d-%H%M%S}"
 
     @property
     def backups(self) -> Path:
