@@ -90,6 +90,24 @@ environment variables named last are left out (besides the API keys). OSError if
 doesn't start."""
 
 
+_running: Final[set[subprocess.Popen[str]]] = set()
+_running_lock = threading.Lock()
+
+
+def end_running_claude(timeout: float = 5) -> None:
+    """Ends every `run_claude` call, while TRACE stops: the program doesn't end before the
+    threads that wait for them. Again and again until they're gone: a child started just as its
+    group was ended can miss the signal, and the call would wait for it."""
+    give_up: float = time.monotonic() + timeout
+    while time.monotonic() < give_up:
+        with _running_lock:
+            if not _running:
+                return
+            for process in _running:
+                _end(process)
+        time.sleep(0.05)
+
+
 def run_claude(
     args: Sequence[str],
     stdin: str,
@@ -117,6 +135,8 @@ def run_claude(
             env=environment,
             start_new_session=True,  # a group of its own: ending it ends what it started too
         )
+        with _running_lock:
+            _running.add(process)
         expired = threading.Event()
 
         def expire() -> None:
@@ -148,6 +168,8 @@ def run_claude(
             # A child started just as the group was ended can miss the signal and keep the
             # pipes open; the group (and its id) lives on until its last member ends.
             _end(process)
+            with _running_lock:
+                _running.discard(process)
             writer.join(timeout=5)
             reader.join(timeout=5)
             process.stdout.close()  # the threads close their own pipes

@@ -78,4 +78,7 @@ RUN sed -i "s/@VERSION@/${TRACE_VERSION}/" /app/install/compose.yaml
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
-CMD ["uvicorn", "trace_app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+# Stopping: open requests get 5 seconds, then TRACE closes its data in an orderly way. The compose
+# files give it 30 seconds for all of that (stop_grace_period).
+CMD ["uvicorn", "trace_app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
+     "--timeout-graceful-shutdown", "5"]

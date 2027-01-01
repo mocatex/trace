@@ -1,6 +1,7 @@
 """Engine and sessions for TRACE's SQLite database."""
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, create_engine, event, text
@@ -19,8 +20,12 @@ BUSY_TIMEOUT_SECONDS: float = 30.0
 locked"). Longer than any of TRACE's transactions, e.g. storing a large upload."""
 
 
-def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
+def create_db_engine(
+    path: Path, foreign_keys: bool = True, check: Callable[[], object] | None = None
+) -> Engine:
     """`foreign_keys=False` only for migrations (db/migrate.py); everything else keeps them on.
+    `check` runs at the start of every transaction and before every commit; if it raises, nothing
+    is written (storage/lock.py: the data directory must still be this TRACE's).
 
     Every transaction starts with BEGIN IMMEDIATE: it takes SQLite's write lock at once, and
     others wait for it (up to BUSY_TIMEOUT_SECONDS). With a plain BEGIN, a transaction that
@@ -44,6 +49,8 @@ def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
         cursor.close()
 
     def begin(connection: Connection) -> None:
+        if check is not None:
+            check()
         connection.exec_driver_sql(statement="BEGIN IMMEDIATE")
 
     engine: Engine = create_engine(
@@ -51,6 +58,8 @@ def create_db_engine(path: Path, foreign_keys: bool = True) -> Engine:
     )
     event.listen(target=engine, identifier="connect", fn=configure)
     event.listen(target=engine, identifier="begin", fn=begin)
+    if check is not None:
+        event.listen(target=engine, identifier="commit", fn=lambda _connection: check())
     return engine
 
 

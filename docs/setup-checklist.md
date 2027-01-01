@@ -27,4 +27,5 @@ Note the TRACE version, the system and its version, and for each problem what yo
 - [ ] Settings › General › Data folder › "Move …": a window asks for the folder, everything is there afterwards, and "Show in Explorer" opens the new one. Try a folder with a space and an umlaut in its name.
 - [ ] Moving and then choosing "Cancel" (or "No") changes nothing.
 - [ ] Rename the data folder and double-click the start file: TRACE asks where it is, and works once you choose the renamed one.
+- [ ] Put the computer to sleep for a few minutes while TRACE runs: it works again afterwards.
 - [ ] Update: install the version before this one, then "Update now". The page reloads and shows what's new; the exams are still there.

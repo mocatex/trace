@@ -126,12 +126,33 @@ if [ -n "$before" ] && [ "${before##*:}" != "${address##*:}" ]; then
     TRACE_NO_BROWSER=
     say "TRACE has a new address: $address" "TRACE hat eine neue Adresse: $address"
 fi
-docker compose up -d --no-build ||
+# Its log from now on tells why it doesn't start, if so (backend: start_errors.py).
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cant_start() { # cant_start <code>
+    docker compose logs --no-log-prefix --since "$since" trace 2>/dev/null | grep -Fq "TRACE can't start ($1)"
+}
+# The timeout: a version that runs now gets the time to close its data.
+docker compose up -d --no-build --timeout 30 ||
     fail "TRACE couldn't be started (see above)." "TRACE konnte nicht gestartet werden (siehe oben)."
 
 tries=0
 until curl -fs "$address/api/health" >/dev/null 2>&1; do
     tries=$((tries + 1))
+    if cant_start database_too_new; then
+        docker compose stop >/dev/null 2>&1 || true # it would try again and again
+        fail "TRACE wasn't started: a newer version of TRACE has used your exams, and this one can't read them. Nothing has changed. Start the newer version, or get it from https://github.com/mocatex/trace/releases" \
+            "TRACE wurde nicht gestartet: Eine neuere Version von TRACE hat deine Prüfungen verwendet, und diese kann sie nicht lesen. Es hat sich nichts geändert. Starte die neuere Version, oder hol sie von https://github.com/mocatex/trace/releases"
+    fi
+    if cant_start backup_failed; then
+        docker compose stop >/dev/null 2>&1 || true
+        fail "TRACE wasn't started: it couldn't make a copy of its database before the update. Your exams haven't changed. Is there enough space on the disk? The reason is in its log: docker compose logs" \
+            "TRACE wurde nicht gestartet: Es konnte vor der Aktualisierung keine Kopie seiner Datenbank machen. Deine Prüfungen haben sich nicht geändert. Hat es genug Platz auf der Festplatte? Der Grund steht im Protokoll: docker compose logs"
+    fi
+    # A lock can be left over and ends by itself, so this is only said at the end.
+    if [ "$tries" -ge 60 ] && cant_start data_folder_in_use; then
+        fail "TRACE doesn't start, because another TRACE is using the same folder: $data. Stop the other one, then start TRACE again." \
+            "TRACE startet nicht, weil ein anderes TRACE denselben Ordner verwendet: $data. Stoppe das andere und starte TRACE dann nochmals."
+    fi
     [ "$tries" -lt 60 ] || fail "TRACE doesn't answer. Its log: docker compose logs" \
         "TRACE antwortet nicht. Sein Protokoll: docker compose logs"
     sleep 2

@@ -1,6 +1,6 @@
 [project]
 name = "trace-app"
-version = "0.1.2"
+version = "0.1.3"
 description = "TRACE: Transparent, Reviewable AI Correction of Exams"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.14"

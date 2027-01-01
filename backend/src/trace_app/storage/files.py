@@ -20,7 +20,7 @@ class FileTooLargeError(Exception):
 def write_atomic(path: Path, data: bytes) -> None:
     """Write `data` to `path` (its folder is created if needed)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial: Path = _partial(path)
+    partial: Path = partial_path(path)
     with partial.open(mode="wb") as file:
         file.write(data)
         _flush(file)
@@ -31,7 +31,7 @@ def copy_atomic(path: Path, source: BinaryIO, max_bytes: int) -> int:
     """Copy `source` to `path` in chunks (never all in memory) and return the bytes written.
     More than `max_bytes`: FileTooLargeError, and nothing is kept."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial: Path = _partial(path)
+    partial: Path = partial_path(path)
     written: int = 0
     try:
         with partial.open(mode="wb") as file:
@@ -70,8 +70,16 @@ def move_folder(source: Path, target: Path) -> None:
     source.rmdir()
 
 
-def _partial(path: Path) -> Path:
+def partial_path(path: Path) -> Path:
+    """The file's name while it's being written."""
     return path.with_name(name=f"{path.name}{PARTIAL_SUFFIX}")
+
+
+def flush_and_rename(partial: Path, path: Path) -> None:
+    """For a file another program wrote, e.g. SQLite."""
+    with partial.open(mode="rb+") as file:
+        _flush(file)
+    _rename(partial, path)
 
 
 def _flush(file: BinaryIO) -> None:
