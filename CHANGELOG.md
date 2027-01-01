@@ -8,6 +8,8 @@ update, and under Settings > General. The heading is only the version's number.
 - **Safer copies before an update:** every update now makes its own copy of TRACE's database, with the date in its name, and checks it. If that isn't possible, nothing is changed.
 - **Stops in an orderly way:** TRACE finishes what it's storing first. An open page or upload can no longer delay the next start by a minute.
 - **Safer with two TRACEs:** if another TRACE takes over your exam folder while your computer sleeps, the first one notices, stops and changes nothing any more.
+- **Faster while Claude grades:** pages no longer wait until TRACE has stored a result, and a slow download no longer holds up other pages.
+- **Better protected:** other websites you have open can't read or change anything in TRACE. It only answers at `localhost`.
 - If TRACE can't start, the start file now says why, for example because a newer version has used your exams.
 
 ## 0.1.2

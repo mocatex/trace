@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from trace_app.api.deps import ProviderDep, SelfTestsDep, SessionDep, SessionsDep
 from trace_app.api.errors import ERROR_RESPONSES
+from trace_app.db.engine import end_transaction
 from trace_app.llm.backend import ModelOption
 from trace_app.llm.claude_code_provider import ClaudeCodeOptions
 from trace_app.llm.fake import FakeSettings
@@ -346,6 +347,7 @@ def _fake(provider: Provider | None) -> Provider:
 def _out(session: Session, provider: Provider) -> AiOut:
     now: datetime = _now()
     settings: ProviderSettings = ai.get_settings(session, provider.id)
+    end_transaction(session)  # asking Claude Code can take seconds: others may write meanwhile
     connection: Connection = provider.connection(settings)
     report: ConnectionReport | None = ai.get_report(session, provider.id)
     attempt: LoginAttempt | None = (

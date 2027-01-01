@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from trace_app.api.common import IdsIn
 from trace_app.api.courses import CourseOut
-from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep, SessionsDep, WritingSessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.exercises import ExerciseSummaryOut
 from trace_app.db.models.exam import Exam
@@ -229,9 +229,9 @@ def copy_exam(exam_id: int, body: ExamCopyIn, session: SessionDep) -> ExamOut:
     response_class=Response,
     responses={200: {"content": {"application/zip": {}}}},
 )
-def export_exam_file(exam_id: int, session: SessionDep, data_dir: DataDirDep) -> Response:
+def export_exam_file(exam_id: int, session: WritingSessionDep, data_dir: DataDirDep) -> Response:
     """The exam as a TRACE exam file (`<exam code>.trace.zip`): any exam, in any state; never
-    student data."""
+    student data. The history records it."""
     name, data = exam_files.export_exam(session, data_dir, exam_id)
     return Response(
         content=data,
@@ -252,10 +252,9 @@ def import_exam_file(
 
 
 @router.get(path="/exams/{exam_id}")
-def get_exam(exam_id: int, session: SessionDep) -> ExamOut:
+def get_exam(exam_id: int, session: SessionDep, sessions: SessionsDep) -> ExamOut:
     """Exercises whose rubric draft will never come (its job failed) are marked failed first."""
-    if import_drafts.settle_drafts(session, exam_id):
-        session.commit()
+    import_drafts.settle_before_reading(session, sessions, exam_id)
     return exam_out(session, exams.get_exam(session, exam_id))
 
 

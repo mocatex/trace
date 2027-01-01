@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from trace_app.api.common import IdsIn, Markdown
-from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep, SessionsDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.figures import FigureOut, figure_images
 from trace_app.db.models.exam import Exercise, ExerciseNote, Figure
@@ -225,11 +225,10 @@ def reorder_exercises(form_id: int, body: ExerciseOrderIn, session: SessionDep) 
 
 
 @router.get(path="/exercises/{exercise_id}")
-def get_exercise(exercise_id: int, session: SessionDep) -> ExerciseOut:
+def get_exercise(exercise_id: int, session: SessionDep, sessions: SessionsDep) -> ExerciseOut:
     """A rubric draft that will never come (its job failed) is marked failed first."""
     exercise: Exercise = exercises.get_exercise(session, exercise_id)
-    if import_drafts.settle_drafts(session, exercise.form.exam_id):
-        session.commit()
+    import_drafts.settle_before_reading(session, sessions, exercise.form.exam_id)
     return ExerciseOut.model_validate(obj=exercises.get_exercise(session, exercise_id))
 
 

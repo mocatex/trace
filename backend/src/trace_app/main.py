@@ -47,6 +47,7 @@ from trace_app.api import (
 from trace_app.api import settings as settings_api  # "settings" is the app's Settings here
 from trace_app.api import updates as updates_routes
 from trace_app.api.errors import register_error_handlers
+from trace_app.api.own_requests import OwnRequestsOnly
 from trace_app.config import Settings
 from trace_app.db.engine import create_db_engine, create_session_factory
 from trace_app.db.migrate import upgrade_database
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Connects only when first used; writes only while the data directory is ours.
     engine: Engine = create_db_engine(path=data_dir.database, check=lock.check)
     session_factory: sessionmaker[Session] = create_session_factory(engine=engine)
+    reading: Engine = create_db_engine(path=data_dir.database, check=lock.check, read_only=True)
     claude_cli, claude_install = _claude_code(settings)
     provider: Provider | None = make_provider(settings.grader_backend, claude_cli, claude_install)
     update_checker = updates.UpdateChecker(session_factory, settings.updates_url)
@@ -145,6 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             worker.stop()  # running items get a few seconds; the rest runs again next time
             lock.release()  # what still runs can't store anything from here on
             engine.dispose()
+            reading.dispose()
             end_running_claude()  # its answers would be lost, and TRACE would wait for them
 
     app = FastAPI(
@@ -152,15 +155,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         lifespan=lifespan,
         # All backend routes live under /api; every other path belongs to the frontend.
-        openapi_url="/api/openapi.json",
+        # Only for development: the docs page loads its code from the internet.
+        openapi_url="/api/openapi.json" if settings.dev_tools_on else None,
         docs_url="/api/docs",
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,  # no login -> no OAuth2 needed for docs
     )
+    app.add_middleware(OwnRequestsOnly, hosts=settings.extra_hosts.replace(",", " ").split())
     app.add_middleware(ShortStartErrors)
     app.state.settings = settings
     app.state.data_dir = data_dir
     app.state.session_factory = session_factory
+    app.state.reading_sessions = create_session_factory(engine=reading)
     app.state.ai_provider = provider
     app.state.self_tests = SelfTests()
     register_error_handlers(app)

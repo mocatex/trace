@@ -1,8 +1,11 @@
-"""Turns service errors into HTTP responses: not found -> 404, conflict -> 409."""
+"""Turns errors into HTTP responses: not found -> 404, conflict -> 409, impossible input -> 422."""
 
+import json
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -34,5 +37,27 @@ def register_error_handlers(app: FastAPI) -> None:
             content=ErrorOut(detail=error.message, code=error.code, ids=error.ids).model_dump(),
         )
 
+    def handle_invalid(_request: Request, error: Exception) -> Response:
+        """Like FastAPI's own, which fails if the refused input can't be written as UTF-8."""
+        assert isinstance(error, RequestValidationError)
+        return Response(
+            status_code=422,
+            content=json.dumps({"detail": jsonable_encoder(error.errors())}),
+            media_type="application/json",
+        )
+
+    def handle_too_large(_request: Request, error: Exception) -> JSONResponse:
+        """A number SQLite can't store, e.g. as an id in the address."""
+        if "SQLite" not in str(error):
+            raise error
+        return JSONResponse(
+            status_code=422,
+            content=ErrorOut(detail=str(error), code="number_too_large").model_dump(),
+        )
+
+    app.add_exception_handler(
+        exc_class_or_status_code=RequestValidationError, handler=handle_invalid
+    )
+    app.add_exception_handler(exc_class_or_status_code=OverflowError, handler=handle_too_large)
     app.add_exception_handler(exc_class_or_status_code=NotFoundError, handler=handle)
     app.add_exception_handler(exc_class_or_status_code=ConflictError, handler=handle)

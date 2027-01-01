@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from trace_app import __version__
 from trace_app.api.deps import ProviderDep, SessionDep, SettingsDep
 from trace_app.config import GraderBackendName
+from trace_app.db.engine import end_transaction
 from trace_app.llm.provider import (
     Connection,
     Credentials,
@@ -63,6 +64,7 @@ def get_health(settings: SettingsDep, provider: ProviderDep, session: SessionDep
 
 def _ai(session: Session, provider: Provider) -> AiHealth:
     chosen: ProviderSettings = ai.get_settings(session, provider.id)
+    end_transaction(session)  # asking Claude Code can take seconds
     connection: Connection = provider.connection(chosen)
     return AiHealth(
         provider=provider.id,

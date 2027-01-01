@@ -30,6 +30,19 @@ def test_app_pages_get_index_html(client: TestClient) -> None:
         assert client.get(url=path).text == "<p>TRACE</p>"
 
 
+def test_after_an_update_the_browser_gets_the_new_page(client: TestClient) -> None:
+    """index.html is asked for every time; the assets it names never change."""
+    assert client.get(url="/classes").headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get(url="/assets/app.js").headers["cache-control"]
+
+
+@pytest.mark.parametrize("path", ["/assets/app-old.js", "/assets/", "/%00", "/assets/%00"])
+def test_what_cant_be_a_page_is_not_found(client: TestClient, path: str) -> None:
+    response: Response = client.get(url=path)
+    assert response.status_code == 404
+    assert "TRACE" not in response.text
+
+
 def test_unknown_api_paths_stay_404(client: TestClient) -> None:
     response: Response = client.get(url="/api/nope")
 

@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     frontend_dir: Path | None = None
     """Built frontend to serve (set in compose.yaml). Unset in development, where Vite serves it."""
 
+    extra_hosts: str = ""
+    """Further names TRACE may be opened under besides localhost, separated by commas (see
+    api/own_requests.py)."""
+
     name_reader: bool = True
     """Read the handwritten names on the copies, on this computer, to suggest each copy's
     student (Students step). Downloads the model (about 88 MB) on first use. Tests turn it

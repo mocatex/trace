@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from trace_app.api.answer_sheets import AnswerSheetOut, sheet_out
-from trace_app.api.deps import DataDirDep, SessionDep
+from trace_app.api.deps import DataDirDep, SessionDep, WritingSessionDep
 from trace_app.api.errors import ERROR_RESPONSES
 from trace_app.api.exams import ExamOut, exam_out
 from trace_app.db.models.exam import Exam
@@ -70,7 +70,7 @@ class SampleOut(BaseModel):
 @router.get(path="/exams/{exam_id}/samples")
 def samples(
     exam_id: int,
-    session: SessionDep,
+    session: WritingSessionDep,
     data_dir: DataDirDep,
     seed: Annotated[int, Query(ge=0)] = 0,
 ) -> list[SampleOut]:
